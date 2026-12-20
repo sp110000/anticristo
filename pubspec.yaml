@@ -3,7 +3,7 @@ description: >-
   Vierordt · plataforma de IA local: ejecuta modelos GGUF y consulta tus
   documentos 100% offline, en el navegador o en app nativa.
 publish_to: 'none'
-version: 1.3.5+13
+version: 1.3.6+14
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -83,7 +83,7 @@ dev_dependencies:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/logo.png"   # oso de anteojos (assets/brand/)
+  image_path: "assets/logo.png"   # diablo rojo (assets/brand/)
   windows:
     generate: true
     image_path: "assets/logo.png"
@@ -99,6 +99,7 @@ flutter:
   # pdf.js, tesseract.js, modelo e5, letras). Los muestra «Licencias de
   # terceros» en Ajustes (lib/legal/licencias_terceros.dart).
   assets:
+    - assets/logo.png
     - assets/licencias/
     - assets/fonts/OFL-InstrumentSans.txt
     - assets/fonts/LICENSE-Roboto.txt
