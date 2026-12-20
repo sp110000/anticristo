@@ -7,6 +7,10 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+- Nueva imagen de Vierordt: el diablo rojo con tridente reemplaza al oso de
+  anteojos en el logo de la app y en los iconos de Android, iOS, macOS,
+  Windows y web (favicon y PWA).
+
 ## [1.3.5]
 
 - Logo nuevo: el oso con una V en cada lente de los anteojos, animado en las pantallas de la app.

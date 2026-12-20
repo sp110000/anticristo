@@ -83,7 +83,7 @@ dev_dependencies:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/logo.png"   # oso de anteojos (assets/brand/)
+  image_path: "assets/logo.png"   # diablo rojo (assets/brand/)
   windows:
     generate: true
     image_path: "assets/logo.png"
@@ -99,6 +99,7 @@ flutter:
   # pdf.js, tesseract.js, modelo e5, letras). Los muestra «Licencias de
   # terceros» en Ajustes (lib/legal/licencias_terceros.dart).
   assets:
+    - assets/logo.png
     - assets/licencias/
     - assets/fonts/OFL-InstrumentSans.txt
     - assets/fonts/LICENSE-Roboto.txt
