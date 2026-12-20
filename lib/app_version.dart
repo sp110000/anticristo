@@ -9,4 +9,4 @@
 // (actualmente `1.3.0+8`; lo comprueba test/app_version_test.dart). No se usa `package_info_plus` para no añadir una
 // dependencia nueva a un proyecto offline; al actualizar la versión, cambia
 // AMBOS sitios (este archivo y `pubspec.yaml`).
-const String kAppVersion = '1.3.5';
+const String kAppVersion = '1.3.6';
