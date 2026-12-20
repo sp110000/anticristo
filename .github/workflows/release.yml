@@ -104,8 +104,10 @@ jobs:
         # glslc compila los shaders de ggml-vulkan. La versión se fija.
         shell: pwsh
         run: |
-          $v = '1.3.296.0'
-          curl.exe -sfL -o vksdk.exe "https://sdk.lunarg.com/sdk/download/$v/windows/VulkanSDK-$v-Installer.exe"
+          # LunarG retiró el instalador de 1.3.296.0 (404); se fija el de 1.4.370.0.
+          $v = '1.4.370.0'
+          curl.exe -sfL -o vksdk.exe "https://sdk.lunarg.com/sdk/download/$v/windows/vulkansdk-windows-X64-$v.exe"
+          if ($LASTEXITCODE -ne 0) { throw "No se pudo descargar el SDK de Vulkan $v" }
           Start-Process -Wait -FilePath .\vksdk.exe -ArgumentList '--accept-licenses','--default-answer','--confirm-command','install'
           "VULKAN_SDK=C:\VulkanSDK\$v" | Out-File -Append $env:GITHUB_ENV
           "C:\VulkanSDK\$v\Bin" | Out-File -Append $env:GITHUB_PATH
