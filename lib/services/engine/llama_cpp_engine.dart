@@ -16,17 +16,14 @@ import '../chat_template.dart';
 import '../generation_coordinator.dart';
 import '../gpu/gpu_settings.dart';
 import '../token_bus.dart';
+import 'sampling_defaults.dart';
 
 class LlamaCppEngine implements InferenceEngine {
   static final Logger _log = Logger('LlamaCppEngine');
 
   /// Mismos valores que el motor móvil, para un comportamiento homogéneo.
-  static const _sampling = LlamaSampling(
-    nPredict: 1024,
-    temperature: 0.3,
-    repeatPenalty: 1.1,
-    repeatLastN: 256,
-  );
+  /// Definidos en `sampling_defaults.dart` (los usa también el benchmark).
+  static const _sampling = appSampling;
 
   final Map<double, LlamaModel> _models = {};
   final Map<String, String?> _templates = {};

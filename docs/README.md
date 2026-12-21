@@ -28,6 +28,7 @@
 | 18 | [Despliegue web](18-despliegue-web.md) | Build, assets obligatorios, COOP/COEP, GitHub Pages |
 | 19 | [Visión](19-vision.md) | Anticristo como sustrato de la inteligencia electrónica |
 | 21 | [Evaluación del RAG](21-evaluacion-rag.md) | Gold set, recall@k y MRR por rama (BM25, denso, RRF) |
+| 22 | [Benchmark por sustrato](22-benchmark-sustratos.md) | Prefill/decode tok/s, RAM, concordancia a T = 0 entre backends |
 
 Ver también [`../CLAUDE.md`](../CLAUDE.md) para la guía de comportamiento de Claude Code en este repositorio.
 
