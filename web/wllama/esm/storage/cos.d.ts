@@ -1,10 +1,10 @@
-import type { StorageBackend, StorageFileHint } from './index';
-interface CrossOriginStorageRequestFileHandleHash {
+import type { StorageBackend, StorageFileHint, StorageWriter } from './index.js';
+interface CrossOriginStorageGetFileHandleHash {
     value: string;
     algorithm: string;
 }
 interface CrossOriginStorageManager {
-    requestFileHandle(hash: CrossOriginStorageRequestFileHandleHash, options?: {
+    getFileHandle(hash: CrossOriginStorageGetFileHandleHash, options?: {
         create?: boolean;
         origins?: string[] | string;
     }): Promise<FileSystemFileHandle>;
@@ -24,7 +24,9 @@ export declare class COSBackend implements StorageBackend {
     private priv;
     isSupported(): boolean;
     read(key: string, hint?: StorageFileHint): Promise<Blob | null>;
-    write(key: string, stream: ReadableStream, hint?: StorageFileHint): Promise<void>;
+    write(key: string, stream: ReadableStream, hint?: StorageFileHint, offset?: number): Promise<void>;
+    canWriteAt(hint?: StorageFileHint): boolean;
+    openWriter(key: string, offset: number, hint?: StorageFileHint): Promise<StorageWriter>;
     getSize(key: string, hint?: StorageFileHint): Promise<number>;
     list(): Promise<Array<{
         key: string;

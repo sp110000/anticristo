@@ -3,7 +3,7 @@ description: >-
   Vierordt · plataforma de IA local: ejecuta modelos GGUF y consulta tus
   documentos 100% offline, en el navegador o en app nativa.
 publish_to: 'none'
-version: 1.3.9+17
+version: 1.3.10+18
 
 environment:
   sdk: '>=3.3.0 <4.0.0'

@@ -1,11 +1,11 @@
 /// <reference types="node" />
 /// <reference types="node" />
-import { type WllamaWorkerResources } from './worker';
-import CacheManager, { type DownloadOptions } from './cache-manager';
-import { ModelManager, Model, type ModelSource } from './model-manager';
-import type { LoadedContextInfo, LoadModelParams, StreamParams } from './types/types';
-import type { ChatCompletionChunk, ChatCompletionParams, ChatCompletionResponse, CreateEmbeddingResponse, EmbeddingCreateParams, RawCompletionChunk, RawCompletionParams, RawCompletionResponse, RerankParams, RerankResponse } from './types/oai-compat';
-import { type HuggingFaceParams } from './huggingface';
+import { ProxyToWorker, type WllamaWorkerResources } from './worker.js';
+import CacheManager, { type DownloadOptions } from './cache-manager.js';
+import { ModelManager, Model, type ModelSource } from './model-manager.js';
+import type { LoadedContextInfo, LoadModelParams, StreamParams } from './types/types.js';
+import type { ChatCompletionChunk, ChatCompletionParams, ChatCompletionResponse, CreateEmbeddingResponse, EmbeddingCreateParams, RealtimeEvent, RealtimeSessionParams, RawCompletionChunk, RawCompletionParams, RawCompletionResponse, RerankParams, RerankResponse, SpeechChunk, SpeechParams, SpeechResponse, SystemOneParams, SystemOneResponse, TranscriptionChunk, TranscriptionParams, TranscriptionResponse } from './types/oai-compat.js';
+import { type HuggingFaceParams } from './huggingface.js';
 export interface WllamaLogger {
     debug: typeof console.debug;
     log: typeof console.log;
@@ -41,6 +41,12 @@ export interface WllamaConfig {
      * Custom model manager (only for advanced usage)
      */
     modelManager?: ModelManager;
+    /**
+     * If true, allow a wasm file built from a different llama.cpp version
+     *
+     * Default: skipVersionCheck = false
+     */
+    skipVersionCheck?: boolean;
 }
 export interface WllamaChatMessage {
     role: 'system' | 'user' | 'assistant';
@@ -107,7 +113,7 @@ export declare const LoggerWithoutDebug: {
     profile(label?: string | undefined): void;
     profileEnd(label?: string | undefined): void;
 };
-export type WllamaErrorType = 'model_not_loaded' | 'download_error' | 'load_error' | 'kv_cache_full' | 'unknown_error' | 'inference_error';
+export type WllamaErrorType = 'model_not_loaded' | 'download_error' | 'load_error' | 'version_mismatch' | 'kv_cache_full' | 'unknown_error' | 'inference_error';
 export declare class WllamaError extends Error {
     type: WllamaErrorType;
     constructor(message: string, type?: WllamaErrorType);
@@ -133,17 +139,69 @@ export declare class WllamaRuntimeError extends Error {
  * Set compatibility options for Wllama.
  * By default, these are set to URL of the latest builds on CDN, which requires internet to download. If you want to use local assets or have your own CDN, follow the instruction from @wllama/wllama-compat package.
  */
+export interface TokenizeOptions {
+    /** Add the special tokens of the model, like BOS (default: false) */
+    addSpecial?: boolean;
+    /** Parse special tokens written in the text, like `<|im_start|>` (default: true) */
+    parseSpecial?: boolean;
+}
+export interface TokenPiece {
+    id: number;
+    /** The text of the token, or its bytes when it is not valid UTF-8 on its own */
+    piece: string | number[];
+}
 export interface WllamaCompat {
-    worker: string | {
-        code: string;
-    };
     wasm: string;
+    /** Optional, override the JS code embedded inside the wasm file */
+    worker?: string | {
+        code: string;
+    } | undefined;
+}
+/**
+ * Encode PCM samples to the base64 PCM16 format of `input_audio_buffer.append`.
+ */
+export declare const encodeRealtimeAudio: (samples: Float32Array) => string;
+/**
+ * Decode the base64 PCM16 audio of a `response.output_audio.delta` event.
+ */
+export declare const decodeRealtimeAudio: (delta: string) => Float32Array;
+/**
+ * A realtime audio session. Events follow the OAI realtime schema, same as the `/v1/realtime` route of llama-server.
+ * Inference runs while `events()` is being read, so keep reading it to get a response.
+ */
+export declare class WllamaRealtimeSession {
+    private proxy;
+    private reqId;
+    private closed;
+    private pending;
+    private wakeUp;
+    private sent;
+    constructor(proxy: ProxyToWorker, reqId: number);
+    /**
+     * Send a client event, for example `session.update` or `response.create`.
+     */
+    send(event: RealtimeEvent): Promise<void>;
+    /**
+     * Same as sending `input_audio_buffer.append`.
+     * @param samples mono PCM at `LoadedContextInfo.audio_input_rate`
+     */
+    appendAudio(samples: Float32Array): Promise<void>;
+    /**
+     * Read the server events. It ends when the session ends. Only one reader at a time.
+     */
+    events(): AsyncGenerator<RealtimeEvent>;
+    /**
+     * End the session and free its slot.
+     */
+    close(): Promise<void>;
 }
 export declare class Wllama {
     cacheManager: CacheManager;
     modelManager: ModelManager;
     private compat;
     private proxy;
+    private rpcWorkers;
+    private exitCount;
     private config;
     private pathConfig;
     private useMultiThread;
@@ -175,10 +233,11 @@ export declare class Wllama {
     static getLibllamaVersion(): string;
     /**
      * Set compatibility options for Wllama.
+     * The compat build is used on browsers without JSPI or wasm relaxed SIMD (e.g. Safari). Firefox only uses it without relaxed SIMD: without JSPI, the main build is faster there.
      * @param compat Set to null to disable compatibility, or 'default' to use the default compat resources from CDN.
-     * @param mode 'safari' by default; If set to 'firefox_safari', the compat mode will **also** be enabled on Firefox, which will significantly degrade the performance but allow using WebGPU on Firefox.
+     * @param _mode @deprecated not used anymore
      */
-    setCompat(compat: WllamaCompat | null | 'default', mode?: 'safari' | 'firefox_safari'): void;
+    setCompat(compat: WllamaCompat | null | 'default', _mode?: 'safari' | 'firefox_safari'): void;
     /**
      * Check if the model is loaded via `loadModel()`
      */
@@ -313,7 +372,7 @@ export declare class Wllama {
     loadModel(ggufBlobsOrModel: Blob[] | Model, params?: LoadModelParams): Promise<void>;
     getLoadedContextInfo(): LoadedContextInfo;
     /**
-     * Calculate embedding vector for a given text.
+     * Calculate embedding vector for a given text or multimodal input.
      * By default, BOS and EOS tokens will be added automatically. You can use the "skipBOS" and "skipEOS" option to disable it.
      * @param options OAI-compatible embedding creation options
      * @returns OAI-compatible embedding response
@@ -326,6 +385,43 @@ export declare class Wllama {
      * @returns Reranking response with relevance scores sorted highest first
      */
     createRerank(options: RerankParams): Promise<RerankResponse>;
+    /**
+     * Answer typed questions about a state, using a decision model (TypeSafe-compatible System One API).
+     * Image input is not supported yet.
+     * @param options The state and the questions
+     * @returns The answer of each question
+     */
+    createSystemOne(options: SystemOneParams): Promise<SystemOneResponse>;
+    /**
+     * Generate speech from text. The model must have audio output, see `LoadedContextInfo.has_audio_output`.
+     * @param options speech options
+     * @returns the whole audio (stream=false) or an async iterator of audio chunks (stream=true). A stream starts its request on the first read, so errors come from the iterator
+     */
+    createSpeech(options: SpeechParams & {
+        stream?: false;
+    }): Promise<SpeechResponse>;
+    createSpeech(options: SpeechParams & {
+        stream: true;
+    }): Promise<AsyncIterable<SpeechChunk>>;
+    /**
+     * Transcribe an audio file. The model must have audio input, see `supportInputModality()`.
+     * @param options OAI-compatible transcription options
+     * @returns OAI-compatible transcription response (stream=false), void when done (stream=true + onData), or async iterator (stream=true, no onData)
+     */
+    createTranscription(options: TranscriptionParams & {
+        stream?: false;
+    }): Promise<TranscriptionResponse>;
+    createTranscription(options: TranscriptionParams & StreamParams<TranscriptionChunk>): Promise<void>;
+    createTranscription(options: TranscriptionParams & {
+        stream: true;
+    }): Promise<AsyncIterable<TranscriptionChunk>>;
+    /**
+     * Start a realtime audio session. The model must support it, see `LoadedContextInfo.has_audio_stream`.
+     * It holds one slot until `close()` is called.
+     * @param options session options
+     * @returns the session
+     */
+    createRealtimeSession(options?: RealtimeSessionParams): Promise<WllamaRealtimeSession>;
     /**
      * Make chat completion for a given chat messages.
      * @param options OAI-compatible chat completion options
@@ -364,13 +460,59 @@ export declare class Wllama {
      * @param modality
      * @returns
      */
-    supportInputModality(modality: 'image' | 'audio'): boolean;
+    supportInputModality(modality: 'image' | 'audio' | 'video'): boolean;
+    /**
+     * Save the state of a slot (the processed prompt), to restore it later with `restoreSlotState()`.
+     *
+     * The state can only be restored with the same model and the same wllama version.
+     *
+     * @param idSlot ID of the slot, between 0 and `n_parallel - 1`
+     * @returns the state, you can store it (for example in OPFS)
+     */
+    saveSlotState(idSlot?: number): Promise<Uint8Array>;
+    /**
+     * Restore the state of a slot from the output of `saveSlotState()`.
+     *
+     * The next request that starts with the same prompt reuses it.
+     *
+     * @param data The saved state
+     * @param idSlot ID of the slot, between 0 and `n_parallel - 1`
+     * @returns number of tokens in the restored prompt
+     */
+    restoreSlotState(data: Uint8Array, idSlot?: number): Promise<number>;
+    /**
+     * Convert text to tokens, like the `/tokenize` route of llama-server.
+     *
+     * @param content The text, or an array mixing text and token IDs
+     * @param options.addSpecial Add the special tokens of the model, like BOS (default: false)
+     * @param options.parseSpecial Parse special tokens written in the text, like `<|im_start|>` (default: true)
+     * @param options.withPieces Also return the text of each token. A piece that is not valid UTF-8 on its own (part of a multi-byte character) is returned as its bytes
+     * @returns the token IDs, or with `withPieces`, the token IDs with their pieces
+     */
+    tokenize(content: string | (string | number)[], options?: TokenizeOptions & {
+        withPieces?: false;
+    }): Promise<number[]>;
+    tokenize(content: string | (string | number)[], options: TokenizeOptions & {
+        withPieces: true;
+    }): Promise<TokenPiece[]>;
+    /**
+     * Convert tokens to text, like the `/detokenize` route of llama-server.
+     *
+     * @param tokens The token IDs
+     * @returns the text
+     */
+    detokenize(tokens: number[]): Promise<string>;
     /**
      * Unload the model and free all memory.
      *
      * Note: This function will NOT crash if model is not yet loaded
      */
     exit(): Promise<void>;
+    private static RPC_NEEDS_ASYNC_READ;
+    private static RPC_NEEDS_MULTI_THREAD;
+    private pickRpcWorkers;
+    private autoRpcMemMax;
+    private startRpcWorkers;
     /**
      * [FOR DEBUGGING ONLY] Run ggml backend ops tests without loading any model.
      *
@@ -390,8 +532,13 @@ export declare class Wllama {
      */
     _getDebugInfo(): Promise<any>;
     private jsonDecode;
+    private replaceMedia;
     private prepareMultimodalInput;
-    private getRerankResult;
+    private prepareEmbeddingInput;
+    private cancelRequest;
+    private getSpeechChunks;
+    private getSingleResult;
     private getResponse;
+    private checkWasmVersion;
     getWorkerResources(): WllamaWorkerResources;
 }

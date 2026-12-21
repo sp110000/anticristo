@@ -7,6 +7,16 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.3.10]
+
+- Web: las respuestas ya no se cortan al final ni arrastran ese trozo al
+  principio de la respuesta siguiente («da» … «ño. Lo siento…»). Era un fallo
+  de wllama 3.5.1, que dejaba los últimos fragmentos en su cola hasta la
+  siguiente pregunta. Se actualiza a **wllama 4.1.0** (además genera bastante
+  más rápido) y se incluye su build «compat» (Safari/iOS) en la propia app en
+  lugar de bajarla de jsDelivr, para que siga funcionando sin conexión y dentro
+  de la CSP.
+
 ## [1.3.9]
 
 - Color de acento: el naranja (#FF6A13) pasa al rojo «diablito» del logo

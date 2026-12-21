@@ -10,15 +10,23 @@
  * Signal from worker to main:
  * - Unidirection: { verb, args }
  */
-import type { GlueMsg } from './glue/messages';
+import type { GlueMsg } from './glue/messages.js';
 interface Logger {
     debug: typeof console.debug;
     log: typeof console.log;
     warn: typeof console.warn;
     error: typeof console.error;
 }
+export interface RpcInitOptions {
+    env: Record<string, string>;
+    channels: {
+        port: number;
+        sab: SharedArrayBuffer;
+        role: 'client' | 'server';
+    }[];
+}
 interface TaskParam {
-    verb: 'module.init' | 'fs.alloc' | 'fs.write' | 'fs.read_res' | 'wllama.start' | 'wllama.action' | 'wllama.exit' | 'wllama.debug';
+    verb: 'module.init' | 'fs.add' | 'fs.read_res' | 'wllama.start' | 'wllama.action' | 'wllama.exit' | 'wllama.debug' | 'rpc.serve';
     args: any[];
     callbackId: number;
 }
@@ -34,6 +42,7 @@ export interface WllamaWorkerResources {
         code: string;
     } | undefined;
     compat: boolean;
+    noWebGPU?: boolean;
 }
 export declare class ProxyToWorker {
     resources: WllamaWorkerResources;
@@ -43,30 +52,29 @@ export declare class ProxyToWorker {
     taskId: number;
     resultQueue: Task[];
     busy: boolean;
+    private exited;
+    private failure?;
+    private exitCtrl;
     worker?: Worker | undefined;
     multiThread: boolean;
     nbThread: number;
     useAsyncFile: boolean;
     fileBlobs: Map<string, Blob>;
     constructor(resources: WllamaWorkerResources, nbThread: number, suppressNativeLog: boolean, logger: Logger);
-    getModuleCode(): Promise<string>;
+    compileWasm(): Promise<WebAssembly.Module>;
+    getModuleCode(wasmModule: WebAssembly.Module): Promise<string>;
+    getEmbeddedModuleCode(wasmModule: WebAssembly.Module): string;
+    private throwIfExited;
     moduleInit(ggufFiles: {
         name: string;
         blob: Blob;
-    }[]): Promise<void>;
+    }[], rpc?: RpcInitOptions): Promise<void>;
     wllamaStart(): Promise<number>;
     wllamaAction<T extends GlueMsg>(name: string, body: GlueMsg): Promise<T>;
     wllamaExit(): Promise<void>;
+    rpcServe(port: number, nThreads: number): Promise<void>;
     wllamaDebug(): Promise<any>;
-    /**
-     * Allocate a new file in heapfs
-     * @returns fileId, to be used by fileWrite()
-     */
-    private fileAlloc;
-    /**
-     * Write a Blob to heapfs
-     */
-    private fileWrite;
+    private fileAdd;
     private fileReadResponse;
     /**
      * Parse JSON result returned by cpp code.
@@ -88,5 +96,6 @@ export declare class ProxyToWorker {
      */
     private onRecvMsg;
     private abort;
+    private rejectAll;
 }
 export {};
