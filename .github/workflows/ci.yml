@@ -1,0 +1,72 @@
+# Comprobaciones de cada pull request (y de cada push a main):
+#
+#   1. «Análisis y tests»: flutter analyze + flutter test.
+#   2. «Web y motor (e2e)»: compila la web con scripts/build_web.sh (que
+#      verifica que estén todos los assets) y ejecuta scripts/e2e_web.sh: el
+#      puente real del motor web con modelos reales en Chromium, con la CSP de
+#      producción. Detecta, por ejemplo, el fallo de wllama 3.5.1 que cortaba
+#      las respuestas (corregido en la 1.3.10).
+#
+# No hacen falta los submódulos (llama.cpp): ni los tests ni la web los usan.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.38.10 # la de pubspec.lock (ver CLAUDE.md)
+
+jobs:
+  pruebas:
+    name: Análisis y tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze
+      - run: flutter test
+
+  web:
+    name: Web y motor (e2e)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - name: Compilar la web
+        run: bash scripts/build_web.sh --base-href /
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright y Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1
+          npx playwright install --with-deps chromium
+      - name: Modelos de prueba (caché)
+        uses: actions/cache@v4
+        with:
+          path: .e2e-modelos
+          key: e2e-modelos-v1
+      - name: Prueba e2e del motor web
+        run: bash scripts/e2e_web.sh

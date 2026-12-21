@@ -59,3 +59,4 @@ node_modules/
 # Modelos GGUF locales para probar en web (no versionar; pueden pesar GB)
 web/models/
 dist/
+.e2e-modelos/

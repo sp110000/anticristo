@@ -1,0 +1,72 @@
+// Prueba de extremo a extremo del motor web: se ejecuta en Chromium sobre el
+// MISMO puente que la app (`wllama_glue.js`) y la misma CSP. La lanza
+// scripts/e2e_web.sh. Deja el resultado en `window.E2E` = { ok, fallos, log }.
+
+const log = [];
+const fallos = [];
+const nota = (m) => { log.push(m); console.log('[e2e] ' + m); };
+const exigir = (cond, m) => { if (!cond) fallos.push(m); nota((cond ? 'OK   ' : 'FALLA ') + m); };
+
+const STOPS = ['<|im_end|>', '<|im_start|>', '<|endoftext|>', '<|eot_id|>',
+  '<|end_of_text|>', '<end_of_turn>', '<|end|>', '<|user|>', '</s>', '[INST]'];
+const prompt = (q) =>
+  '<|im_start|>system\nResponde en español.<|im_end|>\n' +
+  `<|im_start|>user\n${q}<|im_end|>\n<|im_start|>assistant\n`;
+
+async function responder(v, q) {
+  let emitido = '';
+  // Temperatura 0: la misma pregunta debe dar la misma respuesta.
+  const completo = await v.complete(prompt(q), 48, 0, 1.1, 64, STOPS, (t) => { emitido += t; });
+  return { completo, emitido };
+}
+
+async function chat(v) {
+  await v.load(new URL('modelo-chat.gguf', location.href).href, 1024);
+  nota('modelo de chat cargado');
+  const a = await responder(v, '¿Qué es un sustrato?');
+  const b = await responder(v, '¿Por qué se cortó el mensaje?');
+  const c = await responder(v, '¿Qué es un sustrato?');
+  for (const [n, r] of [['1', a], ['2', b], ['3', c]]) {
+    exigir(r.completo.trim().length > 0, `respuesta ${n} no vacía`);
+    exigir(r.completo === r.emitido, `respuesta ${n}: el texto devuelto es el emitido en streaming`);
+  }
+  // Regresión de la 1.3.10: wllama 3.5.1 dejaba el final de una respuesta en
+  // su cola y lo pegaba al principio de la siguiente. Si pasa, la 3.ª (igual a
+  // la 1.ª) empieza con el final de la 2.ª y deja de coincidir.
+  exigir(c.completo === a.completo, 'la misma pregunta da la misma respuesta (sin arrastre de la anterior)');
+  nota('respuesta 1: ' + JSON.stringify(a.completo.slice(0, 120)));
+  await v.unload();
+}
+
+const coseno = (x, y) => {
+  let p = 0, nx = 0, ny = 0;
+  for (let i = 0; i < x.length; i++) { p += x[i] * y[i]; nx += x[i] * x[i]; ny += y[i] * y[i]; }
+  return p / Math.sqrt(nx * ny);
+};
+
+async function embeddings(v) {
+  const dim = await v.embedLoad(new URL('modelo-embed.gguf', location.href).href);
+  exigir(dim > 0, `modelo de embeddings cargado (dimensión ${dim})`);
+  const vec = async (t) => Array.from(await v.embed(t));
+  const gato = await vec('query: el gato duerme en el sofá');
+  const felino = await vec('query: un felino descansa sobre el sillón');
+  const factura = await vec('query: la factura electrónica vence el martes');
+  exigir(gato.length === dim, 'el vector tiene la dimensión del modelo');
+  exigir(gato.every(Number.isFinite), 'el vector no tiene NaN ni infinitos');
+  const s1 = coseno(gato, felino), s2 = coseno(gato, factura);
+  nota(`similitud parecidas=${s1.toFixed(3)} distintas=${s2.toFixed(3)}`);
+  exigir(s1 > s2, 'dos frases parecidas se parecen más que dos distintas');
+}
+
+(async () => {
+  try {
+    while (!globalThis.vierordt) await new Promise((r) => setTimeout(r, 50));
+    await chat(globalThis.vierordt);
+    if (new URLSearchParams(location.search).has('sin-embed')) nota('embeddings omitidos');
+    else await embeddings(globalThis.vierordt);
+  } catch (e) {
+    fallos.push('excepción: ' + (e?.stack ?? e));
+    nota('FALLA excepción: ' + (e?.message ?? e));
+  }
+  window.E2E = { ok: fallos.length === 0, fallos, log };
+})();

@@ -33,6 +33,12 @@ Guía para Claude Code al trabajar en el repositorio **Vierordt**: IA de propós
   - `docs/19-vision.md` · **visión del proyecto**: Anticristo como sustrato de la inteligencia electrónica (léela antes de decisiones de arquitectura)
   - `docs/17-plan-dropgguf.md` · **léelo primero**: análisis de acoplamiento, defectos verificados de la ruta web, diseño de interfaces y plan por fases de la transición a dropGGUF
 
+## Pruebas
+
+- `flutter analyze` y `flutter test` (lógica y widgets).
+- `bash scripts/e2e_web.sh`: motor web de extremo a extremo (el `wllama_glue.js` real con modelos reales en Chromium y la CSP de producción; ~15 s con los modelos ya descargados en `.e2e-modelos/`). Ejecútalo si tocas `web/wllama_glue.js` o `web/wllama/`.
+- El workflow `.github/workflows/ci.yml` corre las tres cosas en cada pull request.
+
 ## Reglas de comportamiento
 
 ### Fuente de verdad

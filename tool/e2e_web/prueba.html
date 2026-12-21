@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <!-- La misma CSP que scripts/csp_web.py pone en producción (sin hashes: aquí
+       no hay scripts en línea). Si el motor necesita algo que la CSP prohíbe,
+       la prueba falla igual que fallaría en anticristo.historiasclinicas.net. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'">
+  <script type="module" src="wllama_glue.js"></script>
+  <script type="module" src="prueba.js"></script>
+</head>
+<body></body>
+</html>
