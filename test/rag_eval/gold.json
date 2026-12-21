@@ -1,0 +1,185 @@
+{
+ "descripcion": "Gold set de la Fase 0: pregunta → documento y 'aguja' (texto literal del fragmento esperado; es relevante todo fragmento que la contiene). Corpus inventado, sin datos personales.",
+ "preguntas": [
+  {
+   "doc": "cafetera_brisa",
+   "pregunta": "¿Qué trae la caja de la cafetera Brisa 200?",
+   "aguja": "Contenido de la caja"
+  },
+  {
+   "doc": "cafetera_brisa",
+   "pregunta": "¿Qué hay que hacer antes de usar la cafetera por primera vez?",
+   "aguja": "Antes del primer uso"
+  },
+  {
+   "doc": "cafetera_brisa",
+   "pregunta": "¿Cuánto café molido pongo por cada taza?",
+   "aguja": "cucharada rasa de café molido"
+  },
+  {
+   "doc": "cafetera_brisa",
+   "pregunta": "¿Durante cuánto tiempo conserva el café templado la base?",
+   "aguja": "durante 40 minutos"
+  },
+  {
+   "doc": "cafetera_brisa",
+   "pregunta": "¿Qué pasa si quito la jarra mientras se está haciendo el café?",
+   "aguja": "válvula de muelle"
+  },
+  {
+   "doc": "cafetera_brisa",
+   "pregunta": "¿Cómo programo la hora de inicio?",
+   "aguja": "Programación diferida"
+  },
+  {
+   "doc": "cafetera_brisa",
+   "pregunta": "¿Qué grosor de molienda conviene usar?",
+   "aguja": "Molienda recomendada"
+  },
+  {
+   "doc": "cafetera_brisa",
+   "pregunta": "¿Puedo meter la jarra en el lavavajillas?",
+   "aguja": "bandeja superior"
+  },
+  {
+   "doc": "cafetera_brisa",
+   "pregunta": "¿Cada cuánto se quita la cal si el agua es dura?",
+   "aguja": "cada 40 ciclos"
+  },
+  {
+   "doc": "cafetera_brisa",
+   "pregunta": "¿Qué significa la luz naranja intermitente?",
+   "aguja": "parpadea en naranja"
+  },
+  {
+   "doc": "cafetera_brisa",
+   "pregunta": "¿Por qué parpadea en rojo el indicador?",
+   "aguja": "parpadea en rojo"
+  },
+  {
+   "doc": "cafetera_brisa",
+   "pregunta": "¿Cuántos años de garantía tiene y qué no cubre?",
+   "aguja": "garantía de tres años"
+  },
+  {
+   "doc": "huertos_villaclara",
+   "pregunta": "¿Quién puede pedir una parcela del huerto municipal?",
+   "aguja": "Personas beneficiarias"
+  },
+  {
+   "doc": "huertos_villaclara",
+   "pregunta": "¿Cómo se reparten las parcelas entre los solicitantes?",
+   "aguja": "sorteo público"
+  },
+  {
+   "doc": "huertos_villaclara",
+   "pregunta": "¿Qué superficie tiene una parcela individual?",
+   "aguja": "50 metros cuadrados"
+  },
+  {
+   "doc": "huertos_villaclara",
+   "pregunta": "¿Cuánto hay que pagar al año por el huerto?",
+   "aguja": "cuota anual de 30 euros"
+  },
+  {
+   "doc": "huertos_villaclara",
+   "pregunta": "¿A qué hora cierran los huertos en invierno?",
+   "aguja": "de 9 a 18 horas"
+  },
+  {
+   "doc": "huertos_villaclara",
+   "pregunta": "¿Se puede usar la manguera para regar?",
+   "aguja": "manguera abierta"
+  },
+  {
+   "doc": "huertos_villaclara",
+   "pregunta": "¿Qué plantas está permitido sembrar?",
+   "aguja": "Cultivos permitidos"
+  },
+  {
+   "doc": "huertos_villaclara",
+   "pregunta": "¿Puedo echar insecticida en mis tomates?",
+   "aguja": "jabón potásico"
+  },
+  {
+   "doc": "huertos_villaclara",
+   "pregunta": "¿Qué hago con los restos de poda?",
+   "aguja": "compostadores comunitarios"
+  },
+  {
+   "doc": "huertos_villaclara",
+   "pregunta": "¿Se pueden criar gallinas en la parcela?",
+   "aguja": "gallinas, conejos"
+  },
+  {
+   "doc": "huertos_villaclara",
+   "pregunta": "¿Cuándo se pierde una parcela por no trabajarla?",
+   "aguja": "más de tres meses sin cultivar"
+  },
+  {
+   "doc": "huertos_villaclara",
+   "pregunta": "¿Qué castigo hay por quemar rastrojos?",
+   "aguja": "Infracciones y sanciones"
+  },
+  {
+   "doc": "ciclo_agua",
+   "pregunta": "¿Qué fuerza mueve el ciclo hidrológico?",
+   "aguja": "energía del Sol y por la gravedad"
+  },
+  {
+   "doc": "ciclo_agua",
+   "pregunta": "¿De dónde procede la mayor parte del vapor de la atmósfera?",
+   "aguja": "86 por ciento"
+  },
+  {
+   "doc": "ciclo_agua",
+   "pregunta": "¿Qué es la evapotranspiración?",
+   "aguja": "evapotranspiración"
+  },
+  {
+   "doc": "ciclo_agua",
+   "pregunta": "¿Cómo se forman las nubes?",
+   "aguja": "núcleos de condensación"
+  },
+  {
+   "doc": "ciclo_agua",
+   "pregunta": "¿Por qué cae la lluvia de las nubes?",
+   "aguja": "pesan demasiado"
+  },
+  {
+   "doc": "ciclo_agua",
+   "pregunta": "¿Qué diferencia hay entre escorrentía e infiltración?",
+   "aguja": "es la escorrentía"
+  },
+  {
+   "doc": "ciclo_agua",
+   "pregunta": "¿Qué es un acuífero?",
+   "aguja": "Un acuífero es una formación"
+  },
+  {
+   "doc": "ciclo_agua",
+   "pregunta": "¿Por qué el agua de algunos pozos brota sin bomba?",
+   "aguja": "pozo artesiano"
+  },
+  {
+   "doc": "ciclo_agua",
+   "pregunta": "¿Cuánto tarda en rellenarse un acuífero?",
+   "aguja": "miles de años en acuíferos profundos"
+  },
+  {
+   "doc": "ciclo_agua",
+   "pregunta": "¿Qué ocurre en la costa si se extrae demasiada agua subterránea?",
+   "aguja": "intrusión marina"
+  },
+  {
+   "doc": "ciclo_agua",
+   "pregunta": "¿Qué sustancias contaminan el agua del subsuelo?",
+   "aguja": "nitratos de los abonos"
+  },
+  {
+   "doc": "ciclo_agua",
+   "pregunta": "¿Cuánto tiempo permanece el agua en el aire?",
+   "aguja": "nueve días en la atmósfera"
+  }
+ ]
+}

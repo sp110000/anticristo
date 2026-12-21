@@ -98,4 +98,10 @@ Se ordena por puntuación y se devuelven los `topK` primeros.
 - El historial lo añade `PromptBuilder` con presupuesto por contexto del modelo.
 
 Las citas de la UI no se extraen del texto del modelo: salen de
-`AuditLogs.ragChunksIds` (`citation_util.dart`).
+`AuditLogs.ragChunksIds` (`citation_util.dart`). Que el texto del modelo no
+cite un fragmento inexistente se comprueba con `citasInvalidas`
+(`lib/services/rag_eval.dart`).
+
+## Evaluación
+
+Gold set, método y números actuales (BM25, denso, RRF): `docs/21-evaluacion-rag.md`.
