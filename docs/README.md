@@ -27,6 +27,7 @@
 | 17 | [Plan Vierordt](17-plan-dropgguf.md) | Acoplamiento, defectos verificados de la ruta web, diseño e itinerario por fases |
 | 18 | [Despliegue web](18-despliegue-web.md) | Build, assets obligatorios, COOP/COEP, GitHub Pages |
 | 19 | [Visión](19-vision.md) | Anticristo como sustrato de la inteligencia electrónica |
+| 20 | [Finalidad prevista](20-finalidad-prevista.md) | Para qué es Anticristo y para qué no; dónde se avisa en la UI |
 | 21 | [Evaluación del RAG](21-evaluacion-rag.md) | Gold set, recall@k y MRR por rama (BM25, denso, RRF) |
 | 22 | [Benchmark por sustrato](22-benchmark-sustratos.md) | Prefill/decode tok/s, RAM, concordancia a T = 0 entre backends |
 

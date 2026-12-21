@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:vierordt/widgets/aviso_limites.dart';
 import 'package:vierordt/main.dart';
 import 'package:vierordt/services/database_service.dart';
 import 'package:vierordt/services/rag_service.dart';
@@ -111,6 +112,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(TextField), findsOneWidget);
+    // Aviso de límites persistente bajo el campo de escritura (docs/20).
+    expect(find.text(AvisoLimites.texto), findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.arrow_back_ios_rounded));
     await tester.pumpAndSettle();

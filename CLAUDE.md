@@ -39,6 +39,9 @@ Guía para Claude Code al trabajar en el repositorio **Anticristo** (antes **Vie
 - `flutter analyze` y `flutter test` (lógica y widgets).
 - `bash scripts/e2e_web.sh`: motor web de extremo a extremo (el `wllama_glue.js` real con modelos reales en Chromium y la CSP de producción; ~15 s con los modelos ya descargados en `.e2e-modelos/`). Ejecútalo si tocas `web/wllama_glue.js` o `web/wllama/`.
 - El workflow `.github/workflows/ci.yml` corre las tres cosas en cada pull request.
+- Evaluación del RAG: `dart test test/rag_eval/rag_eval_test.dart` (BM25; denso y RRF con `VIERORDT_LLM_LIB` y `VIERORDT_EMBED_MODEL`). Si tocas el troceado, FTS5, el umbral o RRF, vuelve a medir y actualiza `docs/21`.
+- Benchmark por sustrato: `tool/benchmark/` (procedimiento y cifras en `docs/22`). No publiques cifras de un sustrato que no hayas medido.
+- Finalidad prevista: `docs/20`. El aviso de límites del chat (`lib/widgets/aviso_limites.dart`) no se quita.
 
 ## Reglas de comportamiento
 

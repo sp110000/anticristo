@@ -9,6 +9,7 @@ import '../app_state.dart';
 import '../models/message.dart';
 import '../services/conversation_exporter.dart';
 import '../services/model_manager.dart';
+import '../widgets/aviso_limites.dart';
 import '../widgets/message_bubble.dart';
 import '../widgets/vierordt_logo.dart';
 
@@ -548,56 +549,63 @@ class _ChatScreenState extends State<ChatScreen> {
       ),
       padding: EdgeInsets.fromLTRB(
           12, 10, 12, 10 + MediaQuery.of(context).padding.bottom),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Expanded(
-            child: Container(
-              constraints: const BoxConstraints(maxHeight: 120),
-              decoration: BoxDecoration(
-                color: AppColors.surface2,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.divider),
-              ),
-              child: TextField(
-                controller: _controller,
-                maxLines: null,
-                style: const TextStyle(color: AppColors.text, fontSize: 14),
-                decoration: const InputDecoration(
-                  hintText: 'Escribe tu mensaje…',
-                  hintStyle:
-                      TextStyle(color: AppColors.textMuted, fontSize: 14),
-                  contentPadding:
-                      EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  border: InputBorder.none,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Container(
+                  constraints: const BoxConstraints(maxHeight: 120),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface2,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppColors.divider),
+                  ),
+                  child: TextField(
+                    controller: _controller,
+                    maxLines: null,
+                    style: const TextStyle(color: AppColors.text, fontSize: 14),
+                    decoration: const InputDecoration(
+                      hintText: 'Escribe tu mensaje…',
+                      hintStyle:
+                          TextStyle(color: AppColors.textMuted, fontSize: 14),
+                      contentPadding:
+                          EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      border: InputBorder.none,
+                    ),
+                    textInputAction: TextInputAction.newline,
+                  ),
                 ),
-                textInputAction: TextInputAction.newline,
               ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          GestureDetector(
-            // Mientras genera, el botón DETIENE (antes mostraba un indicador de
-            // carga y el toque no hacía nada: `_send` sale si `isLoading`).
-            onTap: state.isLoading ? state.stopGeneration : _send,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 44,
-              height: 44,
-              decoration: const BoxDecoration(
-                color: AppColors.orange,
-                shape: BoxShape.circle,
+              const SizedBox(width: 8),
+              GestureDetector(
+                // Mientras genera, el botón DETIENE (antes mostraba un indicador de
+                // carga y el toque no hacía nada: `_send` sale si `isLoading`).
+                onTap: state.isLoading ? state.stopGeneration : _send,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  width: 44,
+                  height: 44,
+                  decoration: const BoxDecoration(
+                    color: AppColors.orange,
+                    shape: BoxShape.circle,
+                  ),
+                  child: state.isLoading
+                      ? const Tooltip(
+                          message: 'Detener',
+                          child: Icon(Icons.stop_rounded,
+                              color: AppColors.black, size: 22),
+                        )
+                      : const Icon(Icons.arrow_upward_rounded,
+                          color: AppColors.onOrange, size: 22),
+                ),
               ),
-              child: state.isLoading
-                  ? const Tooltip(
-                      message: 'Detener',
-                      child: Icon(Icons.stop_rounded,
-                          color: AppColors.black, size: 22),
-                    )
-                  : const Icon(Icons.arrow_upward_rounded,
-                      color: AppColors.onOrange, size: 22),
-            ),
+            ],
           ),
+          // Límites de uso, siempre visibles (docs/20-finalidad-prevista.md).
+          const AvisoLimites(),
         ],
       ),
     );

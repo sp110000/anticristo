@@ -7,6 +7,20 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+Fase 0 («medir antes de afirmar»):
+
+- Documentación: tabla única de estado por sustrato en el README; `docs/04`
+  alineado con el embedder e5 en GGUF; `docs/10` y `docs/18` ya no dicen que la
+  web está retirada o sin publicar.
+- API local (escritorio): respeta `temperature`, `top_p`, `max_tokens`, `stop`
+  y `seed`; `finish_reason` real y `usage.completion_tokens`; errores con
+  formato OpenAI (JSON inválido → 400); límite de cuerpo (413) y de
+  generaciones simultáneas (429); cancela si el cliente se desconecta; escucha
+  también en `::1`.
+- Evaluación del RAG (`docs/21`) y benchmark por sustrato (`docs/22`).
+- Finalidad prevista (`docs/20`) y aviso persistente de límites bajo el campo
+  de escritura del chat.
+
 ## [1.3.11]
 
 - Los modelos ya no se presentan como «Anticristo»: cada GGUF responde como fue
