@@ -7,6 +7,13 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.3.8]
+
+- La versión web se muda a **https://anticristo.historiasclinicas.net/**. La
+  dirección vieja (vierordt.historiasclinicas.net) redirige a la nueva y sigue
+  sirviendo el catálogo para las apps 1.3.4–1.3.7. El catálogo remoto de la app
+  se pide ahora a la dirección nueva.
+
 ## [1.3.7]
 
 - La app pasa a llamarse **Anticristo** en pantallas, título de ventana,

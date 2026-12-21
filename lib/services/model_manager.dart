@@ -272,7 +272,7 @@ class ModelManager extends ChangeNotifier {
   /// de historiasclinicas.net sigue publicando. Solo se consulta cuando el
   /// usuario lo pide (vacía = sin red: solo el catálogo empaquetado).
   static const String catalogManifestUrl =
-      'https://vierordt.historiasclinicas.net/catalog/models.json';
+      'https://anticristo.historiasclinicas.net/catalog/models.json';
 
   static const _catalogCacheFile = 'model_catalog.json';
   static const _selectionFile = 'model_selection.json';

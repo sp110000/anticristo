@@ -1,11 +1,11 @@
-# Publica Vierordt web en https://vierordt.historiasclinicas.net (GitHub Pages)
+# Publica Vierordt web en https://anticristo.historiasclinicas.net (GitHub Pages)
 # en cada push a main y a mano. Va en su PROPIO subdominio, no dentro de
 # historiasclinicas.net: así el navegador lo trata como otro sitio y no puede
 # tocar el almacenamiento del consultorio (docs/09, S1).
 #
 # Una sola vez: Settings → Pages → Source «GitHub Actions» y Custom domain
-# «vierordt.historiasclinicas.net» (con «Enforce HTTPS»). En Namecheap, un
-# CNAME «vierordt» → «sp110000.github.io.».
+# «anticristo.historiasclinicas.net» (con «Enforce HTTPS»). En Namecheap, un
+# CNAME «anticristo» → «sp110000.github.io.».
 name: Publicar web
 
 on:
