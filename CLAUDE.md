@@ -30,6 +30,7 @@ Guía para Claude Code al trabajar en el repositorio **Vierordt**: IA de propós
   - `docs/14-informe-timeout-generacion.md` · **investigación del `TimeoutException` de generación**: mapa del pipeline extremo a extremo, causas T1–T4 con evidencia, instrumentación `[GEN]`, protocolo de reproducción en dispositivo, auditoría técnica y arquitectura de próxima generación
   - `docs/16-motor-web-wllama.md` · motor web (wllama/WASM): contrato, memoria y lo que no está verificado
   - `docs/18-despliegue-web.md` · build web, assets obligatorios, COOP/COEP, Cloudflare/GitHub Pages
+  - `docs/19-vision.md` · **visión del proyecto**: Anticristo como sustrato de la inteligencia electrónica (léela antes de decisiones de arquitectura)
   - `docs/17-plan-dropgguf.md` · **léelo primero**: análisis de acoplamiento, defectos verificados de la ruta web, diseño de interfaces y plan por fases de la transición a dropGGUF
 
 ## Reglas de comportamiento

@@ -7,6 +7,14 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.3.11]
+
+- Los modelos ya no se presentan como «Anticristo»: cada GGUF responde como fue
+  concebido (Qwen, Llama, Gemma…), como en LM Studio. El prompt de sistema solo
+  lleva reglas de uso (idioma, historial, contexto documental y honestidad).
+- Nuevo `docs/19-vision.md`: Anticristo como sustrato de la inteligencia
+  electrónica (independencia del sustrato, infraestructura y modelos de base).
+
 ## [1.3.10]
 
 - Web: las respuestas ya no se cortan al final ni arrastran ese trozo al

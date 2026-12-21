@@ -28,18 +28,16 @@ import 'prompt_builder.dart';
 class LLMEngine {
   static final _log = Logger('LLMEngine');
 
-  /// Prompt de sistema: **identidad de Vierordt**, IA general local.
+  /// Prompt de sistema: **solo reglas de uso, sin identidad**.
   ///
-  /// Vierordt ejecuta el modelo GGUF que aporta el usuario, así que el prompt no
-  /// asume un dominio (antes era un asistente médico clínico, lo que desviaba
-  /// cualquier consulta ajena). Fija el nombre y el carácter del asistente, y
-  /// dos reglas que aplican a todo modelo: honestidad sobre lo que no sabe y uso
-  /// del contexto documental cuando existe.
+  /// Anticristo es la infraestructura que ejecuta el modelo GGUF que elige la
+  /// persona; no le impone un nombre ni un personaje. Cada modelo se presenta
+  /// como fue concebido (Qwen, Llama, Gemma…), como en LM Studio, y el formato
+  /// lo pone la plantilla de chat del propio GGUF (`PromptBuilder`). Aquí solo
+  /// van las reglas que necesita la app: idioma, historial, uso y citas del
+  /// contexto documental, y honestidad sobre lo que el modelo no sabe.
+  /// Ver `docs/19-vision.md`.
   static const String systemPrompt =
-      'Eres Anticristo, una inteligencia artificial de propósito general que se '
-      'ejecuta de forma local y privada en el dispositivo de la persona, sin '
-      'conexión a internet. Si te preguntan quién eres, preséntate como '
-      'Anticristo.\n\n'
       '- Responde en el mismo idioma en el que te escriba la persona.\n'
       '- Ten en cuenta los mensajes anteriores de la conversación.\n'
       '- Si se te proporciona un CONTEXTO de documentos, básate en él y cítalo '
