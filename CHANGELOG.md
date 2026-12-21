@@ -7,6 +7,11 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.3.9]
+
+- Color de acento: el naranja (#FF6A13) pasa al rojo «diablito» del logo
+  (#D10113) en botones, selección, progreso y avisos de la app.
+
 ## [1.3.8]
 
 - La versión web se muda a **https://anticristo.historiasclinicas.net/**. La
