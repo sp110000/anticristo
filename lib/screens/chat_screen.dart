@@ -459,7 +459,7 @@ class _ChatScreenState extends State<ChatScreen> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Vierordt',
+                  Text('Anticristo',
                       style: TextStyle(
                           color: AppColors.text,
                           fontSize: 17,

@@ -76,7 +76,7 @@ class _VierordtLogoState extends State<VierordtLogo>
       excludeFromSemantics: true,
     );
     return Semantics(
-      label: 'Vierordt',
+      label: 'Anticristo',
       image: true,
       child: SizedBox.square(
         dimension: lado,

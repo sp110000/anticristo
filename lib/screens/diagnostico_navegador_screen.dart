@@ -135,7 +135,7 @@ class _DiagnosticoNavegadorScreenState
                       ('Almacenamiento persistente', _siNo(d['persistente'])),
                     ]),
                     _bloque('NAVEGADOR', [
-                      ('Versión de Vierordt', kAppVersion),
+                      ('Versión de Anticristo', kAppVersion),
                       ('Núcleos', '${d['nucleos'] ?? '—'}'),
                       (
                         'Memoria (aprox.)',

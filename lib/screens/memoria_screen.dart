@@ -45,7 +45,7 @@ class _MemoriaScreenState extends State<MemoriaScreen> {
             padding: const EdgeInsets.all(16),
             children: [
               const Text(
-                'Vierordt tiene en cuenta estos datos en todas las '
+                'Anticristo tiene en cuenta estos datos en todas las '
                 'conversaciones. Escribe en el chat «Recuerda que …» o '
                 'añádelos aquí. Se guardan solo en este dispositivo.',
                 style: TextStyle(

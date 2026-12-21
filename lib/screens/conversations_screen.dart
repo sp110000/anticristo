@@ -44,7 +44,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Vierordt',
+              Text('Anticristo',
                   style: TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 17,
