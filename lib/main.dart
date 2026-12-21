@@ -297,7 +297,7 @@ class VierordtApp extends StatelessWidget {
       child: ChangeNotifierProvider(
         create: (context) => AppState()..init(),
         child: MaterialApp(
-          title: 'Vierordt',
+          title: 'Anticristo',
           debugShowCheckedModeBanner: false,
           theme: _buildTheme(),
           // 3. MainScreenWrapper ya no necesita crear el provider.
@@ -433,7 +433,7 @@ class _SideMenu extends StatelessWidget {
             child: Row(children: [
               VierordtLogo(size: 30),
               SizedBox(width: 10),
-              Text('Vierordt',
+              Text('Anticristo',
                   style: TextStyle(
                       color: AppColors.white,
                       fontSize: 20,

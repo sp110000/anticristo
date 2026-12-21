@@ -173,7 +173,7 @@ class LocalApiServer {
     final manager = ModelManager.instance;
     final ctx = await manager.getContext(ModelId.general);
     if (ctx == null) {
-      return _error(res, 503, 'No hay ningún modelo cargado en Vierordt.');
+      return _error(res, 503, 'No hay ningún modelo cargado en Anticristo.');
     }
     final prompt = formatChat(manager.activeTemplate, mensajes);
     final stream = manager.generateStream(contextId: ctx, prompt: prompt);

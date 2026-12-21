@@ -296,7 +296,7 @@ class _LegalSection extends StatelessWidget {
       child: Column(
         children: [
           fila(Icons.psychology_outlined, 'Memoria',
-              'Lo que Vierordt recuerda en todas las conversaciones', () {
+              'Lo que Anticristo recuerda en todas las conversaciones', () {
             Navigator.push(context,
                 MaterialPageRoute(builder: (_) => const MemoriaScreen()));
           }),
@@ -309,7 +309,7 @@ class _LegalSection extends StatelessWidget {
               'llama.cpp, wllama, pdf.js, tesseract.js, Flutter…', () {
             showLicensePage(
               context: context,
-              applicationName: 'Vierordt',
+              applicationName: 'Anticristo',
               applicationVersion: 'v$kAppVersion',
               applicationLegalese:
                   '© 2026 Santiago Polo Ballesteros. Todos los derechos reservados.',
@@ -359,16 +359,16 @@ class _GpuSection extends StatelessWidget {
         final String estado;
         if (gpu.crashedLastTime) {
           estado = 'La app se cerró la última vez que usó la GPU, así que se '
-              'ha desactivado. Vierordt usa el procesador.';
+              'ha desactivado. Anticristo usa el procesador.';
         } else if (gpu.activeThisRun && gpu.devices.isNotEmpty) {
           estado = 'En uso: ${gpu.devices}.';
         } else if (gpu.activeThisRun) {
-          estado = 'No se detectó ninguna GPU compatible (Vulkan). Vierordt '
+          estado = 'No se detectó ninguna GPU compatible (Vulkan). Anticristo '
               'usa el procesador.';
         } else if (gpu.enabled) {
           estado = 'Se aplicará al reiniciar la app.';
         } else {
-          estado = 'Vierordt usa el procesador.';
+          estado = 'Anticristo usa el procesador.';
         }
         final pendiente = gpu.enabled != gpu.activeThisRun;
         return Container(
@@ -397,7 +397,7 @@ class _GpuSection extends StatelessWidget {
                 'Con una tarjeta gráfica compatible con Vulkan las respuestas '
                 'pueden ser varias veces más rápidas. Aún no se ha probado en '
                 'muchos equipos: si la app se cierra, se desactiva sola.'
-                '${pendiente ? ' Cierra y vuelve a abrir Vierordt para aplicar el cambio.' : ''}',
+                '${pendiente ? ' Cierra y vuelve a abrir Anticristo para aplicar el cambio.' : ''}',
                 style: const TextStyle(
                     color: AppColors.textMuted, fontSize: 12, height: 1.5),
               ),

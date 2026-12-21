@@ -26,7 +26,7 @@ String exportFileStem(Conversation conv) {
 /// Texto plano legible de la conversación (fuente del .txt y del PDF).
 String buildConversationText(Conversation conv, List<ChatMessage> messages) {
   final b = StringBuffer();
-  b.writeln('Vierordt — Conversación');
+  b.writeln('Anticristo — Conversación');
   b.writeln(conv.title);
   b.writeln('Fecha de exportación: ${DateTime.now()}');
   b.writeln('=' * 44);
@@ -41,7 +41,7 @@ String buildConversationText(Conversation conv, List<ChatMessage> messages) {
     b.writeln();
   }
   b.writeln('-' * 44);
-  b.writeln('Generado por Vierordt con un modelo local. Revisa el contenido: '
+  b.writeln('Generado por Anticristo con un modelo local. Revisa el contenido: '
       'un modelo de lenguaje puede equivocarse.');
   return b.toString();
 }

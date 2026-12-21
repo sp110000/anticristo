@@ -98,7 +98,7 @@ void main() {
   // ── V1: Smoke test ──────────────────────────────────────────
   testWidgets('V1 - App arranca y muestra pantalla principal', (tester) async {
     await launchApp(tester);
-    expect(find.text('Vierordt'), findsWidgets);
+    expect(find.text('Anticristo'), findsWidgets);
     expect(find.byType(BottomNavigationBar), findsOneWidget);
   });
 

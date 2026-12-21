@@ -7,6 +7,14 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.3.7]
+
+- La app pasa a llamarse **Anticristo** en pantallas, título de ventana,
+  pestaña del navegador, PWA e instaladores (Android, iOS, Windows, Linux).
+  Los nombres de los ficheros de descarga y las carpetas de datos no cambian.
+- Icono de la pestaña: se renueva la URL (`?v=5`) para que el navegador deje
+  de mostrar el oso guardado en caché.
+
 ## [1.3.6]
 
 - Nueva imagen de Vierordt: el diablo rojo con tridente reemplaza al oso de
