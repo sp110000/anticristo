@@ -16,7 +16,7 @@
 
 | ID | Problema | Estado | Prioridad |
 |----|----------|--------|-----------|
-| S1 | La versión web vivía en `historiasclinicas.net/vierordt/`: **mismo origen** que el consultorio y **sin CSP propia** | 🟡 **Resuelto en código (v1.3.4), pendiente de verificar publicado**: subdominio `vierordt.historiasclinicas.net` (`.github/workflows/pages.yml`) y CSP de `scripts/csp_web.py`, probada en Chromium (generación, embeddings, pdf.js y descarga desde Hugging Face; bloquea cualquier otro host) | 🟠 Alta |
+| S1 | La versión web vivía en `historiasclinicas.net/vierordt/`: **mismo origen** que el consultorio y **sin CSP propia** | 🟡 **Resuelto en código (v1.3.4), pendiente de verificar publicado**: subdominio `anticristo.historiasclinicas.net` (`.github/workflows/pages.yml:1-8`; el ID decía `vierordt.` pero el workflow publica en `anticristo.`) y CSP de `scripts/csp_web.py`, probada en Chromium (generación, embeddings, pdf.js y descarga desde Hugging Face; bloquea cualquier otro host) | 🟠 Alta |
 | S2 | Instaladores sin firmar (SmartScreen y Android avisan; el usuario no puede comprobar el origen) | Confirmado (`release.yml`) | 🟡 Media |
 | F15 | `AuditLogs` guarda preguntas, respuestas y fragmentos **sin cifrar** (`services/database/tables.dart:61`) | Confirmado por lectura | 🟡 Media |
 | T7 | `isDownloaded` valida por tamaño mínimo, no por la firma GGUF (`model_manager.dart:527-531`) | Confirmado por lectura. Mitigado: la descarga verifica SHA-256 y la importación web exige la firma `GGUF` | 🟢 Baja |

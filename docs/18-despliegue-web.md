@@ -1,10 +1,12 @@
 # 18 · Despliegue web (Cloudflare Pages · GitHub Pages)
 
-> **Estado: verificado en local, no en un despliegue real.** El bundle se sirvió
-> con las cabeceras de producción y se ejercitó en Chromium (resultados en
-> `docs/17-plan-dropgguf.md` §4.7), pero no se ha publicado el sitio en
-> Cloudflare Pages ni en GitHub Pages. Criterio de confianza:
-> `docs/09-known-issues.md`.
+> **Estado (21/12/2026): publicada en GitHub Pages** en
+> https://anticristo.historiasclinicas.net/ por `.github/workflows/pages.yml`
+> en cada push a `main` (las tres últimas ejecuciones, en verde). CI ejecuta
+> además el e2e del motor en Chromium (`scripts/e2e_web.sh`). Cloudflare Pages
+> **no** se usa. Las secciones de Cloudflare y del subdirectorio `/vierordt/`
+> quedan como referencia histórica. Sin verificar: navegadores distintos de
+> Chromium y modelos de varios GB.
 
 ## Build
 

@@ -1,6 +1,7 @@
-# Vierordt — IA local, en tu dispositivo
+# Anticristo — IA local, en tu dispositivo
 
-**Vierordt** ejecuta modelos de lenguaje en formato **GGUF** de forma 100 %
+**Anticristo** (antes Vierordt; el paquete Dart y los identificadores internos
+siguen llamándose `vierordt` para no romper instalaciones) ejecuta modelos de lenguaje en formato **GGUF** de forma 100 %
 offline: en el navegador o como aplicación nativa. Arrastras un `.gguf`, empiezas
 a conversar y, si quieres, añades documentos PDF para que el modelo los use como
 contexto. Ni el modelo ni tus documentos ni tus conversaciones salen del
@@ -13,8 +14,8 @@ Construido en Flutter. Un único código para web, escritorio y Android.
 El punto de diseño central es que **cada capa que depende de la plataforma vive
 detrás de una interfaz Dart puro**, y la implementación se elige con *imports
 condicionales* (`export … if (dart.library.js_interop) …`). No con `kIsWeb`: es
-una constante de *runtime*, obligaría a que ambas ramas compilaran en las dos
-plataformas, y ni `fllama` ni `onnxruntime` compilan a web.
+una constante de *runtime* y obligaría a que ambas ramas compilaran en las dos
+plataformas (los motores nativos no compilan a web).
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
@@ -39,7 +40,7 @@ plataformas, y ni `fllama` ni `onnxruntime` compilan a web.
                                                     ▼
                                       ┌────────────────────────────┐
                                       │      InferenceEngine       │
-                                      │  nativo → fllama           │
+                                      │  nativo → vierordt_llm     │
                                       │  web    → wllama (WASM)    │
                                       └────────────────────────────┘
 ```
@@ -53,11 +54,10 @@ Interfaces seleccionadas por plataforma: motor de inferencia
 ## Componentes destacados
 
 - **RAG híbrido**: recuperación léxica BM25 sobre FTS5 + recuperación semántica
-  (embeddings ONNX MiniLM, 384-dim, en nativo), fusionadas con *Reciprocal Rank
-  Fusion*. Sin documentos importados, el modelo responde en modo conversacional.
-- **Tokenizer SentencePiece/Unigram** (`UnigramTokenizer`): normalización NFKC +
-  segmentación por Viterbi con los *scores* del modelo. Validado idéntico a la
-  referencia de SentencePiece.
+  opcional (multilingual-e5-small en GGUF, 384-dim, con prefijos `query: ` /
+  `passage: `), fusionadas con *Reciprocal Rank Fusion* (`docs/04`). Sin documentos importados, el modelo responde en modo conversacional.
+- **API local compatible con OpenAI** (solo escritorio, desactivada por
+  defecto): `lib/services/server/local_api_server_io.dart`.
 - **Descarga de modelos GGUF** (`ModelDownloader`): reanudable (HTTP Range),
   verificación de checksum SHA-256, URLs configurables.
 - **Streaming de grano fino**: durante la generación solo se reconstruye la
@@ -65,24 +65,24 @@ Interfaces seleccionadas por plataforma: motor de inferencia
 - **100 % offline**: sin telemetría. La única red posible es la descarga de un
   modelo, si el usuario la solicita.
 
-## Estado
+## Estado por sustrato
 
-En refactorización hacia Vierordt. El plan por fases, el análisis de acoplamiento
-y los defectos ya verificados de la ruta web están en
-[`docs/17-plan-dropgguf.md`](docs/17-plan-dropgguf.md).
+Tabla **única** de referencia (las demás páginas remiten aquí). Revisada contra
+el código el 21/12/2026. «Verificado» significa ejecutado por alguien en ese
+sustrato, con la fuente indicada; lo demás es lectura de código.
 
-Qué funciona y qué no, por plataforma:
-
-| | Escritorio / Android | Web |
+| Sustrato | Motor (selección: `services/engine/engine_factory_io.dart`, `engine_factory_web.dart`) | Estado |
 |---|---|---|
-| Inferencia GGUF | `fllama` — ver **T4** en `docs/09` | `wllama`; en reescritura (fase 1) |
-| Base de datos | SQLite nativo | sqlite3 WASM + OPFS |
-| Embeddings semánticos | ONNX MiniLM | no disponible → solo BM25 |
-| Texto de PDF | sí | sí |
-| OCR de PDF escaneado | sí | no |
-| Exportar a fichero | sí | no |
+| Android arm64 | `vierordt_llm` (llama.cpp actual, submódulo) | ✅ Verificado en dispositivo (Samsung S22, `CLAUDE.md`) |
+| Windows x64 | `vierordt_llm` | ✅ Verificado por el usuario (v1.1.3, CPU sin AVX2); compilado en CI (`windows.yml`) |
+| Linux x64 | `vierordt_llm` | ✅ App compilada y arrancada; generación verificada con un GGUF real (Qwen2.5 0.5B, `packages/vierordt_llm/README.md:28`) |
+| iOS | `fllama` vendorizado (llama.cpp antiguo, sin `gemma3`) | 🟡 Sin verificar (requiere Mac) |
+| macOS | ninguno | ⛔ Sin motor (`docs/09` D1) |
+| Web (navegador) | wllama 4.1.0 (WASM) | ✅ Publicada en https://anticristo.historiasclinicas.net/ por `.github/workflows/pages.yml` en cada push a `main` (despliegues en verde); e2e en Chromium en CI (`scripts/e2e_web.sh`). Solo Chromium verificado |
+| GPU (Vulkan) | módulo `ggml-vulkan` opcional | 🟠 Experimental, desactivada por defecto; solo probada con Mesa llvmpipe |
 
-Estado detallado en `CHANGELOG.md` y `docs/09-known-issues.md`.
+Rendimiento por sustrato: `docs/22-benchmark-sustratos.md`. Problemas
+abiertos: `docs/09-known-issues.md`. Historial: `CHANGELOG.md`.
 
 ## Documentación
 
@@ -97,17 +97,10 @@ flutter pub get                                          # dependencias
 dart run build_runner build --delete-conflicting-outputs # regenerar Drift (*.g.dart)
 dart format .                                            # formato
 flutter analyze                                          # análisis estático
-dart test test/unigram_tokenizer_test.dart               # tests de lógica pura
+dart test test/fts_query_test.dart                       # tests de lógica pura
 flutter test                                             # tests de widget (requiere sqlite3 nativo)
-flutter build web --release                              # bundle web
-git lfs pull                                             # materializar modelos .onnx y librerías .so
-```
-
-Regeneración de assets del modelo/tokenizer (opcional, en PC con Python):
-
-```bash
-pip install transformers torch sentencepiece onnx onnxruntime
-python scripts/export_minilm_to_onnx.py
+bash scripts/build_web.sh                                # bundle web (no `flutter build web` a secas)
+git lfs pull                                             # materializar librerías nativas
 ```
 
 ## Licencia
