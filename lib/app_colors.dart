@@ -3,8 +3,8 @@
 //
 // lib/app_colors.dart
 //
-// Paleta de Vierordt (design/vierordt/DISENO.md): solo negro, blanco y el
-// naranja de historiasclinicas.net, más grises neutros. Los nombres antiguos
+// Paleta de Anticristo (design/vierordt/DISENO.md): solo negro, blanco y el
+// rojo del logo (#D10113), más grises neutros. Los nombres antiguos
 // (teal, surface…) se conservan como alias para no tocar cada pantalla: ahora
 // apuntan a la paleta nueva.
 import 'package:flutter/material.dart';
@@ -13,7 +13,8 @@ class AppColors {
   // ── Tokens del diseño ─────────────────────────────────────────────────────
   static const black = Color(0xFF000000);
   static const white = Color(0xFFFFFFFF);
-  static const orange = Color(0xFFFF6A13);
+  // Rojo «diablito» del logo (antes el naranja #FF6A13 de historiasclinicas.net).
+  static const orange = Color(0xFFD10113);
 
   /// Texto sobre los botones naranjas (blanco, por decisión de diseño).
   static const onOrange = white;

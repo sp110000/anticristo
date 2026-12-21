@@ -172,7 +172,7 @@ class VierordtApp extends StatelessWidget {
   final DatabaseService databaseService;
 
   ThemeData _buildTheme() {
-    // Diseño de Vierordt: fondo blanco, texto negro, acento naranja #FF6A13
+    // Diseño de Vierordt: fondo blanco, texto negro, acento rojo del logo #D10113
     // con texto blanco en los botones; formas muy redondeadas.
     final scheme = ColorScheme.fromSeed(
       seedColor: AppColors.orange,
