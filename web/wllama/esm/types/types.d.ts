@@ -3,10 +3,18 @@ export interface LoadModelParams {
     seed?: number;
     n_ctx?: number;
     n_batch?: number;
+    n_ubatch?: number;
     n_gpu_layers?: number;
+    token_embd_on_gpu?: boolean;
+    moe_cpu?: boolean;
+    moe_disk?: boolean;
+    moe_cache_mib?: number;
+    rpc_workers?: number;
     n_threads?: number;
     embeddings?: boolean;
     offload_kqv?: boolean;
+    n_parallel?: number;
+    kv_unified?: boolean;
     pooling_type?: 'LLAMA_POOLING_TYPE_UNSPECIFIED' | 'LLAMA_POOLING_TYPE_NONE' | 'LLAMA_POOLING_TYPE_MEAN' | 'LLAMA_POOLING_TYPE_CLS' | 'unspecified' | 'none' | 'mean' | 'cls' | 'last' | 'rank';
     rope_scaling_type?: 'LLAMA_ROPE_SCALING_TYPE_UNSPECIFIED' | 'LLAMA_ROPE_SCALING_TYPE_NONE' | 'LLAMA_ROPE_SCALING_TYPE_LINEAR' | 'LLAMA_ROPE_SCALING_TYPE_YARN';
     rope_freq_base?: number;
@@ -33,18 +41,29 @@ export interface LoadModelParams {
     ctx_shift?: boolean;
     cache_idle_slots?: boolean;
     n_cache_reuse?: number;
+    n_ctx_checkpoints?: number;
+    checkpoint_min_step?: number;
     lora_adapters?: {
-        path: string;
+        path?: string;
+        blob?: Blob;
         scale?: number;
     }[];
     lora_init_without_apply?: boolean;
-    spec_draft_model?: string;
+    spec_draft_model?: string | Blob;
     spec_draft_ngl?: number;
     spec_draft_n_max?: number;
     spec_draft_n_min?: number;
     spec_draft_p_min?: number;
     spec_draft_threads?: number;
     spec_draft_threads_batch?: number;
+    /** Comma-separated list, for example "ngram-simple" or "ngram-mod" */
+    spec_type?: string;
+    spec_ngram_simple_size_n?: number;
+    spec_ngram_simple_size_m?: number;
+    spec_ngram_simple_min_hits?: number;
+    spec_ngram_mod_n_min?: number;
+    spec_ngram_mod_n_max?: number;
+    spec_ngram_mod_n_match?: number;
     kv_overrides?: Record<string, string>;
     reasoning_budget_tokens?: number;
     reasoning_budget_message?: string;
@@ -72,8 +91,22 @@ export interface LoadedContextInfo {
     add_eos_token: boolean;
     has_image_input: boolean;
     has_audio_input: boolean;
+    has_video_input: boolean;
+    has_audio_output: boolean;
+    has_chat: boolean;
+    has_audio_stream: boolean;
+    has_live_asr: boolean;
+    has_audio_duplex: boolean;
+    audio_input_rate: number;
+    audio_output_rate: number;
+    audio_output_channels: number;
+    audio_voices: string[];
 }
 export interface SamplingParams {
+    lora?: {
+        id: number;
+        scale: number;
+    }[];
     seed?: number;
     mirostat?: number | undefined;
     mirostat_eta?: number | undefined;
@@ -94,10 +127,7 @@ export interface SamplingParams {
     min_p?: number | undefined;
     typ_p?: number | undefined;
     typical_p?: number | undefined;
-    logit_bias?: {
-        token: number;
-        bias: number;
-    }[] | undefined;
+    logit_bias?: Record<string, number | false> | [number | string, number | false][] | undefined;
     ignore_eos?: boolean | undefined;
 }
 export interface StreamParams<T> {

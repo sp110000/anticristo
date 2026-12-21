@@ -1,11 +1,13 @@
-import CacheManager, { type CacheEntry, type DownloadOptions } from './cache-manager';
-import { type WllamaLogger } from './wllama';
+import CacheManager, { type CacheEntry, type DownloadOptions } from './cache-manager.js';
+import { type WllamaLogger } from './wllama.js';
 export interface ModelSource {
     /**
      * URL to the GGUF file. If the model is splitted, pass the URL to the first shard. Mmproj file should also be provided via this array if you want to use multimodal.
      */
     url: string;
     mmprojUrl?: string;
+    draftUrl?: string;
+    loraUrls?: string[];
 }
 /**
  * Callback function to track download progress
@@ -54,7 +56,10 @@ export interface ModelManagerParams {
  */
 export declare class Model {
     private modelManager;
-    constructor(modelManager: ModelManager, url: string, mmprojUrl?: string, savedFiles?: CacheEntry[]);
+    constructor(modelManager: ModelManager, url: string, mmprojUrl?: string, savedFiles?: CacheEntry[], sidecars?: {
+        draftUrl?: string | undefined;
+        loraUrls?: string[] | undefined;
+    });
     /**
      * URL to the GGUF file (in case it contains multiple shards, the URL should point to the first shard)
      *
@@ -65,6 +70,8 @@ export declare class Model {
      * URL to mmproj file, if exists
      */
     mmprojUrl?: string | undefined;
+    draftUrl?: string | undefined;
+    loraUrls: string[];
     /**
      * Size in bytes (total size of all shards).
      *
@@ -72,7 +79,7 @@ export declare class Model {
      */
     size: number;
     /**
-     * List of all shards in the cache, sorted by original URL (ascending order)
+     * List of all files in the cache: the shards in order, then mmproj, draft and LoRA adapters (in the order of loraUrls, it gives their ids)
      */
     files: CacheEntry[];
     /**
@@ -97,6 +104,10 @@ export declare class Model {
      * Remove the model from the cache
      */
     remove(): Promise<void>;
+    /**
+     * URLs of all files of this model (shards + mmproj + draft + LoRA adapters), without duplicates
+     */
+    private getAllUrls;
     private getAllFiles;
     private getTotalDownloadSize;
 }

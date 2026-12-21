@@ -1,4 +1,4 @@
-import type { GlueMessageProto } from './glue';
+import type { GlueMessageProto } from './glue.js';
 export declare const GLUE_VERSION = 1;
 export declare const GLUE_MESSAGE_PROTOTYPES: {
     [name: string]: GlueMessageProto;
@@ -15,6 +15,11 @@ export interface GlueMsgLoadReq {
     use_mmap: boolean;
     use_mlock: boolean;
     n_gpu_layers: number;
+    token_embd_on_gpu?: boolean | undefined;
+    moe_cpu?: boolean | undefined;
+    moe_disk?: boolean | undefined;
+    moe_cache_mib?: number | undefined;
+    rpc_mem_max?: number | undefined;
     n_ctx: number;
     n_threads: number;
     model_alias?: string | undefined;
@@ -65,6 +70,13 @@ export interface GlueMsgLoadReq {
     spec_draft_p_min?: number | undefined;
     spec_draft_threads?: number | undefined;
     spec_draft_threads_batch?: number | undefined;
+    spec_type?: string | undefined;
+    spec_ngram_simple_size_n?: number | undefined;
+    spec_ngram_simple_size_m?: number | undefined;
+    spec_ngram_simple_min_hits?: number | undefined;
+    spec_ngram_mod_n_min?: number | undefined;
+    spec_ngram_mod_n_max?: number | undefined;
+    spec_ngram_mod_n_match?: number | undefined;
     kv_overrides_keys?: string[] | undefined;
     kv_overrides_vals?: string[] | undefined;
     reasoning_budget_tokens?: number | undefined;
@@ -76,6 +88,7 @@ export interface GlueMsgLoadReq {
 export interface GlueMsgLoadRes {
     _name: "load_res";
     success: boolean;
+    n_rpc_workers: number;
     n_ctx: number;
     n_batch: number;
     n_ubatch: number;
@@ -96,16 +109,28 @@ export interface GlueMsgLoadRes {
     media_marker: string;
     has_image_input: boolean;
     has_audio_input: boolean;
+    has_video_input: boolean;
+    has_audio_output: boolean;
+    has_chat: boolean;
+    has_audio_stream: boolean;
+    has_live_asr: boolean;
+    has_audio_duplex: boolean;
+    audio_input_rate: number;
+    audio_output_rate: number;
+    audio_output_channels: number;
+    audio_voices: string[];
 }
 export interface GlueMsgCompletionReq {
     _name: "cmpl_req";
     is_chat: boolean;
+    is_asr: boolean;
     data_json: string;
     files: Uint8Array[];
 }
 export interface GlueMsgCompletionRes {
     _name: "cmpl_res";
     success: boolean;
+    req_id: number;
 }
 export interface GlueMsgEmbeddingReq {
     _name: "embd_req";
@@ -115,6 +140,8 @@ export interface GlueMsgEmbeddingReq {
 export interface GlueMsgEmbeddingRes {
     _name: "embd_res";
     success: boolean;
+    message: string;
+    req_id: number;
 }
 export interface GlueMsgRerankReq {
     _name: "rrnk_req";
@@ -123,15 +150,103 @@ export interface GlueMsgRerankReq {
 export interface GlueMsgRerankRes {
     _name: "rrnk_res";
     success: boolean;
+    req_id: number;
+}
+export interface GlueMsgSystemoneReq {
+    _name: "sys1_req";
+    data_json: string;
+}
+export interface GlueMsgSystemoneRes {
+    _name: "sys1_res";
+    success: boolean;
+    req_id: number;
+}
+export interface GlueMsgTtsReq {
+    _name: "tts__req";
+    data_json: string;
+    files: Uint8Array[];
+}
+export interface GlueMsgTtsRes {
+    _name: "tts__res";
+    success: boolean;
+    message: string;
+    req_id: number;
+}
+export interface GlueMsgRealtimeStartReq {
+    _name: "rtst_req";
+    data_json: string;
+}
+export interface GlueMsgRealtimeStartRes {
+    _name: "rtst_res";
+    success: boolean;
+    message: string;
+    req_id: number;
+}
+export interface GlueMsgRealtimeSendReq {
+    _name: "rtsd_req";
+    req_id: number;
+    data_json: string;
+}
+export interface GlueMsgRealtimeSendRes {
+    _name: "rtsd_res";
+    success: boolean;
 }
 export interface GlueMsgGetResultReq {
     _name: "gres_req";
+    req_id: number;
 }
 export interface GlueMsgGetResultRes {
     _name: "gres_res";
     success: boolean;
     has_more: boolean;
     is_error: boolean;
+    data_json: string;
+    data_raw: Uint8Array;
+}
+export interface GlueMsgCancelReq {
+    _name: "cncl_req";
+    req_id: number;
+}
+export interface GlueMsgCancelRes {
+    _name: "cncl_res";
+    success: boolean;
+}
+export interface GlueMsgSlotSaveReq {
+    _name: "slsv_req";
+    id_slot: number;
+}
+export interface GlueMsgSlotSaveRes {
+    _name: "slsv_res";
+    success: boolean;
+    message: string;
+    n_tokens: number;
+    data: Uint8Array;
+}
+export interface GlueMsgSlotRestoreReq {
+    _name: "slrs_req";
+    id_slot: number;
+    data: Uint8Array;
+}
+export interface GlueMsgSlotRestoreRes {
+    _name: "slrs_res";
+    success: boolean;
+    message: string;
+    n_tokens: number;
+}
+export interface GlueMsgTokenizeReq {
+    _name: "tokn_req";
+    data_json: string;
+}
+export interface GlueMsgTokenizeRes {
+    _name: "tokn_res";
+    data_json: string;
+}
+export interface GlueMsgDetokenizeReq {
+    _name: "dtkn_req";
+    data_json: string;
+}
+export interface GlueMsgDetokenizeRes {
+    _name: "dtkn_res";
     data_json: string;
 }
 export interface GlueMsgTestBackendOpsReq {
@@ -143,4 +258,4 @@ export interface GlueMsgTestBackendOpsRes {
     retcode: number;
     success: boolean;
 }
-export type GlueMsg = GlueMsgError | GlueMsgLoadReq | GlueMsgLoadRes | GlueMsgCompletionReq | GlueMsgCompletionRes | GlueMsgEmbeddingReq | GlueMsgEmbeddingRes | GlueMsgRerankReq | GlueMsgRerankRes | GlueMsgGetResultReq | GlueMsgGetResultRes | GlueMsgTestBackendOpsReq | GlueMsgTestBackendOpsRes;
+export type GlueMsg = GlueMsgError | GlueMsgLoadReq | GlueMsgLoadRes | GlueMsgCompletionReq | GlueMsgCompletionRes | GlueMsgEmbeddingReq | GlueMsgEmbeddingRes | GlueMsgRerankReq | GlueMsgRerankRes | GlueMsgSystemoneReq | GlueMsgSystemoneRes | GlueMsgTtsReq | GlueMsgTtsRes | GlueMsgRealtimeStartReq | GlueMsgRealtimeStartRes | GlueMsgRealtimeSendReq | GlueMsgRealtimeSendRes | GlueMsgGetResultReq | GlueMsgGetResultRes | GlueMsgCancelReq | GlueMsgCancelRes | GlueMsgSlotSaveReq | GlueMsgSlotSaveRes | GlueMsgSlotRestoreReq | GlueMsgSlotRestoreRes | GlueMsgTokenizeReq | GlueMsgTokenizeRes | GlueMsgDetokenizeReq | GlueMsgDetokenizeRes | GlueMsgTestBackendOpsReq | GlueMsgTestBackendOpsRes;

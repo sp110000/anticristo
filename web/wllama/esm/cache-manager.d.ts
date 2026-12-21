@@ -1,5 +1,10 @@
-import type { DownloadProgressCallback } from './model-manager';
-import type { StorageBackend } from './storage/index';
+import type { DownloadProgressCallback } from './model-manager.js';
+import type { StorageBackend } from './storage/index.js';
+export declare const DOWNLOAD_CONFIG: {
+    partsMinSize: number;
+    partSize: number;
+    savePrefixEvery: number;
+};
 export type DownloadOptions = {
     /**
      * Callback function to track download progress
@@ -17,6 +22,15 @@ export type DownloadOptions = {
      * Abort signal for the request
      */
     signal?: AbortSignal;
+    /**
+     * If the connection drops, the download continues from the last byte (when the server and the storage support it).
+     * Number of tries in a row without new bytes before giving up. Default: 5, set to 0 to fail at once
+     */
+    retries?: number;
+    /**
+     * Connections per file (default: 4), for files of 64MB or more
+     */
+    connections?: number;
 };
 export declare const POLYFILL_ETAG = "polyfill_for_older_version";
 export interface CacheEntry {
@@ -51,10 +65,16 @@ export interface CacheEntryMetadata {
      * URL to mmproj file, if exists
      */
     mmprojURL?: string | undefined;
+    draftURL?: string | undefined;
+    loraURLs?: string[] | undefined;
     /**
      * Optional SHA256, mostly used by COS backend
      */
     sha256?: string | undefined;
+    /**
+     * Download in parts: size of the complete start of the file
+     */
+    contiguous?: number | undefined;
 }
 /**
  * Manages cached model files, backed by a pluggable StorageBackend.
@@ -82,6 +102,7 @@ export declare class CacheManager {
      */
     write(name: string, stream: ReadableStream, metadata: CacheEntryMetadata): Promise<void>;
     download(url: string, options?: DownloadOptions): Promise<void>;
+    private downloadParts;
     /**
      * Open a file in cache for reading
      *
@@ -102,6 +123,10 @@ export declare class CacheManager {
      * Get metadata of a cached file
      */
     getMetadata(name: string): Promise<CacheEntryMetadata | null>;
+    /**
+     * Same as `getMetadata()`, but without polyfill. Returns null if the file has no metadata.
+     */
+    private readMetadata;
     /**
      * List all files currently in cache
      */

@@ -1,4 +1,4 @@
-import { type ModelSource } from './model-manager';
+import { type ModelSource } from './model-manager.js';
 export interface HuggingFaceParams {
     /**
      * The repo name, e.g. user/model
@@ -28,4 +28,4 @@ export interface HuggingFaceParams {
     hfToken?: string;
 }
 export declare function getHFModelSource(config: HuggingFaceParams): Promise<ModelSource>;
-export declare function getHFFileSHA256(url: string, headers: Record<string, string>): Promise<string | undefined>;
+export declare function getHFFileSHA256(url: string, headers: Record<string, string>, signal?: AbortSignal): Promise<string | undefined>;

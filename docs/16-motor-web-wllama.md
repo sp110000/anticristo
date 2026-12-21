@@ -2,7 +2,7 @@
 
 > **Estado: VERIFICADO en Chromium.** Este documento decía antes que la pieza
 > «no se ha compilado ni ejecutado» y que había que tratarla como un borrador. Ya
-> no: el puente se reescribió contra la API real de wllama **3.5.1** y se ejerció
+> no: el puente se reescribió contra la API real de wllama **3.5.1** (actualizado a **4.1.0** en la v1.3.10) y se ejerció
 > en un navegador —importación a OPFS, carga, generación token a token,
 > cancelación y auto-detección tras recargar—. Resultados y cifras en
 > `docs/17-plan-dropgguf.md` §4.7.

@@ -1,4 +1,4 @@
-import type { SamplingParams } from './types';
+import type { SamplingParams } from './types.js';
 export interface ChatCompletionMessageText {
     type: 'text';
     text: string;
@@ -11,7 +11,12 @@ export interface ChatCompletionMessageAudio {
     type: 'audio';
     data: ArrayBuffer;
 }
-export type ChatCompletionMessageContent = ChatCompletionMessageText | ChatCompletionMessageImage | ChatCompletionMessageAudio;
+export interface ChatCompletionMessageVideo {
+    type: 'video';
+    /** Frames from sampleVideo(). A video file (for example MP4) is not accepted */
+    data: ArrayBuffer;
+}
+export type ChatCompletionMessageContent = ChatCompletionMessageText | ChatCompletionMessageImage | ChatCompletionMessageAudio | ChatCompletionMessageVideo;
 export interface ChatCompletionToolFunctionParameters {
     type: 'object';
     properties: Record<string, {
@@ -78,7 +83,7 @@ export type ChatCompletionParams = {
     max_tokens?: number;
     logprobs?: boolean;
     top_logprobs?: number;
-    logit_bias?: Record<string, number>;
+    logit_bias?: SamplingParams['logit_bias'];
     tools?: ChatCompletionTool[];
     tool_choice?: ChatCompletionToolChoice;
     response_format?: {
@@ -94,6 +99,7 @@ export type ChatCompletionParams = {
     cache_prompt?: boolean;
     return_tokens?: boolean;
     timings_per_token?: boolean;
+    return_progress?: boolean;
 } & SamplingParams;
 export interface ChatCompletionLogprob {
     token: string;
@@ -159,6 +165,12 @@ export interface ChatCompletionChunkChoice {
     finish_reason: 'stop' | 'length' | 'tool_calls' | 'content_filter' | null;
     logprobs: ChatCompletionChoiceLogprobs | null;
 }
+export interface ChatMessagePromptProgress {
+    total: number;
+    cache: number;
+    processed: number;
+    time_ms: number;
+}
 export interface ResultTimings {
     cache_n: number;
     prompt_n: number;
@@ -169,6 +181,8 @@ export interface ResultTimings {
     predicted_ms: number;
     predicted_per_token_ms: number;
     predicted_per_second: number;
+    draft_n?: number;
+    draft_n_accepted?: number;
 }
 /** Response when stream=true — one chunk per SSE event */
 export interface ChatCompletionChunk {
@@ -179,6 +193,7 @@ export interface ChatCompletionChunk {
     choices: ChatCompletionChunkChoice[];
     usage?: ChatCompletionUsage | null;
     timings?: ResultTimings;
+    prompt_progress?: ChatMessagePromptProgress;
 }
 export type RawCompletionParams = {
     prompt: string | string[];
@@ -196,9 +211,10 @@ export type RawCompletionParams = {
     presence_penalty?: number;
     frequency_penalty?: number;
     best_of?: number;
-    logit_bias?: Record<string, number>;
+    logit_bias?: SamplingParams['logit_bias'];
     seed?: number;
     user?: string;
+    return_progress?: boolean;
 } & SamplingParams;
 export interface RawCompletionChoice {
     text: string;
@@ -236,11 +252,21 @@ export interface RawCompletionChunk {
     }>;
     usage?: ChatCompletionUsage | null;
     timings?: ResultTimings;
+    prompt_progress?: ChatMessagePromptProgress;
 }
+export type EmbeddingContent = ChatCompletionMessageText | ChatCompletionMessageImage;
+/**
+ * A `EmbeddingContent[]` is one input: its parts are joined with no separator and give one embedding. Use `EmbeddingContent[][]` to get one embedding per entry.
+ */
+export type EmbeddingInput = string | number[] | string[] | number[][] | EmbeddingContent[] | EmbeddingContent[][];
 export interface EmbeddingCreateParams {
-    input: string | string[] | number[] | number[][];
+    input: EmbeddingInput;
     model?: string;
     encoding_format?: 'float' | 'base64';
+    /**
+     * Embedding normalization mode: -1 = none, 0 = max absolute int16, 1 = taxicab, 2 = Euclidean/L2 (default), >2 = p-norm.
+     */
+    embd_normalize?: number;
 }
 export interface Embedding {
     object: 'embedding';
@@ -275,4 +301,108 @@ export interface RerankResponse {
     object: 'list';
     usage: RerankUsage;
     results: RerankResult[];
+}
+export type SystemOneQuestion = {
+    type: 'choice';
+    instructions: any;
+    criteria: Record<string, any>;
+} | {
+    type: 'score';
+    instructions: any;
+    criteria: any[];
+} | {
+    type: 'noul';
+    instructions: any;
+    criteria?: {
+        true?: any;
+        false?: any;
+    };
+};
+export interface SystemOneParams {
+    state: any;
+    questions: Record<string, SystemOneQuestion>;
+}
+export type SystemOneAnswer = {
+    type: 'choice';
+    choice: string;
+    probabilities: Record<string, number>;
+    confidence: number;
+} | {
+    type: 'score';
+    score: number;
+    legend: Record<string, any>;
+    probabilities: Record<string, number>;
+    confidence: number;
+} | {
+    type: 'noul';
+    noul: number;
+};
+export interface SystemOneResponse {
+    model: string;
+    answers: Record<string, SystemOneAnswer>;
+    usage: {
+        input_tokens: number;
+        output_tokens: number;
+    };
+}
+export interface SpeechParams {
+    input: string;
+    voice?: string;
+    lang?: string;
+    speaker_ref?: ArrayBuffer;
+    speaker_ref_text?: string;
+    raw_prompt?: boolean;
+    response_format?: 'wav' | 'pcm';
+    n_predict?: number;
+    top_k?: number;
+    top_p?: number;
+    temperature?: number;
+    seed?: number;
+    speed?: number;
+    loudness?: number;
+    cfg_scale?: number;
+    flow_steps?: number;
+    repeat_penalty?: number;
+    abortSignal?: AbortSignal;
+}
+export interface SpeechResponse {
+    audio: ArrayBuffer;
+    sample_rate: number;
+}
+export interface SpeechChunk extends SpeechResponse {
+    final: boolean;
+}
+export interface TranscriptionParams {
+    file: ArrayBuffer;
+    language?: string;
+    prompt?: string;
+    temperature?: number;
+    max_tokens?: number;
+    seed?: number;
+    stream?: boolean;
+    abortSignal?: AbortSignal;
+}
+export interface TranscriptionUsage {
+    type: 'tokens';
+    input_tokens: number;
+    output_tokens: number;
+    total_tokens: number;
+}
+export interface TranscriptionResponse {
+    type: 'transcript.text.done';
+    text: string;
+    usage: TranscriptionUsage;
+}
+export interface TranscriptionDelta {
+    type: 'transcript.text.delta';
+    delta: string;
+}
+export type TranscriptionChunk = TranscriptionDelta | TranscriptionResponse;
+export interface RealtimeSessionParams {
+    intent?: 'transcription';
+    seed?: number;
+}
+export interface RealtimeEvent {
+    type: string;
+    [key: string]: any;
 }

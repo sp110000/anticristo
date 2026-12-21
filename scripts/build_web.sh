@@ -44,6 +44,7 @@ for f in \
   build/web/wllama_glue.js \
   build/web/wllama/esm/index.js \
   build/web/wllama/esm/wasm/wllama.wasm \
+  build/web/wllama/compat/wllama.wasm \
   build/web/sqlite3.wasm \
   build/web/drift_worker.js \
   build/web/canvaskit/canvaskit.wasm \

@@ -37,20 +37,35 @@ export declare const parseModelUrl: (modelUrl: string) => string[];
  * Check if the given blobs are files or not, then sort them by shard number
  */
 export declare const sortFileByShard: (blobs: Blob[]) => void;
-export declare const isMmproj: (blob: Blob) => Promise<boolean>;
 export declare const delay: (ms: number) => Promise<unknown>;
 export declare const absoluteUrl: (relativePath: string) => string;
 export declare const padDigits: (number: number, digits: number) => string;
 export declare const sumArr: (arr: number[]) => number;
 export declare const isString: (value: any) => boolean;
 export declare const MMPROJ_FILE_NAME = "mmproj.gguf";
+export declare const DRAFT_FILE_NAME = "draft.gguf";
+export type GgufRole = {
+    role: 'model';
+} | {
+    role: 'mmproj';
+} | {
+    role: 'lora';
+} | {
+    role: 'draft';
+    spec_type: string;
+};
+export declare const classifyGguf: (blob: Blob) => Promise<GgufRole>;
 type ModelShard = {
     blob: Blob;
     name: string;
 };
-export declare const prepareBlobs: (blobsInp: Blob[]) => Promise<{
+export declare const prepareBlobs: (blobsInp: Blob[], draftInp?: Blob, lorasInp?: Blob[]) => Promise<{
     llm: ModelShard[];
     mmproj: ModelShard | null;
+    draft: (ModelShard & {
+        spec_type: string;
+    }) | null;
+    loras: ModelShard[];
     all: ModelShard[];
 }>;
 /**
@@ -70,9 +85,9 @@ export declare const isSupportJSPI: () => boolean;
  */
 export declare const isSupportWebGPU: () => boolean;
 /**
- * @returns true if browser support WASM Memory64
+ * @returns true if browser support wasm relaxed SIMD (used by the default build, not by compat)
  */
-export declare const isSupportMem64: () => boolean;
+export declare const isSupportRelaxedSIMD: () => boolean;
 /**
  * Throws an error if the environment is not compatible
  */
@@ -116,4 +131,10 @@ export declare const cbToAsyncIter: <A extends any[], T>(fn: (...args: [...args:
  */
 export declare const canUseAsyncFileRead: (compat: boolean) => boolean;
 export declare const needCompat: () => boolean;
+export declare const MAX_RPC_WORKERS = 16;
+export declare const RPC_CONFIG: {
+    autoMinSize: number;
+    mainMemMax: number;
+    singleThreadMemMax: number;
+};
 export {};

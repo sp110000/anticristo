@@ -12,7 +12,7 @@
 // toque el código Dart.
 //
 // ── Versión ────────────────────────────────────────────────────────────────
-// Escrito contra **@wllama/wllama 3.5.1**, la versión vendorizada en
+// Escrito contra **@wllama/wllama 4.1.0**, la versión vendorizada en
 // `web/wllama/` (idéntica byte a byte a la de `node_modules`). La versión
 // anterior de este fichero estaba escrita contra la API de wllama **2.x** y era
 // incompatible en los tres puntos que usaba (ver `docs/17-plan-dropgguf.md` §4):
@@ -48,7 +48,7 @@
 import { CacheManager, Wllama } from './wllama/esm/index.js';
 
 // ── Almacén de modelos: SOLO OPFS ───────────────────────────────────────────
-// wllama 3.5.1 guarda los ficheros de Hugging Face (con sha256) en el almacén
+// wllama (3.5.1 y 4.x) guarda los ficheros de Hugging Face (con sha256) en el almacén
 // «Cross-Origin Storage» del navegador cuando existe (Chrome Android reciente),
 // pero al listarlos solo mira OPFS: la descarga terminaba y la carga fallaba
 // siempre con «Model file not found» (visto en un móvil real; Chromium de
@@ -66,6 +66,20 @@ const OPCIONES_WLLAMA = { allowOffline: true, cacheManager: ALMACEN };
 const CONFIG_PATHS = {
   default: './wllama/esm/wasm/wllama.wasm',
 };
+
+/// Build «compat» de wllama 4 (Asyncify, sin relaxed SIMD): la necesitan Safari
+/// y iOS, que no tienen JSPI. wllama la descargaría de jsDelivr; aquí se sirve
+/// junto a la app (`web/wllama/compat/`, paquete @wllama/wllama-compat) para
+/// que funcione sin conexión y dentro de la CSP.
+const CONFIG_COMPAT = { wasm: './wllama/compat/wllama.wasm' };
+
+/// Única forma de crear el motor: misma ruta del `.wasm`, mismo almacén y la
+/// build compat local.
+function crearWllama() {
+  const w = new Wllama(CONFIG_PATHS, OPCIONES_WLLAMA);
+  w.setCompat(CONFIG_COMPAT);
+  return w;
+}
 
 /// Prefijo de las URL sintéticas con las que se identifica en OPFS un modelo que
 /// el usuario aportó desde su disco. wllama identifica cada modelo cacheado por
@@ -181,7 +195,7 @@ function installDropTarget(extensions, onDrop) {
 
 // ─────────────────────── Almacén OPFS (vía wllama) ──────────────────────────
 //
-// No se reimplementa OPFS: wllama 3.5.1 ya trae `CacheManager` sobre
+// No se reimplementa OPFS: wllama ya trae `CacheManager` sobre
 // `OPFSBackend`, con escritura por `ReadableStream` y listado de lo cacheado.
 // Envolverlo es menos código y es el único camino que escala a varios GB.
 
@@ -189,7 +203,7 @@ function installDropTarget(extensions, onDrop) {
 /// modelo cargado. Construir `Wllama` no inicializa el WASM (eso ocurre en
 /// `loadModel`), así que es barato.
 function managers() {
-  const w = wllama ?? new Wllama(CONFIG_PATHS, OPCIONES_WLLAMA);
+  const w = wllama ?? crearWllama();
   return { cache: w.cacheManager, models: w.modelManager };
 }
 
@@ -456,7 +470,7 @@ async function loadNow(locator, nCtx) {
     await assertRemoteGguf(new URL(locator, document.baseURI).href);
   }
   await disposeWllama();
-  wllama = new Wllama(CONFIG_PATHS, OPCIONES_WLLAMA);
+  wllama = crearWllama();
 
   // Hilos: wllama usa por defecto la MITAD de los núcleos. Medido en Chromium
   // (Qwen 0.5B, prompt de ~700 tokens): 1 hilo 240 s, 2 hilos 120 s, 3 hilos
@@ -491,7 +505,7 @@ async function loadNow(locator, nCtx) {
     await disposeWllama();
     wllama = await descargarYCargar(
       new URL(locator, document.baseURI).href,
-      () => new Wllama(CONFIG_PATHS, OPCIONES_WLLAMA),
+      () => crearWllama(),
       params
     );
   }
@@ -598,7 +612,7 @@ function embedLoad(url, onProgress) {
   if (embedLoading) return embedLoading;
   embedLoading = (async () => {
     const abs = new URL(url, document.baseURI).href;
-    const w = await descargarYCargar(abs, () => new Wllama(CONFIG_PATHS, OPCIONES_WLLAMA), {
+    const w = await descargarYCargar(abs, () => crearWllama(), {
       n_ctx: 512,
       n_batch: 512,
       n_ubatch: 512,
