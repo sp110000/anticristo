@@ -88,13 +88,15 @@ class LlamaCppEngine implements InferenceEngine {
 
   @override
   Future<String?> complete(double contextId, String prompt,
-      {void Function(String token)? onToken}) async {
+      {void Function(String token)? onToken,
+      GenerationOptions? options}) async {
     final model = _models[contextId];
     if (model == null) throw StateError('Contexto $contextId no cargado.');
     if (model.isGenerating) throw Exception('Context is busy');
+    final sampling = samplingFor(options);
     final buf = StringBuffer();
     await for (final piece in model.generate(prompt,
-        sampling: _sampling, stops: allStopSequences)) {
+        sampling: sampling, stops: [...allStopSequences, ...?options?.stop])) {
       _stats
         ..events += 1
         ..tokensDelivered += 1;
@@ -103,8 +105,33 @@ class LlamaCppEngine implements InferenceEngine {
     }
     _log.info('[GEN] llama.cpp: ${model.lastReusedTokens} tokens del prompt '
         'reutilizados de la caché KV');
+    final usage = options?.usage;
+    if (usage != null) {
+      usage
+        ..completionTokens = model.lastGeneratedTokens
+        ..truncated = model.lastGeneratedTokens >= sampling.nPredict;
+    }
     return buf.toString();
   }
+
+  /// Muestreo efectivo: los valores por defecto de Anticristo ([_sampling])
+  /// con lo que pida [options] encima. Público para tests y diagnóstico.
+  static LlamaSampling samplingFor(GenerationOptions? options) {
+    if (options == null) return _sampling;
+    return LlamaSampling(
+      nPredict: options.maxTokens ?? _sampling.nPredict,
+      temperature: options.temperature ?? _sampling.temperature,
+      topK: _sampling.topK,
+      topP: options.topP ?? _sampling.topP,
+      minP: _sampling.minP,
+      repeatPenalty: _sampling.repeatPenalty,
+      repeatLastN: _sampling.repeatLastN,
+      seed: options.seed ?? _sampling.seed,
+    );
+  }
+
+  /// Valores por defecto de muestreo (para el benchmark y la documentación).
+  static LlamaSampling get defaultSampling => _sampling;
 
   @override
   Future<void> stop(double contextId) async => _models[contextId]?.stop();
