@@ -1,0 +1,29 @@
+name: Linux 1.6 package acceptance
+on:
+  push:
+    branches: ['qa/anticristo-linux-1-6']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 51200576896
+          name: linux
+          github-token: ${{ github.token }}
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y bubblewrap
+          tar xzf vierordt-linux-x64.tar.gz -C /tmp
+          /tmp/vierordt/anticristo-code --help
+          model=/tmp/qwen2.5-3b-instruct-q4_k_m.gguf
+          curl -fsSL --retry 3 -o "$model" 'https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf'
+          echo "626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d  $model" | sha256sum -c -
+          /tmp/vierordt/anticristo-code probe "$model"
+          python3 tool/acceptance_linux16.py /tmp/vierordt/anticristo-code "$model"
