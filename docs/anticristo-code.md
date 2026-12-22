@@ -1,5 +1,45 @@
 # Anticristo Code
 
+## Anticristo Code 1.5
+
+La terminal Linux `anticristo-code` está en la carpeta descomprimida junto a la
+aplicación. Añade esa carpeta a PATH o usa la ruta completa. Ejecuta desde la
+raíz de un proyecto de confianza con Git, Bubblewrap, prlimit, diff y el SDK
+en PATH. Para trabajar sobre Anticristo usa un checkout con Flutter 3.38.10
+y dependencias ya resueltas. No se necesita un servicio de inferencia ni Node
+para generar respuestas en esta terminal. El modelo GGUF se elige en cada tarea.
+
+```sh
+anticristo-code map lib/services/code/code_agent.dart
+anticristo-code search 'class CodeWorkspace'
+anticristo-code git status
+anticristo-code test
+anticristo-code ask /ruta/modelo.gguf '¿Dónde se validan los cambios?'
+anticristo-code repair /ruta/modelo.gguf 'Investiga la regresión que muestran las pruebas'
+anticristo-code team /ruta/modelo.gguf 'Actualiza el comportamiento y sus llamadas en lib/'
+```
+
+Cada orden es una sesión. ask solo permite consultar. repair intenta una
+reparación y team mantiene un plan de varios archivos. Estas dos órdenes
+presentan un diff tras verificar las copias. Solo guardan si escribes GUARDAR
+en un terminal interactivo y vuelven a pasar las pruebas. Con salida redirigida
+puedes conservar el parche sin tocar el proyecto. Diagnósticos en stderr.
+La CLI no crea commits ni usa una shell arbitraria. El modelo puede proponer
+cambios equivocados aunque la suite pase. Revisa la cobertura y el diff.
+
+En la interfaz, Equipo local dispone de hasta 48 pasos y 12 rondas durante
+la edición, además de una comprobación final. Admite hasta 12 sustituciones
+por lote en archivos existentes. O se aceptan todas en memoria o se descarta
+el lote. Deshacer restaura la copia previa a la última tarea antes del guardado.
+La revisión trabaja con fragmentos de cada archivo modificado. El mapa resuelve
+importaciones por ruta y detecta declaraciones mediante patrones, con posibles
+falsos positivos. Las consultas Git reflejan el disco, no las copias.
+
+Web admite hasta 400 archivos y QuickJS para JavaScript síncrono CommonJS
+(.test.js y .test.cjs). Exporta antes de recargar. Android trabaja con archivos
+seleccionados. Windows y macOS usan copias de escritorio. La ejecución de la
+suite Flutter y el guardado en el repositorio siguen en Linux.
+
 Carga un GGUF instruct local en el chat. Pulsa el icono de código y añade
 archivos de texto UTF-8 con nombres distintos. Prueba con un archivo saludo.dart
 que contenga `const saludo = 'hola';`. Pide «Busca hola, reemplázalo por buenos
