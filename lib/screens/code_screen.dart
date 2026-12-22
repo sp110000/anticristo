@@ -9,6 +9,8 @@ import '../services/code/code_agent.dart';
 import '../services/code/repository.dart';
 import '../services/code/context_policy.dart';
 import '../services/model_manager.dart';
+import '../services/code/project_team.dart';
+import '../services/rag_service.dart';
 import '../services/prompt_builder.dart';
 
 class CodeScreen extends StatefulWidget {
@@ -22,6 +24,21 @@ class _CodeScreenState extends State<CodeScreen> {
   CodeWorkspace files = CodeWorkspace();
   LocalRepo? repo;
   bool verified = false;
+  final index = ProjectIndex();
+  bool teamMode = false;
+  bool useMemory = false;
+  String memory = '';
+  String lastGoal = '';
+
+  Future<void> memoryAction({bool clear = false}) async {
+    try {
+      if (clear) await repo!.forget();
+      final value = await repo!.recall();
+      if (mounted) setState(() => memory = value);
+    } catch (e) {
+      log('Memoria local no disponible: $e');
+    }
+  }
   final saved = <String, String>{};
 
   Future<void> commitChanges() async {
@@ -88,6 +105,14 @@ class _CodeScreenState extends State<CodeScreen> {
       saved.addAll(updates);
       verified = false;
       log('Cambios guardados en el repositorio.');
+      if (teamMode && useMemory) {
+        try {
+          await project.remember('$lastGoal · ${updates.keys.join(', ')}');
+          await memoryAction();
+        } catch (e) {
+          log('No se pudo guardar el resumen: $e');
+        }
+      }
     } catch (e) {
       log('Error: $e');
     } finally {
@@ -205,11 +230,33 @@ class _CodeScreenState extends State<CodeScreen> {
       verified = false;
     });
     try {
+      lastGoal = goal;
+      final project = repo;
+      if (project != null && teamMode) {
+        log('Indexando símbolos y rutas…');
+        final rag = RagService.instance;
+        List<String> paths;
+        try {
+          paths = await index.rank(files, goal, stopped: () => stopped,
+              encode: rag.isOnnxActive ? rag.encodeCode : null);
+        } catch (_) {
+          log('Búsqueda por símbolos sin vectores.');
+          paths = await index.rank(files, goal, stopped: () => stopped);
+        }
+        if (stopped) return;
+        final team = ProjectTeam(files, ContextPolicy(manager.contextSize),
+            generate, log, () => stopped);
+        verified = await team.run(goal, paths, useMemory ? memory : '',
+            project.canTest ? (name, old, next) async => !stopped && project.editable(name)
+                : review, project.canTest ? project.test : null);
+        if (!verified) log('Sin verificación. Guardado bloqueado.');
+        return;
+      }
       final agent = CodeAgent(files, ContextPolicy(manager.contextSize),
-          runTests: repo?.test);
+          runTests: project != null && project.canTest ? project.test : null);
       log(await agent.run(goal, generate: generate,
-          review: repo == null ? review : (name, old, next) async =>
-              !stopped && repo!.editable(name),
+          review: project == null || !project.canTest ? review : (name, old, next) async =>
+              !stopped && project.editable(name),
           log: log, cancelled: () => stopped));
       verified = !stopped && agent.verified;
       if (repo != null && !verified) log('Sin verificación. Guardado bloqueado.');
@@ -229,6 +276,25 @@ class _CodeScreenState extends State<CodeScreen> {
         OutlinedButton.icon(onPressed: busy || picking ? null : chooseRepo,
           icon: const Icon(Icons.folder), label: const Text('Abrir repositorio')),
       if (repo != null) ...[
+        SwitchListTile(title: const Text('Equipo local'),
+          subtitle: const Text('Planificación, edición y revisión con el mismo GGUF'),
+          value: teamMode, onChanged: busy ? null : (v) => setState(() => teamMode = v)),
+        if (teamMode && repo!.canTest) ...[
+          SwitchListTile(title: const Text('Memoria del proyecto'),
+            subtitle: const Text('Guarda localmente las últimas cinco tareas y rutas aprobadas'),
+            value: useMemory, onChanged: busy ? null : (v) {
+              setState(() => useMemory = v);
+              if (v) memoryAction();
+            }),
+          if (useMemory && memory.isNotEmpty) ...[
+            Text(memory),
+            TextButton(onPressed: busy ? null : () => memoryAction(clear: true),
+                child: const Text('Borrar memoria')),
+          ],
+        ],
+        if (!repo!.canTest)
+          const Text('Revisa y copia las ediciones. Las pruebas, Git y el guardado directo requieren Linux y una suite compatible.')
+        else
         Text('${repo!.suite} · ${files.names.length} archivos. Al ejecutar se prueban '
           'copias locales sin red con Bubblewrap. Usa proyectos de confianza. '
           'Los cambios solo se guardan tras tu revisión.'),

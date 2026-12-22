@@ -49,7 +49,7 @@ void main() {
 
   test('fromJson y versión para actualización remota', () {
     final remote = ModelCatalog.fromJson({
-      'version': 2,
+      'version': cat.version + 1,
       'models': [
         {
           'id': 'nuevo',

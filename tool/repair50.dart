@@ -56,11 +56,15 @@ Future<void> main(List<String> args) async {
       final line = '$before$broken$after';
       final files = CodeWorkspace()..add(path, source.replaceFirst(correct, broken));
       final prompt = const PromptBuilder().build(
-        systemPrompt: 'Repara Dart. Devuelve solo JSON {"new":"fragmento de sustitución"} sin Markdown.',
+        systemPrompt: 'Fix only the incorrect Dart fragment. Return exactly the corrected fragment '
+            'in a JSON object. Keep punctuation, quotes, spacing and all other text. '
+            'Example: for "return 99;" when the answer must be zero, output {"new":"return 0;"}. '
+            'No full lines or explanations.',
         history: const [], userMessage: '$task\nLínea: $line\nFragmento a sustituir: $broken');
       process.stdin.writeln(jsonEncode(prompt));
       if (!await lines.moveNext()) throw StateError('Inferencia interrumpida');
       final raw = (jsonDecode(lines.current) as String).trim();
+      stdout.writeln('PROPOSAL $i ${jsonEncode(raw)}');
       try {
         final response = jsonDecode(raw.replaceAll('```json','').replaceAll('```','').trim());
         if (response is Map && response['new'] is String) {

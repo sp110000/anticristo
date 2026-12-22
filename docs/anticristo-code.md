@@ -89,3 +89,36 @@ la salida de las herramientas. No recibe la versión original. La evaluación
 no aplica parches al repositorio. Una prueba puntual no mide la tasa de
 éxito general. En CI se descarga el GGUF al preparar el entorno y se verifica
 su SHA-256. La aplicación no requiere esa descarga si ya tienes un modelo.
+
+## Equipo local y memoria
+
+En Anticristo Code abre una carpeta y activa Equipo local. Planificación,
+edición y revisión usan el GGUF cargado en secuencia. Se ordenan los archivos
+por ruta y símbolos. Si está disponible el modelo de embeddings instalado, se
+añade similitud coseno sobre descriptores de cada archivo. El índice reside
+en RAM durante la sesión. La revisión se limita a fragmentos de hasta ocho
+archivos. La validación final vuelve a ejecutar la suite antes de guardar.
+
+Memoria del proyecto es opcional. Guarda en texto local hasta cinco resúmenes
+de tareas y rutas tras guardar cambios. No incluyas secretos en las tareas.
+La clave identifica la ruta de la carpeta. Usa Borrar memoria para eliminarlos.
+Linux usa XDG_DATA_HOME/anticristo/code-memory o ~/.local/share/anticristo/code-memory.
+Windows y macOS permiten seleccionar carpetas y trabajar sobre copias. El
+aislamiento, Git, la memoria de cambios guardados y las pruebas siguen en Linux.
+
+## Qwen4 y evaluación
+
+El catálogo v2 incorpora Qwen4-35B-A3B en Q4_K_M de lmstudio-community
+(36,1 GB, SHA-256 publicado en Hugging Face). Solo escritorio Linux/Windows.
+El umbral de 48 GiB es orientativo. No uses este modelo en equipos de 16 GB.
+La plantilla de texto usa reasoning_effort off con bloque vacío, según
+encoding_qwen4.py del repositorio oficial Qwen/Qwen4-35B-A3B.
+El motor nativo se fija en llama.cpp b13602. La prueba de carga en CPU usa
+un modelo Qwen2.5 pequeño y no valida el rendimiento ni la carga de Qwen4.
+
+Para evaluar 50 mutaciones ejecuta dart tool/repair50.dart /ruta/modelo.gguf
+con las dependencias locales del ensayo GGUF. Es un ensayo de sustituciones
+con el fragmento localizado y un intento por caso, sin ejecutar las propuestas.
+Incluye 32 conversiones, 6 casos aritméticos, 7 de contexto y 5 de detección
+de modelos. El criterio es igualdad exacta con el archivo original, por lo
+que alternativas equivalentes también pueden fallar.
