@@ -22,6 +22,35 @@ class _CodeScreenState extends State<CodeScreen> {
   CodeWorkspace files = CodeWorkspace();
   LocalRepo? repo;
   bool verified = false;
+  final saved = <String, String>{};
+
+  Future<void> commitChanges() async {
+    final git = repo!.git!;
+    setState(() => busy = true);
+    try {
+      final patch = await git.diff(saved.keys.toList());
+      if (!mounted || patch.isEmpty) return;
+      final ok = await showDialog<bool>(context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Confirmar commit local'),
+          content: SingleChildScrollView(child: SelectableText(patch)),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Crear commit')),
+          ],
+        ));
+      if (!mounted || ok != true) return;
+      final hash = await git.commit(saved);
+      saved.clear();
+      log('Commit local $hash. Vuelve a abrir para otra sesión Git.');
+    } catch (e) {
+      log('Git: $e');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
 
   Future<void> chooseRepo() async {
     setState(() => picking = true);
@@ -54,7 +83,9 @@ class _CodeScreenState extends State<CodeScreen> {
         }
       }
       if (stopped || !mounted) return;
+      final updates = {for (final n in files.modified) n: files.contents(n)};
       await project.save();
+      saved.addAll(updates);
       verified = false;
       log('Cambios guardados en el repositorio.');
     } catch (e) {
@@ -201,6 +232,10 @@ class _CodeScreenState extends State<CodeScreen> {
         Text('${repo!.suite} · ${files.names.length} archivos. Al ejecutar se prueban '
           'copias locales sin red con Bubblewrap. Usa proyectos de confianza. '
           'Los cambios solo se guardan tras tu revisión.'),
+        if (repo!.git != null) Text('Git · ${repo!.git!.head.substring(0, 8)}'),
+        if (repo!.git != null && saved.isNotEmpty && files.modified.isEmpty)
+          OutlinedButton(onPressed: busy ? null : commitChanges,
+            child: const Text('Ver diff y crear commit local')),
         if (verified && files.modified.isNotEmpty)
           FilledButton(onPressed: busy ? null : save,
             child: const Text('Revisar y guardar en disco')),

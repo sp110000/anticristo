@@ -84,6 +84,31 @@ jobs:
           cache: true
       - run: sudo apt-get update -qq && sudo apt-get install -y bubblewrap
       - run: flutter pub get --enforce-lockfile
-      - run: flutter test test/local_repo_test.dart
+      - run: flutter test test/local_repo_test.dart test/sdk_repo_test.dart --timeout 6m
         env:
           ANTICRISTO_BWRAP_TEST: '1'
+
+  agent-gguf:
+    if: github.event_name == 'pull_request' && github.head_ref == 'feat/anticristo-sdk-git'
+    name: Anticristo Code (Qwen2.5 1.5B real)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: sudo apt-get update -qq && sudo apt-get install -y bubblewrap
+      - run: flutter pub get --enforce-lockfile
+      - run: npm install --no-save --no-package-lock playwright@1 && npx playwright install --with-deps chromium
+      - uses: actions/cache@v4
+        with:
+          path: .e2e-modelos/qwen.gguf
+          key: qwen-15-6a1a2eb6
+      - run: |
+          mkdir -p .e2e-modelos
+          model=.e2e-modelos/qwen.gguf
+          test -f "$model" || curl -fLsS --retry 3 -o "$model" https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf
+          echo "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e  $model" | sha256sum -c -
+          bash scripts/agent_gguf.sh "$model"

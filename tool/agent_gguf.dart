@@ -1,0 +1,59 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:vierordt/services/code/code_agent.dart';
+import 'package:vierordt/services/code/context_policy.dart';
+import 'package:vierordt/services/code/repository.dart';
+import 'package:vierordt/services/prompt_builder.dart';
+
+Future<void> main() async {
+  final dir = await Directory.systemTemp.createTemp('agent-gguf-');
+  final node = await Process.start('node',
+      ['tool/agent_gguf.cjs', 'http://127.0.0.1:8913/agent.html']);
+  node.stderr.listen(stderr.add);
+  final lines = StreamIterator(node.stdout.transform(utf8.decoder)
+      .transform(const LineSplitter()));
+  try {
+    const name = 'lib/services/code/context_policy.dart';
+    final original = await File(name).readAsString();
+    final source = File('${dir.path}/$name');
+    await source.parent.create(recursive: true);
+    await source.writeAsString(original.replaceFirst('32768', '12345'));
+    await File('${dir.path}/pubspec.yaml').writeAsString('name: regression\n');
+    await Directory('${dir.path}/test').create();
+    await File('${dir.path}/test/run.dart').writeAsString("""
+import '../$name';
+void main() {
+  final n = ContextPolicy.window('linux', 64000);
+  if (n != 32768) throw StateError('Linux 64000 MB expected 32768, got \$n');
+  print('TESTS_OK');
+}
+""");
+    final repo = await LocalRepo.open(dir.path);
+    final agent = CodeAgent(repo.files, const ContextPolicy(4096), runTests: repo.test);
+    var calls = 0;
+    final result = await agent.run(
+        'Corrige la constante incorrecta de Linux en $name según la prueba. '
+        'Usa read y luego replace con el valor numérico exacto.',
+        generate: (system, input) async {
+          final prompt = const PromptBuilder().build(systemPrompt: system,
+              history: const [], userMessage: input);
+          node.stdin.writeln(jsonEncode(prompt));
+          if (!await lines.moveNext()) throw StateError('Motor detenido');
+          final raw = jsonDecode(lines.current) as String;
+          stdout.writeln('GGUF ${++calls}: $raw');
+          return raw;
+        },
+        review: (file, old, next) async => repo.editable(file),
+        log: stdout.writeln, cancelled: () => false);
+    final exact = repo.files.contents(name) == original;
+    stdout.writeln('RESULT calls=$calls verified=${agent.verified} exact=$exact $result');
+    if (!agent.verified || !exact || calls == 0) exitCode = 1;
+  } finally {
+    await node.stdin.close();
+    await lines.cancel();
+    await node.exitCode;
+    await dir.delete(recursive: true);
+  }
+}

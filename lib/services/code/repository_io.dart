@@ -6,6 +6,8 @@ import 'package:path/path.dart' as p;
 
 import 'code_agent.dart';
 import 'repository.dart';
+import 'sdk_workspace.dart';
+import 'git_local.dart';
 
 bool get supported => Platform.isLinux;
 
@@ -16,8 +18,10 @@ Future<LocalRepo> open(String root) async {
     throw ArgumentError('Elige la carpeta del proyecto.');
   }
   final repo = DiskRepo(dir);
+  repo.sdk = await SdkWorkspace.detect(dir);
+  repo.git = await GitLocal.detect(dir);
   await repo.scan(Directory(dir));
-  if (!repo.python && !repo.node) {
+  if (repo.sdk == null && !repo.python && !repo.node) {
     throw StateError('Se necesitan tests/test_*.py o *.test.js/.mjs/.cjs');
   }
   return repo;
@@ -25,6 +29,9 @@ Future<LocalRepo> open(String root) async {
 
 class DiskRepo implements LocalRepo {
   final String root;
+  SdkWorkspace? sdk;
+  @override
+  GitLocal? git;
   DiskRepo(this.root);
   @override
   final files = CodeWorkspace(limit: 400);
@@ -40,11 +47,13 @@ class DiskRepo implements LocalRepo {
   static const _source = {'.py', '.js', '.mjs', '.cjs'};
 
   @override
-  String get suite => [if (python) 'unittest', if (node) 'node --test'].join(' + ');
+  String get suite => [if (sdk != null) sdk!.label, if (python) 'unittest', if (node) 'node --test'].join(' + ');
 
   @override
   bool editable(String name) => _baseline.containsKey(name) &&
-      _source.contains(p.extension(name)) &&
+      (sdk == null ? _source.contains(p.extension(name)) :
+        name.startsWith('lib/') && name.endsWith('.dart') &&
+        !name.endsWith('.g.dart') && !name.endsWith('.freezed.dart')) &&
       !p.split(name).any((part) => {'test', 'tests', '__tests__'}.contains(part)) &&
       !p.basename(name).startsWith('test_') && !_nodeTest.hasMatch(name);
 
@@ -59,10 +68,13 @@ class DiskRepo implements LocalRepo {
           {'node_modules', 'build', 'dist', 'venv', '__pycache__'}.contains(base)) {
         continue;
       }
+      if (sdk != null && dir.path == root &&
+          !{'lib', 'test'}.contains(base)) continue;
       if (entry is Directory) {
         await scan(entry);
       } else if (entry is File &&
-          (_source.contains(p.extension(base)) || base == 'package.json')) {
+          (sdk != null ? base.endsWith('.dart') && !base.endsWith('.g.dart') :
+          _source.contains(p.extension(base)) || base == 'package.json')) {
         final name = p.relative(entry.path, from: root);
         final size = await entry.length();
         _bytes += size;
@@ -102,8 +114,10 @@ class DiskRepo implements LocalRepo {
         await file.parent.create(recursive: true);
         await file.writeAsString(files.contents(name));
       }
+      if (sdk != null) await sdk!.prepare(tmp);
       final logs = <String>[];
       for (final command in [
+        if (sdk != null) sdk!.command,
         if (python) ['/usr/bin/python3', '-B', '-m', 'unittest', 'discover', '-s', 'tests'],
         if (node) ['/usr/bin/node', '--test',
           ...files.names.where(_nodeTest.hasMatch).map((n) => './$n')],
@@ -121,15 +135,18 @@ class DiskRepo implements LocalRepo {
 
   Future<TestResult> _run(String dir, List<String> command) async {
     final proc = await Process.start('/usr/bin/prlimit', [
-      '--cpu=25', '--nproc=256', '--fsize=8388608', '--as=2147483648',
+      if (sdk == null) ...['--cpu=25', '--nproc=256', '--fsize=8388608', '--as=2147483648']
+      else ...['--cpu=150', '--nproc=768', '--fsize=536870912'],
       '--', '/usr/bin/bwrap', '--unshare-all', '--die-with-parent',
       '--new-session', '--cap-drop', 'ALL', '--ro-bind', '/usr', '/usr',
       for (final path in ['/lib', '/lib64', '/bin'])
         if (Directory(path).existsSync()) ...['--ro-bind', path, path],
       '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp',
-      '--ro-bind', dir, '/work', '--chdir', '/work', '--', ...command,
+      if (sdk != null) ...sdk!.mounts(dir),
+      if (sdk == null) ...['--ro-bind', dir, '/work'], '--chdir', '/work', '--', ...command,
     ], includeParentEnvironment: false, environment: {
       'PATH': '/usr/bin:/bin', 'HOME': '/tmp', 'LANG': 'C.UTF-8',
+      ...?sdk?.environment,
     });
     _active = proc;
     if (_cancelled) cancel();
@@ -145,7 +162,7 @@ class DiskRepo implements LocalRepo {
       proc.stderr.transform(decoder).forEach(collect),
     ]);
     var timedOut = false;
-    final timer = Timer(const Duration(seconds: 40), () {
+    final timer = Timer(Duration(seconds: sdk == null ? 40 : 210), () {
       timedOut = true;
       proc.kill(ProcessSignal.sigkill);
     });
@@ -158,7 +175,7 @@ class DiskRepo implements LocalRepo {
       }
       final count = RegExp(r'Ran (\d+) tests?').firstMatch(output);
       final skipped = RegExp(r'skipped=(\d+)').firstMatch(output);
-      final ran = command.first.endsWith('python3')
+      final ran = sdk != null ? sdk!.passed(output) : command.first.endsWith('python3')
           ? int.parse(count?.group(1) ?? '0') > int.parse(skipped?.group(1) ?? '0')
           : RegExp(r'# pass [1-9]').hasMatch(output);
       return (passed: code == 0 && ran, output: 'exit=$code\n$output');
