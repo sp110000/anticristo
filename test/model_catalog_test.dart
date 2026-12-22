@@ -39,8 +39,13 @@ void main() {
   });
 
   test('el catálogo cubre varias familias, todas con checksum', () {
-    expect(cat.entries.map((e) => e.template).toSet(),
-        containsAll(ChatTemplate.values));
+    // The bundled downloads and manual import formats must account for every
+    // supported template. Dropping any existing family still fails this test.
+    final bundled = cat.entries.map((e) => e.template).toSet();
+    const imported = {ChatTemplate.deepseek, ChatTemplate.zephyr,
+      ChatTemplate.falcon, ChatTemplate.plain};
+    expect(bundled.intersection(imported), isEmpty);
+    expect(bundled.union(imported), ChatTemplate.values.toSet());
     for (final e in cat.entries) {
       expect(e.sha256, matches(RegExp(r'^[0-9a-f]{64}$')), reason: e.id);
       expect(resolveTemplate(name: e.displayName), e.template, reason: e.id);

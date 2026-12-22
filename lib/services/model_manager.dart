@@ -734,6 +734,9 @@ class ModelManager extends ChangeNotifier {
     void Function(int done, int total)? onProgress,
   }) async {
     const id = ModelId.general;
+    if (_isGenerating[id] == true || getState(id) == ModelState.loading) {
+      throw StateError('Espera a que termine la generación o la carga actual.');
+    }
     final previous = _contexts[id];
     final wasReady = isModelReady(id);
     _setState(id, ModelState.loading);
@@ -748,7 +751,7 @@ class ModelManager extends ChangeNotifier {
       logMemory('tras-importar');
 
       await _loadFromLocator(id, stored);
-      if (previous != null && previous != _contexts[id]) {
+      if (!kIsWeb && previous != null && previous != _contexts[id]) {
         try {
           await _engine.releaseContext(previous);
         } catch (e) {

@@ -281,7 +281,7 @@ class _CodeScreenState extends State<CodeScreen> {
       saved.addAll(updates);
       verified = false;
       log('Cambios guardados en el repositorio.');
-      if (teamMode && useMemory) {
+      if (teamMode && !parallel && useMemory) {
         try {
           await project.remember('$lastGoal · ${updates.keys.join(', ')}');
           await memoryAction();
@@ -526,7 +526,7 @@ class _CodeScreenState extends State<CodeScreen> {
         if (teamMode && repo!.canTest) ...[
           if (parallelAvailable)
             SwitchListTile(title: const Text('Dos agentes en paralelo'),
-              subtitle: const Text('Dos contextos CPU, hasta seis archivos y tres rondas. Requiere RAM adicional.'),
+              subtitle: const Text('Dos contextos locales, hasta seis archivos y tres rondas. Requiere RAM adicional.'),
               value: parallel, onChanged: locked ? null : (v) => setState(() => parallel = v)),
           if (!parallel) SwitchListTile(title: const Text('Memoria del proyecto'),
             subtitle: const Text('Guarda localmente las últimas cinco tareas y rutas aprobadas'),
@@ -534,7 +534,7 @@ class _CodeScreenState extends State<CodeScreen> {
               setState(() => useMemory = v);
               if (v) memoryAction();
             }),
-          if (useMemory && memory.isNotEmpty) ...[
+          if (!parallel && useMemory && memory.isNotEmpty) ...[
             Text(memory),
             TextButton(onPressed: busy ? null : () => memoryAction(clear: true),
                 child: const Text('Borrar memoria')),
@@ -605,7 +605,7 @@ class _CodeScreenState extends State<CodeScreen> {
         TextButton(onPressed: () {
           stopped = true;
           second.stop();
-    repo?.cancel();
+          repo?.cancel();
           tokens?.cancel();
         }, child: const Text('Detener')),
       ] else
