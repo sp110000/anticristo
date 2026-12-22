@@ -87,7 +87,7 @@ class SdkWorkspace {
       await file.copy(dest.path);
     }
 
-    for (final name in ['pubspec.yaml', 'pubspec.lock', 'dart_test.yaml',
+    for (final name in ['pubspec.yaml', 'pubspec.lock', 'dart_test.yaml', 'catalog/models.json',
       '.dart_tool/package_config.json', '.dart_tool/package_graph.json',
       '.dart_tool/version', '.flutter-plugins-dependencies']) {
       await copy(name);

@@ -154,8 +154,15 @@ class DiskRepo implements LocalRepo {
     if (_cancelled) cancel();
     unawaited(proc.stdin.close());
     var output = '';
+    var diagnostic = '';
     void collect(String chunk) {
       output += chunk;
+      if (diagnostic.isEmpty && output.contains('[E]')) {
+        diagnostic = output.substring(output.indexOf('[E]'));
+      } else if (diagnostic.isNotEmpty && diagnostic.length < 1800) {
+        diagnostic += chunk;
+      }
+      if (diagnostic.length > 1800) diagnostic = diagnostic.substring(0, 1800);
       if (output.length > 6000) output = output.substring(output.length - 6000);
     }
     const decoder = Utf8Decoder(allowMalformed: true);
@@ -180,7 +187,7 @@ class DiskRepo implements LocalRepo {
       final ran = sdk != null ? sdk!.passed(output) : command.first.endsWith('python3')
           ? int.parse(count?.group(1) ?? '0') > int.parse(skipped?.group(1) ?? '0')
           : RegExp(r'# pass [1-9]').hasMatch(output);
-      return (passed: code == 0 && ran, output: 'exit=$code\n$output');
+      return (passed: code == 0 && ran, output: 'exit=$code\n$output\n$diagnostic');
     } finally {
       timer.cancel();
       _active = null;
