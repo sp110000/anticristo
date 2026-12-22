@@ -59,6 +59,7 @@ class PromptBuilder {
   /// no duplicarlo. También se descartan turnos vacíos.
   List<ChatTurn> selectHistory(
       List<ChatTurn> history, String currentUserMessage) {
+    if (historyBudgetChars <= 0) return const [];
     var turns = history.where((t) => t.content.trim().isNotEmpty).toList();
     if (turns.isNotEmpty &&
         turns.last.role == 'user' &&

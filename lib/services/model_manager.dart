@@ -4,6 +4,7 @@
 // lib/services/model_manager.dart
 
 import 'chat_template.dart';
+import 'code/context_policy.dart';
 import 'catalog/catalog_persistence.dart';
 import 'catalog/model_catalog.dart';
 import 'platform/device_info.dart';
@@ -97,20 +98,8 @@ class ModelManager extends ChangeNotifier {
 
   final _log = Logger('ModelManager');
 
-  /// Tamaño de contexto (tokens) al cargar el modelo. Acotado a 2048 para
-  /// contener la memoria del KV cache en móvil (2048 cubre el prompt RAG
-  /// ~1.1k tokens + la respuesta 512). Con Qwen2.5 1.5B (~1 GB) hay holgura de
-  /// sobra en gama media; el límite se mantiene por prudencia de memoria.
-  static const int _contextSizeBase = 2048;
-
-  /// Contexto (tokens) con el que se cargan los modelos: 2048 por defecto y
-  /// 4096 si el equipo tiene 8 GB de RAM o más (la memoria del KV crece con
-  /// él). En escritorio nativo el motor lo duplica (`llama_cpp_engine.dart`).
-  /// Sin medida de RAM (navegador) se queda en 2048.
-  int get contextSize {
-    final ram = deviceProfile?.totalRamMb;
-    return ram != null && ram >= 7500 ? _contextSizeBase * 2 : _contextSizeBase;
-  }
+  int get contextSize => ContextPolicy.window(
+      deviceProfile?.platform, deviceProfile?.totalRamMb);
 
   /// URL (relativa al origen de la app) desde la que **web** intenta auto-cargar
   /// un modelo al arrancar, para poder probar sin selección manual. Coloca tu
