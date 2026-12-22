@@ -1,0 +1,127 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+
+/// SDKs come from the desktop environment, never from project settings.
+class SdkWorkspace {
+  final String root;
+  final String sdk;
+  final bool flutter;
+  final String cache;
+  final bool standalone;
+  SdkWorkspace(this.root, this.sdk, this.flutter, this.cache, this.standalone);
+
+  static Future<SdkWorkspace?> detect(String root) async {
+    final manifest = File('$root/pubspec.yaml');
+    if (FileSystemEntity.typeSync(manifest.path, followLinks: false) !=
+        FileSystemEntityType.file || !Directory('$root/test').existsSync()) {
+      return null;
+    }
+    final flutter = RegExp(r'sdk:\s*flutter\b').hasMatch(await manifest.readAsString());
+    final env = Platform.environment;
+    final home = env['HOME']!;
+    final candidate = flutter ? env['FLUTTER_ROOT'] : env['DART_SDK'];
+    final bin = flutter ? 'flutter' : 'dart';
+    final paths = [
+      if (candidate != null) '$candidate/bin/$bin',
+      for (final path in (env['PATH'] ?? '').split(':'))
+        if (path.startsWith('/')) '$path/$bin',
+    ];
+    final binary = paths.map(File.new).firstWhere((f) => f.existsSync(),
+        orElse: () => throw StateError('Configura el SDK de $bin en PATH'));
+    final sdk = p.dirname(p.dirname(binary.resolveSymbolicLinksSync()));
+    final cache = p.normalize(env['PUB_CACHE'] ?? '$home/.pub-cache');
+    if (sdk == '/' || sdk == home || p.isWithin(root, sdk) ||
+        !p.isAbsolute(cache) || cache == '/' || cache == home) {
+      throw StateError('Ruta de SDK o caché no válida');
+    }
+    final standalone = !flutter && File('$root/test/run.dart').existsSync() &&
+        !File('$root/.dart_tool/package_config.json').existsSync();
+    return SdkWorkspace(root, sdk, flutter, cache, standalone);
+  }
+
+  String get label => flutter ? 'flutter test --no-pub' :
+      standalone ? 'dart test/run.dart' : 'dart test';
+  String get dart => flutter ? '$sdk/bin/cache/dart-sdk/bin/dart' : '$sdk/bin/dart';
+
+  List<String> get command => flutter
+      ? [dart, '$sdk/bin/cache/flutter_tools.snapshot', '--no-version-check',
+          'test', '--no-pub', '--reporter', 'expanded', '--concurrency=1']
+      : [dart, if (standalone) 'test/run.dart' else ...['test', '-r', 'expanded']];
+
+  Map<String, String> get environment => {
+    'PATH': '$sdk/bin:/usr/bin:/bin', 'PUB_CACHE': cache,
+    'CI': 'true', 'DART_SUPPRESS_ANALYTICS': 'true',
+    'FLUTTER_SUPPRESS_ANALYTICS': 'true', 'BOT': 'true',
+    if (flutter) 'FLUTTER_ROOT': sdk,
+  };
+
+  List<String> mounts(String dir) => [
+    '--ro-bind', sdk, sdk,
+    if (File('/etc/alternatives/which').existsSync())
+      ...['--ro-bind', '/etc/alternatives/which', '/etc/alternatives/which'],
+    if (!standalone)
+      for (final part in ['hosted', 'hosted-hashes', 'git'])
+        if (Directory('$cache/$part').existsSync())
+          ...['--ro-bind', '$cache/$part', '$cache/$part'],
+    '--bind', dir, '/work',
+    if (flutter) ...['--bind', '$dir/.lock', '$sdk/bin/cache/lockfile'],
+  ];
+
+  bool passed(String output) => standalone ? output.contains('TESTS_OK') :
+      output.contains('All tests passed') && RegExp(r'\+[1-9]').hasMatch(output);
+
+  Future<void> prepare(Directory tmp) async {
+    var bytes = 0;
+    var count = 0;
+    Future<void> copy(String name) async {
+      final file = File('$root/$name');
+      if (!file.existsSync()) return;
+      if (file.resolveSymbolicLinksSync() != file.path ||
+          ++count > 5000 || (bytes += file.lengthSync()) > 128000000) {
+        throw StateError('Recurso externo o demasiado grande: $name');
+      }
+      final dest = File('${tmp.path}/$name');
+      await dest.parent.create(recursive: true);
+      await file.copy(dest.path);
+    }
+
+    for (final name in ['pubspec.yaml', 'pubspec.lock', 'dart_test.yaml', 'catalog/models.json',
+      '.dart_tool/package_config.json', '.dart_tool/package_graph.json',
+      '.dart_tool/version', '.flutter-plugins-dependencies']) {
+      await copy(name);
+    }
+    final config = File('${tmp.path}/.dart_tool/package_config.json');
+    if (!standalone && !config.existsSync()) {
+      throw StateError('Primero resuelve las dependencias con pub get --offline');
+    }
+    if (config.existsSync()) {
+      final data = jsonDecode(await config.readAsString()) as Map;
+      for (final item in data['packages'] as List) {
+        final uri = Uri.parse(item['rootUri'] as String);
+        if (uri.scheme == 'file' && p.isWithin(root, uri.toFilePath())) {
+          item['rootUri'] = Uri.directory('/work/${p.relative(uri.toFilePath(), from: root)}').toString();
+        }
+      }
+      await config.writeAsString(jsonEncode(data));
+    }
+    for (final folder in ['lib', 'test', 'assets', 'packages', 'third_party']) {
+      final dir = Directory('$root/$folder');
+      if (!dir.existsSync() || dir.resolveSymbolicLinksSync() != dir.path) continue;
+      await for (final entity in dir.list(recursive: true, followLinks: false)) {
+        if (entity is! File) continue;
+        final name = p.relative(entity.path, from: root);
+        if (p.split(name).any((s) => s.startsWith('.') || s == 'build')) continue;
+        if (folder == 'lib' || folder == 'test') {
+          if (name.endsWith('.dart') && !name.endsWith('.g.dart')) continue;
+        } else if (folder != 'assets' && !name.endsWith('.dart') &&
+            !name.endsWith('pubspec.yaml')) {
+          continue;
+        }
+        await copy(name);
+      }
+    }
+    if (flutter) await File('${tmp.path}/.lock').create();
+  }
+}

@@ -84,6 +84,42 @@ jobs:
           cache: true
       - run: sudo apt-get update -qq && sudo apt-get install -y bubblewrap
       - run: flutter pub get --enforce-lockfile
-      - run: flutter test test/local_repo_test.dart
+      - run: flutter test test/local_repo_test.dart test/sdk_repo_test.dart --timeout 6m
         env:
           ANTICRISTO_BWRAP_TEST: '1'
+
+  agent-gguf:
+    if: github.event_name == 'pull_request' && github.head_ref == 'feat/anticristo-sdk-git'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - size: 1.5
+            digest: 6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e
+          - size: 3
+            digest: 626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d
+    name: Anticristo Code (Qwen2.5 ${{ matrix.size }}B real)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: sudo apt-get update -qq && sudo apt-get install -y bubblewrap
+      - run: flutter pub get --enforce-lockfile
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock --ignore-scripts node-llama-cpp@3
+      - uses: actions/cache@v4
+        with:
+          path: .e2e-modelos/qwen.gguf
+          key: qwen-${{ matrix.digest }}
+      - run: |
+          mkdir -p .e2e-modelos
+          model=.e2e-modelos/qwen.gguf
+          test -f "$model" || curl -fLsS --retry 3 -o "$model" https://huggingface.co/Qwen/Qwen2.5-${{ matrix.size }}B-Instruct-GGUF/resolve/main/qwen2.5-${{ matrix.size }}b-instruct-q4_k_m.gguf
+          echo "${{ matrix.digest }}  $model" | sha256sum -c -
+          bash scripts/agent_gguf.sh "$model"
