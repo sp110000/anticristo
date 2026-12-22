@@ -19,10 +19,12 @@ name: Release
 on:
   push:
     tags: ['v*']
+    branches: [main]
+    paths: ['lib/app_version.dart']
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release
@@ -147,6 +149,8 @@ jobs:
           path: vierordt-windows-x64.zip
 
   publicar:
+    permissions:
+      contents: write
     needs: [android, linux, windows]
     runs-on: ubuntu-latest
     steps:
@@ -154,6 +158,14 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           merge-multiple: true
+      - name: Validar paquetes y generar sumas
+        run: |
+          set -eu
+          unzip -tq vierordt-android-arm64.apk
+          unzip -tq vierordt-windows-x64.zip
+          tar -tzf vierordt-linux-x64.tar.gz > /tmp/linux-files
+          grep -Fx vierordt/vierordt /tmp/linux-files
+          sha256sum vierordt-android-arm64.apk vierordt-windows-x64.zip vierordt-linux-x64.tar.gz > SHA256SUMS.txt
       - name: Etiqueta
         id: etiqueta
         run: |
@@ -166,18 +178,22 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.etiqueta.outputs.tag }}
-          name: Vierordt ${{ steps.etiqueta.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          fail_on_unmatched_files: true
+          name: Anticristo ${{ steps.etiqueta.outputs.tag }}
           make_latest: true
           body: |
-            Instaladores de Vierordt, IA local y sin conexión.
+            Anticristo con Anticristo Code y modelos GGUF locales.
+            Linux permite verificar repositorios con Bubblewrap y el SDK local. Windows trabaja sobre copias y Android con archivos seleccionados.
 
             - **Android** (64 bits): `vierordt-android-arm64.apk`
             - **Windows** (x64): `vierordt-windows-x64.zip` → descomprimir y ejecutar `vierordt/vierordt.exe`
             - **Linux** (x64): `vierordt-linux-x64.tar.gz` → descomprimir y ejecutar `vierordt/vierordt`
-            - **Web**: https://historiasclinicas.net/vierordt/
+            - **Web**: https://anticristo.historiasclinicas.net/
 
             Sin firmar: Windows SmartScreen y Android pedirán confirmación.
           files: |
+            SHA256SUMS.txt
             vierordt-android-arm64.apk
             vierordt-windows-x64.zip
             vierordt-linux-x64.tar.gz
