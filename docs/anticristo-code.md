@@ -23,7 +23,11 @@ ANTICRISTO_TEMPLATE=chatml anticristo-code ask /ruta/modelo.gguf 'Resume los mó
   Cada agente propone una sustitución literal por archivo y ronda. La selección
   usa rutas, símbolos y dependencias. El coordinador valida la coincidencia,
   aplica cada lote en memoria y ejecuta la suite aislada. Si no hay una solución
-  verificada, descarta sus cambios. El modo secuencial sigue siendo preferible
+  verificada, descarta sus cambios. Para dos funciones cortas con operadores,
+  si la prueba inicial tardó menos de 1,5 segundos, evalúa primero la pareja
+  sugerida por los agentes. Puede explorar hasta 48 combinaciones en total y
+  deja de iniciar intentos después de 30 segundos. Las pruebas se ejecutan
+  en copias temporales. Usa exclusivamente proyectos de confianza. El modo secuencial sigue siendo preferible
   para un solo archivo, cambios amplios o equipos con poca RAM.
 - El segundo contexto comprueba MemAvailable en Linux y exige margen adicional.
   Es una estimación. El uso real depende del modelo, la ventana y otros procesos.

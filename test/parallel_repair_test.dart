@@ -8,6 +8,24 @@ import 'package:vierordt/services/chat_template.dart';
 import 'package:vierordt/services/gguf_file.dart';
 
 void main() {
+  test('opciones acotadas a una sola expresión sin añadir declaraciones', () {
+    final candidates = ParallelRepair.options('x.dart','bool allowed(int n) => n > 0;');
+    expect(candidates.map((e)=>e['new']), contains('n >= 0'));
+    expect(candidates.every((e)=>e['old']=='n > 0'),isTrue);
+    expect(ParallelRepair.options('x.dart','int x()=>1; int y()=>2;'),isEmpty);
+    expect(ParallelRepair.options('x.dart',"String x()=> 'x + y';"),isEmpty);
+  });
+  test('la suite rechaza la combinación propuesta y verifica una alternativa', () async {
+    final w = CodeWorkspace()..add('a','return i + j')..add('b','return p - q');
+    var count = 0;
+    final team = ParallelRepair(w,[(_,q)async=>'1',(_,q)async=>'1'],() async {
+      count++;
+      return (passed:w.contents('a')=='return i * j' && w.contents('b')=='return p + q',
+          output:'test');
+    },(_)=>true,()=>false,(_){});
+    expect(await team.run('fix',['a','b']),isTrue);
+    expect(count,greaterThan(2));
+  });
   late CodeWorkspace files;
   setUp(() {
     files = CodeWorkspace()..add('a','a=1')..add('b','b=2')..add('test','secret');

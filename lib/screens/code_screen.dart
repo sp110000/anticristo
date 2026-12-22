@@ -502,7 +502,7 @@ class _CodeScreenState extends State<CodeScreen> {
     appBar: AppBar(title: const Text('Anticristo Code')),
     body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
       if (parallel && teamMode)
-        const Text('GGUF local · 2 agentes · máximo 3 rondas')
+        const Text('GGUF local · 2 agentes · 3 rondas · hasta 48 combinaciones en suites rápidas')
       else Text('GGUF local · ${manager.contextSize} tokens · máximo ${teamMode && repo != null ? 48 : repo?.canTest == true ? 16 : 8} pasos'),
       if (manager.isModelReady(ModelId.general))
         DropdownButton<String>(isExpanded:true, value:overrideTemplate?.name ?? 'auto',
