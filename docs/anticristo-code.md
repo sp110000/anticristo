@@ -6,7 +6,7 @@ que contenga `const saludo = 'hola';`. Pide «Busca hola, reemplázalo por bueno
 días y verifica el resultado». Revisa el cambio, acepta o rechaza y copia el
 contenido con el botón del archivo antes de salir. El original permanece intacto.
 
-La sesión solo usa copias en RAM (20 archivos de hasta 200000 bytes al importar).
+En modo archivos la sesión solo usa copias en RAM (20 archivos de hasta 200000 bytes al importar).
 Las herramientas list, search, read y replace operan sobre esas copias. No hay
 shell, red, escritura directa, compilación ni pruebas automáticas del código
 seleccionado. El modelo puede equivocarse al seguir JSON o describir acciones.
@@ -20,3 +20,34 @@ No se mide la memoria libre, la caché KV ni el límite de entrenamiento del GGU
 Comprueba el consumo en el dispositivo antes de usar modelos grandes.
 
 Pruebas con modelo simulado mediante `flutter test test/anticristo_code_test.dart`.
+
+## Modo repositorio en Linux
+
+En el chat carga un GGUF instruct, abre Anticristo Code y elige Abrir repositorio
+antes de añadir archivos. Selecciona la raíz de un proyecto de confianza.
+Ejemplo de tarea «Corrige la regresión de calc.py usando los fallos de unittest».
+Se ejecutan pruebas al inicio y tras cada edición. Hasta 16 turnos y 5 rondas
+de pruebas por tarea. Si pasan, usa Revisar y guardar en disco. Aprueba todos
+los archivos para iniciar la escritura. Salir descarta las copias. No se hace
+commit. Las sustituciones son atómicas por archivo, no por lote. Se rechazan
+cambios externos en archivos cargados. Evita ediciones concurrentes.
+
+Requiere /usr/bin/bwrap (Bubblewrap con espacios de nombres habilitados),
+/usr/bin/prlimit y /usr/bin/python3 o /usr/bin/node (Node 20+ recomendado).
+Solo proyectos autocontenidos con tests/test_*.py (unittest discover -s tests)
+o *.test.js, *.test.cjs, *.test.mjs (node --test). Sin instalación de paquetes.
+Solo se copian .py, .js, .cjs, .mjs y package.json. Se excluyen enlaces,
+ocultos, venv, node_modules, build, dist y __pycache__. Máximo 400 archivos,
+200 KB por archivo, 8 MB en total, UTF-8 sin BOM. Si faltan recursos o
+dependencias, el resultado de la copia puede diferir del proyecto completo.
+
+El modelo no elige ejecutables ni argumentos. Pruebas sin red, con /usr,
+bibliotecas y copia montados en lectura, /tmp efímero y 40 segundos por suite.
+Usa solo código de confianza. El aislamiento no garantiza resistencia a código
+hostil. Si Bubblewrap falla, la app no ejecuta pruebas fuera del aislamiento.
+La validación solo comprueba salida y estado del proceso, no cobertura.
+
+Para probar también el aislamiento en Linux ejecuta
+`ANTICRISTO_BWRAP_TEST=1 flutter test test/local_repo_test.dart`.
+Por defecto el test usa unittest real en un proyecto de prueba fijo y simula
+la respuesta del GGUF.
