@@ -1,0 +1,37 @@
+name: Repair50
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'tool/repair50.dart'
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.38.10
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock --ignore-scripts node-llama-cpp@3
+      - uses: actions/cache@v4
+        with:
+          path: .e2e-modelos/qwen.gguf
+          key: qwen-6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e
+      - run: |
+          mkdir -p .e2e-modelos
+          model=.e2e-modelos/qwen.gguf
+          test -f "$model" || curl -fLsS --retry 3 -o "$model" https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf
+          echo "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e  $model" | sha256sum -c -
+          REPAIR_GUIDED=1 dart tool/repair50.dart "$model" ${{ matrix.shard }} 5

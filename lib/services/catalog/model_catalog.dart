@@ -189,7 +189,7 @@ class ModelCatalog {
   /// Gemma 3 no está: el llama.cpp que trae `fllama` 0.0.1 no conoce la
   /// arquitectura `gemma3` (wllama sí). Añadirlo cuando se actualice el motor
   /// nativo.
-  static const bundled = ModelCatalog(version: 1, entries: [
+  static const bundled = ModelCatalog(version: 2, entries: [
     CatalogEntry(
       id: 'qwen2.5-0.5b-instruct-q4_k_m',
       displayName: 'Qwen2.5 0.5B Instruct',
@@ -316,6 +316,17 @@ class ModelCatalog {
           'resolve/main/Qwen2.5-7B-Instruct-Q4_K_M.gguf',
       sha256:
           '65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423',
+    ),
+    CatalogEntry(
+      id: 'qwen4-35b-a3b-q4_k_m',
+      displayName: 'Qwen4 35B A3B · Q4_K_M',
+      sizeMb: 36100,
+      minRamMb: 49152,
+      template: ChatTemplate.qwen4,
+      quality: 80,
+      excludedPlatforms: {'web', 'android', 'ios', 'macos'},
+      url: 'https://huggingface.co/lmstudio-community/Qwen4-35B-A3B-GGUF/resolve/main/Qwen4-35B-A3B-Q4_K_M.gguf',
+      sha256: 'f471cd0986419792f35f7f8459f710490375c91eec7960a3a72bbde8fd50b88b',
     ),
   ]);
 }

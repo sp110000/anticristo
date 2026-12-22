@@ -207,6 +207,11 @@ class RagService {
   // ─── Encode público ──────────────────────────────────────────
   /// Genera embedding para un texto usando el motor activo.
   /// Usado por pdf_processor.dart al insertar nuevos chunks.
+  Future<List<double>> encodeCode(String text, {required bool query}) async {
+    if (!_onnxReady) return const [];
+    return _embedder.encode(text, query: query);
+  }
+
   Future<List<double>> encodeText(String text) async {
     if (_onnxReady) {
       return _embedder.encode(text);

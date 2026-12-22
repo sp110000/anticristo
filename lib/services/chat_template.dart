@@ -18,6 +18,7 @@ import 'dart:typed_data';
 enum ChatTemplate {
   /// Qwen, Phi-4, SmolLM, Hermes, Yi y muchos *fine-tunes*.
   chatml,
+  qwen4,
 
   /// Llama 3 / 3.1 / 3.2 / 3.3.
   llama3,
@@ -62,6 +63,15 @@ class TemplateTurn {
 String formatChat(ChatTemplate t, List<TemplateTurn> turns) {
   final b = StringBuffer();
   switch (t) {
+    case ChatTemplate.qwen4:
+      // Text-only encoder with reasoning_effort=off. No padding after the block.
+      b.write('<|im_start|>system\nReasoning effort is set to off.<|im_end|>\n');
+      for (final x in turns) {
+        b.write('<|im_start|>${x.role}\n');
+        if (x.role == 'assistant') b.write('<think></think>');
+        b.write('${x.content}<|im_end|>\n');
+      }
+      b.write('<|im_start|>assistant\n<think></think>');
     case ChatTemplate.chatml:
       for (final x in turns) {
         b.write('<|im_start|>${x.role}\n${x.content}<|im_end|>\n');
@@ -135,6 +145,7 @@ ChatTemplate? detectFromName(String? name) {
   if (n.contains('mistral') || n.contains('mixtral')) {
     return ChatTemplate.mistral;
   }
+  if (RegExp(r'qwen-?4(?:exp|[^0-9]|$)').hasMatch(n)) return ChatTemplate.qwen4;
   if (n.contains('qwen') ||
       RegExp(r'phi-?4').hasMatch(n) ||
       n.contains('smollm') ||
@@ -146,7 +157,10 @@ ChatTemplate? detectFromName(String? name) {
 
 /// Resolución completa: plantilla del GGUF → nombre → ChatML por defecto.
 ChatTemplate resolveTemplate({String? jinja, String? name}) =>
-    detectFromJinja(jinja) ?? detectFromName(name) ?? ChatTemplate.chatml;
+    detectFromName(name) == ChatTemplate.qwen4 &&
+            (jinja == null || jinja.contains('<|im_start|>'))
+        ? ChatTemplate.qwen4
+        : detectFromJinja(jinja) ?? detectFromName(name) ?? ChatTemplate.chatml;
 
 /// Lee `tokenizer.chat_template` de los **primeros bytes** de un GGUF (v2/v3).
 ///

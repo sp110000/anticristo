@@ -1,0 +1,33 @@
+name: Native inference
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'packages/vierordt_llm/**'
+      - '.github/workflows/native-agent.yml'
+permissions:
+  contents: read
+jobs:
+  cpu:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Engine metadata
+        run: |
+          git -C packages/vierordt_llm/src/llama.cpp rev-parse HEAD
+          grep -i qwen4 packages/vierordt_llm/src/llama.cpp/src/llama-arch.cpp
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.38.10
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: |
+          cmake -S packages/vierordt_llm/src -B /tmp/native -DVLLM_SINGLE_CPU=ON -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE="-O1 -DNDEBUG" -DCMAKE_C_FLAGS_RELEASE="-O1 -DNDEBUG"
+          cmake --build /tmp/native --target vierordt_llm -j 3
+      - run: |
+          curl -fLsS --retry 3 -o /tmp/model.gguf https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf
+          echo "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db  /tmp/model.gguf" | sha256sum -c -
+          VIERORDT_LLM_LIB=/tmp/native/libvierordt_llm.so VIERORDT_TEST_MODEL=/tmp/model.gguf flutter test test/llama_cpp_engine_test.dart

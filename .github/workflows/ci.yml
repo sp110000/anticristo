@@ -89,7 +89,7 @@ jobs:
           ANTICRISTO_BWRAP_TEST: '1'
 
   agent-gguf:
-    if: github.event_name == 'pull_request' && github.head_ref == 'feat/anticristo-sdk-git'
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'feat/anticristo-')
     strategy:
       fail-fast: false
       matrix:

@@ -7,6 +7,10 @@ abstract class LocalRepo {
   static Future<LocalRepo> open(String root) => platform.open(root);
   CodeWorkspace get files;
   String get suite;
+  bool get canTest;
+  Future<String> recall();
+  Future<void> remember(String summary);
+  Future<void> forget();
   GitSession? get git;
   bool editable(String name);
   String original(String name);

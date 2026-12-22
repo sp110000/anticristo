@@ -3,27 +3,30 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:crypto/crypto.dart';
+
 
 import 'code_agent.dart';
 import 'repository.dart';
 import 'sdk_workspace.dart';
 import 'git_local.dart';
 
-bool get supported => Platform.isLinux;
+bool get supported => Platform.isLinux || Platform.isWindows || Platform.isMacOS;
 
 Future<LocalRepo> open(String root) async {
-  if (!supported) throw UnsupportedError('Requiere Linux');
+  if (!supported) throw UnsupportedError('Requiere escritorio');
   final dir = await Directory(root).resolveSymbolicLinks();
-  if (dir == '/' || dir == Platform.environment['HOME']) {
+  if (p.dirname(dir) == dir || dir == Platform.environment['HOME'] ||
+      dir == Platform.environment['USERPROFILE']) {
     throw ArgumentError('Elige la carpeta del proyecto.');
   }
   final repo = DiskRepo(dir);
-  repo.sdk = await SdkWorkspace.detect(dir);
-  repo.git = await GitLocal.detect(dir);
-  await repo.scan(Directory(dir));
-  if (repo.sdk == null && !repo.python && !repo.node) {
-    throw StateError('Se necesitan tests/test_*.py o *.test.js/.mjs/.cjs');
+  if (Platform.isLinux) {
+    repo.sdk = await SdkWorkspace.detect(dir);
+    repo.git = await GitLocal.detect(dir);
   }
+  await repo.scan(Directory(dir));
+  if (repo.files.names.isEmpty) throw StateError('No hay fuentes compatibles');
   return repo;
 }
 
@@ -33,6 +36,42 @@ class DiskRepo implements LocalRepo {
   @override
   GitLocal? git;
   DiskRepo(this.root);
+  @override
+  bool get canTest => Platform.isLinux && (sdk != null || python || node);
+
+  Future<File> _memory() async {
+    final home = Platform.environment['HOME'];
+    if (home == null) throw StateError('No hay directorio personal');
+    final dir = Platform.environment['XDG_DATA_HOME'] ?? p.join(home,'.local','share');
+    if (!p.isAbsolute(dir)) throw StateError('Directorio de datos no válido');
+    final key = sha256.convert(utf8.encode(root));
+    return File(p.join(dir, 'anticristo', 'code-memory', '$key.json'));
+  }
+
+  @override
+  Future<String> recall() async {
+    final file = await _memory();
+    if (!await file.exists()) return '';
+    final rows = (jsonDecode(await file.readAsString()) as List).cast<String>();
+    return rows.take(5).join('\n');
+  }
+
+  @override
+  Future<void> remember(String summary) async {
+    final file = await _memory();
+    final previous = await recall();
+    final row = summary.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final rows = [row.length > 300 ? row.substring(0,300) : row,
+      ...previous.split('\n').where((s) => s.isNotEmpty).take(4)];
+    await file.parent.create(recursive: true);
+    await file.writeAsString(jsonEncode(rows), flush: true);
+  }
+
+  @override
+  Future<void> forget() async {
+    final file = await _memory();
+    if (await file.exists()) await file.delete();
+  }
   @override
   final files = CodeWorkspace(limit: 400);
   final _baseline = <String, String>{};
@@ -47,7 +86,7 @@ class DiskRepo implements LocalRepo {
   static const _source = {'.py', '.js', '.mjs', '.cjs'};
 
   @override
-  String get suite => [if (sdk != null) sdk!.label, if (python) 'unittest', if (node) 'node --test'].join(' + ');
+  String get suite => !canTest ? 'Copias locales' : [if (sdk != null) sdk!.label, if (python) 'unittest', if (node) 'node --test'].join(' + ');
 
   @override
   bool editable(String name) => _baseline.containsKey(name) &&
@@ -76,7 +115,8 @@ class DiskRepo implements LocalRepo {
         await scan(entry);
       } else if (entry is File &&
           (sdk != null ? base.endsWith('.dart') && !base.endsWith('.g.dart') :
-          _source.contains(p.extension(base)) || base == 'package.json')) {
+          _source.contains(p.extension(base)) || base == 'package.json' ||
+          (!Platform.isLinux && base.endsWith('.dart') && !base.endsWith('.g.dart')))) {
         final name = p.relative(entry.path, from: root);
         final size = await entry.length();
         _bytes += size;
@@ -107,6 +147,7 @@ class DiskRepo implements LocalRepo {
 
   @override
   Future<TestResult> test() async {
+    if (!canTest) throw UnsupportedError('Pruebas no disponibles');
     _cancelled = false;
     final tmp = await Directory.systemTemp.createTemp('anticristo-');
     try {
@@ -206,6 +247,7 @@ class DiskRepo implements LocalRepo {
 
   @override
   Future<void> save() async {
+    if (!canTest) throw UnsupportedError('Solo copias locales');
     for (final name in _baseline.keys) {
       _check(name);
     }
