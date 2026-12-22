@@ -14,6 +14,16 @@ class CodeWorkspace {
   Iterable<String> get names => _files.keys;
   String contents(String name) => _files[name]!;
 
+  void updateCopy(String name, String text, String original) {
+    if (!_files.containsKey(name)) throw ArgumentError(name);
+    _files[name] = text;
+    if (text == original) {
+      modified.remove(name);
+    } else {
+      modified.add(name);
+    }
+  }
+
   void add(String name, String text) {
     if (name.trim().isEmpty || name.length > 150 || _files.containsKey(name) ||
         _files.length >= limit || text.length > 200000 || text.contains('\x00')) {

@@ -1,0 +1,6 @@
+import 'code_agent.dart';
+
+void stop() {}
+Future<Map<String,String>> pick(bool folder) async => throw UnsupportedError('Web');
+Future<TestResult> test(Map<String,String> files) async => throw UnsupportedError('Web');
+void download(String data, bool patch) => throw UnsupportedError('Web');

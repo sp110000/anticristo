@@ -24,6 +24,7 @@ import 'services/generation_trace.dart';
 import 'services/model_manager.dart';
 import 'screens/conversations_screen.dart';
 import 'screens/chat_screen.dart';
+import 'screens/code_screen.dart';
 import 'screens/knowledge_screen.dart';
 import 'screens/settings_screen.dart';
 
@@ -352,6 +353,7 @@ class _MainScreenState extends State<MainScreen> {
     // Usamos IndexedStack para preservar el estado de cada pantalla al cambiar de pestaña.
     final List<Widget> widgetOptions = <Widget>[
       ConversationsScreen(onOpenChat: openChat),
+      const CodeScreen(),
       const KnowledgeScreen(),
       const SettingsScreen(),
     ];
@@ -362,7 +364,7 @@ class _MainScreenState extends State<MainScreen> {
     );
 
     // Escritorio y tableta (≥ 900 px): menú lateral negro del diseño. Móvil:
-    // barra inferior negra. Mismas tres secciones en ambos casos.
+    // barra inferior negra. Mismas cuatro secciones en ambos casos.
     final wide = MediaQuery.sizeOf(context).width >= 900;
     if (wide) {
       return Scaffold(
@@ -392,8 +394,10 @@ class _MainScreenState extends State<MainScreen> {
         selectedItemColor: AppColors.orange,
         unselectedItemColor: AppColors.onBlackText,
         type: BottomNavigationBarType.fixed,
-        showUnselectedLabels: false,
-        showSelectedLabels: false,
+        showUnselectedLabels: true,
+        showSelectedLabels: true,
+        selectedFontSize: 12,
+        unselectedFontSize: 11,
       ),
     );
   }
@@ -409,6 +413,7 @@ class _Destino {
 const _destinos = [
   _Destino(
       'Chat', Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded),
+  _Destino('Code', Icons.code_outlined, Icons.code_rounded),
   _Destino('Fuentes', Icons.folder_outlined, Icons.folder_rounded),
   _Destino('Ajustes', Icons.settings_outlined, Icons.settings_rounded),
 ];

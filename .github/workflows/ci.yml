@@ -63,6 +63,13 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright@1
           npx playwright install --with-deps chromium
+      - name: Code web en Chromium
+        run: |
+          python3 scripts/csp_web.py build/web/index.html
+          python3 -m http.server 8188 --bind 127.0.0.1 --directory build/web >/tmp/code-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          node tool/code_web_test.cjs
       - name: Modelos de prueba (caché)
         uses: actions/cache@v4
         with:

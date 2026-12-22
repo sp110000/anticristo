@@ -3,6 +3,10 @@ import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:provider/provider.dart';
+import '../app_state.dart';
+import '../services/code/browser_project.dart';
 import 'package:flutter/services.dart';
 
 import '../services/code/code_agent.dart';
@@ -24,7 +28,169 @@ class _CodeScreenState extends State<CodeScreen> {
   CodeWorkspace files = CodeWorkspace();
   LocalRepo? repo;
   bool verified = false;
-  final index = ProjectIndex();
+  ProjectIndex index = ProjectIndex();
+  String filter = '';
+  String? check;
+  bool get locked => busy || picking;
+
+  Future<void> openWeb({bool folder = false, bool example = false}) async {
+    setState(() => picking = true);
+    try {
+      final project = example ? BrowserProject.example() : await BrowserProject.pick(folder);
+      if (project == null || !mounted) return;
+      setState(() {
+        repo = project;
+        files = project.files;
+        index = ProjectIndex();
+        filter = '';
+        teamMode = false;
+        events.clear();
+        verified = false;
+        check = null;
+        stopped = false;
+        task.text = example ? 'Corrige la suma en src/suma.js y verifica las pruebas.' : '';
+      });
+    } catch (e) {
+      log('No se pudo abrir el proyecto: $e');
+    } finally {
+      if (mounted) setState(() => picking = false);
+    }
+  }
+
+  Future<void> closeWeb() async {
+    if (files.modified.isNotEmpty) {
+      final ok = await showDialog<bool>(context: context, builder: (ctx) =>
+        AlertDialog(title: const Text('¿Cerrar el proyecto?'),
+          content: const Text('Se perderán los cambios que no hayas exportado.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx,false),child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.pop(ctx,true),child: const Text('Cerrar')),
+          ]));
+      if (!mounted || ok != true) return;
+    }
+    setState(() {
+      files = CodeWorkspace();
+      repo = null;
+      index = ProjectIndex();
+      events.clear();
+      check = null;
+      task.clear();
+    });
+  }
+
+  Future<void> edit(BrowserProject project, String name) async {
+    final before = files.contents(name);
+    var draft = before;
+    final ok = await showDialog<bool>(context: context, builder: (ctx) =>
+      AlertDialog(title: Text(name), insetPadding: const EdgeInsets.all(12),
+        content: SizedBox(width: 720, child: TextFormField(
+          initialValue: before, onChanged: (s) => draft = s,
+          readOnly: !project.editable(name), autocorrect: false,
+          enableSuggestions: false, minLines: 4, maxLines: 18,
+          style: const TextStyle(fontFamily:'monospace',fontSize:14))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx,false),child: const Text('Cerrar')),
+          if (project.editable(name))
+            FilledButton(onPressed: () => Navigator.pop(ctx,true),
+              child: const Text('Actualizar copia')),
+        ]));
+    if (mounted && ok == true && draft != before) {
+      try {
+        project.edit(name,draft);
+        setState(() {verified=false; check=null;});
+      } catch (e) {log('$e');}
+    }
+  }
+
+  Future<void> checkWeb(BrowserProject project) async {
+    setState(() {busy=true; stopped=false; verified=false; check=null;});
+    try {
+      final result = await project.test();
+      if (!mounted) return;
+      verified = result.passed && !stopped;
+      check = '${verified ? "Pruebas correctas" : "Pruebas fallidas"} · ${result.output}';
+      log(check!);
+    } catch (e) {
+      log('Error de pruebas: $e');
+    } finally {
+      if (mounted) setState(() => busy=false);
+    }
+  }
+
+  Future<void> loadGguf() async {
+    final state = context.read<AppState>();
+    setState(() => picking = true);
+    try {
+      await state.pickAndLoadModel(onError: log);
+    } catch (e) {log('$e');}
+    finally {if (mounted) setState(() => picking=false);}
+  }
+
+  Widget webPanel(BrowserProject? project) {
+    final ready = manager.isModelReady(ModelId.general);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      OutlinedButton.icon(onPressed: locked ? null : loadGguf,
+        icon: const Icon(Icons.memory),
+        label: Text(ready ? 'Modelo local activo · Cambiar GGUF' : 'Cargar modelo GGUF')),
+      if (project == null) ...[
+        const SizedBox(height: 16),
+        Text('Abre tu proyecto',style: Theme.of(context).textTheme.titleLarge),
+        const Text('Selecciona una carpeta o archivos de texto. Las copias se mantienen en este navegador. Hasta 400 archivos, 200 KB por archivo y 8 MB en total.'),
+        const SizedBox(height: 12),
+        FilledButton.icon(onPressed: locked ? null : () => openWeb(folder:true),
+          icon: const Icon(Icons.folder_open), label: const Text('Abrir carpeta')),
+        OutlinedButton(onPressed: locked ? null : () => openWeb(),
+          child: const Text('Seleccionar archivos')),
+        TextButton.icon(onPressed: locked ? null : () => openWeb(example:true),
+          icon: const Icon(Icons.science_outlined), label: const Text('Probar ejemplo sin modelo')),
+      ] else ...[
+        Row(children: [
+          Expanded(child: Text('${files.names.length} archivos · ${files.modified.length} modificados')),
+          IconButton(tooltip:'Cerrar proyecto',onPressed: locked ? null : closeWeb,
+            icon: const Icon(Icons.close)),
+        ]),
+        const Text('Pulsa un archivo para abrirlo. Exporta antes de recargar. El ZIP contiene solo las fuentes importadas.'),
+        Wrap(spacing: 8, children: [
+          OutlinedButton(onPressed: locked ? null : () => project.export(false),
+            child: const Text('Descargar ZIP')),
+          OutlinedButton(onPressed: locked || files.modified.isEmpty ? null : () => project.export(true),
+            child: const Text('Parche Git')),
+        ]),
+        ExpansionTile(title: const Text('Archivos del proyecto'), initiallyExpanded: files.names.length <= 4,
+          children: [
+            if (files.names.length > 4)
+              TextField(decoration: const InputDecoration(hintText:'Filtrar por ruta'),
+                onChanged: (s) => setState(() => filter = s.toLowerCase())),
+            ConstrainedBox(constraints: const BoxConstraints(maxHeight:250),
+              child: ListView(shrinkWrap:true,primary:false, children:[
+                for(final name in files.names.where((n) => n.toLowerCase().contains(filter)))
+                  ListTile(dense:true, title:Text(name),
+                    leading: Icon(files.modified.contains(name) ? Icons.edit : Icons.description_outlined),
+                    onTap: locked ? null : () => edit(project,name),
+                    trailing: files.modified.contains(name) ? IconButton(
+                      tooltip:'Restaurar original',icon: const Icon(Icons.undo),
+                      onPressed: locked ? null : () => setState(() {
+                        project.edit(name,project.original(name)); check=null; verified=false;
+                      })) : null),
+              ])),
+          ]),
+        if (files.names.contains('src/suma.js') && files.names.contains('test/suma.test.js') &&
+            project.original('src/suma.js') == 'module.exports = (a, b) => a - b;\n')
+          const Text('Ejemplo · Ejecuta las pruebas, abre src/suma.js, cambia a - b por a + b y vuelve a probar.'),
+        if (project.canTest) ...[
+          FilledButton.icon(onPressed: locked ? null : () => checkWeb(project),
+            icon: const Icon(Icons.play_arrow),label: const Text('Ejecutar pruebas')),
+          if(check != null) SelectableText(check!),
+        ],
+        const Text('Pruebas locales de JavaScript síncrono con QuickJS. Usa .test.js o .test.cjs, require y assert. Sin Node completo, red ni acceso al disco.'),
+        SwitchListTile(title:const Text('Equipo local'),
+          subtitle:const Text('Planificar, editar y revisar con tu GGUF'),
+          value:teamMode, onChanged: locked ? null : (v) => setState(() => teamMode=v)),
+      ],
+      if (picking) const LinearProgressIndicator(),
+      const SizedBox(height:12),
+    ]);
+  }
   bool teamMode = false;
   bool useMemory = false;
   String memory = '';
@@ -230,6 +396,11 @@ class _CodeScreenState extends State<CodeScreen> {
       verified = false;
     });
     try {
+      check = null;
+      if (kIsWeb && !manager.isModelReady(ModelId.general)) {
+        log('Carga un GGUF para usar el agente. Puedes editar y probar sin modelo.');
+        return;
+      }
       lastGoal = goal;
       final project = repo;
       if (project != null && teamMode) {
@@ -272,6 +443,7 @@ class _CodeScreenState extends State<CodeScreen> {
     appBar: AppBar(title: const Text('Anticristo Code')),
     body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
       Text('GGUF local · ${manager.contextSize} tokens · máximo ${repo == null ? 8 : 16} pasos'),
+      if (kIsWeb) webPanel(repo as BrowserProject?) else ...[
       if (LocalRepo.supported && files.names.isEmpty)
         OutlinedButton.icon(onPressed: busy || picking ? null : chooseRepo,
           icon: const Icon(Icons.folder), label: const Text('Abrir repositorio')),
@@ -320,6 +492,8 @@ class _CodeScreenState extends State<CodeScreen> {
               await Clipboard.setData(ClipboardData(text: files.contents(name)));
               log('Copiado · $name');
             })),
+      ],
+      if (!kIsWeb || repo != null) ...[
       TextField(controller: task, enabled: !busy, minLines: 2, maxLines: 6,
           decoration: const InputDecoration(labelText: 'Tarea de programación')),
       if (busy) ...[
@@ -330,8 +504,9 @@ class _CodeScreenState extends State<CodeScreen> {
           tokens?.cancel();
         }, child: const Text('Detener')),
       ] else
-        FilledButton(onPressed: picking ? null : run, child: const Text('Ejecutar')),
-      for (final event in events)
+        FilledButton(onPressed: picking ? null : run, child: const Text('Ejecutar agente')),
+      ],
+      for (final event in events.reversed)
         Padding(padding: const EdgeInsets.only(top: 10), child: SelectableText(event)),
     ])),
   );

@@ -1,0 +1,24 @@
+import 'dart:convert';
+import 'dart:js_interop';
+
+import 'code_agent.dart';
+
+@JS('anticristoWorkspace.open')
+external JSPromise<JSString> _open(JSBoolean folder);
+@JS('anticristoWorkspace.test')
+external JSPromise<JSString> _test(JSString source);
+@JS('anticristoWorkspace.download')
+external void _download(JSString data, JSBoolean patch);
+@JS('anticristoWorkspace.stop')
+external void stop();
+
+Future<Map<String, String>> pick(bool folder) async =>
+    (jsonDecode((await _open(folder.toJS).toDart).toDart) as Map).cast<String,String>();
+
+Future<TestResult> test(Map<String, String> files) async {
+  final output = (await _test(jsonEncode(files).toJS).toDart).toDart;
+  final data = jsonDecode(output) as Map;
+  return (passed: data['passed'] == true, output: data['output'] as String);
+}
+
+void download(String data, bool patch) => _download(data.toJS,patch.toJS);
