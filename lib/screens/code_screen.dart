@@ -10,6 +10,10 @@ import '../services/code/browser_project.dart';
 import 'package:flutter/services.dart';
 
 import '../services/code/code_agent.dart';
+import '../services/chat_template.dart';
+import '../services/code/parallel_repair.dart';
+import '../services/code/second_context_stub.dart'
+    if (dart.library.io) '../services/code/second_context.dart';
 import '../services/code/repository.dart';
 import '../services/code/context_policy.dart';
 import '../services/model_manager.dart';
@@ -194,6 +198,9 @@ class _CodeScreenState extends State<CodeScreen> {
     ]);
   }
   bool teamMode = false;
+  bool parallel = false;
+  ChatTemplate? overrideTemplate;
+  final second = SecondContext();
   bool useMemory = false;
   String memory = '';
   String lastGoal = '';
@@ -299,6 +306,7 @@ class _CodeScreenState extends State<CodeScreen> {
   @override
   void dispose() {
     stopped = true;
+    second.stop();
     repo?.cancel();
     tokens?.cancel();
     task.dispose();
@@ -372,7 +380,7 @@ class _CodeScreenState extends State<CodeScreen> {
     manager.markUsed(id);
     final prompt = const PromptBuilder().build(
         systemPrompt: system, history: const [], userMessage: input,
-        template: manager.activeTemplate);
+        template: overrideTemplate ?? manager.activeTemplate);
     final stream = StreamIterator(manager.generateStream(
         contextId: ctx, prompt: prompt));
     tokens = stream;
@@ -450,6 +458,21 @@ class _CodeScreenState extends State<CodeScreen> {
           paths = await index.rank(files, goal, stopped: () => stopped);
         }
         if (stopped) return;
+        if (parallel && parallelAvailable && project.canTest) {
+          final path = manager.activeLocator;
+          if (path == null || !manager.isModelReady(ModelId.general)) {
+            throw StateError('Carga un GGUF local antes de iniciar el equipo');
+          }
+          try {
+            await second.open(path,overrideTemplate ?? manager.activeTemplate);
+            if (stopped) return;
+            verified = await ParallelRepair(files,[generate,second.generate],project.test,
+                project.editable,() => stopped,log).run(goal,paths);
+          } finally {
+            await second.close();
+          }
+          return;
+        }
         final team = ProjectTeam(files, ContextPolicy(manager.contextSize),
             generate, log, () => stopped, inspect: project.git?.inspect);
         verified = await team.run(goal, paths, useMemory ? memory : '',
@@ -478,7 +501,18 @@ class _CodeScreenState extends State<CodeScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Anticristo Code')),
     body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
-      Text('GGUF local · ${manager.contextSize} tokens · máximo ${teamMode && repo != null ? 48 : repo?.canTest == true ? 16 : 8} pasos'),
+      if (parallel && teamMode)
+        const Text('GGUF local · 2 agentes · máximo 3 rondas')
+      else Text('GGUF local · ${manager.contextSize} tokens · máximo ${teamMode && repo != null ? 48 : repo?.canTest == true ? 16 : 8} pasos'),
+      if (manager.isModelReady(ModelId.general))
+        DropdownButton<String>(isExpanded:true, value:overrideTemplate?.name ?? 'auto',
+          items:[
+            DropdownMenuItem(value:'auto',child:Text('Plantilla automática · ${manager.activeTemplate.name}')),
+            for (final t in ChatTemplate.values)
+              DropdownMenuItem(value:t.name,child:Text('Plantilla · ${t.name}')),
+          ], onChanged:locked ? null : (v) => setState(() {
+            overrideTemplate = v == 'auto' || v == null ? null : ChatTemplate.values.byName(v);
+          })),
       if (kIsWeb) webPanel(repo as BrowserProject?) else ...[
       OutlinedButton.icon(onPressed: locked ? null : loadGguf,
         icon: const Icon(Icons.memory), label: const Text('Cargar modelo GGUF')),
@@ -490,7 +524,11 @@ class _CodeScreenState extends State<CodeScreen> {
           subtitle: const Text('Planificación, edición y revisión con el mismo GGUF'),
           value: teamMode, onChanged: busy ? null : (v) => setState(() => teamMode = v)),
         if (teamMode && repo!.canTest) ...[
-          SwitchListTile(title: const Text('Memoria del proyecto'),
+          if (parallelAvailable)
+            SwitchListTile(title: const Text('Dos agentes en paralelo'),
+              subtitle: const Text('Dos contextos CPU, hasta seis archivos y tres rondas. Requiere RAM adicional.'),
+              value: parallel, onChanged: locked ? null : (v) => setState(() => parallel = v)),
+          if (!parallel) SwitchListTile(title: const Text('Memoria del proyecto'),
             subtitle: const Text('Guarda localmente las últimas cinco tareas y rutas aprobadas'),
             value: useMemory, onChanged: busy ? null : (v) {
               setState(() => useMemory = v);
@@ -566,7 +604,8 @@ class _CodeScreenState extends State<CodeScreen> {
         const LinearProgressIndicator(),
         TextButton(onPressed: () {
           stopped = true;
-          repo?.cancel();
+          second.stop();
+    repo?.cancel();
           tokens?.cancel();
         }, child: const Text('Detener')),
       ] else

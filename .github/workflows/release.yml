@@ -17,6 +17,9 @@
 name: Release
 
 on:
+  pull_request:
+    branches: [main]
+    paths: ['lib/app_version.dart']
   push:
     tags: ['v*']
     branches: [main]
@@ -27,8 +30,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: release
-  cancel-in-progress: false
+  group: release-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   FLUTTER_VERSION: 3.38.10 # la de pubspec.lock (ver CLAUDE.md)
@@ -163,6 +166,7 @@ jobs:
           path: vierordt-windows-x64.zip
 
   publicar:
+    if: github.event_name != 'pull_request'
     permissions:
       contents: write
     needs: [android, linux, windows]

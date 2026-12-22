@@ -2,6 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:vierordt/app_version.dart';
+import 'package:vierordt/services/gguf_file.dart';
+import 'package:vierordt/services/code/parallel_repair.dart';
+import 'package:vierordt/services/code/second_context.dart';
 import 'package:vierordt/services/chat_template.dart';
 import 'package:vierordt/services/code/code_agent.dart';
 import 'package:vierordt/services/code/context_policy.dart';
@@ -13,6 +16,9 @@ import 'package:vierordt_llm/vierordt_llm.dart';
 const usage = '''
 Anticristo Code $kAppVersion · Linux
 anticristo-code test
+anticristo-code probe <modelo.gguf>
+anticristo-code parallel <modelo.gguf> <objetivo>
+ANTICRISTO_TEMPLATE admite chatml, llama3, gemma, mistral, qwen4, phi3, deepseek, zephyr, falcon y plain.
 anticristo-code map <ruta>
 anticristo-code search <texto>
 anticristo-code git <status|log|diff>
@@ -45,9 +51,25 @@ Future<void> main(List<String> args) async {
 
 Future<void> run(List<String> args) async {
   final action = args.first;
-  const arity = {'test':1,'map':2,'search':2,'git':2,'ask':3,'repair':3,'team':3};
+  const arity = {'probe':2,'parallel':3,'test':1,'map':2,'search':2,'git':2,'ask':3,'repair':3,'team':3};
   if (!Platform.isLinux || args.length < (arity[action] ?? 999)) {
     throw ArgumentError(usage);
+  }
+  if (action == 'probe') {
+    final info = await GgufFile.inspect(args[1]);
+    final model = await LlamaModel.load(info.path,nCtx:2048,nThreads:2);
+    try {
+      final template = resolveTemplate(jinja:model.chatTemplate,name:info.path.split('/').last);
+      final prompt = formatChat(template,const [TemplateTurn('user','Reply with OK')]);
+      final reply = await model.generate(prompt,sampling:const LlamaSampling(
+          nPredict:16,temperature:0),stops:allStopSequences).join();
+      if (reply.trim().isEmpty) throw StateError('El modelo no generó texto');
+      stdout.writeln(jsonEncode({'engine':llamaCppBuild(),'template':template.name,
+        'parts':info.parts,'bytes':info.bytes,'version':info.version,'sample':reply}));
+    } finally {
+      await model.dispose();
+    }
+    return;
   }
   final repo = await LocalRepo.open(Directory.current.path);
   final files = repo.files;
@@ -72,17 +94,20 @@ Future<void> run(List<String> args) async {
   if (!readOnly && !repo.canTest) throw StateError('Falta una suite compatible');
   final goal = args.skip(2).join(' ').trim();
   if (goal.isEmpty) throw ArgumentError(usage);
-  final path = File(args[1]).absolute.path;
-  if (!File(path).existsSync()) throw StateError('No se encontró el GGUF');
-  final model = await LlamaModel.load(path, nCtx: 4096);
+  final path = (await GgufFile.inspect(File(args[1]).absolute.path)).path;
+  final model = await LlamaModel.load(path, nCtx: 4096,nThreads:action == 'parallel' ? 2 : 0);
+  final second = SecondContext();
   var cancelled = false;
   final signal = ProcessSignal.sigint.watch().listen((_) {
     cancelled = true;
     repo.cancel();
     model.stop();
+    second.stop();
   });
   try {
-    final template = resolveTemplate(jinja:model.chatTemplate,name:path.split('/').last);
+    final override = Platform.environment['ANTICRISTO_TEMPLATE'];
+    final template = override != null ? ChatTemplate.values.byName(override) :
+        resolveTemplate(jinja:model.chatTemplate,name:path.split('/').last);
     final policy = ContextPolicy(model.nCtx);
     Future<String> generate(String system, String input) async {
       if (cancelled) throw StateError('Cancelado');
@@ -96,7 +121,11 @@ Future<void> run(List<String> args) async {
     bool stopped() => cancelled;
     final paths = await ProjectIndex().rank(files, goal, stopped:stopped);
     bool verified;
-    if (action == 'team') {
+    if (action == 'parallel') {
+      await second.open(path,template);
+      verified = await ParallelRepair(files,[generate,second.generate],repo.test,
+          repo.editable,stopped,report).run(goal,paths);
+    } else if (action == 'team') {
       final team = ProjectTeam(files,policy,generate,report,stopped,
           inspect:repo.git?.inspect);
       verified = await team.run(goal, paths, '', review, repo.test);
@@ -140,6 +169,7 @@ Future<void> run(List<String> args) async {
     report('Cambios guardados. Sin commit ni push.');
   } finally {
     await signal.cancel();
+    await second.close();
     await model.dispose();
   }
 }

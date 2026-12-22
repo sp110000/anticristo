@@ -65,7 +65,7 @@ class LlamaCppEngine implements InferenceEngine {
       return id;
     } on LlamaException catch (e) {
       _log.severe('No se pudo cargar $path: $e');
-      return null;
+      rethrow;
     }
   }
 

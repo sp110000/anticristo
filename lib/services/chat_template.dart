@@ -19,6 +19,10 @@ enum ChatTemplate {
   /// Qwen, Phi-4, SmolLM, Hermes, Yi y muchos *fine-tunes*.
   chatml,
   qwen4,
+  deepseek,
+  zephyr,
+  falcon,
+  plain,
 
   /// Llama 3 / 3.1 / 3.2 / 3.3.
   llama3,
@@ -37,6 +41,8 @@ enum ChatTemplate {
 /// como `stop`: una secuencia que el modelo cargado no emite no tiene coste, y
 /// así no hay que reconfigurar el motor al cambiar de modelo.
 const List<String> allStopSequences = [
+  '<｜end▁of▁sentence｜>',
+  '<｜User｜>',
   '<|im_end|>',
   '<|im_start|>',
   '<|endoftext|>',
@@ -63,6 +69,29 @@ class TemplateTurn {
 String formatChat(ChatTemplate t, List<TemplateTurn> turns) {
   final b = StringBuffer();
   switch (t) {
+    case ChatTemplate.deepseek:
+      for (final x in turns) {
+        if (x.role == 'system') {
+          b.write(x.content);
+        } else if (x.role == 'user') {
+          b.write('<｜User｜>${x.content}');
+        } else {
+          b.write('<｜Assistant｜>${x.content}<｜end▁of▁sentence｜>');
+        }
+      }
+      b.write('<｜Assistant｜>');
+    case ChatTemplate.zephyr:
+      for (final x in turns) {
+        b.write('<|${x.role}|>\n${x.content}</s>\n');
+      }
+      b.write('<|assistant|>\n');
+    case ChatTemplate.falcon:
+      for (final x in _foldSystem(turns)) {
+        b.write('${x.role == "user" ? "User" : "Assistant"}: ${x.content}\n\n');
+      }
+      b.write('Assistant:');
+    case ChatTemplate.plain:
+      b.write(turns.map((t) => t.content).join('\n\n'));
     case ChatTemplate.qwen4:
       // Text-only encoder with reasoning_effort=off. No padding after the block.
       b.write('<|im_start|>system\nReasoning effort is set to off.<|im_end|>\n');
@@ -130,6 +159,12 @@ ChatTemplate? detectFromJinja(String? jinja) {
   if (jinja.contains('<|assistant|>') && jinja.contains('<|end|>')) {
     return ChatTemplate.phi3;
   }
+  if (jinja.contains('<｜User｜>') && jinja.contains('<｜Assistant｜>')) {
+    return ChatTemplate.deepseek;
+  }
+  if (jinja.contains('<|assistant|>') && jinja.contains('<|user|>')) {
+    return ChatTemplate.zephyr;
+  }
   if (jinja.contains('[INST]')) return ChatTemplate.mistral;
   return null;
 }
@@ -140,6 +175,8 @@ ChatTemplate? detectFromName(String? name) {
   if (name == null) return null;
   final n = name.toLowerCase().replaceAll(RegExp(r'[\s_.]'), '-');
   if (RegExp(r'llama-?3').hasMatch(n)) return ChatTemplate.llama3;
+  if (n.contains('zephyr')) return ChatTemplate.zephyr;
+  if (n.contains('deepseek-r1') && !n.contains('distill')) return ChatTemplate.deepseek;
   if (n.contains('gemma')) return ChatTemplate.gemma;
   if (RegExp(r'phi-?3').hasMatch(n)) return ChatTemplate.phi3;
   if (n.contains('mistral') || n.contains('mixtral')) {

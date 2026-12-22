@@ -17,6 +17,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../model_downloader.dart' show ModelDownloader;
+import '../gguf_file.dart';
 import 'model_file_ref.dart';
 import 'model_store.dart';
 
@@ -134,11 +135,12 @@ class IoModelStore implements ModelStore {
     ModelFileRef ref, {
     void Function(int done, int total)? onProgress,
   }) async {
+    final file = await GgufFile.inspect(ref.token);
     onProgress?.call(ref.sizeBytes, ref.sizeBytes);
     return StoredModel(
-      locator: ref.token, // en nativo el token ES la ruta del fichero
-      name: ref.fileName,
-      sizeBytes: ref.sizeBytes,
+      locator: file.path, // en nativo el token ES la ruta del fichero
+      name: file.parts == 1 ? ref.fileName : p.basename(file.path),
+      sizeBytes: file.bytes,
     );
   }
 

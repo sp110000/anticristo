@@ -237,6 +237,7 @@ class ModelManager extends ChangeNotifier {
   /// Plantilla de chat del modelo cargado. Se resuelve al cargar: plantilla
   /// Jinja del GGUF → nombre del modelo → ChatML ([resolveTemplate]).
   ChatTemplate activeTemplate = ChatTemplate.chatml;
+  String? activeLocator;
 
   Future<void> _detectTemplate(String path, String name) async {
     String? jinja;
@@ -245,6 +246,7 @@ class ModelManager extends ChangeNotifier {
     } catch (e) {
       _log.warning('No se pudo leer la plantilla de chat: $e');
     }
+    activeLocator = path;
     activeTemplate = resolveTemplate(jinja: jinja, name: name);
     _log.info('[MODEL] plantilla=${activeTemplate.name} '
         '(origen=${detectFromJinja(jinja) != null ? "gguf" : detectFromName(name) != null ? "nombre" : "por-defecto"})');
@@ -709,6 +711,7 @@ class ModelManager extends ChangeNotifier {
         await _engine.releaseContext(contextId);
       }
       _contexts.remove(id);
+      if (id == ModelId.general) activeLocator = null;
       _setState(id, ModelState.downloaded);
       _log.info('Modelo ${id.name} descargado de memoria.');
     } catch (e, stackTrace) {
@@ -731,6 +734,8 @@ class ModelManager extends ChangeNotifier {
     void Function(int done, int total)? onProgress,
   }) async {
     const id = ModelId.general;
+    final previous = _contexts[id];
+    final wasReady = isModelReady(id);
     _setState(id, ModelState.loading);
     try {
       _log.info('[MODEL] Importando "${ref.fileName}" (${ref.sizeLabel})…');
@@ -743,11 +748,22 @@ class ModelManager extends ChangeNotifier {
       logMemory('tras-importar');
 
       await _loadFromLocator(id, stored);
+      if (previous != null && previous != _contexts[id]) {
+        try {
+          await _engine.releaseContext(previous);
+        } catch (e) {
+          _log.warning('No se pudo liberar el contexto anterior: $e');
+        }
+      }
     } catch (e, stackTrace) {
       _log.severe('[MODEL] Error al importar y cargar "${ref.fileName}"', e,
           stackTrace);
-      _setState(id, ModelState.error,
-          error: 'No se pudo cargar el modelo seleccionado: $e');
+      if (wasReady && previous != null && _contexts[id] == previous && !kIsWeb) {
+        _setState(id, ModelState.ready);
+      } else {
+        _setState(id, ModelState.error,
+            error: 'No se pudo cargar el modelo seleccionado: $e');
+      }
       rethrow;
     }
   }
