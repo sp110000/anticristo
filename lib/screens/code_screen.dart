@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/code/code_agent.dart';
+import '../services/code/repository.dart';
 import '../services/code/context_policy.dart';
 import '../services/model_manager.dart';
 import '../services/prompt_builder.dart';
@@ -18,7 +19,50 @@ class CodeScreen extends StatefulWidget {
 }
 
 class _CodeScreenState extends State<CodeScreen> {
-  final files = CodeWorkspace();
+  CodeWorkspace files = CodeWorkspace();
+  LocalRepo? repo;
+  bool verified = false;
+
+  Future<void> chooseRepo() async {
+    setState(() => picking = true);
+    try {
+      final path = await FilePicker.getDirectoryPath();
+      if (path == null || !mounted) return;
+      final selected = await LocalRepo.open(path);
+      if (!mounted) return;
+      setState(() {
+        repo = selected;
+        files = selected.files;
+        events.clear();
+      });
+    } catch (e) {
+      log('Error: $e');
+    } finally {
+      if (mounted) setState(() => picking = false);
+    }
+  }
+
+  Future<void> save() async {
+    final project = repo;
+    if (project == null || !verified || busy) return;
+    setState(() => busy = true);
+    try {
+      for (final name in files.modified) {
+        if (!await review(name, project.original(name), files.contents(name))) {
+          log('Guardado cancelado. No se escribió ningún archivo.');
+          return;
+        }
+      }
+      if (stopped || !mounted) return;
+      await project.save();
+      verified = false;
+      log('Cambios guardados en el repositorio.');
+    } catch (e) {
+      log('Error: $e');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
   final task = TextEditingController();
   final manager = ModelManager.instance;
   final events = <String>[];
@@ -30,6 +74,7 @@ class _CodeScreenState extends State<CodeScreen> {
   @override
   void dispose() {
     stopped = true;
+    repo?.cancel();
     tokens?.cancel();
     task.dispose();
     super.dispose();
@@ -80,14 +125,14 @@ class _CodeScreenState extends State<CodeScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Editar copia de $name'),
+        title: Text(repo == null ? 'Editar copia de $name' : 'Guardar en disco · $name'),
         content: SingleChildScrollView(
           child: SelectableText('ANTES\n$before\n\nDESPUÉS\n$after')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false),
               child: const Text('Rechazar')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Aplicar a la copia')),
+              child: Text(repo == null ? 'Aplicar a la copia' : 'Aprobar archivo')),
         ],
       ),
     );
@@ -126,11 +171,17 @@ class _CodeScreenState extends State<CodeScreen> {
       events.clear();
       busy = true;
       stopped = false;
+      verified = false;
     });
     try {
-      final agent = CodeAgent(files, ContextPolicy(manager.contextSize));
-      log(await agent.run(goal, generate: generate, review: review,
+      final agent = CodeAgent(files, ContextPolicy(manager.contextSize),
+          runTests: repo?.test);
+      log(await agent.run(goal, generate: generate,
+          review: repo == null ? review : (name, old, next) async =>
+              !stopped && repo!.editable(name),
           log: log, cancelled: () => stopped));
+      verified = !stopped && agent.verified;
+      if (repo != null && !verified) log('Sin verificación. Guardado bloqueado.');
     } catch (e) {
       log(stopped ? 'Cancelado' : 'No se completó la tarea: $e');
     } finally {
@@ -142,13 +193,25 @@ class _CodeScreenState extends State<CodeScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Anticristo Code')),
     body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
-      Text('GGUF local · ${manager.contextSize} tokens · máximo 8 pasos'),
+      Text('GGUF local · ${manager.contextSize} tokens · máximo ${repo == null ? 8 : 16} pasos'),
+      if (LocalRepo.supported && files.names.isEmpty)
+        OutlinedButton.icon(onPressed: busy || picking ? null : chooseRepo,
+          icon: const Icon(Icons.folder), label: const Text('Abrir repositorio')),
+      if (repo != null) ...[
+        Text('${repo!.suite} · ${files.names.length} archivos. Al ejecutar se prueban '
+          'copias locales sin red con Bubblewrap. Usa proyectos de confianza. '
+          'Los cambios solo se guardan tras tu revisión.'),
+        if (verified && files.modified.isNotEmpty)
+          FilledButton(onPressed: busy ? null : save,
+            child: const Text('Revisar y guardar en disco')),
+      ] else ...[
       const SizedBox(height: 8),
       const Text('Selecciona hasta 20 archivos UTF-8 de 200 KB. Solo se editan '
           'copias en memoria. Copia los cambios antes de salir.'),
       OutlinedButton.icon(onPressed: busy || picking ? null : pick,
           icon: const Icon(Icons.folder_open), label: const Text('Añadir archivos')),
-      for (final name in files.names)
+      ],
+      for (final name in files.names.where((n) => repo == null || files.modified.contains(n)))
         ListTile(title: Text(name),
           subtitle: files.modified.contains(name) ? const Text('Modificado') : null,
           trailing: IconButton(icon: const Icon(Icons.copy), tooltip: 'Copiar contenido',
@@ -162,6 +225,7 @@ class _CodeScreenState extends State<CodeScreen> {
         const LinearProgressIndicator(),
         TextButton(onPressed: () {
           stopped = true;
+          repo?.cancel();
           tokens?.cancel();
         }, child: const Text('Detener')),
       ] else
