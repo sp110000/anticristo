@@ -77,7 +77,9 @@ class DiskRepo implements LocalRepo {
         files.add(name, text);
         _baseline[name] = text;
         if (name.startsWith('tests/') && base.startsWith('test_') &&
-            name.endsWith('.py')) python = true;
+            name.endsWith('.py')) {
+          python = true;
+        }
         if (_nodeTest.hasMatch(name)) node = true;
       }
     }
@@ -151,11 +153,13 @@ class DiskRepo implements LocalRepo {
       final code = await proc.exitCode;
       await streams;
       if (_cancelled || timedOut) throw StateError('Cancelado o tiempo agotado');
-      if (output.contains('bwrap:') || output.contains('prlimit:')) {
+      if (code == 127 || output.contains('bwrap:') || output.contains('prlimit:')) {
         throw StateError(output);
       }
+      final count = RegExp(r'Ran (\d+) tests?').firstMatch(output);
+      final skipped = RegExp(r'skipped=(\d+)').firstMatch(output);
       final ran = command.first.endsWith('python3')
-          ? RegExp(r'Ran [1-9]\d* tests?').hasMatch(output)
+          ? int.parse(count?.group(1) ?? '0') > int.parse(skipped?.group(1) ?? '0')
           : RegExp(r'# pass [1-9]').hasMatch(output);
       return (passed: code == 0 && ran, output: 'exit=$code\n$output');
     } finally {
