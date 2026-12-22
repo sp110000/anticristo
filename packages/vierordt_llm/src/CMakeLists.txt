@@ -20,7 +20,7 @@ if (ANDROID AND CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
   set(BUILD_SHARED_LIBS ON CACHE BOOL "" FORCE)
   set(GGML_BACKEND_DL ON CACHE BOOL "" FORCE)
   set(GGML_CPU_ALL_VARIANTS ON CACHE BOOL "" FORCE)
-elseif (WIN32 OR (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID))
+elseif (WIN32 OR (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID AND NOT VLLM_SINGLE_CPU))
   # Windows y Linux x64: variantes x86 (x64 genérica, SSE4.2, AVX, AVX2,
   # AVX-512, AVX-VNNI) como librerías aparte. Compilado en estático con AVX2
   # la app se cerraba con 0xc000001d (instrucción ilegal) en un PC cuya CPU no
