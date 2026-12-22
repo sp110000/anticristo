@@ -69,7 +69,9 @@ class DiskRepo implements LocalRepo {
         continue;
       }
       if (sdk != null && dir.path == root &&
-          !{'lib', 'test'}.contains(base)) continue;
+          !{'lib', 'test'}.contains(base)) {
+        continue;
+      }
       if (entry is Directory) {
         await scan(entry);
       } else if (entry is File &&

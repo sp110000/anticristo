@@ -7,10 +7,10 @@ import 'package:vierordt/services/code/context_policy.dart';
 import 'package:vierordt/services/code/repository.dart';
 import 'package:vierordt/services/prompt_builder.dart';
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   final dir = await Directory.systemTemp.createTemp('agent-gguf-');
   final node = await Process.start('node',
-      ['tool/agent_gguf.cjs', 'http://127.0.0.1:8913/agent.html']);
+      ['tool/agent_gguf.cjs', args.single]);
   node.stderr.listen(stderr.add);
   final lines = StreamIterator(node.stdout.transform(utf8.decoder)
       .transform(const LineSplitter()));

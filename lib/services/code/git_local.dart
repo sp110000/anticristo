@@ -10,7 +10,9 @@ class GitLocal implements GitSession {
 
   static Future<GitLocal?> detect(String root) async {
     if (FileSystemEntity.typeSync('$root/.git', followLinks: false) !=
-        FileSystemEntityType.directory) return null;
+        FileSystemEntityType.directory) {
+      return null;
+    }
     final git = GitLocal._(root);
     git.head = await git._run(['rev-parse', '--verify', 'HEAD']);
     git.clean = (await git.status()).isEmpty;

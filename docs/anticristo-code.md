@@ -51,3 +51,41 @@ Para probar también el aislamiento en Linux ejecuta
 `ANTICRISTO_BWRAP_TEST=1 flutter test test/local_repo_test.dart`.
 Por defecto el test usa unittest real en un proyecto de prueba fijo y simula
 la respuesta del GGUF.
+
+## Dart, Flutter y Git en Linux
+
+Elige un proyecto con pubspec.yaml, lib/ y test/. El agente edita únicamente
+archivos Dart de lib/, excepto .g.dart y .freezed.dart. Para paquetes prepara
+primero las dependencias y los artefactos de prueba sin conexión. Usa un SDK
+instalado fuera del proyecto, en PATH o mediante FLUTTER_ROOT o DART_SDK.
+Bubblewrap expone el SDK y los paquetes de la caché en lectura. El proyecto de
+prueba temporal sí admite escritura. No hay acceso a la red en la prueba.
+Los proyectos que dependen de servicios externos, rutas no copiadas, plugins
+nativos o recursos ausentes pueden fallar dentro del aislamiento.
+
+Flutter ejecuta la herramienta del SDK con test --no-pub. Dart usa dart test.
+Para proyectos Dart sin package_config se admite un test/run.dart autónomo
+que imprima TESTS_OK solo al pasar. Límite de 210 s por proceso de SDK.
+Abre la raíz de este repositorio, selecciona la tarea y comprueba la salida
+de las pruebas antes de aprobar los cambios.
+
+Git requiere /usr/bin/git, .git como directorio y HEAD existente. Usa un
+repositorio de confianza y configura user.name y user.email en el propio
+repositorio. El entorno aislado no carga tu configuración global. Para crear
+un commit empieza con archivos rastreados limpios. Tras guardar, pulsa
+«Ver diff y crear commit local». Solo se incluyen los archivos revisados de
+esta sesión. Se comprueban HEAD, el índice y los contenidos antes de confirmar.
+No hay push, reset ni publicación automática. Reabre después de cada commit.
+
+## Evaluación reproducible
+
+Con el SDK, Bubblewrap, dependencias del proyecto, Node 22 y node-llama-cpp 3
+instalados, ejecuta `bash scripts/agent_gguf.sh /ruta/modelo.gguf`
+con un GGUF instruct ChatML. Usa llama.cpp en CPU por entrada estándar y
+generación local a temperatura cero. Introduce un fallo en una copia
+temporal de context_policy.dart y verifica tanto el resultado de una prueba
+Dart como la igualdad con la versión original. El modelo recibe la tarea y
+la salida de las herramientas. No recibe la versión original. La evaluación
+no aplica parches al repositorio. Una prueba puntual no mide la tasa de
+éxito general. En CI se descarga el GGUF al preparar el entorno y se verifica
+su SHA-256. La aplicación no requiere esa descarga si ya tienes un modelo.

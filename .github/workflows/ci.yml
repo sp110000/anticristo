@@ -101,7 +101,10 @@ jobs:
           cache: true
       - run: sudo apt-get update -qq && sudo apt-get install -y bubblewrap
       - run: flutter pub get --enforce-lockfile
-      - run: npm install --no-save --no-package-lock playwright@1 && npx playwright install --with-deps chromium
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock --ignore-scripts node-llama-cpp@3
       - uses: actions/cache@v4
         with:
           path: .e2e-modelos/qwen.gguf

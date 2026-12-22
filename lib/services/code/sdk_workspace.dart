@@ -59,6 +59,8 @@ class SdkWorkspace {
 
   List<String> mounts(String dir) => [
     '--ro-bind', sdk, sdk,
+    if (File('/etc/alternatives/which').existsSync())
+      ...['--ro-bind', '/etc/alternatives/which', '/etc/alternatives/which'],
     if (!standalone)
       for (final part in ['hosted', 'hosted-hashes', 'git'])
         if (Directory('$cache/$part').existsSync())
