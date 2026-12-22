@@ -50,4 +50,21 @@ void main() {
     expect(checks,4);
     expect(ok,isFalse);
   });
+  test('un reemplazo inventado exige una nueva decisión basada en la fuente', () async {
+    final files = CodeWorkspace()..add('a.dart','return 71;');
+    final agent = CodeAgent(files, const ContextPolicy(4096),
+        runTests: () async => (passed: files.contents('a.dart') == 'return 72;',
+            output: 'expected 72, got 71'));
+    var calls = 0;
+    await agent.run('reparar', generate: (system, input) async {
+      if (++calls == 1) {
+        return '{"tool":"replace","file":"a.dart","old":"80","new":"72"}';
+      }
+      expect(input,contains('return 71;'));
+      expect(files.modified,isEmpty);
+      return '{"tool":"replace","file":"a.dart","old":"71","new":"72"}';
+    }, review: (name, old, next) async => true, log: (_) {}, cancelled: () => false);
+    expect(agent.verified,isTrue);
+    expect(calls,2);
+  });
 }
