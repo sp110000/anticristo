@@ -1,0 +1,38 @@
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const {execFileSync} = require('node:child_process');
+(async()=>{
+ const browser=await chromium.launch();
+ try {
+   const page=await browser.newPage({viewport:{width:390,height:840}});
+   page.on('pageerror',e=>console.error(e));
+   await page.goto('http://127.0.0.1:8188/');
+   await page.waitForFunction(()=>!!window.anticristoWorkspace);
+   const run=files=>page.evaluate(async data=>JSON.parse(
+      await window.anticristoWorkspace.test(JSON.stringify(data))),files);
+   const sample={'lib/add.js':'module.exports=(a,b)=>a-b;',
+    'lib/add.test.js':"require('node:assert/strict').strictEqual(require('./add')(1,2),3)"};
+   const bad=await run(sample);
+   console.log(bad);
+   assert.match(bad.output,/expected 3, got -1/);
+   sample['lib/add.js']='module.exports=(a,b)=>a+b;';
+   assert((await run(sample)).passed);
+   assert((await run({'safe.test.js':"const a=require('assert');a(typeof fetch==='undefined');a(typeof document==='undefined');a(typeof process==='undefined')"})).passed);
+   assert(!(await run({'empty.test.js':''})).passed);
+   assert(!(await run({'bad.test.js':'while(true){}'})).passed);
+   for(const patch of [true,false]){
+     const file=page.waitForEvent('download');
+     await page.evaluate(p=>window.anticristoWorkspace.download(JSON.stringify({'lib/add.js':['a-b','a+b']}),p),patch);
+     const path=await (await file).path();
+     if(patch){
+       const cwd=fs.mkdtempSync('/tmp/patch-');
+       fs.mkdirSync(cwd+'/lib');
+       fs.writeFileSync(cwd+'/lib/add.js','a-b');
+       execFileSync('git',['apply',path],{cwd});
+       assert.equal(fs.readFileSync(cwd+'/lib/add.js','utf8'),'a+b');
+     }else assert.equal(execFileSync('unzip',['-p',path,'lib/add.js']).toString(),'a+b');
+   }
+   console.log('QuickJS, ZIP y git apply correctos');
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1});

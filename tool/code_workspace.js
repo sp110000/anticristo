@@ -1,0 +1,87 @@
+import {zipSync, strToU8} from 'fflate';
+
+function choose(folder) {
+  return new Promise((resolve,reject) => {
+    const el = document.createElement('input');
+    el.type = 'file';
+    el.multiple = true;
+    if (folder) {
+      if (!('webkitdirectory' in el)) return reject(Error('Usa Seleccionar archivos en este navegador.'));
+      el.webkitdirectory = true;
+    }
+    el.oncancel = () => resolve([]);
+    el.onchange = () => resolve(Array.from(el.files));
+    el.click();
+  });
+}
+function validate(name) {
+  if (!name || name.length > 150 || /[\\:\x00-\x1f"]/.test(name) ||
+      name.split('/').some(s => !s || s.startsWith('.') ||
+      ['__proto__','constructor','prototype'].includes(s))) throw Error('Ruta inválida: '+name);
+}
+async function open(folder) {
+  const files = await choose(folder);
+  const data = Object.create(null);
+  let total = 0, count = 0;
+  for (const file of files) {
+    const name = file.webkitRelativePath ? file.webkitRelativePath.split('/').slice(1).join('/') : file.name;
+    if (name.split('/').some(s=>s.startsWith('.') || ['node_modules','build','dist','venv','__pycache__','target'].includes(s)) ||
+        !/\.(js|jsx|cjs|mjs|ts|tsx|dart|py|java|rs|go|php|kt|swift|rb|cpp|cs|c|h|html|css|scss|sql|sh|json|yml|yaml|md|txt|xml|toml)$/i.test(name) ||
+        /\.(min\.js|g\.dart)$/i.test(name)) continue;
+    validate(name);
+    if (name in data) throw Error('Nombre duplicado. Importa la carpeta raíz.');
+    if (file.size > 200000 || (total+=file.size)>8000000 || ++count>400)
+      throw Error('Límite excedido en '+name+'. Abre una subcarpeta.');
+    data[name] = new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());
+  }
+  if (files.length && !count) throw Error('No se encontraron fuentes UTF-8 compatibles.');
+  return JSON.stringify(data);
+}
+
+let cancel;
+function test(data) {
+  return new Promise(resolve=>{
+    const worker = new Worker('code_worker.js');
+    function done(result) {
+      clearTimeout(timer);
+      worker.terminate();
+      cancel = null;
+      resolve(JSON.stringify(result));
+    }
+    const timer = setTimeout(()=>done({passed:false,output:'Tiempo agotado'}),8000);
+    cancel = ()=>done({passed:false,output:'Cancelado'});
+    worker.onmessage = e => done(e.data);
+    worker.onerror = e => done({passed:false,output:'Error del motor: '+e.message});
+    worker.postMessage(JSON.parse(data));
+  });
+}
+function download(text,patch) {
+  const data = JSON.parse(text);
+  const zip = Object.create(null);
+  let diff = '';
+  function lines(s) {
+    if (!s) return [];
+    const a = s.split('\n');
+    if (s.endsWith('\n')) a.pop();
+    return a;
+  }
+  for (const [name,[before,after]] of Object.entries(data)) {
+    validate(name);
+    zip[name] = strToU8(after);
+    if (!patch || before===after) continue;
+    const a=lines(before), b=lines(after);
+    diff+='diff --git a/'+name+' b/'+name+'\n--- a/'+name+'\n+++ b/'+name+'\n';
+    diff+='@@ -'+(a.length?1:0)+','+a.length+' +'+(b.length?1:0)+','+b.length+' @@\n';
+    for (const [arr,prefix,source] of [[a,'-',before],[b,'+',after]]) {
+      for (const l of arr) diff+=prefix+l+'\n';
+      if (source && !source.endsWith('\n')) diff+='\\ No newline at end of file\n';
+    }
+  }
+  const blob=new Blob([patch?diff:zipSync(zip,{level:1})],{type:patch?'text/plain':'application/zip'});
+  const link=document.createElement('a');
+  link.download='Anticristo-Code.'+(patch?'patch':'zip');
+  link.href=URL.createObjectURL(blob);
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
+globalThis.anticristoWorkspace={open,test,download,stop:()=>cancel?.()};
