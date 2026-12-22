@@ -18,10 +18,7 @@ jobs:
       - name: Engine metadata
         run: |
           git -C packages/vierordt_llm/src/llama.cpp rev-parse HEAD
-          git grep -i qwen4 -- packages/vierordt_llm/src/llama.cpp || true
-          npm view @wllama/wllama version || true
-          npm view @wllama/wllama-compat version || true
-          curl -fsSL https://huggingface.co/Qwen/Qwen4-35B-A3B/resolve/main/chat_template.jinja | grep -E 'im_start|im_end|reasoning_effort|assistant|think>|<.end' | tail -25 || true
+          grep -i qwen4 packages/vierordt_llm/src/llama.cpp/src/llama-arch.cpp
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.38.10
