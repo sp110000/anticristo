@@ -43,7 +43,7 @@ npm install --prefix "$TOOLS" --no-audit --no-fund --ignore-scripts --no-save \
   esbuild@0.25.12 fflate@0.8.2 quickjs-emscripten-core@0.31.0 \
   @jitl/quickjs-singlefile-cjs-release-sync@0.31.0
 NODE_PATH="$TOOLS/node_modules" "$TOOLS/node_modules/.bin/esbuild" \
-  tool/code_workspace.js tool/code_worker.js --bundle --platform=browser \
+  tool/code_workspace.js tool/code_worker.js --bundle --platform=browser --external:fs --external:path --define:process=undefined \
   --outdir=build/web --minify --legal-comments=inline
 for pkg in fflate quickjs-emscripten-core @jitl/quickjs-singlefile-cjs-release-sync; do
   find "$TOOLS/node_modules/$pkg" -maxdepth 1 -iname 'license*' -exec cat {} \; >> build/web/code-licenses.txt

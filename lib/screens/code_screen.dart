@@ -174,6 +174,9 @@ class _CodeScreenState extends State<CodeScreen> {
                       })) : null),
               ])),
           ]),
+        if (files.names.contains('src/suma.js') && files.names.contains('test/suma.test.js') &&
+            project.original('src/suma.js') == 'module.exports = (a, b) => a - b;\n')
+          const Text('Ejemplo · Ejecuta las pruebas, abre src/suma.js, cambia a - b por a + b y vuelve a probar.'),
         if (project.canTest) ...[
           FilledButton.icon(onPressed: locked ? null : () => checkWeb(project),
             icon: const Icon(Icons.play_arrow),label: const Text('Ejecutar pruebas')),
@@ -394,6 +397,10 @@ class _CodeScreenState extends State<CodeScreen> {
     });
     try {
       check = null;
+      if (kIsWeb && !manager.isModelReady(ModelId.general)) {
+        log('Carga un GGUF para usar el agente. Puedes editar y probar sin modelo.');
+        return;
+      }
       lastGoal = goal;
       final project = repo;
       if (project != null && teamMode) {
