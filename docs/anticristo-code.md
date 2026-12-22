@@ -122,3 +122,8 @@ con el fragmento localizado y un intento por caso, sin ejecutar las propuestas.
 Incluye 32 conversiones, 6 casos aritméticos, 7 de contexto y 5 de detección
 de modelos. El criterio es igualdad exacta con el archivo original, por lo
 que alternativas equivalentes también pueden fallar.
+
+La variante REPAIR_GUIDED=1 muestra una máscara en vez del fragmento dañado.
+En constantes y nombres se indica el campo exacto que hay que completar.
+La respuesta se aplica como texto sin JSON. Es una prueba de completado
+guiado más sencilla y sus resultados se reportan por separado.

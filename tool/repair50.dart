@@ -44,6 +44,7 @@ Future<void> main(List<String> args) async {
   process.stderr.listen(stderr.add);
   final lines = StreamIterator(process.stdout.transform(utf8.decoder).transform(const LineSplitter()));
   var hits = 0;
+  final guided = Platform.environment['REPAIR_GUIDED'] == '1';
   var total = 0;
   try {
     for (var i = shard; i < cases.length; i += shards) {
@@ -55,16 +56,33 @@ Future<void> main(List<String> args) async {
       final after = source.substring(pos + correct.length).split('\n').first;
       final line = '$before$broken$after';
       final files = CodeWorkspace()..add(path, source.replaceFirst(correct, broken));
-      final prompt = const PromptBuilder().build(
+      var prompt = const PromptBuilder().build(
         systemPrompt: 'Fix only the incorrect Dart fragment. Return exactly the corrected fragment '
             'in a JSON object. Keep punctuation, quotes, spacing and all other text. '
             'Example: for "return 99;" when the answer must be zero, output {"new":"return 0;"}. '
             'No full lines or explanations.',
         history: const [], userMessage: '$task\nLínea: $line\nFragmento a sustituir: $broken');
+      final number = broken.contains('99999') || broken.contains('12345');
+      final hole = number ? (broken.contains('99999') ? '99999' : '12345') :
+          broken.contains('invalid_family') ? 'invalid_family' : broken;
+      if (guided) {
+        prompt = const PromptBuilder().build(
+          systemPrompt: 'Complete the single [MASK] in Dart. Answer with only the missing '
+              'text, no explanation or quotes around the answer.',
+          history: const [], userMessage: '$task\n${line.replaceFirst(hole, "[MASK]")}\n'
+              '${number ? "Answer with just a number." : "Return only the missing fragment."}');
+      }
       process.stdin.writeln(jsonEncode(prompt));
       if (!await lines.moveNext()) throw StateError('Inferencia interrumpida');
       final raw = (jsonDecode(lines.current) as String).trim();
       stdout.writeln('PROPOSAL $i ${jsonEncode(raw)}');
+      if (guided) {
+        final value = raw.replaceAll('```dart','').replaceAll('```','').trim();
+        if (value.isNotEmpty && !value.contains('\n')) {
+          await files.execute({'tool':'replace','file':path,'old':broken,
+            'new':broken.replaceFirst(hole,value)}, (name, old, next) async => name == path);
+        }
+      } else {
       try {
         final response = jsonDecode(raw.replaceAll('```json','').replaceAll('```','').trim());
         if (response is Map && response['new'] is String) {
@@ -74,12 +92,13 @@ Future<void> main(List<String> args) async {
       } on FormatException {
         // Invalid JSON counts as a miss.
       }
+      }
       final ok = files.contents(path) == source;
       total++;
       if (ok) hits++;
       stdout.writeln('CASE $i exact=$ok $path');
     }
-    stdout.writeln('REPAIR50 exact=$hits total=$total');
+    stdout.writeln('REPAIR50 guided=$guided exact=$hits total=$total');
   } finally {
     await process.stdin.close();
     await lines.cancel();
