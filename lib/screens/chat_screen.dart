@@ -4,6 +4,7 @@
 // lib/screens/chat_screen.dart
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'code_screen.dart';
 import '../app_colors.dart';
 import '../app_state.dart';
 import '../models/message.dart';
@@ -248,6 +249,14 @@ class _ChatScreenState extends State<ChatScreen> {
                 ],
               ),
               actions: [
+                IconButton(
+                  tooltip: 'Anticristo Code',
+                  icon: const Icon(Icons.code, size: 20),
+                  onPressed: state.isLoading || state.isLoadingModel
+                      ? null
+                      : () => Navigator.of(context).push(MaterialPageRoute<void>(
+                          builder: (_) => const CodeScreen())),
+                ),
                 // En web no hay descarga automática de modelos: el usuario elige
                 // un .gguf local para probar la inferencia (wllama/WASM).
                 if (state.supportsModelPicker)

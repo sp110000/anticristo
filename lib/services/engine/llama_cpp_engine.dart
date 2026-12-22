@@ -6,7 +6,6 @@
 // Motor llama.cpp **actual** (Android, Linux, Windows) a través del paquete
 // `vierordt_llm` (interfaz C estable + FFI + isolate de trabajo). Sustituye a
 // `fllama` 0.0.1 (llama.cpp antiguo, sin `gemma3`), que queda solo para iOS.
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:logging/logging.dart';
@@ -40,11 +39,8 @@ class LlamaCppEngine implements InferenceEngine {
       required bool useMlock}) async {
     try {
       // nThreads=0: la librería elige (mitad de núcleos: en móvil big.LITTLE
-      // evita los núcleos lentos). En escritorio hay más RAM: el doble de
-      // contexto. En móvil se respeta el tope de ModelManager (memoria del KV).
-      final desktop =
-          Platform.isLinux || Platform.isWindows || Platform.isMacOS;
-      final ctx = desktop ? nCtx * 2 : nCtx;
+      // evita los núcleos lentos). ModelManager ya incluye el ajuste de escritorio.
+      final ctx = nCtx;
       final gpu = GpuSettings.instance;
       LlamaModel model;
       if (gpu.useForThisRun) {

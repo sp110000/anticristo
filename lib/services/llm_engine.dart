@@ -14,6 +14,7 @@ import 'memoria/memoria.dart';
 import 'tools/herramientas.dart';
 import 'generation_trace.dart';
 import 'model_manager.dart';
+import 'code/context_policy.dart';
 import 'prompt_builder.dart';
 
 /// Motor de inferencia lógico.
@@ -61,7 +62,6 @@ class LLMEngine {
     GenerationTrace? trace,
   }) async {
     final gtrace = trace ?? GenerationTrace.disabled();
-    final fullMessage = _buildFullMessage(userMessage, ragContext);
     final manager = ModelManager.instance;
 
     // Un único modelo activo. La selección entre varios modelos registrados es
@@ -93,12 +93,16 @@ class LLMEngine {
       // Memoria conversacional (T5): el historial reciente entra como turnos
       // previos, recortado por presupuesto en [PromptBuilder].
       // Historial a la medida del contexto real del modelo cargado.
+      final system = systemPrompt + Memoria.instance.bloque();
+      final policy = ContextPolicy(manager.contextSize);
+      final available = policy.remaining(system, userMessage);
+      final fullMessage = _buildFullMessage(
+          userMessage, ragContext, policy.documents(available));
       final builder = PromptBuilder(
-          historyBudgetChars:
-              PromptBuilder.budgetForContext(manager.contextSize));
+          historyBudgetChars: policy.remaining(system, fullMessage));
       final prompt = builder.build(
         // Instrucciones + lo que el usuario pidió recordar (memoria local).
-        systemPrompt: systemPrompt + Memoria.instance.bloque(),
+        systemPrompt: system,
         history: [
           for (final m in history)
             ChatTurn(m['role'] ?? 'user', m['content'] ?? ''),
@@ -139,34 +143,19 @@ class LLMEngine {
     return _noModelStream(ragContext);
   }
 
-  /// Presupuesto máximo de caracteres del CONTEXTO RAG inyectado en el prompt.
-  ///
-  /// Acota el tiempo de **prefill** (evaluación del prompt) en gama baja. En un
-  /// Samsung A24 (4 GB, inferencia CPU-only) un contexto de ~3 chunks de 1024
-  /// chars hacía que el prefill de un prompt de ~1400 tokens superase el
-  /// watchdog de inactividad de 120 s **antes** de emitir el primer token →
-  /// `TimeoutException` "sin producir tokens". ~2000 chars ≈ 500 tokens deja
-  /// margen holgado para el *system prompt* (~430 tokens) + la respuesta dentro
-  /// de `nCtx=2048` y mantiene el prefill manejable sin GPU (prompt total
-  /// ≈ 1050 tokens en vez de ~1400).
-  ///
-  /// FUTURO (docs/10): escalar este presupuesto por **gama de dispositivo**
-  /// (más contexto en PC con modelos de frontera; menos en gama baja).
-  static const int _maxContextChars = 2000;
-
   /// Construye el mensaje completo para el LLM, incluyendo el contexto RAG.
   ///
-  /// El contexto se **acota** a [_maxContextChars] respetando el orden de
+  /// El contexto se **acota** a [maxContextChars] respetando el orden de
   /// relevancia (RRF): se incluyen los chunks mejor rankeados hasta agotar el
   /// presupuesto y, si un chunk cruza el límite, se trunca. Así el *prefill* no
   /// crece sin control con documentos densos (p. ej. Harrison) en gama baja.
   static String _buildFullMessage(
-      String userMessage, List<KnowledgeChunk> ragContext) {
+      String userMessage, List<KnowledgeChunk> ragContext, int maxContextChars) {
     // Herramientas deterministas (cálculos, unidades, fecha): resultados
     // exactos que el modelo solo tiene que usar.
     final herramientas =
         Herramientas.bloque(Herramientas.ejecutar(userMessage));
-    if (ragContext.isEmpty) {
+    if (ragContext.isEmpty || maxContextChars == 0) {
       return herramientas.isEmpty
           ? userMessage
           : '$herramientas\nPregunta: $userMessage';
@@ -178,9 +167,9 @@ class LLMEngine {
     var usedChars = 0;
     var includedChunks = 0;
     for (int i = 0; i < ragContext.length; i++) {
-      if (usedChars >= _maxContextChars) break; // presupuesto agotado
+      if (usedChars >= maxContextChars) break; // presupuesto agotado
       var content = ragContext[i].content;
-      final remaining = _maxContextChars - usedChars;
+      final remaining = maxContextChars - usedChars;
       if (content.length > remaining) {
         content = '${content.substring(0, remaining)}…'; // trunca el que cruza
       }
@@ -193,7 +182,7 @@ class LLMEngine {
     }
     if (includedChunks < ragContext.length) {
       _log.info('[PIPE] Contexto RAG acotado: $includedChunks/'
-          '${ragContext.length} chunks ($usedChars/$_maxContextChars chars) '
+          '${ragContext.length} chunks ($usedChars/$maxContextChars chars) '
           'para limitar el prefill.');
     }
     buffer.writeln('FIN DEL CONTEXTO.');
