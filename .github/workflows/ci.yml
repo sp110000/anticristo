@@ -91,6 +91,14 @@ jobs:
           cache: true
       - run: sudo apt-get update -qq && sudo apt-get install -y bubblewrap
       - run: flutter pub get --enforce-lockfile
+      - name: Probar terminal sobre el repositorio (solo lectura)
+        run: |
+          dart compile exe bin/anticristo_code.dart -o /tmp/anticristo-code
+          /tmp/anticristo-code --help
+          /tmp/anticristo-code map lib/services/code/code_agent.dart 2>&1 | grep -F 'CodeAgent:'
+          /tmp/anticristo-code git status
+          /tmp/anticristo-code search 'class CodeWorkspace' 2>&1 | grep -F 'lib/services/code/code_agent.dart'
+          git diff --exit-code
       - run: flutter test test/local_repo_test.dart test/sdk_repo_test.dart --timeout 6m
         env:
           ANTICRISTO_BWRAP_TEST: '1'

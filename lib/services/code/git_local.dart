@@ -40,6 +40,19 @@ class GitLocal implements GitSession {
   Future<String> status() => _run(['status', '--porcelain=v1', '-uno']);
 
   @override
+  Future<String> inspect(String command) async {
+    // Fixed argv only. No input from the model is interpolated into a shell.
+    final result = switch (command) {
+      'status' => await _run(['status', '--short', '--branch', '-uno']),
+      'log' => await _run(['log', '-8', '--no-show-signature', '--format=%h %s']),
+      'diff' => await _run(['diff', '--no-ext-diff', '--no-textconv', '--stat', 'HEAD']),
+      _ => throw ArgumentError('Comando no permitido'),
+    };
+    if (result.isEmpty) return 'Sin cambios rastreados en disco';
+    return result.length > 4000 ? result.substring(0,4000) : result;
+  }
+
+  @override
   Future<String> diff(List<String> paths) =>
       _run(['diff', '--no-ext-diff', '--no-textconv', 'HEAD', '--', ...paths]);
 

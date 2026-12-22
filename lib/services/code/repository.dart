@@ -22,6 +22,7 @@ abstract class LocalRepo {
 abstract class GitSession {
   String get head;
   Future<String> status();
+  Future<String> inspect(String command);
   Future<String> diff(List<String> paths);
   Future<String> commit(Map<String, String> expected);
 }

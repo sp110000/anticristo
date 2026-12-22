@@ -41,6 +41,9 @@ void main() {
     await repo.save();
     final session = repo.git!;
     expect(await session.diff(['lib/a.dart']), contains('+const n = 2;'));
+    expect(await session.inspect('diff'), contains('lib/a.dart'));
+    expect(await session.inspect('log'), contains('base'));
+    await expectLater(session.inspect('push'), throwsArgumentError);
     final hash = await session.commit({'lib/a.dart': 'const n = 2;'});
     expect(hash, isNot(session.head));
     expect(await git(['status', '--porcelain']), isEmpty);

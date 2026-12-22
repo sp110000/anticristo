@@ -30,6 +30,7 @@ class _CodeScreenState extends State<CodeScreen> {
   bool verified = false;
   ProjectIndex index = ProjectIndex();
   String filter = '';
+  String mapFilter = '';
   String? check;
   bool get locked => busy || picking;
 
@@ -71,6 +72,7 @@ class _CodeScreenState extends State<CodeScreen> {
     setState(() {
       files = CodeWorkspace();
       repo = null;
+      checkpoint = null;
       index = ProjectIndex();
       events.clear();
       check = null;
@@ -102,7 +104,7 @@ class _CodeScreenState extends State<CodeScreen> {
     }
   }
 
-  Future<void> checkWeb(BrowserProject project) async {
+  Future<void> checkWeb(LocalRepo project) async {
     setState(() {busy=true; stopped=false; verified=false; check=null;});
     try {
       final result = await project.test();
@@ -268,6 +270,7 @@ class _CodeScreenState extends State<CodeScreen> {
       if (stopped || !mounted) return;
       final updates = {for (final n in files.modified) n: files.contents(n)};
       await project.save();
+      checkpoint = null;
       saved.addAll(updates);
       verified = false;
       log('Cambios guardados en el repositorio.');
@@ -386,6 +389,35 @@ class _CodeScreenState extends State<CodeScreen> {
     }
   }
 
+  Map<String,String>? checkpoint;
+
+  void rewind() {
+    final snapshot = checkpoint;
+    final project = repo;
+    if (locked || snapshot == null || project == null) return;
+    setState(() {
+      for (final e in snapshot.entries) {
+        files.updateCopy(e.key, e.value, project.original(e.key));
+      }
+      verified = false;
+      check = null;
+      checkpoint = null;
+      events.add('Copia restaurada al inicio de la tarea. Vuelve a ejecutar las pruebas.');
+    });
+  }
+
+  Future<void> inspectGit(String command) async {
+    setState(() => busy = true);
+    try {
+      final output = await repo!.git!.inspect(command);
+      log('git $command · disco\n$output');
+    } catch (e) {
+      log('Git · $e');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Future<void> run() async {
     final goal = task.text.trim();
     if (goal.isEmpty || busy || picking) return;
@@ -400,6 +432,9 @@ class _CodeScreenState extends State<CodeScreen> {
       if (kIsWeb && !manager.isModelReady(ModelId.general)) {
         log('Carga un GGUF para usar el agente. Puedes editar y probar sin modelo.');
         return;
+      }
+      if (repo != null) {
+        checkpoint = {for (final n in files.names) n: files.contents(n)};
       }
       lastGoal = goal;
       final project = repo;
@@ -416,7 +451,7 @@ class _CodeScreenState extends State<CodeScreen> {
         }
         if (stopped) return;
         final team = ProjectTeam(files, ContextPolicy(manager.contextSize),
-            generate, log, () => stopped);
+            generate, log, () => stopped, inspect: project.git?.inspect);
         verified = await team.run(goal, paths, useMemory ? memory : '',
             project.canTest ? (name, old, next) async => !stopped && project.editable(name)
                 : review, project.canTest ? project.test : null);
@@ -424,6 +459,7 @@ class _CodeScreenState extends State<CodeScreen> {
         return;
       }
       final agent = CodeAgent(files, ContextPolicy(manager.contextSize),
+          inspect: project?.git?.inspect,
           runTests: project != null && project.canTest ? project.test : null);
       log(await agent.run(goal, generate: generate,
           review: project == null || !project.canTest ? review : (name, old, next) async =>
@@ -442,8 +478,10 @@ class _CodeScreenState extends State<CodeScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Anticristo Code')),
     body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
-      Text('GGUF local · ${manager.contextSize} tokens · máximo ${repo == null ? 8 : 16} pasos'),
+      Text('GGUF local · ${manager.contextSize} tokens · máximo ${teamMode && repo != null ? 48 : repo?.canTest == true ? 16 : 8} pasos'),
       if (kIsWeb) webPanel(repo as BrowserProject?) else ...[
+      OutlinedButton.icon(onPressed: locked ? null : loadGguf,
+        icon: const Icon(Icons.memory), label: const Text('Cargar modelo GGUF')),
       if (LocalRepo.supported && files.names.isEmpty)
         OutlinedButton.icon(onPressed: busy || picking ? null : chooseRepo,
           icon: const Icon(Icons.folder), label: const Text('Abrir repositorio')),
@@ -470,6 +508,15 @@ class _CodeScreenState extends State<CodeScreen> {
         Text('${repo!.suite} · ${files.names.length} archivos. Al ejecutar se prueban '
           'copias locales sin red con Bubblewrap. Usa proyectos de confianza. '
           'Los cambios solo se guardan tras tu revisión.'),
+        if (repo!.canTest)
+          OutlinedButton.icon(onPressed: locked ? null : () => checkWeb(repo!),
+            icon: const Icon(Icons.play_arrow), label: const Text('Ejecutar pruebas')),
+        if (repo!.git != null)
+          Wrap(spacing: 8, children: [
+            for (final command in ['status','diff','log'])
+              OutlinedButton(onPressed: locked ? null : () => inspectGit(command),
+                child: Text('git $command')),
+          ]),
         if (repo!.git != null) Text('Git · ${repo!.git!.head.substring(0, 8)}'),
         if (repo!.git != null && saved.isNotEmpty && files.modified.isEmpty)
           OutlinedButton(onPressed: busy ? null : commitChanges,
@@ -494,6 +541,25 @@ class _CodeScreenState extends State<CodeScreen> {
             })),
       ],
       if (!kIsWeb || repo != null) ...[
+      if (repo != null) ...[
+        if (checkpoint != null)
+          TextButton.icon(onPressed: locked ? null : rewind,
+              icon: const Icon(Icons.restore), label: const Text('Deshacer última tarea en la copia')),
+        ExpansionTile(title: const Text('Mapa del proyecto'),
+          subtitle: const Text('Símbolos, dependencias y archivos que los usan'),
+          children: [
+            TextField(decoration: const InputDecoration(hintText: 'Buscar archivo'),
+              onChanged: (s) => setState(() => mapFilter = s.toLowerCase())),
+            for (final n in files.names.where((n) => n.toLowerCase().contains(mapFilter)).take(15))
+              ListTile(dense:true, title:Text(n), onTap: () {
+                final info = files.graph.describe(n);
+                showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+                  title: Text(n), content: SingleChildScrollView(child: SelectableText(
+                    const JsonEncoder.withIndent('  ').convert(jsonDecode(info)))),
+                  actions:[TextButton(onPressed: () => Navigator.pop(ctx), child:const Text('Cerrar'))]));
+              }),
+          ]),
+      ],
       TextField(controller: task, enabled: !busy, minLines: 2, maxLines: 6,
           decoration: const InputDecoration(labelText: 'Tarea de programación')),
       if (busy) ...[
