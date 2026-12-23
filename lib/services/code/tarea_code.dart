@@ -651,7 +651,8 @@ Reglas:
       final r = await _ronda('Plan:\n$plan\n'
           '${fallo.isEmpty ? '' : '\nLas pruebas fallan ahora:\n${ProjectTeam.clip(fallo, 1400)}\n'}'
           '${notas.isEmpty ? '' : '\nResultados:\n$notas\n'}'
-          '\nPaso actual: ${directo == null ? 'aplica el cambio en el código con write o replace.' : 'responde SOLO con un bloque ``` que contenga $directo '
+          '\nPaso actual: ${directo == null ? rotos == 0 ? 'aplica el cambio en el código con write o replace.' : 'NO repitas el código deshecho. Escribe primero «Causa: …» y razona con un dato '
+                  'de la prueba qué valor hay a cada lado. Después, el código corregido con write.' : 'responde SOLO con un bloque ``` que contenga $directo '
               'completo y ya cambiado, de la primera a la última línea. Sin JSON.'}'
           '${_pidePruebas && prueba ? ' Las pruebas se escriben en el paso siguiente.' : ''}',
           destino: directo,
@@ -668,8 +669,7 @@ Reglas:
         final perdidas = _llamadasPerdidas();
         notas = 'Un intento anterior se deshizo porque rompió pruebas que antes pasaban:\n'
             '${ProjectTeam.clip(t.output, 500)}\n'
-            '${perdidas.isEmpty ? 'El cambio deshecho, que está MAL, era:\n${ProjectTeam.clip(repo.parche(), 1100)}\n'
-                'Sigue con los datos de la prueba qué valor toma cada variable y escribe antes una línea «Causa: …» con el error.\n' : perdidas}'
+            '${perdidas.isEmpty ? 'El cambio deshecho, que está MAL, era:\n${ProjectTeam.clip(repo.parche(), 1100)}\n' : perdidas}'
             'Si transformas un valor antes de compararlo, transforma igual el otro lado de la comparación.\n'
             'El código nuevo debe seguir haciendo lo mismo que antes y además lo que pide la tarea.';
         _restaurar(inicio);
@@ -725,7 +725,8 @@ Reglas:
     _estancado = 0;
     final mirados = <String>{};
     var reiniciado = false;
-    var trasMejor = 0;
+    var trasMejor = 0, soloNuevas = 0;
+    var reescritas = false;
     var revisado = false;
     TestResult? ultimo;
     var probado = '';
@@ -764,6 +765,25 @@ Reglas:
       // Ya hubo una versión buena y el repaso la ha estropeado: dos intentos de
       // arreglarlo y se vuelve a ella, en vez de gastar el resto del tiempo.
       if (mejor != null && ++trasMejor > 2) break;
+      // El proyecto pasa y solo falla lo que ha escrito el modelo, dos veces: lo
+      // más probable es que su valor esperado sea imposible. Escribe otras.
+      if (!ok && _soloFallanNuevas(r.output) && ++soloNuevas == 2 && mejor == null) {
+        for (final n in _files.created.where(Proteccion.esPrueba).toList()) {
+          _files.discard(n);
+          log('Archivo · descartado $n: sus valores esperados no cuadran con el código.');
+        }
+        reescritas = true;
+        final ruta = rutaPrueba();
+        final n = await _ronda('Las pruebas nuevas que escribiste fallaban:\n'
+            '${ProjectTeam.clip(r.output, 700)}\n\nPaso actual: escribe SOLO $ruta, completo, '
+            'con 2 o 3 pruebas nuevas y sencillas de lo que pide la tarea. Un solo dato y una sola '
+            'comprobación por prueba. Calcula a mano cada valor esperado.',
+            destino: ruta, temperatura: .7);
+        notas = n.notas;
+        ultimo = null;
+        continue;
+      }
+      if (!ok && reescritas && soloNuevas >= 4) break; // que decida la persona
       // Atascado: primero, otro archivo de los que ejecuta la prueba; si no
       // queda ninguno, se empieza de cero una sola vez.
       final otro = ok || _estancado == 0
@@ -836,8 +856,20 @@ Reglas:
       if (_pruebasNuevas.isNotEmpty && _detectan) {
         evidencia.add('Las pruebas nuevas fallan con el código original.');
       }
+      if (reescritas) {
+        evidencia.add('El agente descartó sus primeras pruebas nuevas porque '
+            'fallaban y escribió otras: revísalas.');
+      }
     } else {
       evidencia.add('Las pruebas no pasan: el cambio no está verificado.');
+      final u = ultimo;
+      if (u != null && !u.passed && _soloFallanNuevas(u.output)) {
+        final casos = u.output.split('\n')
+            .where((l) => RegExp(r'not ok|FAIL|\[E\]').hasMatch(l))
+            .take(3).map((l) => ProjectTeam.clip(l.trim(), 220)).join('\n');
+        evidencia.add('Las pruebas del proyecto pasan. Solo fallan las que ha escrito '
+            'el modelo; comprueba si su valor esperado es correcto:\n$casos');
+      }
     }
     return ResultadoTarea(ok, respuesta, plan: plan, evidencia: evidencia);
   }
