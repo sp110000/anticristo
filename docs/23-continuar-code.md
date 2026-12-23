@@ -28,21 +28,49 @@ La suite de JavaScript está en `tool/code_web/suite.js`. Tras tocar
 Contenedor Linux de 4 vCPU y 15 GB, sin GPU y sin red. Doce encargos de
 `tool/banco_code.py`, juzgados con pruebas reservadas que el modelo no ve.
 
-El agente cambió entre pasadas; la primera fila de cada modelo es la única
-completa. La pasada con la versión final está pendiente de anotar aquí.
+Una pasada por tarea con la versión final del agente:
 
-| Modelo | Resueltas, 1.ª pasada | Repetidas tras corregir el agente | tok/s | RAM máx. |
-|---|---|---|---|---|
-| Qwen2.5-Coder 3B Q4_K_M | 6 de 11 | `js-iniciales` y `dart-reservas` pasan | 6–8 | 4,1 GB |
-| Gemma 4 E2B Q4_K_M | 6 de 11 | `js-tildes`, `js-descuento` y `dart-reservas` fallan | 7–10 | 4,6 GB |
-| Qwen3.5 4B Q4_K_M | 7 de 10 (se cortó antes de `js-cache`) | `js-tildes` (471 s) y `dart-reservas` (81 s) pasan; `js-cache` falla | 5–5,5 | 5,7 GB |
+| Modelo | Resueltas | Falso «verificado» | No resueltas y avisadas | Media por tarea | tok/s | RAM máx. |
+|---|---|---|---|---|---|---|
+| Qwen2.5-Coder 3B Q4_K_M | 6 de 12 | 4 | 2 | 183 s | 5,7–6,8 | 4,1 GB |
+| Gemma 4 E2B Q4_K_M | 7 de 12 | 3 | 2 | 153 s | 6,7–10,4 | 4,6 GB |
+| Qwen3.5 4B Q4_K_M | 9 de 12 | 1 | 2 (una por agotar 800 s) | 250 s | 4,4–5,6 | 5,7 GB |
+
+| Tarea | 3B | Gemma | 4B |
+|---|---|---|---|
+| `js-tildes` | falso | falso | sí |
+| `js-descuento` | no | no | sí |
+| `js-paginas` | falso | sí | sí |
+| `js-iniciales` | sí | sí | no |
+| `js-cache` | sí | falso | no |
+| `py-factura` | sí | sí | sí |
+| `py-csv` | falso | sí | sí |
+| `py-mediana` | falso | sí | sí |
+| `go-intervalos` | sí | sí | sí |
+| `rust-pila` | sí | sí | sí |
+| `dart-reservas` | no | no | sí |
+| `rb-slug` | sí | falso | falso |
+
+«Falso»: el agente dijo «verificado» y las pruebas reservadas fallaron. El
+resultado varía entre pasadas (`dart-reservas` había salido bien con el 3B y
+`rb-slug` con el 4B), así que una diferencia de una o dos tareas no es
+concluyente. La primera pasada, con el agente anterior, dio 6/11, 6/11 y 7/10.
 
 - **Quién lo resolvió:** el código lo escribe siempre el GGUF. El banco anota
   aparte `injertos` (el agente colocó en su sitio código parcial) y
   `restauraciones` (deshizo un intento que rompía pruebas). Claude no corrigió
   ningún parche: corrigió el agente y repitió la tarea.
-- **Falsos positivos:** en 8 casos el agente dijo «verificado» y las reservadas
-  fallaron. «Verificado» significa que pasan las pruebas que hay. Revisa el diff.
+- **Ayudas del agente:** 2 injertos (4B, en `js-tildes`) y 5 restauraciones (3 del
+  3B, 1 de Gemma, 1 del 4B) en las 36 ejecuciones.
+- **Regresiones:** 1 parche (4B, en `js-iniciales`) rompía una prueba que antes
+  pasaba. La app dio el cambio por no verificado.
+- **Falsos positivos:** 8 de 36. «Verificado» significa que pasan las pruebas que
+  hay. Revisa el diff.
+
+### Aceptación de la CLI (sin red, Qwen3.5 4B, modo `task`)
+
+Los tres casos pasan, con pruebas reservadas: pedidos en Python con 85 archivos
+(94 s), factura en Python (103 s) y reservas en Dart (130 s).
 
 ### Recorrido en la app (Linux, sin red)
 
@@ -97,7 +125,7 @@ traza contiene el código del proyecto: no la compartas.
    contraseña en `ANDROID_KEYSTORE_PASSWORD`. La primera versión firmada así
    todavía exigirá desinstalar; las siguientes, no.
 2. Probar en un teléfono Android y en un Windows reales.
-3. `js-cache` (orden de uso) no lo resuelve ningún modelo probado.
+3. Reducir los falsos «verificado» (8 de 36): faltan pruebas que cubran el encargo.
 4. PHP y Jest se detectan, pero no se han ejecutado con un proyecto real.
 5. TypeScript, C, C++, Java, Kotlin y C# se editan sin ejecutar pruebas, salvo
    que el proyecto use Jest, Vitest o Make.

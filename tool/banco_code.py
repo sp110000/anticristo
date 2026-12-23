@@ -136,6 +136,8 @@ def evalua(cli, modelo, nombre, limite, registro):
         for f, s in t['archivos'].items():
             (raiz / f).parent.mkdir(parents=True, exist_ok=True)
             (raiz / f).write_text(s)
+        # Sin esto, una tarea que ya empieza fallando contaría como regresión.
+        sana = corre(raiz, [cli, 'test'], 400)[0] == 0
         # El objetivo empieza por un signo que no es de shell: se pasa tal cual.
         ini = time.monotonic()
         rc, _, err = corre(raiz, [cli, 'task', modelo, t['objetivo'],
@@ -172,10 +174,11 @@ def evalua(cli, modelo, nombre, limite, registro):
         for f, s in t['reservadas'].items():
             (raiz / f).write_text(s)
         fin = corre(raiz, [cli, 'test'], 400)
-        fila['regresion'] = antes[0] != 0
+        fila['regresion'] = sana and antes[0] != 0
         fila['resuelta'] = antes[0] == 0 and fin[0] == 0
         fila['motivo'] = ('ok' if fila['resuelta'] else
-                          'rompe las originales' if antes[0] else 'fallan las reservadas')
+                          'rompe las originales' if fila['regresion'] else
+                          'fallan las originales' if antes[0] else 'fallan las reservadas')
         # Lo que creyó el agente frente a lo que dicen las reservadas.
         fila['falso_ok'] = bool(fila.get('verificado')) and not fila['resuelta']
         return fila
