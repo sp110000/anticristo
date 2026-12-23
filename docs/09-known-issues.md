@@ -18,6 +18,7 @@
 |----|----------|--------|-----------|
 | S1 | La versión web vivía en `historiasclinicas.net/vierordt/`: **mismo origen** que el consultorio y **sin CSP propia** | 🟡 **Resuelto en código (v1.3.4), pendiente de verificar publicado**: subdominio `vierordt.historiasclinicas.net` (`.github/workflows/pages.yml`) y CSP de `scripts/csp_web.py`, probada en Chromium (generación, embeddings, pdf.js y descarga desde Hugging Face; bloquea cualquier otro host) | 🟠 Alta |
 | S2 | Instaladores sin firmar (SmartScreen y Android avisan; el usuario no puede comprobar el origen) | Confirmado (`release.yml`) | 🟡 Media |
+| S3 | **Android no se actualiza encima:** cada release va firmada con la clave de depuración de su máquina de CI. Medido: v1.3.10, v1.3.11, v1.5.0 y v1.6.0 llevan cuatro certificados distintos. Hay que desinstalar, y eso borra los datos | Confirmado. `release.yml` y `build.gradle` ya usan una clave propia si existen los secretos `ANDROID_KEYSTORE_BASE64` y `ANDROID_KEYSTORE_PASSWORD`; falta crearlos (`docs/23`) | 🔴 Alta |
 | F15 | `AuditLogs` guarda preguntas, respuestas y fragmentos **sin cifrar** (`services/database/tables.dart:61`) | Confirmado por lectura | 🟡 Media |
 | T7 | `isDownloaded` valida por tamaño mínimo, no por la firma GGUF (`model_manager.dart:527-531`) | Confirmado por lectura. Mitigado: la descarga verifica SHA-256 y la importación web exige la firma `GGUF` | 🟢 Baja |
 | D1 | macOS sin motor de inferencia | Abierto (Android, Windows y Linux usan `packages/vierordt_llm`; iOS, `fllama`; web, wllama) | 🟡 Media |

@@ -32,6 +32,12 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   Make con lo que ya esté instalado, aislado y sin red. Abre repositorios de
   hasta 5000 archivos de código.
 
+- En repositorios grandes el agente ve el error y no el listado de pruebas que
+  pasan, y empieza por los archivos que nombra la petición o señala el fallo.
+- Avisa cuando el cambio deja de usar un dato que ninguna prueba cubre.
+- Web: «Preparar para trabajar sin internet» guarda el motor y el ejecutor de
+  pruebas, que antes solo quedaban guardados tras usarlos.
+
 ### Rendimiento
 
 - La taza y los logos animados redibujaban sin fin. En un equipo sin GPU eso

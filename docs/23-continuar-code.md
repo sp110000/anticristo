@@ -28,7 +28,48 @@ La suite de JavaScript está en `tool/code_web/suite.js`. Tras tocar
 Contenedor Linux de 4 vCPU y 15 GB, sin GPU y sin red. Doce encargos de
 `tool/banco_code.py`, juzgados con pruebas reservadas que el modelo no ve.
 
-RESULTADOS
+El agente cambió entre pasadas; la primera fila de cada modelo es la única
+completa. La pasada con la versión final está pendiente de anotar aquí.
+
+| Modelo | Resueltas, 1.ª pasada | Repetidas tras corregir el agente | tok/s | RAM máx. |
+|---|---|---|---|---|
+| Qwen2.5-Coder 3B Q4_K_M | 6 de 11 | `js-iniciales` y `dart-reservas` pasan | 6–8 | 4,1 GB |
+| Gemma 4 E2B Q4_K_M | 6 de 11 | `js-tildes`, `js-descuento` y `dart-reservas` fallan | 7–10 | 4,6 GB |
+| Qwen3.5 4B Q4_K_M | 7 de 10 (se cortó antes de `js-cache`) | `js-tildes` (471 s) y `dart-reservas` (81 s) pasan; `js-cache` falla | 5–5,5 | 5,7 GB |
+
+- **Quién lo resolvió:** el código lo escribe siempre el GGUF. El banco anota
+  aparte `injertos` (el agente colocó en su sitio código parcial) y
+  `restauraciones` (deshizo un intento que rompía pruebas). Claude no corrigió
+  ningún parche: corrigió el agente y repitió la tarea.
+- **Falsos positivos:** en 8 casos el agente dijo «verificado» y las reservadas
+  fallaron. «Verificado» significa que pasan las pruebas que hay. Revisa el diff.
+
+### Recorrido en la app (Linux, sin red)
+
+| Paso | Resultado |
+|---|---|
+| Cerrar y reabrir: proyecto, pestaña, modelo y tarea a medias | se recuperan |
+| Cambiar del 3B al 4B sin perder la sesión | correcto |
+| «Añade búsqueda sin distinguir mayúsculas ni tildes…» con Qwen3.5 4B | resuelto en menos de 9 min; 8 de 8 pruebas y las reservadas |
+| El mismo encargo con Qwen2.5-Coder 3B | no: perdía la búsqueda por ciudad. Ahora la app lo avisa |
+| Rechazar un archivo, exportar parche y ZIP, guardar | correcto; `git apply --check` acepta el parche |
+| Anchos de tableta (1000 px) y teléfono (412 px) | correcto |
+
+### Autorreparación
+
+`tool/autorreparar.py`, con Qwen2.5-Coder 3B, sin red: reparó una regresión en
+`vector_math.dart` sobre una copia sin historial. 204 s, 3 llamadas, 4,2 GB.
+Pasan la suite completa y las reservadas. El repositorio original no cambió.
+
+### Por plataforma
+
+| Plataforma | Comprobado | Sin comprobar |
+|---|---|---|
+| Linux x64 | app, CLI, instalador de CI, actualización 1.6.0 → 1.7.0 y vuelta | GPU real |
+| Web (Chromium) | arranque y Code sin red, motor (e2e en CI) | una tarea completa de Code con modelo; Safari y Firefox |
+| Windows x64 | instalador y pruebas de proyecto en CI | la app en un equipo |
+| Android | el APK compila e incluye QuickJS | la app en un dispositivo |
+| iOS, macOS | nada en esta rama | todo; macOS no tiene motor |
 
 ## Reproducir
 
@@ -43,4 +84,20 @@ traza contiene el código del proyecto: no la compartas.
 
 ## Pendiente
 
-PENDIENTE
+1. **Firma de Android (S3).** Cada release lleva una clave distinta y no se puede
+   instalar encima de la anterior. El propietario debe crear la clave y guardarla
+   también fuera de GitHub: si se pierde, se pierde la actualización.
+
+   ```sh
+   keytool -genkeypair -v -keystore anticristo.jks -alias anticristo -keyalg RSA -keysize 4096 -validity 10000
+   base64 -w0 anticristo.jks
+   ```
+
+   El segundo resultado va en el secreto `ANDROID_KEYSTORE_BASE64` y la
+   contraseña en `ANDROID_KEYSTORE_PASSWORD`. La primera versión firmada así
+   todavía exigirá desinstalar; las siguientes, no.
+2. Probar en un teléfono Android y en un Windows reales.
+3. `js-cache` (orden de uso) no lo resuelve ningún modelo probado.
+4. PHP y Jest se detectan, pero no se han ejecutado con un proyecto real.
+5. TypeScript, C, C++, Java, Kotlin y C# se editan sin ejecutar pruebas, salvo
+   que el proyecto use Jest, Vitest o Make.
