@@ -6,7 +6,6 @@
 // Motor llama.cpp **actual** (Android, Linux, Windows) a través del paquete
 // `vierordt_llm` (interfaz C estable + FFI + isolate de trabajo). Sustituye a
 // `fllama` 0.0.1 (llama.cpp antiguo, sin `gemma3`), que queda solo para iOS.
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:logging/logging.dart';

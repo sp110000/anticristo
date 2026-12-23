@@ -1,0 +1,98 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+
+// Code en teléfono y tableta: qué se ve en cada ancho y con el teclado abierto.
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vierordt/screens/code_screen.dart';
+import 'package:vierordt/services/code/almacen_sesion.dart';
+import 'package:vierordt/services/code/estudio.dart';
+
+class _Memoria implements AlmacenSesion {
+  final datos = <String, String>{};
+  @override
+  Future<String?> leer(String clave) async => datos[clave];
+  @override
+  Future<bool> escribir(String clave, String? texto) async {
+    texto == null ? datos.remove(clave) : datos[clave] = texto;
+    return true;
+  }
+}
+
+void main() {
+  Future<Estudio> montar(WidgetTester t, Size s) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = s;
+    addTearDown(t.view.reset);
+    final e = Estudio(almacen: _Memoria());
+    addTearDown(e.dispose);
+    await e.abrirArchivos({
+      'src/suma.js': '${'// línea\n' * 40}module.exports = (a, b) => a + b;\n',
+      'test/suma.test.js': "require('../src/suma');\n",
+    });
+    e.abrirArchivo('src/suma.js');
+    await t.pumpWidget(MaterialApp(home: CodeScreen(estudio: e)));
+    await t.pump();
+    return e;
+  }
+
+  testWidgets('teléfono: cuatro pestañas y el teclado deja ver lo escrito', (t) async {
+    await montar(t, const Size(360, 740));
+    for (final p in ['Proyecto', 'Editor', 'Agente', 'Cambios']) {
+      await t.tap(find.text(p).first);
+      await t.pump(const Duration(milliseconds: 300));
+      expect(t.takeException(), isNull, reason: p);
+    }
+    await t.tap(find.text('Agente').first);
+    await t.pump();
+    final campo = find.byType(TextField).last;
+    await t.tap(campo);
+    t.view.viewInsets = const FakeViewPadding(bottom: 320);
+    await t.pump();
+    await t.enterText(campo, 'Cambia la suma\n' * 5);
+    await t.pump(const Duration(milliseconds: 300));
+    expect(t.takeException(), isNull);
+    expect(t.getRect(campo).bottom, lessThanOrEqualTo(740 - 320));
+    expect(t.getRect(find.text('Ejecutar agente')).bottom, lessThanOrEqualTo(740 - 320));
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('teléfono: el editor se encoge con el teclado y se puede editar', (t) async {
+    final e = await montar(t, const Size(360, 740));
+    await t.tap(find.text('Editor').first);
+    await t.pump();
+    t.view.viewInsets = const FakeViewPadding(bottom: 320);
+    await t.pump();
+    final editor = find.byType(EditableText).first;
+    // La ventana de desplazamiento exterior, no el campo (que mide lo que el texto).
+    final ventana = find.ancestor(of: editor, matching: find.byType(Scrollable)).last;
+    expect(t.getRect(ventana).bottom, lessThanOrEqualTo(740 - 320));
+    // Con el cursor en la última línea, esa línea queda a la vista.
+    await t.showKeyboard(editor);
+    final c = t.widget<EditableText>(editor).controller;
+    t.testTextInput.updateEditingValue(TextEditingValue(
+        text: '${c.text}// fin', selection: TextSelection.collapsed(offset: c.text.length + 6)));
+    for (var i = 0; i < 6; i++) {
+      await t.pump(const Duration(milliseconds: 100)); // desplazamiento animado
+    }
+    final r = t.state<EditableTextState>(editor).renderEditable;
+    final caret = r.localToGlobal(r.getLocalRectForCaret(
+        TextPosition(offset: c.text.length)).bottomLeft);
+    expect(caret.dy, lessThanOrEqualTo(740 - 320));
+    await t.enterText(editor, 'module.exports = 1;\n');
+    await t.pump(const Duration(seconds: 1));
+    expect(e.files!.contents('src/suma.js'), 'module.exports = 1;\n');
+    expect(t.takeException(), isNull);
+    await t.pump(const Duration(seconds: 1)); // vence el guardado diferido
+  });
+
+  testWidgets('tableta: proyecto o editor junto al agente', (t) async {
+    await montar(t, const Size(820, 1180));
+    await t.tap(find.text('Editor').first);
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.text('Ejecutar agente'), findsOneWidget);
+    expect(find.byType(EditableText), findsAtLeastNWidgets(2));
+    expect(t.takeException(), isNull);
+    await t.pump(const Duration(seconds: 1)); // vence el guardado diferido
+  });
+}
