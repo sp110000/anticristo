@@ -96,6 +96,23 @@ void main() {
       expect(r.files.contents('src/b.js'), contains('c.ciudad'));
     });
 
+    test('ni documentación ni una acción dentro de un archivo son el cambio', () async {
+      final r = MemoryRepo({
+        ...{for (final n in proyecto().files.names) n: proyecto().files.contents(n)},
+        'README.md': '# Suma\n',
+      });
+      final (res, log) = await correr(r, 'Corrige la suma', [
+        'plan',
+        write('README.md', '{"tool":"read","file":"src/suma.js"}'),
+        write('README.md', '# Hecho'),
+        write('src/suma.js', bien),
+      ]);
+      expect(log.join('\n'), contains('sería una acción JSON'));
+      expect(log.join('\n'), contains('Solo ha cambiado documentación'));
+      expect(r.files.modified, {'src/suma.js'});
+      expect(res.verificado, isTrue);
+    });
+
     test('conserva la licencia al reescribir el archivo', () async {
       final r = MemoryRepo({
         'src/suma.js': '// Copyright Ana\n// Licencia X\n\n'

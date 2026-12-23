@@ -235,6 +235,7 @@ class TareaCode {
     if (_files.modified.isEmpty) {
       return 'no has modificado ningún archivo. Aplica el cambio con replace o write.';
     }
+    if (_soloDocs) return 'solo has cambiado documentación: falta el cambio en el código.';
     if (!repo.puedeProbar) return null;
     if (_pidePruebas && _pruebasNuevas.isEmpty) {
       return 'faltan las pruebas nuevas que pide la tarea. Créalas con write, '
@@ -291,6 +292,17 @@ class TareaCode {
         for (final m in _definicion.allMatches(t)) (m[1] ?? m[2])!
       };
 
+  static final _doc = RegExp(r'\.(md|txt|rst|adoc)$', caseSensitive: false);
+
+  /// Solo ha tocado documentación y la tarea no hablaba de ella.
+  bool get _soloDocs =>
+      _files.modified.isNotEmpty &&
+      _files.modified.every(_doc.hasMatch) &&
+      !RegExp(r'readme|document|docs|changelog|licen|\.(md|txt|rst|adoc)\b',
+              caseSensitive: false)
+          .hasMatch(_objetivo) &&
+      _files.names.any((n) => !_doc.hasMatch(n));
+
   String _motivo = '';
 
   /// Solo rutas editables, y nunca una reescritura que quite comprobaciones,
@@ -299,7 +311,10 @@ class TareaCode {
     if (stopped()) return false;
     _motivo = '';
     final existe = _files.names.contains(ruta);
-    if (existe && !repo.editable(ruta)) {
+    if (RegExp(r'^\s*\{\s*"(tool|final)"\s*:').hasMatch(despues)) {
+      _motivo = 'el contenido de $ruta sería una acción JSON, no el archivo. '
+          'La acción va fuera de los bloques ```';
+    } else if (existe && !repo.editable(ruta)) {
       _motivo = '$ruta está protegido: no se puede modificar. Las pruebas '
           'nuevas van en un archivo nuevo, por ejemplo ${rutaPrueba()}.';
     } else if ((Proteccion.esPrueba(ruta) || antes.contains('#[test]')) &&
@@ -517,6 +532,7 @@ Reglas:
         !_files.names.contains(ruta) || _pideQuitar.hasMatch(_objetivo)) {
       return;
     }
+    if (_doc.hasMatch(ruta)) return; // en Markdown, # es un título
     final vieja = _cabeceraRe.firstMatch(_files.contents(ruta))![0]!;
     if (vieja.trim().isEmpty ||
         nuevo.trimLeft().startsWith(vieja.split('\n').first.trim())) {
@@ -751,6 +767,13 @@ Reglas:
           '${_pidePruebas && prueba ? ' Las pruebas se escriben en el paso siguiente.' : ''}',
           destino: directo,
           temperatura: rotos == 0 ? null : math.min(.8, .2 + rotos * .2));
+      if (r.cambios > 0 && _soloDocs) {
+        log('Solo ha cambiado documentación. Se deshace.');
+        _restaurar(inicio);
+        _estancado++;
+        notas = 'Has cambiado solo documentación. La tarea pide cambiar el código.';
+        continue;
+      }
       if (r.cambios > 0 && !(prueba && fallo.isEmpty && repo.canTest && rotos < 3)) break;
       if (r.cambios > 0) {
         final t = await _probar();
