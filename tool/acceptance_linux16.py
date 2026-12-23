@@ -1,4 +1,7 @@
-"""Acceptance test of the packaged CLI on a multi-region fulfillment project."""
+"""Acceptance test of the packaged CLI on a multi-region fulfillment project.
+
+  python3 tool/acceptance_linux16.py <cli> <model.gguf> [parallel|task]
+"""
 import sys
 from pathlib import Path
 from autonomy16 import evaluate
@@ -66,7 +69,8 @@ hidden = '''for stock in range(1,30):
 '''
 print('Project:',len(sources),'files', flush=True)
 result=evaluate(str(Path(sys.argv[1]).resolve()),str(Path(sys.argv[2]).resolve()),
-                ('invoice', sources, goal, hidden))
+                ('invoice', sources, goal, hidden),
+                sys.argv[3] if len(sys.argv)>3 else 'parallel')
 print(result, flush=True)
 if result['status']!='passed' or set(result.get('changed',[]))!={'inventory.py','eligibility.py'}:
     raise SystemExit(1)
