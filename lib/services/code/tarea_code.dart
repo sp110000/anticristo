@@ -579,9 +579,12 @@ Reglas:
         log('El cambio rompe pruebas que pasaban. Se deshace y se intenta de otra forma.');
         // Sin enseñarle su diff: un modelo pequeño copia lo que ve, también
         // cuando se le dice que está mal (medido con Qwen2.5-Coder 3B).
+        // Solo se enseña cuando no hay un diagnóstico concreto que darle.
+        final perdidas = _llamadasPerdidas();
         notas = 'Un intento anterior se deshizo porque rompió pruebas que antes pasaban:\n'
             '${ProjectTeam.clip(t.output, 500)}\n'
-            '${_llamadasPerdidas()}'
+            '${perdidas.isEmpty ? 'El cambio deshecho, que está MAL, era:\n${ProjectTeam.clip(repo.parche(), 1100)}\n'
+                'Sigue con los datos de la prueba qué valor toma cada variable y escribe antes una línea «Causa: …» con el error.\n' : perdidas}'
             'El código nuevo debe seguir haciendo lo mismo que antes y además lo que pide la tarea.';
         _restaurar(inicio);
         continue;

@@ -5,6 +5,8 @@
 //
 // «Preparar para trabajar sin internet»: comprueba, no promete.
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../app_colors.dart';
@@ -101,7 +103,10 @@ class _SinConexionScreenState extends State<SinConexionScreen> {
       appBar: AppBar(title: const Text('Trabajar sin internet')),
       body: p == null
           ? const Center(child: CircularProgressIndicator())
-          : ListView(padding: const EdgeInsets.all(16), children: [
+          : LayoutBuilder(builder: (context, box) => ListView(
+              padding: EdgeInsets.symmetric(
+                  vertical: 16, horizontal: math.max(16, (box.maxWidth - 760) / 2)),
+              children: [
               Text(
                   faltan == 0
                       ? 'Puedes desconectarte.'
@@ -139,7 +144,7 @@ class _SinConexionScreenState extends State<SinConexionScreen> {
                     },
                     child: const Text('Mis modelos')),
               ]),
-            ]),
+            ])),
     );
   }
 }

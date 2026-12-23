@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import '../../app_colors.dart';
 import '../../services/code/estudio.dart';
 import '../../services/code/repository.dart';
+import '../pedir_texto.dart';
 
 enum _Vista { archivos, mapa, git }
 
@@ -86,13 +87,14 @@ class _PanelProyectoState extends State<PanelProyecto> {
               onPressed: () => setState(() => _vista = v),
               style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,
-                  foregroundColor:
-                      _vista == v ? AppColors.black : AppColors.textMuted,
-                  textStyle: TextStyle(
+                  minimumSize: Size.zero,
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 12)),
+              child: Text(t,
+                  style: TextStyle(
                       fontSize: 13,
+                      color: _vista == v ? AppColors.black : AppColors.textMuted,
                       fontWeight:
                           _vista == v ? FontWeight.w700 : FontWeight.w400)),
-              child: Text(t),
             ),
         ]),
       ),
@@ -308,31 +310,3 @@ class _PanelProyectoState extends State<PanelProyecto> {
       );
 }
 
-/// Diálogo de una línea. Devuelve `null` si se cancela o está vacío.
-Future<String?> pedirTexto(BuildContext context,
-    {required String titulo,
-    required String pista,
-    required String boton,
-    String inicial = ''}) async {
-  final c = TextEditingController(text: inicial);
-  final r = await showDialog<String>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(titulo),
-      content: TextField(
-          controller: c,
-          autofocus: true,
-          autocorrect: false,
-          decoration: InputDecoration(hintText: pista),
-          onSubmitted: (v) => Navigator.pop(ctx, v)),
-      actions: [
-        TextButton(
-            onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-        FilledButton(
-            onPressed: () => Navigator.pop(ctx, c.text), child: Text(boton)),
-      ],
-    ),
-  );
-  final v = r?.trim();
-  return v == null || v.isEmpty ? null : v;
-}

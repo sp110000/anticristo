@@ -44,7 +44,7 @@ void main() {
     final bundled = cat.entries.map((e) => e.template).toSet();
     const imported = {ChatTemplate.deepseek, ChatTemplate.zephyr,
       ChatTemplate.falcon, ChatTemplate.plain, ChatTemplate.qwen3,
-      ChatTemplate.gemma4};
+      ChatTemplate.gemma4, ChatTemplate.propia};
     expect(bundled.intersection(imported), isEmpty);
     expect(bundled.union(imported), ChatTemplate.values.toSet());
     for (final e in cat.entries) {

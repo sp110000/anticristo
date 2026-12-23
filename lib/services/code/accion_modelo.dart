@@ -11,6 +11,7 @@
 // ningún texto libre llega a ejecutarse.
 
 import 'dart:convert';
+import 'dart:math' as math;
 
 class AccionModelo {
   static final _pensamiento = RegExp(
@@ -23,6 +24,25 @@ class AccionModelo {
     // Un razonamiento que se cortó antes de cerrarse no es respuesta.
     final abierto = limpio.indexOf('<think>');
     return (abierto < 0 ? limpio : limpio.substring(0, abierto)).trim();
+  }
+
+  /// El modelo ha entrado en bucle: el final de [texto] ya ha salido varias
+  /// veces seguidas. Seguir generando solo gasta batería.
+  static bool seRepite(String texto) {
+    if (texto.length < 600) return false;
+    for (final n in const [24, 60, 150]) {
+      final veces = n == 24 ? 12 : n == 60 ? 7 : 4;
+      // Periodo: distancia a la aparición anterior del mismo final.
+      final cola = texto.substring(texto.length - n);
+      if (cola.trim().isEmpty) return texto.length - texto.trimRight().length > 200;
+      final previo = texto.lastIndexOf(cola, texto.length - n - 1);
+      if (previo < 0) continue;
+      final paso = texto.length - n - previo;
+      final k = math.max(veces, 240 ~/ paso);
+      if (paso * k > texto.length) continue;
+      if (texto.endsWith(texto.substring(texto.length - paso) * k)) return true;
+    }
+    return false;
   }
 
   /// Primera acción de [texto], o `null` si no hay ningún objeto JSON válido.

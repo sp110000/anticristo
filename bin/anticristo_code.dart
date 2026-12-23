@@ -6,6 +6,8 @@ import 'package:vierordt/services/gguf_file.dart';
 import 'package:vierordt/services/code/parallel_repair.dart';
 import 'package:vierordt/services/code/second_context.dart';
 import 'package:vierordt/services/chat_template.dart';
+import 'package:vierordt/services/plantilla_jinja.dart';
+import 'package:vierordt/services/code/accion_modelo.dart';
 import 'package:vierordt/services/code/code_agent.dart';
 import 'package:vierordt/services/code/context_policy.dart';
 import 'package:vierordt/services/code/project_team.dart';
@@ -85,7 +87,7 @@ Future<void> run(List<String> original) async {
     final info = await GgufFile.inspect(args[1]);
     final model = await LlamaModel.load(info.path,nCtx:2048,nThreads:2);
     try {
-      final template = resolveTemplate(jinja:model.chatTemplate,name:info.path.split('/').last);
+      final template = _plantilla(model.chatTemplate, info.path);
       final prompt = formatChat(template,const [TemplateTurn('user','Reply with OK')]);
       final reply = await model.generate(prompt,sampling:const LlamaSampling(
           nPredict:16,temperature:0),stops:allStopSequences).join();
@@ -142,7 +144,7 @@ Future<void> run(List<String> original) async {
   try {
     final override = Platform.environment['ANTICRISTO_TEMPLATE'];
     final template = override != null ? ChatTemplate.values.byName(override) :
-        resolveTemplate(jinja:model.chatTemplate,name:path.split('/').last);
+        _plantilla(model.chatTemplate, path);
     final policy = ContextPolicy(model.nCtx);
     Future<String> generate(String system, String input,
         {int? maxTokens, double? temperatura}) async {
@@ -152,6 +154,7 @@ Future<void> run(List<String> original) async {
       final sw = Stopwatch()..start();
       final salida = StringBuffer();
       int? primero;
+      var piezas = 0;
       await for (final t in model.generate(prompt, sampling: LlamaSampling(
           temperature: temperatura ?? 0,
           nPredict: maxTokens ?? (nCtx > 4096 ? 1536 : 768),
@@ -159,6 +162,7 @@ Future<void> run(List<String> original) async {
           stops: allStopSequences)) {
         primero ??= sw.elapsedMilliseconds;
         salida.write(t);
+        if (++piezas % 32 == 0 && AccionModelo.seRepite(salida.toString())) break;
       }
       llamadas++;
       promptChars += prompt.length;
@@ -246,4 +250,20 @@ Future<void> run(List<String> original) async {
     await second.close();
     await model.dispose();
   }
+}
+
+/// Plantilla del GGUF; si su familia es desconocida se interpreta su Jinja.
+ChatTemplate _plantilla(String? jinja, String path) {
+  final t = resolveTemplate(jinja: jinja, name: path.split('/').last);
+  if (t == ChatTemplate.propia) {
+    final f = File(path).openSync();
+    try {
+      final k = PlantillaJinja.tokens(f.readSync(32 * 1024 * 1024));
+      PlantillaJinja.activa =
+          PlantillaJinja.compilar(jinja, bos: k.bos, eos: k.eos);
+    } finally {
+      f.closeSync();
+    }
+  }
+  return t;
 }

@@ -154,7 +154,7 @@ class _PanelAgenteState extends State<PanelAgente> {
         'Descargando ${(m.getProgress(ModelId.general) * 100).round()} %',
       ModelState.ready => '${m.contextSize} tokens de contexto · en este dispositivo',
       ModelState.downloaded => 'Se cargará al usarlo',
-      ModelState.error => 'No se pudo cargar',
+      ModelState.error when nombre != null => 'No se pudo cargar',
       _ => 'Elige un GGUF para usar el agente',
     };
     return InkWell(

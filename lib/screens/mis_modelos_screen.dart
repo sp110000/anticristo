@@ -6,6 +6,8 @@
 // Selector de modelos GGUF, el mismo desde Chat y desde Code: biblioteca,
 // ficha con lo que se sabe de cada uno, ajustes del motor y catálogo.
 
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
@@ -18,8 +20,11 @@ import '../services/generation_coordinator.dart';
 import '../services/gpu/gpu_settings.dart';
 import '../services/model_manager.dart';
 import '../services/prompt_builder.dart';
+import '../services/ruta_local.dart';
+import '../services/storage/model_file_ref.dart';
 import '../services/storage/model_source_picker_factory.dart';
 import '../services/uso_modelo.dart';
+import '../widgets/pedir_texto.dart';
 import 'model_management_screen.dart';
 
 class MisModelosScreen extends StatefulWidget {
@@ -64,7 +69,14 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
   }
 
   Future<void> _importar() async {
-    final ref = await _selector.pick(extensions: const ['gguf']);
+    final ref = await elegirOEscribir<ModelFileRef>(context,
+        selector: () => _selector.pick(extensions: const ['gguf']),
+        porRuta: (r) async => ModelFileRef(
+            token: r,
+            fileName: r.split(RegExp(r'[/\\]')).last,
+            sizeBytes: await tamanoRuta(r)),
+        titulo: 'Archivo GGUF',
+        pista: '/home/usuario/modelo.gguf');
     if (ref == null) return;
     await _hacer('Añadiendo ${ref.fileName}', () async {
       final f = await m.importarModelo(ref, onProgress: (d, t) {
@@ -121,7 +133,10 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
         final ocupado = _haciendo != null || descargando || m.uso.titular != null;
         return Scaffold(
           appBar: AppBar(title: const Text('Mis modelos')),
-          body: ListView(padding: const EdgeInsets.all(16), children: [
+          body: LayoutBuilder(builder: (context, box) => ListView(
+              padding: EdgeInsets.symmetric(
+                  vertical: 16, horizontal: math.max(16, (box.maxWidth - 760) / 2)),
+              children: [
             if (_haciendo != null || descargando) ...[
               Text(_haciendo ?? 'Descargando ${m.models[id]!.displayName}'),
               const SizedBox(height: 6),
@@ -144,7 +159,13 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
             Wrap(spacing: 8, runSpacing: 8, children: [
               if (_selector.isSupported)
                 FilledButton.icon(
-                    onPressed: ocupado ? null : _importar,
+                    onPressed: ocupado
+                        ? null
+                        : () => _importar().catchError((Object e) {
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('No se pudo abrir: $e')));
+                            }),
                     icon: const Icon(Icons.add, size: 18),
                     label: const Text('Importar GGUF')),
               OutlinedButton.icon(
@@ -173,7 +194,7 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
             const SizedBox(height: 16),
             Text(motorDescripcion(),
                 style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-          ]),
+          ])),
         );
       });
 

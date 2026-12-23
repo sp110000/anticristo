@@ -211,6 +211,8 @@ class _EditorCodigoState extends State<EditorCodigo> {
                       child: Text(
                         [for (var i = 1; i <= lineas; i++) '$i'].join('\n'),
                         textAlign: TextAlign.right,
+                        strutStyle: StrutStyle.fromTextStyle(estiloCodigo,
+                            forceStrutHeight: true),
                         style: estiloCodigo.copyWith(color: AppColors.placeholder),
                       ),
                     ),

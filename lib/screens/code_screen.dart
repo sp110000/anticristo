@@ -4,8 +4,8 @@
 // lib/screens/code_screen.dart
 //
 // Anticristo Code: estudio de programación local.
-//   ≥1100 px  explorador | editor y cambios | agente, consola abajo
-//   700–1100  vista dividida con separador ajustable
+//   ≥960 px  explorador | editor y cambios | agente, consola abajo
+//   700–960  vista dividida con separador ajustable
 //   <700      Proyecto · Editor · Agente · Cambios
 
 import 'dart:convert';
@@ -26,7 +26,9 @@ import '../services/code/repository.dart';
 import '../widgets/code/editor_codigo.dart';
 import '../widgets/code/panel_agente.dart';
 import '../widgets/code/panel_cambios.dart';
+import '../services/ruta_local.dart';
 import '../widgets/code/panel_proyecto.dart';
+import '../widgets/pedir_texto.dart';
 import 'mis_modelos_screen.dart';
 import 'sin_conexion_screen.dart';
 
@@ -83,7 +85,10 @@ class _CodeScreenState extends State<CodeScreen> {
 
   Future<void> _carpeta() async {
     if (kIsWeb) return e.abrirWeb(carpeta: true);
-    final ruta = await FilePicker.getDirectoryPath();
+    final ruta = await elegirOEscribir<String>(context,
+        selector: FilePicker.getDirectoryPath,
+        porRuta: (r) async => r,
+        titulo: 'Carpeta del proyecto');
     if (ruta != null) await e.abrirCarpeta(ruta);
     _trasAbrir();
   }
@@ -99,17 +104,37 @@ class _CodeScreenState extends State<CodeScreen> {
     return b.takeBytes();
   }
 
+  /// Un fallo al abrir se dice; nunca se queda en un botón que no hace nada.
+  Future<void> _intentar(Future<void> Function() f) async {
+    try {
+      await f();
+    } catch (err) {
+      _decir('No se pudo abrir: $err');
+    }
+  }
+
   Future<void> _zip() async {
-    final r = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['zip'],
-        withReadStream: !kIsWeb,
-        withData: kIsWeb);
-    final f = r?.files.firstOrNull;
-    if (f == null) return;
-    final b = await _leer(f, 64 * 1024 * 1024);
+    const maximo = 64 * 1024 * 1024;
+    final elegido = await elegirOEscribir<(String, Uint8List?)>(context,
+        selector: () async {
+          final r = await FilePicker.pickFiles(
+              type: FileType.custom,
+              allowedExtensions: ['zip'],
+              withReadStream: !kIsWeb,
+              withData: kIsWeb);
+          final f = r?.files.firstOrNull;
+          return f == null ? null : (f.name, await _leer(f, maximo));
+        },
+        porRuta: (r) async => (
+              r.split(RegExp(r'[/\\]')).last,
+              await tamanoRuta(r) > maximo ? null : await leerRuta(r)
+            ),
+        titulo: 'Archivo ZIP',
+        pista: '/home/usuario/proyecto.zip');
+    if (elegido == null) return;
+    final (nombre, b) = elegido;
     if (b == null) return _decir('El ZIP pesa más de 64 MB.');
-    await e.abrirZip(b, f.name);
+    await e.abrirZip(b, nombre);
     _trasAbrir();
   }
 
@@ -200,10 +225,18 @@ class _CodeScreenState extends State<CodeScreen> {
         nav.guardar(nombre, bytes, parche ? 'text/plain' : 'application/zip');
         return;
       }
-      final ruta = await FilePicker.saveFile(
-          dialogTitle: 'Exportar $nombre',
-          fileName: nombre,
-          bytes: Uint8List.fromList(bytes));
+      final ruta = await elegirOEscribir<String>(context,
+          selector: () => FilePicker.saveFile(
+              dialogTitle: 'Exportar $nombre',
+              fileName: nombre,
+              bytes: Uint8List.fromList(bytes)),
+          porRuta: (r) async {
+            await escribirRuta(r, bytes);
+            return r;
+          },
+          titulo: 'Exportar $nombre',
+          boton: 'Exportar',
+          pista: '/home/usuario/$nombre');
       if (ruta != null) _decir('Exportado: $nombre');
     } catch (err) {
       _decir('No se pudo exportar: $err');
@@ -261,7 +294,7 @@ class _CodeScreenState extends State<CodeScreen> {
               child: Column(children: [
                 if (e.abriendo) const LinearProgressIndicator(minHeight: 2),
                 Expanded(
-                  child: ancho >= 1100
+                  child: ancho >= 960
                       ? _escritorio()
                       : ancho >= 700
                           ? _tableta(ancho)
@@ -534,11 +567,11 @@ class _CodeScreenState extends State<CodeScreen> {
         Wrap(spacing: 8, runSpacing: 8, children: [
           if (LocalRepo.supported || kIsWeb)
             FilledButton.icon(
-                onPressed: e.bloqueado ? null : _carpeta,
+                onPressed: e.bloqueado ? null : () => _intentar(_carpeta),
                 icon: const Icon(Icons.folder_open, size: 18),
                 label: const Text(kIsWeb ? 'Abrir carpeta' : 'Abrir repositorio')),
           OutlinedButton.icon(
-              onPressed: e.bloqueado ? null : _zip,
+              onPressed: e.bloqueado ? null : () => _intentar(_zip),
               icon: const Icon(Icons.folder_zip_outlined, size: 18),
               label: const Text('Abrir ZIP')),
           OutlinedButton.icon(
@@ -546,7 +579,7 @@ class _CodeScreenState extends State<CodeScreen> {
               icon: const Icon(Icons.add, size: 18),
               label: const Text('Proyecto nuevo')),
           TextButton(
-              onPressed: e.bloqueado ? null : _sueltos,
+              onPressed: e.bloqueado ? null : () => _intentar(_sueltos),
               child: const Text('Seleccionar archivos')),
           TextButton(
               onPressed: e.bloqueado

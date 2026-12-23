@@ -156,7 +156,9 @@ class FichaModelo {
     final clave = entero('attention.key_length') ??
         (emb != null && cabezas != null && cabezas > 0 ? emb ~/ cabezas : null);
     final jinja = m['tokenizer.chat_template'] as String?;
-    final segura = detectFromJinja(jinja) ?? detectFromName(nombre);
+    final plantilla = resolveTemplate(jinja: jinja, name: nombre);
+    final segura = plantilla == ChatTemplate.propia ||
+        (detectFromJinja(jinja) ?? detectFromName(nombre)) != null;
     return FichaModelo(
       locator: locator,
       nombre: nombre,
@@ -170,8 +172,8 @@ class FichaModelo {
           ? capas * kv * clave * 2 * 2
           : null,
       jinja: jinja,
-      plantilla: resolveTemplate(jinja: jinja, name: nombre),
-      plantillaSegura: segura != null,
+      plantilla: plantilla,
+      plantillaSegura: segura,
     );
   }
 

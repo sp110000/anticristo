@@ -475,6 +475,7 @@ class Estudio extends ChangeNotifier {
       while (!detenido && await stream.moveNext()) {
         if (piezas++ == 0) sw.start();
         out.write(stream.current);
+        if (piezas % 32 == 0 && AccionModelo.seRepite(out.toString())) break;
         if (out.length > 24000) throw StateError('Salida demasiado larga');
         final ahora = DateTime.now();
         if (ahora.difference(pintado).inMilliseconds > 120) {

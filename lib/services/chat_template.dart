@@ -14,6 +14,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'plantilla_jinja.dart';
+
 /// Familias de plantilla soportadas.
 enum ChatTemplate {
   /// Qwen, Phi-4, SmolLM, Hermes, Yi y muchos *fine-tunes*.
@@ -43,6 +45,9 @@ enum ChatTemplate {
 
   /// Mistral / Mixtral (`[INST]`); sin rol de sistema propio.
   mistral,
+
+  /// Familia desconocida: se interpreta la Jinja del GGUF ([PlantillaJinja]).
+  propia,
 }
 
 /// Unión de los fines de turno de todas las plantillas. Los motores la usan
@@ -79,6 +84,10 @@ class TemplateTurn {
 String formatChat(ChatTemplate t, List<TemplateTurn> turns) {
   final b = StringBuffer();
   switch (t) {
+    case ChatTemplate.propia:
+      final p = PlantillaJinja.activa;
+      if (p == null || turns.isEmpty) return formatChat(ChatTemplate.chatml, turns);
+      return p.formatear(turns);
     case ChatTemplate.deepseek:
       for (final x in turns) {
         if (x.role == 'system') {
@@ -224,7 +233,11 @@ ChatTemplate resolveTemplate({String? jinja, String? name}) =>
     detectFromName(name) == ChatTemplate.qwen4 &&
             (jinja == null || jinja.contains('<|im_start|>'))
         ? ChatTemplate.qwen4
-        : detectFromJinja(jinja) ?? detectFromName(name) ?? ChatTemplate.chatml;
+        : detectFromJinja(jinja) ??
+            detectFromName(name) ??
+            (PlantillaJinja.compilar(jinja) != null
+                ? ChatTemplate.propia
+                : ChatTemplate.chatml);
 
 /// Lee `tokenizer.chat_template` de los **primeros bytes** de un GGUF (v2/v3).
 ///
@@ -295,6 +308,7 @@ class LectorGguf {
   };
 
   void saltar(int n) => _o += n;
+  int get posicion => _o;
 
   /// Valor de tipo [type]. De las listas largas (vocabulario) solo se avanza:
   /// devuelve `null`.

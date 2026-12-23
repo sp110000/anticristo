@@ -33,9 +33,9 @@ typedef struct {
   int agotado;
 } Control;
 
-static int interrumpir(JSRuntime *rt, void *opaco) {
+static int interrumpir(JSContext *ctx, void *opaco) {
   Control *c = opaco;
-  (void)rt;
+  (void)ctx;
   if (*c->cancelar || ahora_ms() > c->limite) c->agotado = 1;
   return c->agotado;
 }
@@ -99,7 +99,7 @@ AJS_API int32_t ajs_run(const char *codigo, int64_t memoria, int32_t ms,
       JS_FreeValue(cual, e);
       estado = 1;
     }
-    interrumpir(rt, &control);
+    interrumpir(ctx, &control);
   }
   if (control.agotado) {
     estado = 2;

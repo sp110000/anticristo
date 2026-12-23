@@ -7,6 +7,7 @@ import 'biblioteca/ajustes_motor.dart';
 import 'biblioteca/arquitecturas.dart';
 import 'biblioteca/ficha_modelo.dart';
 import 'chat_template.dart';
+import 'plantilla_jinja.dart';
 import 'engine/motor_info.dart';
 import 'uso_modelo.dart';
 import 'code/context_policy.dart';
@@ -276,6 +277,7 @@ class ModelManager extends ChangeNotifier {
     final f = await _registrar(m);
     if (f == null) throw StateError('${ref.fileName} no es un modelo de texto.');
     await _guardarBiblioteca();
+    if (_activeModel == null) _errorMessages.remove(ModelId.general);
     notifyListeners();
     return f;
   }
@@ -469,6 +471,12 @@ class ModelManager extends ChangeNotifier {
     }
     activeLocator = path;
     activeTemplate = resolveTemplate(jinja: jinja, name: name);
+    PlantillaJinja.activa = null;
+    if (activeTemplate == ChatTemplate.propia) {
+      final t = PlantillaJinja.tokens(await _store.cabecera(path));
+      PlantillaJinja.activa =
+          PlantillaJinja.compilar(jinja, bos: t.bos, eos: t.eos);
+    }
     _log.info('[MODEL] plantilla=${activeTemplate.name} '
         '(origen=${detectFromJinja(jinja) != null ? "gguf" : detectFromName(name) != null ? "nombre" : "por-defecto"})');
   }
