@@ -1,5 +1,63 @@
 # Anticristo Code
 
+## Anticristo Code 1.6
+
+La opción **Dos agentes en paralelo** está desactivada al iniciar. En Linux,
+abre un repositorio con pruebas, carga un modelo de texto local, activa
+**Equipo local** y después **Dos agentes en paralelo**. Para mantener el
+flujo de la versión 1.5 deja apagado el segundo interruptor. Las propuestas
+paralelas no escriben en el repositorio. Revisa los cambios antes de guardar.
+
+La terminal Linux incluye estas órdenes.
+
+```sh
+anticristo-code probe /ruta/modelo.gguf
+anticristo-code parallel /ruta/modelo.gguf 'Corrige los dos fallos de la reserva'
+ANTICRISTO_TEMPLATE=chatml anticristo-code ask /ruta/modelo.gguf 'Resume los módulos'
+```
+
+- **probe** comprueba el contenedor, abre el modelo local y solicita una salida
+  breve. Una muestra solo demuestra generación. No mide calidad.
+- **parallel** usa dos contextos nativos independientes sobre una misma copia,
+  hasta seis rutas editables entre las ocho mejor clasificadas y tres rondas.
+  Cada agente propone una sustitución literal por archivo y ronda. La selección
+  usa rutas, símbolos y dependencias. El coordinador valida la coincidencia,
+  aplica cada lote en memoria y ejecuta la suite aislada. Si no hay una solución
+  verificada, descarta sus cambios. Para dos funciones cortas con operadores,
+  si la prueba inicial tardó menos de 1,5 segundos, evalúa primero la pareja
+  sugerida por los agentes. Puede explorar hasta 48 combinaciones en total y
+  deja de iniciar intentos después de 30 segundos. Las pruebas se ejecutan
+  en copias temporales. Usa exclusivamente proyectos de confianza. El modo secuencial sigue siendo preferible
+  para un solo archivo, cambios amplios o equipos con poca RAM.
+- El segundo contexto comprueba MemAvailable en Linux y exige margen adicional.
+  Es una estimación. El uso real depende del modelo, la ventana y otros procesos.
+- La app nativa puede localizar las partes adyacentes de un GGUF numerado como
+  modelo-00001-of-00003.gguf. Conserva los nombres originales. El selector
+  del navegador usa su propio motor y no tiene acceso a las partes vecinas.
+- En Code se puede elegir la plantilla manualmente. Usa **automática** por
+  defecto. El formato de conversación no añade soporte de pesos a llama.cpp.
+  El catálogo no es una lista cerrada. La arquitectura, la cuantización y el
+  hardware deben ser compatibles. Un adaptador, proyector o modelo de embeddings
+  no sustituye por sí solo a un generador de texto.
+
+Para medir autonomía sin tocar el checkout, utiliza Linux con Dart, Python 3,
+Git, diff, Bubblewrap y prlimit disponibles. Con el GGUF ya en disco, ejecuta
+desde el repositorio.
+
+```sh
+python3 tool/autonomy16.py /ruta/anticristo-code /ruta/modelo.gguf
+```
+
+Cada caso empieza con pruebas fallidas en un directorio temporal. La herramienta
+ejecuta la terminal sin entrada interactiva, comprueba que los originales no
+cambiaron, aplica el parche en el directorio temporal y añade comprobaciones
+reservadas. El resultado distingue una respuesta de un parche que supera las
+pruebas. Son dos casos sintéticos de varios módulos, no una medida general.
+
+La versión anterior está en https://github.com/sp110000/vierordt/releases/tag/v1.5.0.
+Para volver atrás en escritorio, cierra la app y abre la versión anterior en
+otra carpeta. Conserva los datos, modelos y copias de trabajo.
+
 ## Anticristo Code 1.5
 
 La terminal Linux `anticristo-code` está en la carpeta descomprimida junto a la

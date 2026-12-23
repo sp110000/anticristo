@@ -1,0 +1,54 @@
+name: GGUF native and offline autonomy
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feat/anticristo-code-1-6']
+    paths: ['.github/workflows/compat16.yml','lib/services/code/parallel_repair.dart','tool/autonomy16.py','bin/anticristo_code.dart']
+permissions:
+  contents: read
+jobs:
+  local:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.38.10
+          cache: true
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y bubblewrap
+          flutter pub get --enforce-lockfile
+          dart compile exe bin/anticristo_code.dart -o /tmp/ac
+      - name: CPU engine from pinned submodule
+        run: |
+          cmake -S packages/vierordt_llm/src -B /tmp/native -DVLLM_SINGLE_CPU=ON -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE="-O2 -DNDEBUG" -DCMAKE_C_FLAGS_RELEASE="-O2 -DNDEBUG"
+          cmake --build /tmp/native --target vierordt_llm -j 3
+      - name: Validate catalog downloads
+        run: |
+          mkdir -p /tmp/weights
+          python3 - <<'PY'
+          import json, subprocess
+          for m in json.load(open('catalog/models.json'))['models']:
+              if m['id'] not in ('qwen2.5-3b-instruct-q4_k_m','llama-3.2-1b-instruct-q4_k_m','gemma-2-2b-it-q4_k_m'):
+                  continue
+              target = '/tmp/weights/' + m['id'] + '.gguf'
+              subprocess.run(['curl','-fLsS','--retry','3','-o',target,m['url']],check=True)
+              subprocess.run(['sha256sum','-c','-'],input=m['sha256']+'  '+target+'\n',text=True,check=True)
+          PY
+      - name: Generate with three text families
+        env:
+          VIERORDT_LLM_LIB: /tmp/native/libvierordt_llm.so
+        run: |
+          set -eu
+          for model in /tmp/weights/*.gguf; do
+            echo "$model"
+            timeout 150 /tmp/ac probe "$model"
+          done
+      - name: Independent agents on fresh projects
+        env:
+          VIERORDT_LLM_LIB: /tmp/native/libvierordt_llm.so
+        run: python3 tool/autonomy16.py /tmp/ac /tmp/weights/qwen2.5-3b-instruct-q4_k_m.gguf
