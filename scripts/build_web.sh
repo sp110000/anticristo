@@ -36,19 +36,6 @@ cd "$(dirname "$0")/.."
 echo "▸ flutter build web --release --no-web-resources-cdn $*"
 flutter build web --release --no-web-resources-cdn "$@"
 
-# Bundle browser-only dependencies at build time, never from a runtime CDN.
-TOOLS="$(mktemp -d)"
-trap 'rm -rf "$TOOLS"' EXIT
-npm install --prefix "$TOOLS" --no-audit --no-fund --ignore-scripts --no-save \
-  esbuild@0.25.12 fflate@0.8.2 quickjs-emscripten-core@0.31.0 \
-  @jitl/quickjs-singlefile-cjs-release-sync@0.31.0
-NODE_PATH="$TOOLS/node_modules" "$TOOLS/node_modules/.bin/esbuild" \
-  tool/code_workspace.js tool/code_worker.js --bundle --platform=browser --external:fs --external:path --define:process=undefined \
-  --outdir=build/web --minify --legal-comments=inline
-for pkg in fflate quickjs-emscripten-core @jitl/quickjs-singlefile-cjs-release-sync; do
-  find "$TOOLS/node_modules/$pkg" -maxdepth 1 -iname 'license*' -exec cat {} \; >> build/web/code-licenses.txt
-done
-
 # Comprobación de assets: si falta alguno, el fallo en el navegador es oscuro
 # (p. ej. un .wasm ausente hace que el servidor devuelva index.html y el
 # navegador se queje del tipo MIME, no de que el fichero no esté).
@@ -56,6 +43,7 @@ faltan=0
 for f in \
   build/web/code_workspace.js \
   build/web/code_worker.js \
+  build/web/code-licenses.txt \
   build/web/wllama_glue.js \
   build/web/wllama/esm/index.js \
   build/web/wllama/esm/wasm/wllama.wasm \

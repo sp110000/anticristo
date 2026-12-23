@@ -173,7 +173,8 @@ repositorio. El entorno aislado no carga tu configuración global. Para crear
 un commit empieza con archivos rastreados limpios. Tras guardar, pulsa
 «Ver diff y crear commit local». Solo se incluyen los archivos revisados de
 esta sesión. Se comprueban HEAD, el índice y los contenidos antes de confirmar.
-No hay push, reset ni publicación automática. Reabre después de cada commit.
+No hay push, reset ni publicación automática. Tras cada commit usa «Cerrar
+proyecto» y vuelve a abrir la carpeta.
 
 ## Evaluación reproducible
 
@@ -225,3 +226,8 @@ La variante REPAIR_GUIDED=1 muestra una máscara en vez del fragmento dañado.
 En constantes y nombres se indica el campo exacto que hay que completar.
 La respuesta se aplica como texto sin JSON. Es una prueba de completado
 guiado más sencilla y sus resultados se reportan por separado.
+
+Resultado medido en CI (ejecución 51117502145, Qwen2.5 1.5B Q4_K_M,
+REPAIR_GUIDED=1): **9 de 50** exactos (3, 0, 3, 2 y 1 por cada bloque de 10).
+El workflow termina en verde aunque los aciertos sean pocos: mide, no aprueba.
+La variante sin guía y otros modelos no están recogidos aquí.

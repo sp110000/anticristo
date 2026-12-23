@@ -1,0 +1,45 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
+// lib/services/uso_modelo.dart
+
+/// Quién puede reservar el modelo cargado durante una tarea completa.
+enum UsuarioModelo {
+  chat('El chat'),
+  code('Anticristo Code');
+
+  const UsuarioModelo(this.nombre);
+  final String nombre;
+}
+
+/// Reserva del modelo cargado.
+///
+/// Solo hay un contexto y `GenerationCoordinator` **aborta** la generación en
+/// curso cuando llega otra. Eso es correcto dentro del chat, pero hacía que
+/// escribir en el chat cortase al agente de Code a mitad de un paso (y al
+/// revés). La reserva dura toda la tarea, también entre dos generaciones.
+class UsoModelo {
+  UsuarioModelo? _titular;
+  UsuarioModelo? get titular => _titular;
+
+  /// `false` si ya está reservado, aunque sea por el mismo usuario: puede haber
+  /// dos pantallas de Code abiertas (la pestaña y la del chat).
+  bool ocupar(UsuarioModelo quien) {
+    if (_titular != null) return false;
+    _titular = quien;
+    return true;
+  }
+
+  /// Sin efecto si el titular es otro.
+  void liberar(UsuarioModelo quien) {
+    if (_titular == quien) _titular = null;
+  }
+
+  /// Aviso para [quien] si el modelo lo tiene otro; `null` si puede generar.
+  /// `null` como [quien] es alguien sin reserva (la API local).
+  String? impedimento(UsuarioModelo? quien) {
+    final t = _titular;
+    if (t == null || t == quien) return null;
+    return '${t.nombre} está usando el modelo. Espera a que termine o detenlo.';
+  }
+}

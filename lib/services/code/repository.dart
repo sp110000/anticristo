@@ -6,6 +6,9 @@ abstract class LocalRepo {
   static bool get supported => platform.supported;
   static Future<LocalRepo> open(String root) => platform.open(root);
   CodeWorkspace get files;
+
+  /// Qué no está disponible en este proyecto y por qué (vacío si nada falta).
+  List<String> get avisos;
   String get suite;
   bool get canTest;
   Future<String> recall();

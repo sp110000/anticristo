@@ -17,6 +17,7 @@ import '../services/code/second_context_stub.dart'
 import '../services/code/repository.dart';
 import '../services/code/context_policy.dart';
 import '../services/model_manager.dart';
+import '../services/uso_modelo.dart';
 import '../services/code/project_team.dart';
 import '../services/rag_service.dart';
 import '../services/prompt_builder.dart';
@@ -62,11 +63,11 @@ class _CodeScreenState extends State<CodeScreen> {
     }
   }
 
-  Future<void> closeWeb() async {
+  Future<void> closeProject() async {
     if (files.modified.isNotEmpty) {
       final ok = await showDialog<bool>(context: context, builder: (ctx) =>
         AlertDialog(title: const Text('¿Cerrar el proyecto?'),
-          content: const Text('Se perderán los cambios que no hayas exportado.'),
+          content: const Text('Se perderán los cambios que no hayas ${kIsWeb ? 'exportado' : 'guardado o copiado'}.'),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx,false),child: const Text('Cancelar')),
             FilledButton(onPressed: () => Navigator.pop(ctx,true),child: const Text('Cerrar')),
@@ -81,6 +82,17 @@ class _CodeScreenState extends State<CodeScreen> {
       events.clear();
       check = null;
       task.clear();
+      // Nada del proyecto anterior puede llegar al siguiente: `saved` acabaría
+      // en un commit y `verified` permitiría guardar sin probar.
+      saved.clear();
+      verified = false;
+      teamMode = false;
+      parallel = false;
+      useMemory = false;
+      memory = '';
+      lastGoal = '';
+      filter = '';
+      mapFilter = '';
     });
   }
 
@@ -152,7 +164,7 @@ class _CodeScreenState extends State<CodeScreen> {
       ] else ...[
         Row(children: [
           Expanded(child: Text('${files.names.length} archivos · ${files.modified.length} modificados')),
-          IconButton(tooltip:'Cerrar proyecto',onPressed: locked ? null : closeWeb,
+          IconButton(tooltip:'Cerrar proyecto',onPressed: locked ? null : closeProject,
             icon: const Icon(Icons.close)),
         ]),
         const Text('Pulsa un archivo para abrirlo. Exporta antes de recargar. El ZIP contiene solo las fuentes importadas.'),
@@ -236,7 +248,7 @@ class _CodeScreenState extends State<CodeScreen> {
       if (!mounted || ok != true) return;
       final hash = await git.commit(saved);
       saved.clear();
-      log('Commit local $hash. Vuelve a abrir para otra sesión Git.');
+      log('Commit local $hash. Cierra el proyecto y vuelve a abrirlo para otro commit.');
     } catch (e) {
       log('Git: $e');
     } finally {
@@ -254,7 +266,10 @@ class _CodeScreenState extends State<CodeScreen> {
       setState(() {
         repo = selected;
         files = selected.files;
-        events.clear();
+        index = ProjectIndex();
+        events
+          ..clear()
+          ..addAll(selected.avisos);
       });
     } catch (e) {
       log('Error: $e');
@@ -382,7 +397,7 @@ class _CodeScreenState extends State<CodeScreen> {
         systemPrompt: system, history: const [], userMessage: input,
         template: overrideTemplate ?? manager.activeTemplate);
     final stream = StreamIterator(manager.generateStream(
-        contextId: ctx, prompt: prompt));
+        contextId: ctx, prompt: prompt, usuario: UsuarioModelo.code));
     tokens = stream;
     final output = StringBuffer();
     try {
@@ -429,6 +444,11 @@ class _CodeScreenState extends State<CodeScreen> {
   Future<void> run() async {
     final goal = task.text.trim();
     if (goal.isEmpty || busy || picking) return;
+    // Reservado hasta el final de la tarea, también mientras corren las pruebas.
+    if (!manager.uso.ocupar(UsuarioModelo.code)) {
+      log(manager.uso.impedimento(null)!);
+      return;
+    }
     setState(() {
       events.clear();
       busy = true;
@@ -493,6 +513,7 @@ class _CodeScreenState extends State<CodeScreen> {
     } catch (e) {
       log(stopped ? 'Cancelado' : 'No se completó la tarea: $e');
     } finally {
+      manager.uso.liberar(UsuarioModelo.code);
       if (mounted) setState(() => busy = false);
     }
   }
@@ -519,6 +540,9 @@ class _CodeScreenState extends State<CodeScreen> {
       if (LocalRepo.supported && files.names.isEmpty)
         OutlinedButton.icon(onPressed: busy || picking ? null : chooseRepo,
           icon: const Icon(Icons.folder), label: const Text('Abrir repositorio')),
+      if (files.names.isNotEmpty)
+        OutlinedButton.icon(onPressed: locked ? null : closeProject,
+          icon: const Icon(Icons.close), label: const Text('Cerrar proyecto')),
       if (repo != null) ...[
         SwitchListTile(title: const Text('Equipo local'),
           subtitle: const Text('Planificación, edición y revisión con el mismo GGUF'),

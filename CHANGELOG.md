@@ -7,6 +7,44 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Anticristo Code
+
+- El chat y Code ya no se cortan entre sí: mientras uno tiene una tarea en
+  curso, el otro avisa y espera (`lib/services/uso_modelo.dart`). La API local
+  tampoco interrumpe a ninguno: responde con un error mientras está ocupado.
+- Escritorio: botón «Cerrar proyecto» para abrir otro sin reiniciar la app.
+- Linux: un proyecto Dart sin SDK en el PATH, o un repositorio Git sin commits,
+  se abre en lugar de fallar, con un aviso de lo que no estará disponible.
+- Web: los scripts de Code se incluyen compilados en `web/`. Funcionan también
+  en debug y compilar la web ya no descarga paquetes de npm
+  (`scripts/vendor_code_web.sh` los regenera con versiones y hashes fijados).
+
+## [1.6.0]
+
+- Code: dos agentes en paralelo (opcional, Linux), con búsqueda acotada de
+  alternativas y descarte si las pruebas no pasan.
+- Modelos GGUF en varias partes numeradas (nativo) y plantilla elegible a mano
+  en Code; plantillas DeepSeek, Zephyr, Falcon y texto plano.
+- Terminal: órdenes `probe` y `parallel`.
+
+## [1.5.0]
+
+- Terminal `anticristo-code` para Linux, incluida en el paquete.
+- Code: mapa de dependencias, cambios en varios archivos a la vez, consulta de
+  Git y deshacer la última tarea.
+- Las versiones publican `SHA256SUMS.txt`.
+
+## [1.4.0]
+
+- **Anticristo Code** en la navegación principal: agente local que lee, edita y
+  prueba copias de tu proyecto con el modelo GGUF cargado. En Linux ejecuta las
+  pruebas aisladas con Bubblewrap y guarda tras tu revisión; en web prueba
+  JavaScript con QuickJS y exporta ZIP o parche.
+- Equipo local (planificar, editar, revisar) y memoria opcional por proyecto.
+- llama.cpp b13602 en Android, Linux y Windows; Qwen4 35B A3B en el catálogo de
+  Linux y Windows (sin verificar en un equipo real).
+- Contexto de hasta 32768 tokens en escritorio según la RAM.
+
 ## [1.3.11]
 
 - Los modelos ya no se presentan como «Anticristo»: cada GGUF responde como fue

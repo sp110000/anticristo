@@ -10,6 +10,7 @@ import '../app_state.dart';
 import '../models/message.dart';
 import '../services/conversation_exporter.dart';
 import '../services/model_manager.dart';
+import '../services/uso_modelo.dart';
 import '../widgets/message_bubble.dart';
 import '../widgets/vierordt_logo.dart';
 
@@ -89,6 +90,14 @@ class _ChatScreenState extends State<ChatScreen> {
     final text = _controller.text.trim();
     // Bloqueamos si el texto está vacío o si el motor ya está trabajando
     if (text.isEmpty || state.isLoading) return;
+    // Code tiene el modelo: se avisa y el texto se queda en el cuadro.
+    final impedimento =
+        ModelManager.instance.uso.impedimento(UsuarioModelo.chat);
+    if (impedimento != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(impedimento)));
+      return;
+    }
     final currentText = text;
     _controller.clear();
     await state.sendMessage(currentText);
