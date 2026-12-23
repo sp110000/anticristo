@@ -5,9 +5,36 @@
 import 'dart:convert';
 
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 import '../storage/web_glue.dart';
 import 'preparacion_tipos.dart';
+
+@JS('fetch')
+external JSPromise<JSAny> _fetch(JSString ruta);
+
+/// Partes de la app que solo se piden al usarlas. Al leerlas aquí, el service
+/// worker las guarda; sin red, responde con lo guardado o falla.
+const _bajoDemanda = [
+  'code_worker.js',
+  'wllama_glue.js',
+  'wllama/esm/index.js',
+  'wllama/esm/wasm/wllama.wasm',
+  'wllama/compat/wllama.wasm', // Safari y Firefox
+];
+
+Future<bool> _guardarTodo() async {
+  try {
+    for (final r in _bajoDemanda) {
+      final res = await _fetch(r.toJS).toDart as JSObject;
+      if (!(res.getProperty<JSBoolean>('ok'.toJS).toDart)) return false;
+      await res.callMethod<JSPromise<JSAny?>>('arrayBuffer'.toJS).toDart;
+    }
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
 
 Future<List<PuntoPreparacion>> comprobarEquipo(String? raiz) async {
   try {
@@ -15,13 +42,14 @@ Future<List<PuntoPreparacion>> comprobarEquipo(String? raiz) async {
     final libre = d['cuota'] is num && d['usado'] is num
         ? ((d['cuota'] as num) - (d['usado'] as num)) / (1024 * 1024 * 1024)
         : null;
+    final completa = d['serviceWorker'] != null && await _guardarTodo();
     return [
       PuntoPreparacion(
           'App sin conexión',
-          d['serviceWorker'] == null ? EstadoPunto.falta : EstadoPunto.listo,
-          d['serviceWorker'] == null
-              ? 'Recarga la página una vez con internet para que quede guardada.'
-              : 'La app está guardada en este navegador.'),
+          completa ? EstadoPunto.listo : EstadoPunto.falta,
+          completa
+              ? 'La app, el motor y el ejecutor de pruebas están guardados en este navegador.'
+              : 'Recarga la página con internet y vuelve a abrir esta pantalla para que quede guardada.'),
       PuntoPreparacion(
           'Almacenamiento',
           d['persistente'] == true ? EstadoPunto.listo : EstadoPunto.aviso,
