@@ -74,6 +74,28 @@ void main() {
       expect(r.files.modified, {'src/suma.js'});
     });
 
+    test('avisa si el cambio pierde un dato que ninguna prueba cubre', () async {
+      MemoryRepo agenda() => MemoryRepo({
+            'src/b.js': 'exports.buscar = (l, t) => l.filter(\n'
+                '  (c) => c.nombre === t || c.ciudad === t);\n',
+            'test/b.test.js': "const t = require('node:test');\nconst a = require('node:assert');\n"
+                "t('MAY', () => a.equal(require('../src/b').buscar([{nombre: 'ana'}], 'ANA').length, 1));\n",
+          });
+      const sin = 'exports.buscar = (l, t) => l.filter(\n'
+          '  (c) => c.nombre === t.toLowerCase());';
+      const con = 'exports.buscar = (l, t) => l.filter(\n'
+          '  (c) => c.nombre === t.toLowerCase() || c.ciudad === t);';
+      var (res, _) = await correr(
+          agenda(), 'Ignora mayúsculas', ['plan', write('src/b.js', sin)]);
+      expect(res.evidencia.join(), contains('ya no usa ciudad'));
+      final r = agenda();
+      (res, _) = await correr(r, 'Ignora mayúsculas',
+          ['plan', write('src/b.js', sin), write('src/b.js', con)]);
+      expect(res.verificado, isTrue);
+      expect(res.evidencia.join(), isNot(contains('ya no usa')));
+      expect(r.files.contents('src/b.js'), contains('c.ciudad'));
+    });
+
     test('conserva la licencia al reescribir el archivo', () async {
       final r = MemoryRepo({
         'src/suma.js': '// Copyright Ana\n// Licencia X\n\n'

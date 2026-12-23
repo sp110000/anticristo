@@ -376,9 +376,10 @@ Reglas:
   /// Una ronda de acciones. [destino]: si el modelo devuelve solo un bloque de
   /// código, sin JSON, se toma como contenido de ese archivo.
   Future<({int cambios, String notas, String? fin})> _ronda(String paso,
-      {String? destino, double? temperatura}) async {
+      {String? destino, double? temperatura, int? maxTokens}) async {
     // Si repite la misma respuesta, el siguiente intento explora un poco más.
     final salida = await _pedir(paso,
+        maxTokens: maxTokens,
         temperatura: math.max(_repetidas, _estancado) == 0
             ? temperatura
             : math.min(0.8, 0.2 + math.max(_repetidas, _estancado) * .2));
@@ -562,6 +563,32 @@ Reglas:
   String _cambiosHechos() {
     final d = repo.parche(_files.modified.where((n) => !_files.created.contains(n)));
     return d.isEmpty ? '' : 'Esto es lo que has cambiado hasta ahora:\n${ProjectTeam.clip(d, 1600)}\n\n';
+  }
+
+  /// Datos (`c.ciudad`) que usaban las líneas quitadas y ya no usa el archivo.
+  /// Si ninguna prueba los cubre, el cambio pasa y el programa ha perdido algo.
+  Map<String, List<String>> _datosPerdidos() {
+    if (_pideQuitar.hasMatch(_objetivo)) return const {};
+    final re = RegExp(r'\w\.([A-Za-z_]\w*)\b(?!\s*\()');
+    final out = <String, List<String>>{};
+    for (final n in _files.modified) {
+      if (_files.created.contains(n) || !n.contains('.')) continue;
+      if (RegExp(r'\.(md|txt|json|ya?ml|toml|html|css)$').hasMatch(n)) continue;
+      final ahora = _files.contents(n);
+      final fs = Parche.fragmentos(repo.original(n), ahora);
+      Set<String> usa(Iterable<String> l) => {
+            for (final x in l)
+              if (!RegExp(r'^\s*(//|#|\*|import |from |use |const .*require)').hasMatch(x))
+                for (final m in re.allMatches(x)) m[1]!
+          };
+      final nuevas = fs.expand((f) => f.anadidas).join('\n');
+      final faltan = [
+        for (final d in usa(fs.expand((f) => f.quitadas)))
+          if (!RegExp('\\b${RegExp.escape(d)}\\b').hasMatch(nuevas)) d
+      ];
+      if (faltan.isNotEmpty) out[n] = faltan;
+    }
+    return out;
   }
 
   /// Llamadas que estaban en las líneas quitadas y no aparecen en las nuevas.
@@ -794,7 +821,7 @@ Reglas:
     var reiniciado = false;
     var trasMejor = 0, soloNuevas = 0;
     var reescritas = false;
-    var revisado = false;
+    var revisado = false, avisado = false;
     TestResult? ultimo;
     var probado = '';
     for (var intento = 1; intento <= 8 && !stopped(); intento++) {
@@ -810,6 +837,18 @@ Reglas:
       final falta = ok ? await pendiente() : null;
       if (ok && falta == null) {
         mejor = _copia();
+        final sinDato = _datosPerdidos();
+        if (sinDato.isNotEmpty && !avisado) {
+          avisado = true;
+          final e = sinDato.entries.first;
+          final l = e.value.join(', ');
+          log('El cambio deja de usar $l en ${e.key}. Se pide recuperarlo.');
+          final rec = await _ronda('${_cambiosHechos()}Las pruebas pasan, pero el código '
+              'original de ${e.key} usaba $l y el tuyo ya no: se ha perdido algo que funcionaba.\n'
+              'Paso actual: reescribe esa parte de ${e.key} con replace o write para que siga usando '
+              '$l y cumpla además la tarea.');
+          if (rec.cambios > 0) continue;
+        }
         if (revisado) break;
         // 4. Un repaso de la tarea contra el código, una sola vez.
         revisado = true;
@@ -820,7 +859,7 @@ Reglas:
                 'el dato guardado puede tener lo que la tarea manda ignorar y la consulta no, o al '
                 'revés. Escribe otra vez $nueva completo: los casos que ya tiene y uno o dos más '
                 'de ese tipo. Si de verdad no queda ninguno, responde solo '
-                '{"final":"resumen breve de lo hecho"}.')
+                '{"final":"resumen breve de lo hecho"}.', maxTokens: 900)
             : await _ronda('Las pruebas pasan. Repasa la tarea punto por punto '
             'contra el código actual. Si falta algo, corrígelo con acciones. Si está todo, '
             'responde solo {"final":"resumen breve de lo hecho"}.');
@@ -923,6 +962,8 @@ Reglas:
       if (_pruebasNuevas.isNotEmpty && _detectan) {
         evidencia.add('Las pruebas nuevas fallan con el código original.');
       }
+      _datosPerdidos().forEach((n, l) => evidencia.add('Revisa $n: el código nuevo '
+          'ya no usa ${l.join(', ')} y ninguna prueba lo comprueba.'));
       if (reescritas) {
         evidencia.add('El agente descartó sus primeras pruebas nuevas porque '
             'fallaban y escribió otras: revísalas.');
