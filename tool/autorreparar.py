@@ -11,6 +11,7 @@ Requiere Flutter en el PATH con las dependencias ya descargadas.
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -62,9 +63,9 @@ def main():
         assert texto.count(BUENO) == 1
         f.write_text(texto.replace(BUENO, MALO))
         # Sin historial: `git diff` enseñaría la solución.
-        subprocess.run('rm -rf .git && git init -q && git add -A && '
-                       'git -c user.name=copia -c user.email=copia@localhost commit -qm copia',
-                       shell=True, cwd=copia, check=True)
+        shutil.rmtree(copia / '.git')
+        subprocess.run(['git', 'init', '-q'], cwd=copia, check=True)
+        subprocess.run(['git', 'add', '-A'], cwd=copia, check=True)
         roto = f.read_text()
         ini = time.monotonic()
         r = subprocess.run([cli, 'task', modelo, OBJETIVO, '--patch', f'{d}/p.patch',

@@ -46,6 +46,15 @@ void main() {
     });
   });
 
+  test('archivos nombrados sin @: por ruta o por nombre único', () {
+    const n = ['lib/a.dart', 'test/a_test.dart', 'x/b.js', 'y/b.js'];
+    List<String> f(String t) =>
+        Referencia.nombrados(t, n).map((r) => r.ruta).toList();
+    expect(f('Fallan las de test/a_test.dart. Corrige.'), ['test/a_test.dart']);
+    expect(f('mira a.dart, por favor'), ['lib/a.dart']);
+    expect(f('b.js es ambiguo; 1.5 y e.g. no son archivos'), isEmpty);
+  });
+
   test('preguntar no modifica nada aunque el modelo lo intente', () async {
     final r = proyecto();
     await correr(r, '¿Qué hace?', [write('src/suma.js', 'x')],
@@ -63,6 +72,17 @@ void main() {
           r, 'Corrige la suma', ['plan', write('src/suma.js', bien)]);
       expect(res.verificado, isTrue);
       expect(r.files.modified, {'src/suma.js'});
+    });
+
+    test('conserva la licencia al reescribir el archivo', () async {
+      final r = MemoryRepo({
+        'src/suma.js': '// Copyright Ana\n// Licencia X\n\n'
+            'module.exports = (a, b) => {\n  return a - b;\n};\n',
+        'test/suma.test.js': proyecto().files.contents('test/suma.test.js'),
+      });
+      await correr(r, 'Corrige la suma', ['plan', write('src/suma.js', bien)]);
+      expect(r.files.contents('src/suma.js'),
+          startsWith('// Copyright Ana\n// Licencia X\n\nmodule.exports'));
     });
 
     test('no puede tocar las pruebas para que pasen', () async {

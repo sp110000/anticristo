@@ -43,6 +43,18 @@ class Referencia {
     return out;
   }
 
+  static final _ruta = RegExp(r'(?<![\w@/.\-])[\w\-./]*\w\.[A-Za-z]\w{0,5}\b');
+
+  /// Archivos que la petición nombra sin `@`: por su ruta, o por su nombre si
+  /// solo hay uno. «Fallan las pruebas en test/x_test.dart» ya dice dónde mirar.
+  static List<Referencia> nombrados(String texto, Iterable<String> rutas) => [
+        for (final n in {for (final m in _ruta.allMatches(texto)) m[0]!})
+          if (rutas.contains(n))
+            Referencia(n)
+          else if (rutas.where((r) => r.endsWith('/$n')).toList() case [final r])
+            Referencia(r)
+      ];
+
   /// `@algo` que no corresponde a ningún archivo del proyecto.
   static List<String> desconocidas(String texto, Iterable<String> rutas) => [
         for (final m in _re.allMatches(texto))
@@ -81,6 +93,17 @@ class TareaCode {
 
   List<Referencia> _refs = const [];
   List<String> _rutas = const [];
+
+  /// Pruebas que fallaban al empezar y el código que importan.
+  List<String> _delFallo = const [];
+
+  /// Dónde mirar, de más a menos seguro: lo que nombra la persona, lo que
+  /// señala el fallo y lo que se parece a la petición.
+  Iterable<String> get _orden => {
+        ..._refs.map((r) => r.ruta),
+        ..._delFallo,
+        ...(_delFallo.isEmpty ? _rutas : _rutas.take(2)),
+      };
   String _objetivo = '';
   String? _pruebasComprobadas;
   bool _detectan = false;
@@ -92,8 +115,7 @@ class TareaCode {
   /// prompt entre pasos y en CPU solo evalúa lo nuevo.
   String contexto() {
     final rutas = <String>{
-      ..._refs.map((r) => r.ruta),
-      ..._rutas,
+      ..._orden,
       ..._files.created,
       ..._files.modified,
     }.where(_files.names.contains).toList();
@@ -111,7 +133,13 @@ class TareaCode {
     ];
     for (final ruta in prioridad) {
       if (libre < 300) break;
-      final texto = _trozo(ruta, math.max(300, libre * 2 ~/ 3));
+      // Con el fallo localizado, lo que solo se parece a la petición es relleno:
+      // distrae a un modelo pequeño y cada carácter cuesta tiempo de lectura.
+      final relleno = _delFallo.isNotEmpty &&
+          !obligadas.contains(ruta) &&
+          !_delFallo.contains(ruta);
+      final texto = _trozo(
+          ruta, relleno ? 1500 : math.max(300, libre * 2 ~/ 3));
       final marca = _files.created.contains(ruta)
           ? 'nuevo'
           : !repo.editable(ruta)
@@ -390,6 +418,7 @@ Reglas:
       }
       _motivo = '';
       _injertar(a);
+      _conCabecera(a);
       final r = await _files.execute(a, _revision);
       final aplicado = r.startsWith('Cambio aplicado');
       if (aplicado) cambios++;
@@ -475,6 +504,28 @@ Reglas:
   static final _pideQuitar = RegExp(
       r'\b(elimin|borr|quit|renombr|simplific|remove|delete|rename)',
       caseSensitive: false);
+
+  static final _cabeceraRe = RegExp(
+      r'^(?:#![^\n]*\n)?(?:(?:[ \t]*(?://(?!/)|#(?![!\[a-z]))[^\n]*\n)+|/\*[\s\S]*?\*/[ \t]*\n)?\s*');
+
+  /// Al reescribir un archivo entero, un modelo pequeño suele comerse la
+  /// licencia del principio. No es suya: se vuelve a poner.
+  void _conCabecera(Map<String, dynamic> a) {
+    final ruta = a['file'], nuevo = a['content'];
+    if (a['tool'] != 'write' || ruta is! String || nuevo is! String ||
+        !_files.names.contains(ruta) || _pideQuitar.hasMatch(_objetivo)) {
+      return;
+    }
+    final vieja = _cabeceraRe.firstMatch(_files.contents(ruta))![0]!;
+    if (vieja.trim().isEmpty ||
+        nuevo.trimLeft().startsWith(vieja.split('\n').first.trim())) {
+      return;
+    }
+    final tiene = _cabeceraRe.firstMatch(nuevo)![0]!.trim().isNotEmpty;
+    if (tiene) return; // la ha cambiado a propósito: que se vea en el diff
+    a['content'] = '$vieja${nuevo.trimLeft()}';
+    log('Se conserva la cabecera de $ruta.');
+  }
 
   /// Cuántas veces el código colocó en su sitio una función suelta.
   int injertos = 0;
@@ -564,7 +615,13 @@ Reglas:
     if (_objetivo.length > policy.inputChars ~/ 3) {
       throw const FormatException('Acorta la tarea.');
     }
-    _refs = Referencia.buscar(objetivo, _files.names);
+    final citas = Referencia.buscar(objetivo, _files.names);
+    _refs = [
+      ...citas,
+      for (final n in Referencia.nombrados(objetivo, _files.names))
+        if (!citas.any((c) => c.ruta == n.ruta)) n,
+    ];
+    _delFallo = const [];
     final perdidas = Referencia.desconocidas(objetivo, _files.names);
     if (perdidas.isNotEmpty) log('No encuentro ${perdidas.join(', ')} en el proyecto.');
     log('Buscando los archivos relacionados…');
@@ -619,7 +676,17 @@ Reglas:
     var fallo = '';
     if (prueba && repo.canTest) {
       final base = await _probar();
-      if (!base.passed) fallo = base.output;
+      if (!base.passed) {
+        fallo = base.output;
+        final pruebas = _files.names
+            .where((n) => Proteccion.esPrueba(n) && fallo.contains(n))
+            .take(2)
+            .toList();
+        if (pruebas.isNotEmpty) {
+          _delFallo = [...pruebas, ..._sinTocar(fallo).take(4)];
+          log('Contexto · ${_delFallo.join(', ')} (por el fallo)');
+        }
+      }
     }
     if (stopped()) return const ResultadoTarea(false, 'Cancelado');
 
@@ -679,7 +746,7 @@ Reglas:
       // Dos rondas sin acertar con el formato: se pide solo el código del
       // archivo más probable, si es corto.
       if (_estancado >= 2) {
-        directo = {..._refs.map((r) => r.ruta), ..._rutas}
+        directo = _orden
             .where((n) =>
                 _files.names.contains(n) &&
                 repo.editable(n) &&

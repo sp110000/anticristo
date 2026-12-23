@@ -140,6 +140,21 @@ class DiskRepo implements LocalRepo {
   List<String> _foco = const [];
   static final _archivoFallido = RegExp(
       r'(test/[\w/.\-]+_test\.dart)[^\n]*\[E\]');
+  static final _progreso = RegExp(r'^\d\d:\d\d \+\d+.*$|^ok \d+ - .*$', multiLine: true);
+
+  /// En una suite larga el error queda enterrado entre las pruebas que pasan, y
+  /// quien lo lee (el modelo o la persona) solo ve el final. Primero el fallo.
+  static String resumirFallo(String salida, String diagnostico) {
+    String limpia(String t) => t
+        .replaceAllMapped(_progreso, (m) => m[0]!.contains('[E]') ? m[0]! : '')
+        .replaceAll(RegExp(r'\n{2,}'), '\n')
+        .trim();
+    final fallo = limpia(diagnostico);
+    final resto = limpia(salida);
+    if (fallo.isEmpty) return resto.isEmpty ? salida : resto;
+    return fallo.length > 3000 ? fallo.substring(0, 3000) : fallo;
+  }
+
   static const _maxAuxiliares = 200 * 1024 * 1024;
   HerramientasProyecto? _herramientas;
   List<Herramienta> get _ejecutores =>
@@ -379,11 +394,12 @@ class DiskRepo implements LocalRepo {
     void collect(String chunk) {
       output += chunk;
       if (diagnostic.isEmpty && output.contains('[E]')) {
-        diagnostic = output.substring(output.indexOf('[E]'));
-      } else if (diagnostic.isNotEmpty && diagnostic.length < 1800) {
+        // Desde el principio de la línea: ahí está el nombre de la prueba.
+        diagnostic = output.substring(
+            output.lastIndexOf('\n', output.indexOf('[E]')) + 1);
+      } else if (diagnostic.isNotEmpty && diagnostic.length < 9000) {
         diagnostic += chunk;
       }
-      if (diagnostic.length > 1800) diagnostic = diagnostic.substring(0, 1800);
       if (output.length > 6000) output = output.substring(output.length - 6000);
     }
     const decoder = Utf8Decoder(allowMalformed: true);
@@ -409,7 +425,11 @@ class DiskRepo implements LocalRepo {
           : sdk != null ? sdk!.passed(output) : command.first.endsWith('python3')
           ? int.parse(count?.group(1) ?? '0') > int.parse(skipped?.group(1) ?? '0')
           : RegExp(r'# pass [1-9]').hasMatch(output);
-      return (passed: code == 0 && ran, output: 'exit=$code\n$output\n$diagnostic');
+      final passed = code == 0 && ran;
+      return (
+        passed: passed,
+        output: 'exit=$code\n${passed ? output : resumirFallo(output, diagnostic)}'
+      );
     } finally {
       timer.cancel();
       _active = null;
