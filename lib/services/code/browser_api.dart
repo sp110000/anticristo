@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:js_interop';
 
 import 'code_agent.dart';
+import 'js_local.dart';
 
 @JS('anticristoWorkspace.open')
 external JSPromise<JSString> _open(JSBoolean folder);
@@ -18,6 +19,9 @@ Future<Map<String, String>> pick(bool folder) async =>
 Future<TestResult> test(Map<String, String> files) async {
   final output = (await _test(jsonEncode(files).toJS).toDart).toDart;
   final data = jsonDecode(output) as Map;
+  if (data.containsKey('informe')) {
+    return JsLocal.informe(data['informe'] as String?);
+  }
   return (passed: data['passed'] == true, output: data['output'] as String);
 }
 

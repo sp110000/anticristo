@@ -96,7 +96,7 @@ class ProjectTeam {
     if (stopped() || files.modified.isEmpty) return false;
     final edits = <String>[];
     for (final name in files.modified) {
-      final a = initial[name]!;
+      final a = initial[name] ?? '';
       final b = files.contents(name);
       var i = 0;
       while (i < a.length && i < b.length && a[i] == b[i]) {

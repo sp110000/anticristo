@@ -29,6 +29,9 @@ dependencies:
   # `git submodule update --init --recursive`. Ver packages/vierordt_llm/README.md.
   vierordt_llm:
     path: packages/vierordt_llm
+  # QuickJS aislado para ejecutar pruebas de JavaScript en el dispositivo.
+  anticristo_js:
+    path: packages/anticristo_js
 
   # Base de datos local
   path: ^1.9.0
@@ -55,6 +58,10 @@ dependencies:
   # 34.x se reserva para Dart >=3.11; la serie 33.2.x (sdk ^3.7.0) es la última
   # compatible con Flutter 3.38.10 / Dart 3.10.9. No subir a ^34 sin subir el SDK.
   syncfusion_flutter_pdf: ^33.2.0
+
+  # Abrir y exportar proyectos de Code en ZIP (Dart puro, sin red). Ya estaba
+  # en pubspec.lock como dependencia transitiva.
+  archive: ^4.0.9
 
   # Internacionalización (fechas en español)
   intl: ^0.20.0

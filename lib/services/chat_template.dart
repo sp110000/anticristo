@@ -18,6 +18,11 @@ import 'dart:typed_data';
 enum ChatTemplate {
   /// Qwen, Phi-4, SmolLM, Hermes, Yi y muchos *fine-tunes*.
   chatml,
+
+  /// ChatML con razonamiento opcional (Qwen3, Qwen3.5…): el turno del
+  /// asistente se abre con el bloque `<think>` ya cerrado, que es como su
+  /// plantilla desactiva el razonamiento (`enable_thinking=false`).
+  qwen3,
   qwen4,
   deepseek,
   zephyr,
@@ -29,6 +34,9 @@ enum ChatTemplate {
 
   /// Gemma 1/2/3 (sin rol de sistema: se antepone al primer turno de usuario).
   gemma,
+
+  /// Gemma 4: `<|turn>rol … <turn|>`, ahora con rol de sistema propio.
+  gemma4,
 
   /// Phi-3 / Phi-3.5.
   phi3,
@@ -49,6 +57,8 @@ const List<String> allStopSequences = [
   '<|eot_id|>',
   '<|end_of_text|>',
   '<end_of_turn>',
+  '<turn|>',
+  '<|turn>',
   '<|end|>',
   '<|user|>',
   '</s>',
@@ -102,10 +112,18 @@ String formatChat(ChatTemplate t, List<TemplateTurn> turns) {
       }
       b.write('<|im_start|>assistant\n<think></think>');
     case ChatTemplate.chatml:
+    case ChatTemplate.qwen3:
       for (final x in turns) {
         b.write('<|im_start|>${x.role}\n${x.content}<|im_end|>\n');
       }
       b.write('<|im_start|>assistant\n');
+      if (t == ChatTemplate.qwen3) b.write('<think>\n\n</think>\n\n');
+    case ChatTemplate.gemma4:
+      for (final x in turns) {
+        final role = x.role == 'assistant' ? 'model' : x.role;
+        b.write('<|turn>$role\n${x.content.trim()}<turn|>\n');
+      }
+      b.write('<|turn>model\n');
     case ChatTemplate.llama3:
       for (final x in turns) {
         b.write('<|start_header_id|>${x.role}<|end_header_id|>\n\n'
@@ -155,7 +173,12 @@ ChatTemplate? detectFromJinja(String? jinja) {
   if (jinja == null || jinja.isEmpty) return null;
   if (jinja.contains('<|start_header_id|>')) return ChatTemplate.llama3;
   if (jinja.contains('<start_of_turn>')) return ChatTemplate.gemma;
-  if (jinja.contains('<|im_start|>')) return ChatTemplate.chatml;
+  if (jinja.contains('<|turn>')) return ChatTemplate.gemma4;
+  if (jinja.contains('<|im_start|>')) {
+    return jinja.contains('enable_thinking')
+        ? ChatTemplate.qwen3
+        : ChatTemplate.chatml;
+  }
   if (jinja.contains('<|assistant|>') && jinja.contains('<|end|>')) {
     return ChatTemplate.phi3;
   }
@@ -177,12 +200,16 @@ ChatTemplate? detectFromName(String? name) {
   if (RegExp(r'llama-?3').hasMatch(n)) return ChatTemplate.llama3;
   if (n.contains('zephyr')) return ChatTemplate.zephyr;
   if (n.contains('deepseek-r1') && !n.contains('distill')) return ChatTemplate.deepseek;
+  if (RegExp(r'gemma-?4').hasMatch(n)) return ChatTemplate.gemma4;
   if (n.contains('gemma')) return ChatTemplate.gemma;
   if (RegExp(r'phi-?3').hasMatch(n)) return ChatTemplate.phi3;
   if (n.contains('mistral') || n.contains('mixtral')) {
     return ChatTemplate.mistral;
   }
   if (RegExp(r'qwen-?4(?:exp|[^0-9]|$)').hasMatch(n)) return ChatTemplate.qwen4;
+  if (RegExp(r'qwen-?3').hasMatch(n) && !n.contains('coder')) {
+    return ChatTemplate.qwen3;
+  }
   if (n.contains('qwen') ||
       RegExp(r'phi-?4').hasMatch(n) ||
       n.contains('smollm') ||
