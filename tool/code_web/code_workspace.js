@@ -55,6 +55,14 @@ function test(data) {
     worker.postMessage(JSON.parse(data));
   });
 }
+// Descarga de un archivo ya preparado por Dart (ZIP o parche), en base64.
+function guardar(nombre,base64,tipo) {
+  const link=document.createElement('a');
+  link.download=nombre;
+  link.href=URL.createObjectURL(new Blob([Uint8Array.from(atob(base64),c=>c.charCodeAt(0))],{type:tipo}));
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
 function download(text,patch) {
   const data = JSON.parse(text);
   const zip = Object.create(null);
@@ -84,4 +92,24 @@ function download(text,patch) {
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 }
-globalThis.anticristoWorkspace={open,test,download,stop:()=>cancel?.()};
+// Sesión de Code entre recargas. Todo queda en IndexedDB de este navegador.
+function almacen(modo, accion) {
+  return new Promise((resolve,reject)=>{
+    const abrir=indexedDB.open('anticristo_code',1);
+    abrir.onupgradeneeded=()=>abrir.result.createObjectStore('sesion');
+    abrir.onerror=()=>reject(abrir.error);
+    abrir.onsuccess=()=>{
+      const bd=abrir.result;
+      const t=bd.transaction('sesion',modo);
+      const r=accion(t.objectStore('sesion'));
+      t.oncomplete=()=>{bd.close(); resolve(r.result);};
+      t.onerror=t.onabort=()=>{bd.close(); reject(t.error);};
+    };
+  });
+}
+const leer=async clave=>(await almacen('readonly',s=>s.get(clave))) ?? null;
+const escribir=async (clave,texto)=>{
+  await almacen('readwrite',s=>texto==null ? s.delete(clave) : s.put(texto,clave));
+  return true;
+};
+globalThis.anticristoWorkspace={leer,escribir,guardar,open,test,download,stop:()=>cancel?.()};

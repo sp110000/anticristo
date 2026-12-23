@@ -10,6 +10,8 @@ external JSPromise<JSString> _open(JSBoolean folder);
 external JSPromise<JSString> _test(JSString source);
 @JS('anticristoWorkspace.download')
 external void _download(JSString data, JSBoolean patch);
+@JS('anticristoWorkspace.guardar')
+external void _guardar(JSString nombre, JSString base64, JSString tipo);
 @JS('anticristoWorkspace.stop')
 external void stop();
 
@@ -26,3 +28,6 @@ Future<TestResult> test(Map<String, String> files) async {
 }
 
 void download(String data, bool patch) => _download(data.toJS,patch.toJS);
+
+void guardar(String nombre, List<int> bytes, String tipo) =>
+    _guardar(nombre.toJS, base64Encode(bytes).toJS, tipo.toJS);

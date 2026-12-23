@@ -10,6 +10,8 @@ import 'package:vierordt/services/code/code_agent.dart';
 import 'package:vierordt/services/code/context_policy.dart';
 import 'package:vierordt/services/code/project_team.dart';
 import 'package:vierordt/services/code/repository.dart';
+import 'package:vierordt/services/code/memory_repo.dart';
+import 'package:vierordt/services/code/tarea_code.dart';
 import 'package:vierordt/services/prompt_builder.dart';
 import 'package:vierordt_llm/vierordt_llm.dart';
 
@@ -25,6 +27,12 @@ anticristo-code git <status|log|diff>
 anticristo-code ask <modelo.gguf> <objetivo>
 anticristo-code repair <modelo.gguf> <objetivo>
 anticristo-code team <modelo.gguf> <objetivo>
+anticristo-code task <modelo.gguf> <objetivo>   (como la app: planifica, crea
+    archivos y pruebas, prueba, corrige y comprueba el resultado)
+anticristo-code plan <modelo.gguf> <objetivo>   (solo lee)
+
+--patch <archivo>   guarda el parche revisable sin tocar el proyecto
+--stats <archivo>   guarda medidas en JSON (tiempo, tokens, memoria)
 
 Ejecuta desde la raíz de un proyecto de confianza. ask solo lee.
 repair y team prueban copias aisladas. Para guardar escribe GUARDAR
@@ -49,9 +57,27 @@ Future<void> main(List<String> args) async {
   }
 }
 
-Future<void> run(List<String> args) async {
+String? _opcion(List<String> args, String nombre) {
+  final i = args.indexOf(nombre);
+  if (i < 0) return null;
+  if (i + 1 >= args.length) throw ArgumentError('Falta el valor de $nombre');
+  final valor = args[i + 1];
+  args.removeRange(i, i + 2);
+  return valor;
+}
+
+int? _memoriaMaxMb() {
+  final m = RegExp(r'VmHWM:\s+(\d+)')
+      .firstMatch(File('/proc/self/status').readAsStringSync());
+  return m == null ? null : int.parse(m[1]!) ~/ 1024;
+}
+
+Future<void> run(List<String> original) async {
+  final args = [...original];
+  final parche = _opcion(args, '--patch');
+  final medidas = _opcion(args, '--stats');
   final action = args.first;
-  const arity = {'probe':2,'parallel':3,'test':1,'map':2,'search':2,'git':2,'ask':3,'repair':3,'team':3};
+  const arity = {'probe':2,'parallel':3,'test':1,'map':2,'search':2,'git':2,'ask':3,'repair':3,'team':3,'task':3,'plan':3};
   if (!Platform.isLinux || args.length < (arity[action] ?? 999)) {
     throw ArgumentError(usage);
   }
@@ -91,12 +117,20 @@ Future<void> run(List<String> args) async {
         (_,old,next) async => false));
     return;
   }
-  final readOnly = action == 'ask';
-  if (!readOnly && !repo.canTest) throw StateError('Falta una suite compatible');
+  final readOnly = action == 'ask' || action == 'plan';
+  if (!readOnly && !(action == 'task' ? repo.puedeProbar : repo.canTest)) throw StateError('Falta una suite compatible');
   final goal = args.skip(2).join(' ').trim();
   if (goal.isEmpty) throw ArgumentError(usage);
   final path = (await GgufFile.inspect(File(args[1]).absolute.path)).path;
-  final model = await LlamaModel.load(path, nCtx: 4096,nThreads:action == 'parallel' ? 2 : 0);
+  final nCtx = int.tryParse(Platform.environment['ANTICRISTO_CTX'] ?? '') ??
+      (action == 'task' || action == 'plan' ? 8192 : 4096);
+  final hilos = int.tryParse(Platform.environment['ANTICRISTO_THREADS'] ?? '');
+  final reloj = Stopwatch()..start();
+  final model = await LlamaModel.load(path, nCtx: nCtx,
+      nThreads: hilos ?? (action == 'parallel' ? 2 : 0));
+  final cargaMs = reloj.elapsedMilliseconds;
+  var llamadas = 0, tokens = 0, promptChars = 0, prefillMs = 0, genMs = 0;
+  ResultadoTarea? tarea;
   final second = SecondContext();
   var cancelled = false;
   final signal = ProcessSignal.sigint.watch().listen((_) {
@@ -110,19 +144,48 @@ Future<void> run(List<String> args) async {
     final template = override != null ? ChatTemplate.values.byName(override) :
         resolveTemplate(jinja:model.chatTemplate,name:path.split('/').last);
     final policy = ContextPolicy(model.nCtx);
-    Future<String> generate(String system, String input) async {
+    Future<String> generate(String system, String input,
+        {int? maxTokens, double? temperatura}) async {
       if (cancelled) throw StateError('Cancelado');
       final prompt = const PromptBuilder().build(
           systemPrompt:system, history:const [], userMessage:input, template:template);
-      return model.generate(prompt, sampling:const LlamaSampling(
-          temperature:0, nPredict:768), stops:allStopSequences).join();
+      final sw = Stopwatch()..start();
+      final salida = StringBuffer();
+      int? primero;
+      await for (final t in model.generate(prompt, sampling: LlamaSampling(
+          temperature: temperatura ?? 0,
+          nPredict: maxTokens ?? (nCtx > 4096 ? 1536 : 768),
+          repeatPenalty: action == 'task' || action == 'plan' ? 1.0 : 1.1),
+          stops: allStopSequences)) {
+        primero ??= sw.elapsedMilliseconds;
+        salida.write(t);
+      }
+      llamadas++;
+      promptChars += prompt.length;
+      tokens += model.lastGeneratedTokens;
+      prefillMs += primero ?? sw.elapsedMilliseconds;
+      genMs += sw.elapsedMilliseconds - (primero ?? sw.elapsedMilliseconds);
+      if (Platform.environment['ANTICRISTO_TRACE'] case final traza?) {
+        File(traza).writeAsStringSync(
+            '##### ENTRADA $llamadas\n$prompt\n##### SALIDA $llamadas\n$salida\n',
+            mode: FileMode.append);
+      }
+      return salida.toString();
     }
     Future<bool> review(String name,String before,String after) async =>
         !readOnly && !cancelled && repo.editable(name);
     bool stopped() => cancelled;
-    final paths = await ProjectIndex().rank(files, goal, stopped:stopped);
+    final paths = action == 'task' || action == 'plan'
+        ? const <String>[]
+        : await ProjectIndex().rank(files, goal, stopped:stopped);
     bool verified;
-    if (action == 'parallel') {
+    if (action == 'task' || action == 'plan') {
+      tarea = await TareaCode(repo, policy, generate, report, stopped).ejecutar(
+          goal, action == 'plan' ? ModoCode.planificar : ModoCode.programar);
+      report(tarea.respuesta);
+      tarea.evidencia.forEach(report);
+      verified = tarea.verificado;
+    } else if (action == 'parallel') {
       await second.open(path,template);
       verified = await ParallelRepair(files,[generate,second.generate],repo.test,
           repo.editable,stopped,report).run(goal,paths);
@@ -140,6 +203,28 @@ Future<void> run(List<String> args) async {
       report(result);
       verified = agent.verified;
     }
+    if (parche != null && files.modified.isNotEmpty) {
+      File(parche).writeAsStringSync(repo.parche());
+    }
+    if (medidas != null) {
+      File(medidas).writeAsStringSync(jsonEncode({
+        'modelo': path.split('/').last,
+        'motor': llamaCppBuild(),
+        'verificado': verified,
+        'cancelado': cancelled,
+        'segundos': reloj.elapsedMilliseconds / 1000,
+        'cargaMs': cargaMs,
+        'llamadas': llamadas,
+        'tokensGenerados': tokens,
+        'tokPorSegundo': genMs == 0 ? null : tokens * 1000 / genMs,
+        'prefillMs': prefillMs,
+        'caracteresPrompt': promptChars,
+        'ramMaxMb': _memoriaMaxMb(),
+        'modificados': files.modified.toList(),
+        'creados': files.created.toList(),
+        'evidencia': tarea?.evidencia,
+      }));
+    }
     if (cancelled) { exitCode = 130; return; }
     if (readOnly) return;
     if (!verified || files.modified.isEmpty) {
@@ -147,19 +232,7 @@ Future<void> run(List<String> args) async {
       exitCode = 2;
       return;
     }
-    for (final name in files.modified) {
-      final temp = await Directory.systemTemp.createTemp('anticristo-diff-');
-      try {
-        final a = File('${temp.path}/before')..writeAsStringSync(repo.original(name));
-        final b = File('${temp.path}/after')..writeAsStringSync(files.contents(name));
-        final diff = await Process.run('/usr/bin/diff',
-            ['-u','--label','a/$name','--label','b/$name',a.path,b.path]);
-        if (diff.exitCode != 1) throw StateError('Diff vacío o no disponible');
-        stdout.write(plain(diff.stdout.toString()));
-      } finally {
-        await temp.delete(recursive:true);
-      }
-    }
+    stdout.write(plain(repo.parche()));
     if (!stdin.hasTerminal || !stdout.hasTerminal || cancelled) return;
     report('Escribe GUARDAR para aplicar esta revisión. Intro para descartar.');
     final answer = await stdin.transform(utf8.decoder).transform(const LineSplitter()).first;

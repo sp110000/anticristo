@@ -6,6 +6,7 @@
 // Motor llama.cpp **actual** (Android, Linux, Windows) a través del paquete
 // `vierordt_llm` (interfaz C estable + FFI + isolate de trabajo). Sustituye a
 // `fllama` 0.0.1 (llama.cpp antiguo, sin `gemma3`), que queda solo para iOS.
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:logging/logging.dart';
@@ -29,14 +30,33 @@ class LlamaCppEngine implements InferenceEngine {
   final TokenBusStats _stats = TokenBusStats();
   double _nextId = 1;
 
+  /// Hilos en automático. En escritorio Linux, los núcleos físicos: medido con
+  /// Qwen2.5-Coder 3B en 4 núcleos, 4 hilos frente a 2 dan 1,7 veces más
+  /// velocidad de lectura del prompt y 1,4 de generación. En el resto, 0: decide la librería
+  /// (la mitad, que en un móvil evita los núcleos lentos).
+  static int hilosRecomendados() {
+    if (!Platform.isLinux) return 0;
+    try {
+      final fisicos = <String>{};
+      String? zocalo;
+      for (final l in File('/proc/cpuinfo').readAsLinesSync()) {
+        if (l.startsWith('physical id')) zocalo = l.split(':').last.trim();
+        if (l.startsWith('core id')) fisicos.add('$zocalo/${l.split(':').last.trim()}');
+      }
+      return fisicos.length.clamp(0, 16);
+    } on FileSystemException {
+      return 0;
+    }
+  }
+
   @override
   Future<double?> loadContext(String path,
       {required int nCtx,
       required int nThreads,
       required bool useMlock}) async {
     try {
-      // nThreads=0: la librería elige (mitad de núcleos: en móvil big.LITTLE
-      // evita los núcleos lentos). ModelManager ya incluye el ajuste de escritorio.
+      // 0 = automático: ver `hilosRecomendados`.
+      final hilos = nThreads > 0 ? nThreads : hilosRecomendados();
       final ctx = nCtx;
       final gpu = GpuSettings.instance;
       LlamaModel model;
@@ -44,16 +64,16 @@ class LlamaCppEngine implements InferenceEngine {
         await gpu.beginLoad();
         try {
           model = await LlamaModel.load(path,
-              nCtx: ctx, nThreads: 0, nGpuLayers: -1);
+              nCtx: ctx, nThreads: hilos, nGpuLayers: -1);
           _log.info('[MODEL] GPU: ${gpu.devices}');
         } on LlamaException catch (e) {
           // Sin cierre pero con error (memoria de vídeo, driver): a CPU.
           _log.warning('[MODEL] falló con GPU ($e); se reintenta en CPU');
-          model = await LlamaModel.load(path, nCtx: ctx, nThreads: 0);
+          model = await LlamaModel.load(path, nCtx: ctx, nThreads: hilos);
         }
         await gpu.markLoaded();
       } else {
-        model = await LlamaModel.load(path, nCtx: ctx, nThreads: 0);
+        model = await LlamaModel.load(path, nCtx: ctx, nThreads: hilos);
       }
       final id = _nextId++;
       _models[id] = model;
@@ -117,7 +137,7 @@ class LlamaCppEngine implements InferenceEngine {
       topK: _sampling.topK,
       topP: options.topP ?? _sampling.topP,
       minP: _sampling.minP,
-      repeatPenalty: _sampling.repeatPenalty,
+      repeatPenalty: options.repeatPenalty ?? _sampling.repeatPenalty,
       repeatLastN: _sampling.repeatLastN,
       seed: options.seed ?? _sampling.seed,
     );

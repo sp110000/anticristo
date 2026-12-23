@@ -290,9 +290,9 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
       builder: (ctx) => AlertDialog(
         title: Text('Instalar ${e.displayName}'),
         content: const Text(
-            'Sustituirá al modelo actual, que se borrará del dispositivo antes de '
-            'descargar el nuevo. La descarga necesita conexión; después todo '
-            'funciona sin internet.'),
+            'Se añadirá a «Mis modelos» y se usará en cuanto termine. Los modelos '
+            'que ya tienes se conservan. La descarga necesita conexión; después '
+            'todo funciona sin internet.'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),

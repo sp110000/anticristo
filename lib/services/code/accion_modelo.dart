@@ -3,7 +3,7 @@
 //
 // lib/services/code/accion_modelo.dart
 //
-// Convierte la respuesta de un modelo en UNA acción tipada. Los modelos
+// Convierte la respuesta de un modelo en acciones tipadas. Los modelos
 // pequeños no tienen llamadas nativas a herramientas fiables: envuelven el
 // JSON en ```json, piensan en voz alta, meten saltos de línea sin escapar
 // dentro de las cadenas o ponen el código en un bloque aparte. Aquí se admite
@@ -17,29 +17,72 @@ class AccionModelo {
       r'<think>[\s\S]*?</think>|<\|channel>[\s\S]*?<channel\|>');
   static final _bloque = RegExp(r'```[^\n`]*\n([\s\S]*?)\n?```');
 
-  /// Primera acción de [texto], o `null` si no hay ningún objeto JSON válido.
-  static Map<String, dynamic>? leer(String texto) {
-    final limpio = texto.replaceAll(_pensamiento, '').trim();
-    for (var ini = limpio.indexOf('{');
-        ini >= 0;
-        ini = limpio.indexOf('{', ini + 1)) {
-      final fin = _cierre(limpio, ini);
-      if (fin < 0) return null;
-      final objeto = _objeto(limpio.substring(ini, fin + 1));
-      if (objeto == null) continue;
-      if (objeto['tool'] is! String && objeto['final'] is! String) continue;
-      return _conBloque(objeto, limpio.substring(fin + 1));
-    }
-    return null;
+  /// Texto visible, sin el razonamiento interno del modelo.
+  static String sinPensar(String texto) {
+    final limpio = texto.replaceAll(_pensamiento, '');
+    // Un razonamiento que se cortó antes de cerrarse no es respuesta.
+    final abierto = limpio.indexOf('<think>');
+    return (abierto < 0 ? limpio : limpio.substring(0, abierto)).trim();
   }
 
-  /// `{"tool":"write","file":"a.js"}` seguido de un bloque de código: así el
-  /// modelo no tiene que escapar el fichero entero dentro de una cadena JSON.
-  static Map<String, dynamic> _conBloque(Map<String, dynamic> a, String resto) {
-    if (a['tool'] != 'write' || a['content'] is String) return a;
-    final m = _bloque.firstMatch(resto);
-    if (m == null) return a;
-    return {...a, 'content': '${m[1]}\n'};
+  /// Primera acción de [texto], o `null` si no hay ningún objeto JSON válido.
+  static Map<String, dynamic>? leer(String texto) =>
+      leerTodas(texto, max: 1).firstOrNull;
+
+  /// Acciones de [texto] en orden, cada una validada por separado.
+  static List<Map<String, dynamic>> leerTodas(String texto, {int max = 12}) {
+    final limpio = sinPensar(texto);
+    final out = <Map<String, dynamic>>[];
+    var ini = limpio.indexOf('{');
+    while (ini >= 0 && out.length < max) {
+      final fin = _cierre(limpio, ini);
+      if (fin < 0) break;
+      final objeto = _objeto(limpio.substring(ini, fin + 1));
+      if (objeto == null ||
+          (objeto['tool'] is! String && objeto['final'] is! String)) {
+        ini = limpio.indexOf('{', ini + 1);
+        continue;
+      }
+      final (accion, sigue) = _conBloques(objeto, limpio, fin + 1);
+      out.add(accion);
+      ini = limpio.indexOf('{', sigue);
+    }
+    return out;
+  }
+
+  /// Contenido del bloque de código más largo, o `null`.
+  static String? bloque(String texto) {
+    String? mejor;
+    for (final m in _bloque.allMatches(sinPensar(texto))) {
+      if (mejor == null || m[1]!.length > mejor.length) mejor = m[1];
+    }
+    return mejor == null || mejor.trim().isEmpty ? null : '$mejor\n';
+  }
+
+  /// `write` y `replace` pueden llevar el código en bloques ``` debajo: así el
+  /// modelo no tiene que escaparlo dentro de una cadena JSON. Devuelve también
+  /// dónde seguir leyendo.
+  static (Map<String, dynamic>, int) _conBloques(
+      Map<String, dynamic> a, String s, int desde) {
+    final cuantos = a['tool'] == 'write' && a['content'] is! String
+        ? 1
+        : a['tool'] == 'replace' && a['old'] is! String
+            ? 2
+            : 0;
+    if (cuantos == 0) return (a, desde);
+    // Un ``` suelto antes del bloque cierra el que envolvía al JSON.
+    var pos = desde;
+    final cierre = RegExp(r'^\s*```[ \t]*\n(?=\s*```)').firstMatch(s.substring(pos));
+    if (cierre != null) pos += cierre.end;
+    final siguiente = RegExp(r'\{\s*"(tool|final)"').firstMatch(s.substring(pos));
+    final bloques = _bloque.allMatches(s, pos).take(cuantos).toList();
+    if (bloques.length < cuantos ||
+        (siguiente != null && pos + siguiente.start < bloques.first.start)) {
+      return (a, desde);
+    }
+    return cuantos == 1
+        ? ({...a, 'content': '${bloques[0][1]}\n'}, bloques[0].end)
+        : ({...a, 'old': bloques[0][1], 'new': bloques[1][1]}, bloques[1].end);
   }
 
   /// Índice de la llave que cierra la de [ini], sin contar las que van dentro

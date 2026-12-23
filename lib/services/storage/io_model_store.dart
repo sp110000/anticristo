@@ -135,7 +135,24 @@ class IoModelStore implements ModelStore {
     ModelFileRef ref, {
     void Function(int done, int total)? onProgress,
   }) async {
-    final file = await GgufFile.inspect(ref.token);
+    var file = await GgufFile.inspect(ref.token);
+    // En el móvil el selector entrega una COPIA en la caché, que el sistema
+    // borra cuando quiere: se mueve a la carpeta de modelos para poder abrirla
+    // otro día sin conexión. En escritorio la ruta ya es la del usuario.
+    if ((Platform.isAndroid || Platform.isIOS) && file.parts == 1) {
+      final cache = (await getTemporaryDirectory()).path;
+      if (p.isWithin(cache, file.path)) {
+        final destino = p.join(await _modelsDir(), p.basename(ref.fileName));
+        final origen = File(file.path);
+        try {
+          await origen.rename(destino);
+        } on FileSystemException {
+          await origen.copy(destino);
+          await origen.delete();
+        }
+        file = GgufFile(destino, file.bytes, 1, file.version);
+      }
+    }
     onProgress?.call(ref.sizeBytes, ref.sizeBytes);
     return StoredModel(
       locator: file.path, // en nativo el token ES la ruta del fichero
@@ -183,5 +200,17 @@ class IoModelStore implements ModelStore {
     }
     final file = File(locator);
     if (await file.exists()) await file.delete();
+  }
+
+  @override
+  Future<Uint8List> cabecera(String locator,
+      {int maximo = 32 * 1024 * 1024}) async {
+    final f = await File(locator).open();
+    try {
+      final n = await f.length();
+      return await f.read(n < maximo ? n : maximo);
+    } finally {
+      await f.close();
+    }
   }
 }

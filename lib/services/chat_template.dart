@@ -233,7 +233,7 @@ ChatTemplate resolveTemplate({String? jinja, String? name}) =>
 /// existe o si [header] se corta antes de llegar a ella (basta con leer los
 /// primeros ~32 MB del fichero).
 String? readGgufChatTemplate(Uint8List header) {
-  final r = _Reader(header);
+  final r = LectorGguf(header);
   try {
     if (r.u32() != 0x46554747) return null; // 'GGUF' little-endian
     final version = r.u32();
@@ -252,10 +252,11 @@ String? readGgufChatTemplate(Uint8List header) {
   return null;
 }
 
-class _Reader {
+/// Lector secuencial de la cabecera de un GGUF. Lanza [RangeError] si se corta.
+class LectorGguf {
   final ByteData _d;
   int _o = 0;
-  _Reader(Uint8List b) : _d = ByteData.sublistView(b);
+  LectorGguf(Uint8List b) : _d = ByteData.sublistView(b);
 
   int u32() {
     final v = _d.getUint32(_o, Endian.little);
@@ -292,6 +293,39 @@ class _Reader {
     11: 8,
     12: 8
   };
+
+  void saltar(int n) => _o += n;
+
+  /// Valor de tipo [type]. De las listas largas (vocabulario) solo se avanza:
+  /// devuelve `null`.
+  Object? valor(int type) {
+    final ini = _o;
+    if (type == 8) return str();
+    if (type == 9) {
+      final item = u32();
+      final n = u64();
+      if (_fixed.containsKey(item) && n <= 512) {
+        return [for (var i = 0; i < n; i++) valor(item)];
+      }
+      _o = ini;
+      skipValue(type);
+      return null;
+    }
+    skipValue(type);
+    return switch (type) {
+      0 => _d.getUint8(ini),
+      1 => _d.getInt8(ini),
+      2 => _d.getUint16(ini, Endian.little),
+      3 => _d.getInt16(ini, Endian.little),
+      4 => _d.getUint32(ini, Endian.little),
+      5 => _d.getInt32(ini, Endian.little),
+      6 => _d.getFloat32(ini, Endian.little),
+      7 => _d.getUint8(ini) != 0,
+      12 => _d.getFloat64(ini, Endian.little),
+      _ => _d.getUint32(ini, Endian.little) +
+          _d.getUint32(ini + 4, Endian.little) * 0x100000000,
+    };
+  }
 
   void skipValue(int type) {
     final size = _fixed[type];

@@ -1,0 +1,411 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
+// lib/widgets/code/panel_agente.dart
+//
+// Conversación con el agente local: tarea, plan, acciones, pruebas y resultado.
+
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../../app_colors.dart';
+import '../../services/code/code_agent.dart';
+import '../../services/code/estudio.dart';
+import '../../services/code/second_context_stub.dart'
+    if (dart.library.io) '../../services/code/second_context.dart';
+import '../../services/model_manager.dart';
+
+class PanelAgente extends StatefulWidget {
+  final Estudio estudio;
+  final TextEditingController tarea;
+  final FocusNode foco;
+  final VoidCallback alElegirModelo;
+  final VoidCallback alVerCambios;
+
+  /// Lo que se ve cuando aún no hay conversación.
+  final Widget vacio;
+  const PanelAgente(
+      {super.key,
+      required this.estudio,
+      required this.tarea,
+      required this.foco,
+      required this.alElegirModelo,
+      required this.alVerCambios,
+      required this.vacio});
+
+  @override
+  State<PanelAgente> createState() => _PanelAgenteState();
+}
+
+class _PanelAgenteState extends State<PanelAgente> {
+  final _scroll = ScrollController();
+  int _vistos = 0;
+
+  Estudio get e => widget.estudio;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.tarea.addListener(_escrito);
+  }
+
+  @override
+  void dispose() {
+    widget.tarea.removeListener(_escrito);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _escrito() {
+    e.borrador = widget.tarea.text;
+    if (mounted) setState(() {});
+  }
+
+  /// `@` seguido de texto justo antes del cursor.
+  RegExpMatch? get _referencia {
+    final t = widget.tarea.text;
+    final s = widget.tarea.selection;
+    final fin = s.isValid ? s.end.clamp(0, t.length) : t.length;
+    return RegExp(r'(?:^|\s)@([\w\-./]*)$').firstMatch(t.substring(0, fin));
+  }
+
+  List<String> get _sugerencias {
+    final m = _referencia;
+    final f = e.files;
+    if (m == null || f == null) return const [];
+    final q = m[1]!.toLowerCase();
+    final carpetas = {
+      for (final n in f.names)
+        if (n.contains('/')) n.substring(0, n.lastIndexOf('/') + 1)
+    };
+    return [...f.names, ...carpetas]
+        .where((n) => n.toLowerCase().contains(q) && n != m[1])
+        .take(6)
+        .toList();
+  }
+
+  void _poner(String ruta) {
+    final m = _referencia;
+    if (m == null) return;
+    final t = widget.tarea.text;
+    final ini = m.end - m[1]!.length;
+    final nuevo = '${t.substring(0, ini)}$ruta ${t.substring(m.end)}';
+    widget.tarea.value = TextEditingValue(
+        text: nuevo,
+        selection: TextSelection.collapsed(offset: ini + ruta.length + 1));
+    widget.foco.requestFocus();
+  }
+
+  void _enviar() {
+    final t = widget.tarea.text.trim();
+    if (t.isEmpty) return;
+    e.enviar(t);
+    // Si no arrancó (modelo ocupado), la tarea escrita no se pierde.
+    if (e.ocupado) widget.tarea.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (e.mensajes.length != _vistos) {
+      _vistos = e.mensajes.length;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      });
+    }
+    return Column(children: [
+      _cabecera(),
+      const Divider(height: 1),
+      Expanded(
+        child: SelectionArea(
+          child: ListView(
+            controller: _scroll,
+            padding: const EdgeInsets.all(12),
+            children: [
+              if (e.mensajes.isEmpty) widget.vacio,
+              ..._mensajes(),
+              if (e.ocupado) _enCurso(),
+              if (!e.ocupado && e.interrumpida != null) _continuar(),
+              if (!e.ocupado && e.hayCambios && e.mensajes.isNotEmpty)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                      onPressed: widget.alVerCambios,
+                      icon: const Icon(Icons.difference_outlined, size: 18),
+                      label: Text('Revisar ${e.files!.modified.length} archivo(s)')),
+                ),
+            ],
+          ),
+        ),
+      ),
+      const Divider(height: 1),
+      _redactor(),
+    ]);
+  }
+
+  Widget _cabecera() {
+    final m = e.modelos;
+    final listo = m.isModelReady(ModelId.general);
+    final estado = m.getState(ModelId.general);
+    final nombre = m.activeModelName;
+    final sub = switch (estado) {
+      ModelState.loading => 'Cargando el modelo…',
+      ModelState.downloading =>
+        'Descargando ${(m.getProgress(ModelId.general) * 100).round()} %',
+      ModelState.ready => '${m.contextSize} tokens de contexto · en este dispositivo',
+      ModelState.downloaded => 'Se cargará al usarlo',
+      ModelState.error => 'No se pudo cargar',
+      _ => 'Elige un GGUF para usar el agente',
+    };
+    return InkWell(
+      onTap: e.bloqueado ? null : widget.alElegirModelo,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+        child: Row(children: [
+          Icon(Icons.memory,
+              size: 18, color: listo ? AppColors.success : AppColors.placeholder),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(nombre ?? 'Sin modelo',
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+              Text(sub,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+            ]),
+          ),
+          if (e.repo != null)
+            PopupMenuButton<String>(
+              tooltip: 'Opciones del agente',
+              enabled: !e.bloqueado,
+              icon: const Icon(Icons.tune, size: 20),
+              onSelected: (v) {
+                if (v == 'paralelo') e.paralelo = !e.paralelo;
+                if (v == 'memoria') {
+                  e.cambiarMemoria(!e.usarMemoria);
+                } else if (v == 'olvidar') {
+                  e.cambiarMemoria(true, borrar: true);
+                }
+                e.avisar();
+              },
+              itemBuilder: (_) => [
+                if (parallelAvailable && e.repo!.canTest)
+                  CheckedPopupMenuItem(
+                      value: 'paralelo',
+                      checked: e.paralelo,
+                      child: const Text('Dos agentes en paralelo')),
+                if (e.enDisco && e.repo!.canTest)
+                  CheckedPopupMenuItem(
+                      value: 'memoria',
+                      checked: e.usarMemoria,
+                      child: const Text('Recordar tareas aprobadas')),
+                if (e.usarMemoria && e.memoria.isNotEmpty)
+                  const PopupMenuItem(
+                      value: 'olvidar', child: Text('Borrar lo recordado')),
+              ],
+            )
+          else
+            const Icon(Icons.expand_more, color: AppColors.placeholder),
+        ]),
+      ),
+    );
+  }
+
+  /// Los pasos seguidos se agrupan en una sola fila plegable.
+  List<Widget> _mensajes() {
+    final out = <Widget>[];
+    for (var i = 0; i < e.mensajes.length; i++) {
+      final m = e.mensajes[i];
+      switch (m.tipo) {
+        case TipoMensaje.persona:
+          out.add(Container(
+            margin: const EdgeInsets.only(top: 12, bottom: 8),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+                color: AppColors.surface, borderRadius: BorderRadius.circular(8)),
+            child: Text(m.texto, style: const TextStyle(fontSize: 14)),
+          ));
+        case TipoMensaje.paso:
+          out.add(Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Padding(
+                padding: EdgeInsets.only(top: 3),
+                child: Icon(Icons.chevron_right, size: 14, color: AppColors.placeholder),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                  child: Text(m.texto,
+                      style: const TextStyle(fontSize: 12, color: AppColors.textMuted))),
+            ]),
+          ));
+        case TipoMensaje.plan:
+          out.add(_plegable('Plan', m.texto, Icons.list_alt, AppColors.black, true));
+        case TipoMensaje.prueba:
+          final ok = m.titulo.contains('OK');
+          out.add(_plegable(
+              ok ? 'Pruebas correctas' : 'Pruebas fallidas',
+              m.texto.split('\n').skip(1).join('\n'),
+              ok ? Icons.check_circle_outline : Icons.error_outline,
+              ok ? AppColors.success : AppColors.danger,
+              !ok && i >= e.mensajes.length - 3,
+              codigo: true));
+        case TipoMensaje.agente:
+        case TipoMensaje.aviso:
+        case TipoMensaje.error:
+          out.add(Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(m.texto,
+                style: TextStyle(
+                    fontSize: 14,
+                    height: 1.45,
+                    color: switch (m.tipo) {
+                      TipoMensaje.error => AppColors.danger,
+                      TipoMensaje.aviso => AppColors.warning,
+                      _ => AppColors.black,
+                    })),
+          ));
+      }
+    }
+    return out;
+  }
+
+  Widget _plegable(String titulo, String texto, IconData icono, Color color,
+          bool abierto,
+          {bool codigo = false}) =>
+      Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          key: PageStorageKey('$titulo${texto.hashCode}'),
+          dense: true,
+          initiallyExpanded: abierto,
+          tilePadding: EdgeInsets.zero,
+          childrenPadding: const EdgeInsets.only(left: 24, bottom: 8),
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          leading: Icon(icono, size: 18, color: color),
+          minTileHeight: 32,
+          title: Text(titulo,
+              style: TextStyle(fontSize: 13, color: color, fontWeight: FontWeight.w600)),
+          children: [
+            Text(texto.trim(),
+                style: TextStyle(
+                    fontFamily: codigo ? 'JetBrainsMono' : null,
+                    fontSize: codigo ? 12 : 13,
+                    height: 1.45))
+          ],
+        ),
+      );
+
+  Widget _enCurso() {
+    final t = e.parcialVisible;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const LinearProgressIndicator(minHeight: 2),
+        const SizedBox(height: 6),
+        Text(
+            t.isEmpty
+                ? 'Leyendo el contexto…'
+                : 'Escribiendo${e.ritmo == null ? '' : ' · ${e.ritmo!.toStringAsFixed(1)} tokens/s'}',
+            style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+        if (t.isNotEmpty)
+          Text(t.substring(math.max(0, t.length - 600)),
+              style: const TextStyle(
+                  fontFamily: 'JetBrainsMono',
+                  fontSize: 11,
+                  color: AppColors.textMuted)),
+      ]),
+    );
+  }
+
+  Widget _continuar() => Container(
+        margin: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+            border: Border.all(color: AppColors.lineStrong),
+            borderRadius: BorderRadius.circular(8)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Tarea sin terminar: ${e.interrumpida}',
+              style: const TextStyle(fontSize: 13)),
+          Wrap(spacing: 8, children: [
+            TextButton(onPressed: e.continuar, child: const Text('Continuar')),
+            TextButton(
+                onPressed: () {
+                  e.interrumpida = null;
+                  e.avisar();
+                },
+                child: const Text('Olvidar')),
+          ]),
+        ]),
+      );
+
+  Widget _redactor() {
+    final sug = _sugerencias;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (sug.isNotEmpty)
+          SizedBox(
+            height: 36,
+            child: ListView(scrollDirection: Axis.horizontal, children: [
+              for (final s in sug)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ActionChip(
+                      visualDensity: VisualDensity.compact,
+                      label: Text(s, style: const TextStyle(fontSize: 12)),
+                      onPressed: () => _poner(s)),
+                ),
+            ]),
+          ),
+        TextField(
+          controller: widget.tarea,
+          focusNode: widget.foco,
+          enabled: !e.ocupado,
+          minLines: 2,
+          maxLines: 6,
+          decoration: InputDecoration(
+              isDense: true,
+              hintText: e.repo == null
+                  ? 'Pregunta algo sobre programación'
+                  : 'Qué quieres hacer. Usa @archivo o @carpeta/'),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+          DropdownButtonHideUnderline(
+            child: DropdownButton<ModoCode>(
+              value: e.modo,
+              isDense: true,
+              style: const TextStyle(fontSize: 13, color: AppColors.black),
+              onChanged: e.ocupado
+                  ? null
+                  : (v) {
+                      e.modo = v!;
+                      e.avisar();
+                    },
+              items: const [
+                DropdownMenuItem(value: ModoCode.preguntar, child: Text('Preguntar')),
+                DropdownMenuItem(value: ModoCode.planificar, child: Text('Planificar')),
+                DropdownMenuItem(value: ModoCode.programar, child: Text('Programar')),
+              ],
+            ),
+          ),
+          e.ocupado
+              ? OutlinedButton.icon(
+                  onPressed: e.detener,
+                  icon: const Icon(Icons.stop, size: 18),
+                  label: const Text('Detener'))
+              : FilledButton(
+                  onPressed: e.abriendo ? null : _enviar,
+                  child: const Text('Ejecutar agente')),
+        ]),
+      ]),
+    );
+  }
+}

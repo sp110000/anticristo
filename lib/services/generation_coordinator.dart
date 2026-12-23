@@ -42,6 +42,9 @@ class GenerationOptions {
   final double? topP;
   final int? seed;
 
+  /// Penalización por repetición. En código estorba: el código se repite.
+  final double? repeatPenalty;
+
   /// Secuencias de parada ADICIONALES a las de la plantilla de chat.
   final List<String> stop;
   final GenerationUsage? usage;
@@ -51,6 +54,7 @@ class GenerationOptions {
     this.temperature,
     this.topP,
     this.seed,
+    this.repeatPenalty,
     this.stop = const [],
     this.usage,
   });

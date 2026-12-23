@@ -4,3 +4,4 @@ void stop() {}
 Future<Map<String,String>> pick(bool folder) async => throw UnsupportedError('Web');
 Future<TestResult> test(Map<String,String> files) async => throw UnsupportedError('Web');
 void download(String data, bool patch) => throw UnsupportedError('Web');
+void guardar(String nombre, List<int> bytes, String tipo) => throw UnsupportedError('Web');

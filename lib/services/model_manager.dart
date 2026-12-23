@@ -3,7 +3,11 @@
 //
 // lib/services/model_manager.dart
 
+import 'biblioteca/ajustes_motor.dart';
+import 'biblioteca/arquitecturas.dart';
+import 'biblioteca/ficha_modelo.dart';
 import 'chat_template.dart';
+import 'engine/motor_info.dart';
 import 'uso_modelo.dart';
 import 'code/context_policy.dart';
 import 'catalog/catalog_persistence.dart';
@@ -11,6 +15,7 @@ import 'catalog/model_catalog.dart';
 import 'platform/device_info.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:http/http.dart' as http;
 import 'package:logging/logging.dart';
@@ -78,12 +83,13 @@ class ModelConfig {
 
   ModelConfig copyWith(
           {String? url,
+          String? fileName,
           String? sha256,
           String? displayName,
           int? estimatedSizeMb}) =>
       ModelConfig(
         id: id,
-        fileName: fileName,
+        fileName: fileName ?? this.fileName,
         url: url ?? this.url,
         sha256: sha256 ?? this.sha256,
         displayName: displayName ?? this.displayName,
@@ -99,8 +105,219 @@ class ModelManager extends ChangeNotifier {
 
   final _log = Logger('ModelManager');
 
-  int get contextSize => ContextPolicy.window(
-      deviceProfile?.platform, deviceProfile?.totalRamMb);
+  /// Ajustes elegidos por la persona (hilos, contexto, temperatura).
+  AjustesMotor ajustes = const AjustesMotor();
+
+  /// Ventana en tokens: la elegida o la que corresponde a la memoria, sin pasar
+  /// nunca de la que admite el modelo activo.
+  int get contextSize {
+    final pedido = ajustes.contexto > 0
+        ? ajustes.contexto
+        : ContextPolicy.window(
+            deviceProfile?.platform, deviceProfile?.totalRamMb);
+    return math.min(pedido, fichaActiva?.contextoMaximo ?? pedido);
+  }
+
+  // --- Biblioteca de modelos ---
+
+  static const _bibliotecaFile = 'model_library.json';
+
+  /// GGUF conocidos en este dispositivo, estén o no cargados.
+  final List<FichaModelo> biblioteca = [];
+
+  FichaModelo? ficha(String? locator) {
+    for (final f in biblioteca) {
+      if (f.locator == locator) return f;
+    }
+    return null;
+  }
+
+  /// Ficha del modelo elegido (cargado o no).
+  FichaModelo? get fichaActiva => ficha(_activeModel?.locator ?? activeLocator);
+
+  Future<void> _guardarBiblioteca() async {
+    try {
+      await writeCatalogFile(
+          _bibliotecaFile,
+          jsonEncode({
+            'activo': _activeModel?.locator,
+            'modelos': [for (final f in biblioteca) f.toJson()],
+          }));
+    } catch (e) {
+      _log.warning('No se pudo guardar la biblioteca: $e');
+    }
+  }
+
+  /// Lee la biblioteca y la contrasta con lo que hay de verdad en el almacén.
+  Future<void> _restaurarBiblioteca() async {
+    ajustes = await AjustesMotor.cargar();
+    String? activo;
+    try {
+      final raw = await readCatalogFile(_bibliotecaFile);
+      if (raw != null) {
+        final j = jsonDecode(raw) as Map<String, dynamic>;
+        activo = j['activo'] as String?;
+        for (final m in j['modelos'] as List) {
+          biblioteca.add(FichaModelo.fromJson(m as Map<String, dynamic>));
+        }
+      }
+    } catch (e) {
+      _log.warning('Biblioteca ilegible, se reconstruye: $e');
+    }
+    await refrescarBiblioteca();
+    final f = ficha(activo);
+    if (f != null) {
+      _activeModel =
+          StoredModel(locator: f.locator, name: f.nombre, sizeBytes: f.bytes);
+    }
+  }
+
+  /// Añade lo nuevo del almacén y quita lo que ya no existe.
+  Future<void> refrescarBiblioteca() async {
+    final presentes = await _store.listStored();
+    final propios = {for (final m in presentes) m.locator};
+    final fuera = <FichaModelo>[];
+    for (final f in biblioteca) {
+      if (propios.contains(f.locator)) continue;
+      if (kIsWeb || !await _existe(f.locator)) fuera.add(f);
+    }
+    biblioteca.removeWhere(fuera.contains);
+    for (final m in presentes) {
+      if (ficha(m.locator) == null) await _registrar(m);
+    }
+    await _guardarBiblioteca();
+    notifyListeners();
+  }
+
+  Future<bool> _existe(String locator) async {
+    try {
+      return (await _store.cabecera(locator, maximo: 4)).length == 4;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<FichaModelo?> _registrar(StoredModel m) async {
+    final previa = ficha(m.locator);
+    if (previa != null && previa.bytes == m.sizeBytes) return previa;
+    try {
+      final f = FichaModelo.leer(await _store.cabecera(m.locator),
+          locator: m.locator, nombre: _nombreVisible(m), bytes: m.sizeBytes);
+      // El modelo de vectores tiene su propia tarjeta: no es un modelo de chat.
+      if (arquitecturasSinTexto.contains(f.arquitectura)) return null;
+      if (previa != null) biblioteca.remove(previa);
+      biblioteca.add(f);
+      return f;
+    } catch (e) {
+      _log.warning('No se pudo leer la cabecera de ${m.name}: $e');
+      return null;
+    }
+  }
+
+  /// `general.gguf` es el nombre que usaban las versiones anteriores.
+  String _nombreVisible(StoredModel m) {
+    if (m.name == 'general.gguf') return models[ModelId.general]!.displayName;
+    for (final e in catalog.entries) {
+      if (m.name == '${e.id}.gguf' || m.locator == e.url) return e.displayName;
+    }
+    return m.name;
+  }
+
+  /// Anota lo que el modelo ha demostrado. Nunca baja de nivel solo.
+  Future<void> anotarNivel(NivelModelo nivel, {double? tokensPorSegundo}) async {
+    final f = fichaActiva;
+    if (f == null) return;
+    final sube = nivel.index > f.nivel.index;
+    if (!sube && tokensPorSegundo == null) return;
+    if (sube) f.nivel = nivel;
+    f.motor = motorDescripcion();
+    if (tokensPorSegundo != null) f.tokensPorSegundo = tokensPorSegundo;
+    await _guardarBiblioteca();
+    notifyListeners();
+  }
+
+  /// Cambia de modelo. El anterior sigue en el dispositivo y el trabajo abierto
+  /// en el chat y en Code no se toca. Si el nuevo no carga, vuelve el anterior.
+  Future<void> usarModelo(FichaModelo f) async {
+    const id = ModelId.general;
+    if (_isGenerating[id] == true ||
+        uso.titular != null ||
+        getState(id) == ModelState.loading ||
+        getState(id) == ModelState.downloading) {
+      throw StateError('Espera a que termine la tarea, la carga o la descarga en curso.');
+    }
+    final anterior = _activeModel;
+    // Se libera antes de cargar: dos modelos a la vez no caben en 16 GB.
+    if (getState(id) == ModelState.ready) await unloadModel(id, force: true);
+    _setState(id, ModelState.loading);
+    try {
+      await _loadFromLocator(id,
+          StoredModel(locator: f.locator, name: f.nombre, sizeBytes: f.bytes));
+    } catch (e) {
+      f.ultimoError = '$e';
+      _log.warning('[MODEL] "${f.nombre}" no carga: $e');
+      if (anterior != null && anterior.locator != f.locator) {
+        try {
+          await _loadFromLocator(id, anterior);
+        } catch (_) {
+          _setState(id, ModelState.error, error: 'No se pudo cargar ${f.nombre}: $e');
+        }
+      } else {
+        _setState(id, ModelState.error, error: 'No se pudo cargar ${f.nombre}: $e');
+      }
+      throw StateError('No se pudo cargar ${f.nombre}: $e');
+    }
+  }
+
+  /// Añade un GGUF sin cargarlo.
+  Future<FichaModelo> importarModelo(ModelFileRef ref,
+      {void Function(int done, int total)? onProgress}) async {
+    final m = await _store.importFile(ref, onProgress: onProgress);
+    final f = await _registrar(m);
+    if (f == null) throw StateError('${ref.fileName} no es un modelo de texto.');
+    await _guardarBiblioteca();
+    notifyListeners();
+    return f;
+  }
+
+  /// Quita un modelo de la biblioteca. Solo borra el archivo si está en la
+  /// carpeta de la app; un GGUF del usuario en otra carpeta nunca se borra.
+  Future<void> quitarModelo(FichaModelo f) async {
+    if (f.locator == _activeModel?.locator) {
+      if (uso.titular != null) throw StateError('El modelo está en uso.');
+      if (getState(ModelId.general) == ModelState.ready) {
+        await unloadModel(ModelId.general, force: true);
+      }
+      _activeModel = null;
+      activeLocator = null;
+      _setState(ModelId.general, ModelState.notDownloaded);
+    }
+    await _store.deleteStored(f.locator);
+    biblioteca.remove(f);
+    await _guardarBiblioteca();
+    notifyListeners();
+  }
+
+  /// Libera la memoria. Se vuelve a cargar solo al usarlo.
+  Future<void> liberarMemoria() async {
+    if (uso.titular != null || _isGenerating[ModelId.general] == true) {
+      throw StateError('El modelo está en uso.');
+    }
+    await unloadModel(ModelId.general, force: true);
+  }
+
+  /// Aplica los ajustes; recarga el modelo si cambian hilos o contexto.
+  Future<void> cambiarAjustes(AjustesMotor a) async {
+    final recargar = a.hilos != ajustes.hilos || a.contexto != ajustes.contexto;
+    if (recargar && uso.titular != null) throw StateError('El modelo está en uso.');
+    ajustes = a;
+    await a.guardar();
+    if (recargar && getState(ModelId.general) == ModelState.ready) {
+      await unloadModel(ModelId.general, force: true);
+      await getContext(ModelId.general);
+    }
+    notifyListeners();
+  }
 
   /// URL (relativa al origen de la app) desde la que **web** intenta auto-cargar
   /// un modelo al arrancar, para poder probar sin selección manual. Coloca tu
@@ -285,11 +502,13 @@ class ModelManager extends ChangeNotifier {
   /// modelo vino de otra fuente: sideload, `.gguf` del usuario…).
   String? installedCatalogId;
 
-  /// Configura el modelo general a partir de una entrada del catálogo. El
-  /// fichero sigue llamándose `general.gguf` para no romper instalaciones.
-  void _configureFrom(CatalogEntry e) {
+  /// Configura el modelo general a partir de una entrada del catálogo. Cada
+  /// modelo tiene su fichero; [fileName] es `general.gguf` en las
+  /// instalaciones anteriores a la 1.7, que se conservan tal cual.
+  void _configureFrom(CatalogEntry e, {String? fileName}) {
     models[ModelId.general] = models[ModelId.general]!.copyWith(
       url: e.url,
+      fileName: fileName ?? '${e.id}.gguf',
       sha256: e.sha256,
       displayName: e.displayName,
       // Suelo bajo a propósito (ver `isDownloaded`): descarta descargas
@@ -301,7 +520,8 @@ class ModelManager extends ChangeNotifier {
   Future<void> _persistSelection(String id) async {
     installedCatalogId = id;
     try {
-      await writeCatalogFile(_selectionFile, jsonEncode({'id': id}));
+      await writeCatalogFile(_selectionFile, jsonEncode(
+              {'id': id, 'file': models[ModelId.general]!.fileName}));
     } catch (e) {
       _log.warning('No se pudo guardar el modelo elegido: $e');
     }
@@ -322,14 +542,14 @@ class ModelManager extends ChangeNotifier {
     }
     try {
       final raw = await readCatalogFile(_selectionFile);
-      final id = raw == null
-          ? null
-          : (jsonDecode(raw) as Map<String, dynamic>)['id'] as String?;
+      final sel = raw == null ? null : jsonDecode(raw) as Map<String, dynamic>;
+      final id = sel?['id'] as String?;
       final entry =
           id == null ? null : catalog.byId(id) ?? ModelCatalog.bundled.byId(id);
       if (entry != null) {
         installedCatalogId = entry.id;
-        _configureFrom(entry);
+        _configureFrom(entry,
+            fileName: sel?['file'] as String? ?? 'general.gguf');
       }
     } catch (e) {
       _log.warning('Selección de modelo ilegible: $e');
@@ -360,12 +580,8 @@ class ModelManager extends ChangeNotifier {
     if (!kIsWeb) await _persistSelection(rec.id);
   }
 
-  /// Instala [entry] como modelo general **sustituyendo** al actual.
-  ///
-  /// Nativo: descarga verificada por SHA-256 y carga. El modelo anterior se
-  /// borra **antes** de descargar (el almacén usa un único nombre de fichero),
-  /// así que la UI debe avisar. Web: wllama descarga desde la URL y lo cachea
-  /// en OPFS al cargarlo.
+  /// Descarga [entry], lo añade a la biblioteca y lo carga. Los modelos que ya
+  /// había se conservan. Web: wllama descarga desde la URL y lo cachea en OPFS.
   ///
   /// Lanza [StateError] si hay una generación en curso.
   Future<void> installCatalogModel(CatalogEntry entry) async {
@@ -396,16 +612,19 @@ class ModelManager extends ChangeNotifier {
 
     await cancelDownload(id, reason: 'instalar ${entry.id}');
     if (getState(id) == ModelState.ready) await unloadModel(id, force: true);
-    try {
-      await _store.delete(models[id]!.fileName);
-    } catch (e) {
-      _log.warning('No se pudo borrar el modelo anterior: $e');
-    }
+    final anterior = _activeModel;
+    _activeModel = null;
     _configureFrom(entry);
     await _persistSelection(entry.id);
     _setState(id, ModelState.notDownloaded);
     await downloadModel(id);
-    if (getState(id) == ModelState.downloaded) await loadModel(id);
+    if (getState(id) == ModelState.downloaded) {
+      await loadModel(id);
+    } else if (anterior != null) {
+      // La descarga no terminó: se sigue con el que había.
+      _activeModel = anterior;
+      if (getState(id) != ModelState.error) _setState(id, ModelState.downloaded);
+    }
   }
 
   /// Consulta [catalogManifestUrl] y, si trae un catálogo **más nuevo**, lo
@@ -449,6 +668,17 @@ class ModelManager extends ChangeNotifier {
 
     await _restoreCatalogState();
     await _scanForExistingModels();
+    await _restaurarBiblioteca();
+    // El último modelo usado manda, aunque sea un GGUF propio de otra carpeta.
+    if (!kIsWeb && _activeModel == null && biblioteca.isNotEmpty &&
+        getState(ModelId.general) == ModelState.notDownloaded) {
+      final f = biblioteca.first;
+      _activeModel =
+          StoredModel(locator: f.locator, name: f.nombre, sizeBytes: f.bytes);
+    }
+    if (!kIsWeb && _activeModel != null) {
+      _setState(ModelId.general, ModelState.downloaded);
+    }
     await _applyCatalogRecommendation();
 
     // Lógica de inicialización del modelo general refactorizada para mayor robustez.
@@ -617,6 +847,8 @@ class ModelManager extends ChangeNotifier {
     if (getState(id) == ModelState.ready) await unloadModel(id);
     // Elimina el fichero del modelo y cualquier descarga parcial pendiente.
     await _store.delete(models[id]!.fileName);
+    _activeModel = null;
+    await refrescarBiblioteca();
     _setState(id, ModelState.notDownloaded);
   }
 
@@ -640,6 +872,18 @@ class ModelManager extends ChangeNotifier {
       throw StateError(
           'El modelo ${id.name} no está descargado. Estado actual: ${getState(id)}');
     }
+    final elegido = _activeModel;
+    if (elegido != null) {
+      _setState(id, ModelState.loading);
+      try {
+        await _loadFromLocator(id, elegido);
+      } catch (e) {
+        _setState(id, ModelState.error,
+            error: 'No se pudo cargar ${elegido.name}: $e');
+        rethrow;
+      }
+      return;
+    }
     _setState(id, ModelState.loading);
     try {
       final fileName = models[id]!.fileName;
@@ -659,7 +903,7 @@ class ModelManager extends ChangeNotifier {
       final contextId = await _engine.loadContext(
         path,
         nCtx: contextSize,
-        nThreads: 4,
+        nThreads: ajustes.hilos,
         // `useMlock=false` (no fijar los pesos en RAM) + `nCtx` acotado evitan el
         // OOM que sí provocaba un modelo pesado como Phi-3 Mini (~2.3 GB fijados
         // + ~1.5 GB de KV cache a 4096 → ~4.5 GB → Android mataba el proceso).
@@ -677,6 +921,11 @@ class ModelManager extends ChangeNotifier {
 
       _contexts[id] = contextId;
       await _detectTemplate(path, models[id]!.displayName);
+      _activeModel = StoredModel(
+          locator: path,
+          name: models[id]!.displayName,
+          sizeBytes: sizeMb * 1024 * 1024);
+      await _trasCargar(_activeModel!, sw.elapsedMilliseconds);
       _setState(id, ModelState.ready);
       _log.info('[MODEL] ${id.name} listo en ${sw.elapsedMilliseconds}ms');
     } catch (e, stackTrace) {
@@ -775,22 +1024,46 @@ class ModelManager extends ChangeNotifier {
     }
   }
 
+  Future<void> _trasCargar(StoredModel m, int ms) async {
+    final f = await _registrar(m) ?? ficha(m.locator);
+    if (f != null) {
+      f
+        ..ultimoError = null
+        ..cargaMs = ms
+        ..ramMb = currentRssMb()
+        ..motor = motorDescripcion();
+      if (f.nivel == NivelModelo.reconocido) f.nivel = NivelModelo.cargado;
+    }
+    await _guardarBiblioteca();
+  }
+
   /// Carga en memoria un modelo ya presente en el almacén.
   Future<void> _loadFromLocator(ModelId id, StoredModel stored) async {
+    // La ficha primero: el contexto no puede pasar del que admite el modelo.
+    if (!stored.locator.startsWith('http')) await _registrar(stored);
+    final previo = _activeModel;
+    _activeModel = stored;
     final sw = Stopwatch()..start();
-    final contextId = await _engine.loadContext(
+    final double? contextId;
+    try {
+      contextId = await _engine.loadContext(
       stored.locator,
       nCtx: contextSize,
-      nThreads: 4,
+      nThreads: ajustes.hilos,
       useMlock: false,
-    );
+      );
+    } catch (_) {
+      _activeModel = previo;
+      rethrow;
+    }
     sw.stop();
     if (contextId == null) {
+      _activeModel = previo;
       throw Exception('Fallo al inicializar el contexto del modelo.');
     }
     _contexts[id] = contextId;
-    _activeModel = stored;
     await _detectTemplate(stored.locator, stored.name);
+    await _trasCargar(stored, sw.elapsedMilliseconds);
     markUsed(id);
     _setState(id, ModelState.ready);
     logMemory('tras-cargar-contexto');
@@ -815,9 +1088,12 @@ class ModelManager extends ChangeNotifier {
     try {
       final stored = await _store.listStored();
       if (stored.isNotEmpty) {
+        final elegido = stored.firstWhere(
+            (m) => m.locator == _activeModel?.locator,
+            orElse: () => stored.first);
         _log.info('[MODEL] Web: ${stored.length} modelo(s) en OPFS; cargando '
-            '"${stored.first.name}".');
-        await _loadFromLocator(id, stored.first);
+            '"${elegido.name}".');
+        await _loadFromLocator(id, elegido);
         return;
       }
     } catch (e) {
@@ -921,7 +1197,11 @@ class ModelManager extends ChangeNotifier {
     }
     final contextIdDouble = (contextId as num).toDouble();
     return _generation.generate(contextIdDouble, prompt,
-        trace: trace, options: options);
+        trace: trace,
+        options: options ??
+            (ajustes.temperatura == null
+                ? null
+                : GenerationOptions(temperature: ajustes.temperatura)));
   }
 
   // TAREA 4h: Auto-unload por inactividad
