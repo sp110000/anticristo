@@ -12,6 +12,7 @@ import 'dart:math' as math;
 import 'accion_modelo.dart';
 import 'code_agent.dart';
 import 'context_policy.dart';
+import 'injerto.dart';
 import 'memory_repo.dart' show Exportar;
 import 'parche.dart';
 import 'project_team.dart';
@@ -210,9 +211,17 @@ class TareaCode {
     if (_files.modified.every(Proteccion.esPrueba)) return true;
     final firma = [for (final n in _pruebasNuevas) '$n\n${_files.contents(n)}'].join('\n');
     if (firma == _pruebasComprobadas) return _detectan;
+    // Las pruebas que ya existían no cuentan: si alguna fallaba de antes, haría
+    // pasar por buena una prueba nueva que no comprueba nada.
+    final suite = RegExp(
+        r'(\.test\.[cm]?js|_test\.dart|(^|/)test_[^/]*\.py|(^|/)test/run\.dart)$');
     final antes = <String, String>{
       for (final n in _files.names)
-        if (Proteccion.esPrueba(n))
+        if (!_files.created.contains(n) &&
+            !_files.modified.contains(n) &&
+            suite.hasMatch(n))
+          ...{}
+        else if (Proteccion.esPrueba(n))
           n: _files.contents(n)
         else if (!_files.created.contains(n))
           n: repo.original(n)
@@ -260,9 +269,7 @@ class TareaCode {
       _motivo = 'has dejado partes sin escribir en $ruta («${_omision.firstMatch(despues)![0]!.trim()}»). '
           'Escribe el contenido completo';
     } else if (existe &&
-        !RegExp(r'\b(elimin|borr|quit|renombr|simplific|remove|delete|rename)',
-                caseSensitive: false)
-            .hasMatch(_objetivo)) {
+        !_pideQuitar.hasMatch(_objetivo)) {
       final perdidas = _definiciones(antes).difference(_definiciones(despues));
       if (perdidas.isNotEmpty && antes.length > 40) {
         _motivo = 'la versión nueva de $ruta pierde ${perdidas.take(5).join(', ')}. '
@@ -366,6 +373,7 @@ Reglas:
         continue;
       }
       _motivo = '';
+      _injertar(a);
       final r = await _files.execute(a, _revision);
       final aplicado = r.startsWith('Cambio aplicado');
       if (aplicado) cambios++;
@@ -386,6 +394,29 @@ Reglas:
       }
     }
     return (cambios: cambios, notas: notas.join('\n'), fin: fin);
+  }
+
+  static final _pideQuitar = RegExp(
+      r'\b(elimin|borr|quit|renombr|simplific|remove|delete|rename)',
+      caseSensitive: false);
+
+  /// Cuántas veces el código colocó en su sitio una función suelta.
+  int injertos = 0;
+
+  /// Un `write` que solo trae algunas funciones del archivo se coloca en él.
+  void _injertar(Map<String, dynamic> a) {
+    final ruta = a['file'], nuevo = a['content'];
+    if (a['tool'] != 'write' || ruta is! String || nuevo is! String ||
+        !_files.names.contains(ruta) || _pideQuitar.hasMatch(_objetivo)) {
+      return;
+    }
+    final actual = _files.contents(ruta);
+    if (_definiciones(actual).difference(_definiciones(nuevo)).isEmpty) return;
+    final r = Injerto.aplicar(actual, nuevo, python: ruta.endsWith('.py'));
+    if (r == null) return;
+    a['content'] = r;
+    injertos++;
+    log('Colocado en su sitio · el modelo escribió solo una parte de $ruta');
   }
 
   Future<TestResult> _probar() async {

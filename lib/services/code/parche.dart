@@ -81,6 +81,8 @@ class Parche {
     return b.toString();
   }
 
+  static const _sinSalto = '\x00';
+
   static String _fichero(String ruta, String? antes, String despues) {
     final b = StringBuffer('diff --git a/$ruta b/$ruta\n');
     if (antes == null) b.write('new file mode 100644\n');
@@ -88,37 +90,12 @@ class Parche {
     b
       ..write('--- ${antes == null ? '/dev/null' : 'a/$ruta'}\n')
       ..write('+++ b/$ruta\n');
-    final a = lineas(antes ?? ''), d = lineas(despues);
-    // Una diferencia solo en el salto final cambia la última línea.
-    final saltoA = antes == null || antes.isEmpty || antes.endsWith('\n');
-    final saltoD = despues.isEmpty || despues.endsWith('\n');
-    var trozos = fragmentos(antes ?? '', despues);
-    if (saltoA != saltoD && a.isNotEmpty && d.isNotEmpty) {
-      final ultimo = trozos.lastOrNull;
-      final cubreFin = ultimo != null &&
-          (ultimo.inicioAntes + ultimo.quitadas.length == a.length) &&
-          (ultimo.inicioDespues + ultimo.anadidas.length == d.length) &&
-          ultimo.quitadas.isNotEmpty &&
-          ultimo.anadidas.isNotEmpty;
-      if (!cubreFin) {
-        // Se añade la última línea común como quitada y puesta.
-        if (ultimo != null &&
-            ultimo.inicioAntes + ultimo.quitadas.length == a.length) {
-          // Inserción o borrado puro pegado al final: absorbe la línea anterior.
-          final i = ultimo.inicioAntes - 1, j = ultimo.inicioDespues - 1;
-          trozos = [
-            ...trozos.take(trozos.length - 1),
-            Fragmento(i, j, [a[i], ...ultimo.quitadas],
-                [d[j], ...ultimo.anadidas]),
-          ];
-        } else {
-          trozos = [
-            ...trozos,
-            Fragmento(a.length - 1, d.length - 1, [a.last], [d.last]),
-          ];
-        }
-      }
-    }
+    // Una última línea sin salto final es distinta de la misma con él: se marca
+    // para que el diff la trate así y el aviso salga donde toca.
+    String marcar(String t) => t.isEmpty || t.endsWith('\n') ? t : '$t$_sinSalto';
+    final ma = marcar(antes ?? ''), md = marcar(despues);
+    final a = lineas(ma);
+    final trozos = fragmentos(ma, md);
     const margen = 3;
     var i = 0;
     while (i < trozos.length) {
@@ -142,29 +119,28 @@ class Parche {
       String rango(int desde, int hasta) =>
           '${hasta == desde ? desde : desde + 1},${hasta - desde}';
       b.write('@@ -${rango(desdeA, hastaA)} +${rango(desdeD, hastaD)} @@\n');
-      void linea(String signo, String texto, {bool finA = false, bool finD = false}) {
-        b.write('$signo$texto\n');
-        if ((finA && !saltoA) || (finD && !saltoD)) {
-          b.write('\\ No newline at end of file\n');
-        }
+      void linea(String signo, String texto) {
+        final sin = texto.endsWith(_sinSalto);
+        b.write('$signo${sin ? texto.substring(0, texto.length - 1) : texto}\n');
+        if (sin) b.write('\\ No newline at end of file\n');
       }
 
       var pa = desdeA;
       for (var k = i; k <= j; k++) {
         final f = trozos[k];
         for (; pa < f.inicioAntes; pa++) {
-          linea(' ', a[pa], finA: pa == a.length - 1);
+          linea(' ', a[pa]);
         }
         for (final q in f.quitadas) {
-          linea('-', q, finA: pa == a.length - 1);
+          linea('-', q);
           pa++;
         }
         for (var n = 0; n < f.anadidas.length; n++) {
-          linea('+', f.anadidas[n], finD: f.inicioDespues + n == d.length - 1);
+          linea('+', f.anadidas[n]);
         }
       }
       for (; pa < hastaA; pa++) {
-        linea(' ', a[pa], finA: pa == a.length - 1);
+        linea(' ', a[pa]);
       }
       i = j + 1;
     }

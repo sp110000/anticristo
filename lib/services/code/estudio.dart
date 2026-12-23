@@ -204,7 +204,9 @@ class Estudio extends ChangeNotifier {
   Future<void> nuevo(String nombre) =>
       _abrir(() async => MemoryRepo.nuevo(nombre));
   Future<void> ejemplo() async {
-    await _abrir(() async => BrowserProject.example());
+    await _abrir(() async => kIsWeb
+        ? BrowserProject.example()
+        : MemoryRepo({...BrowserProject.example().base}, nombre: 'Ejemplo'));
     borrador = 'Corrige la suma en src/suma.js y verifica las pruebas.';
     avisar();
   }

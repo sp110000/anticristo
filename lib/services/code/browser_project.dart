@@ -1,11 +1,16 @@
 import 'dart:convert';
 
 import 'browser_stub.dart' if (dart.library.js_interop) 'browser_api.dart' as api;
+import 'js_local.dart';
 import 'memory_repo.dart';
 
 /// Proyecto abierto en el navegador: copia en memoria y descarga del resultado.
 class BrowserProject extends MemoryRepo {
   BrowserProject(super.base, {super.nombre, super.avisos});
+
+  /// El navegador siempre trae su motor de JavaScript.
+  @override
+  bool get canTest => files.names.any(JsLocal.esPrueba.hasMatch);
 
   static Future<BrowserProject?> pick(bool folder) async {
     final data = await api.pick(folder);

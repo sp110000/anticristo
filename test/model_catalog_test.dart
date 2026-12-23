@@ -43,7 +43,8 @@ void main() {
     // supported template. Dropping any existing family still fails this test.
     final bundled = cat.entries.map((e) => e.template).toSet();
     const imported = {ChatTemplate.deepseek, ChatTemplate.zephyr,
-      ChatTemplate.falcon, ChatTemplate.plain};
+      ChatTemplate.falcon, ChatTemplate.plain, ChatTemplate.qwen3,
+      ChatTemplate.gemma4};
     expect(bundled.intersection(imported), isEmpty);
     expect(bundled.union(imported), ChatTemplate.values.toSet());
     for (final e in cat.entries) {

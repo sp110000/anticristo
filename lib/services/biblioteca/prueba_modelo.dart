@@ -29,7 +29,7 @@ Future<ResultadoPrueba> probarModelo(Generar generar, int contexto,
   if (t.trim().isEmpty) {
     return const ResultadoPrueba(false, null, 'No escribió nada.');
   }
-  final MemoryRepo repo = BrowserProject.example();
+  final repo = MemoryRepo({...BrowserProject.example().base});
   if (!repo.canTest) {
     return ResultadoPrueba(true, null,
         'Escribe: «${t.trim()}». Aquí no hay motor de JavaScript para probar una tarea.');

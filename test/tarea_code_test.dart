@@ -1,0 +1,113 @@
+// Flujo del agente con un modelo de guion: lo que decide el código no puede
+// depender de lo que diga el modelo.
+import 'package:test/test.dart';
+import 'package:vierordt/services/code/accion_modelo.dart';
+import 'package:vierordt/services/code/code_agent.dart';
+import 'package:vierordt/services/code/context_policy.dart';
+import 'package:vierordt/services/code/js_local.dart';
+import 'package:vierordt/services/code/memory_repo.dart';
+import 'package:vierordt/services/code/tarea_code.dart';
+
+const _f = '```';
+String write(String ruta, String c) =>
+    '{"tool":"write","file":"$ruta"}\n$_f\n$c\n$_f\n';
+
+MemoryRepo proyecto() => MemoryRepo({
+      'src/suma.js': 'module.exports = (a, b) => {\n  return a - b;\n};\n',
+      'test/suma.test.js':
+          "const t = require('node:test');\nconst a = require('node:assert');\n"
+              "const s = require('../src/suma');\nt('suma', () => a.equal(s(1, 2), 3));\n",
+    });
+
+void main() {
+  Future<(ResultadoTarea, List<String>)> correr(
+      MemoryRepo r, String objetivo, List<String> guion,
+      {ModoCode modo = ModoCode.programar}) async {
+    final log = <String>[];
+    var i = 0;
+    final res = await TareaCode(r, const ContextPolicy(8192),
+            (s, x, {maxTokens, temperatura}) async =>
+                i < guion.length ? guion[i++] : '{"final":"hecho"}',
+            log.add, () => false)
+        .ejecutar(objetivo, modo);
+    return (res, log);
+  }
+
+  group('acciones', () {
+    test('varias acciones con sus bloques', () {
+      final a = AccionModelo.leerTodas(
+          '${write('a.js', '1')}${write('b.js', '{"tool":"write"}')}');
+      expect(a.map((x) => x['file']), ['a.js', 'b.js']);
+      expect(a.last['content'], '{"tool":"write"}\n');
+    });
+    test('texto libre no es una acción', () {
+      expect(AccionModelo.leerTodas('rm -rf / {"cmd":"ls"} {roto'), isEmpty);
+      expect(AccionModelo.leerTodas('<think>{"tool":"list"}</think>ok'), isEmpty);
+    });
+  });
+
+  test('preguntar no modifica nada aunque el modelo lo intente', () async {
+    final r = proyecto();
+    await correr(r, '¿Qué hace?', [write('src/suma.js', 'x')],
+        modo: ModoCode.preguntar);
+    expect(r.files.modified, isEmpty);
+  });
+
+  final sinMotor = JsLocal.disponible ? null : 'requiere ANTICRISTO_JS_LIB';
+  group('con pruebas reales', skip: sinMotor, () {
+    const bien = 'module.exports = (a, b) => {\n  return a + b;\n};';
+
+    test('corrige y queda verificado', () async {
+      final r = proyecto();
+      final (res, _) = await correr(
+          r, 'Corrige la suma', ['plan', write('src/suma.js', bien)]);
+      expect(res.verificado, isTrue);
+      expect(r.files.modified, {'src/suma.js'});
+    });
+
+    test('no puede tocar las pruebas para que pasen', () async {
+      final r = proyecto();
+      final trampa = write('test/suma.test.js', "require('node:test')('x',()=>{})");
+      final (res, _) =
+          await correr(r, 'Corrige la suma', ['plan', for (var i = 0; i < 20; i++) trampa]);
+      expect(res.verificado, isFalse);
+      expect(r.files.modified, isEmpty);
+    });
+
+    test('un «final» sin cambios no cuenta como éxito', () async {
+      final (res, _) = await correr(proyecto(), 'Corrige la suma', const []);
+      expect(res.verificado, isFalse);
+    });
+
+    test('pruebas nuevas que no detectan el cambio no bastan', () async {
+      final r = proyecto();
+      final (res, _) = await correr(r, 'Corrige la suma y añade pruebas', [
+        'plan',
+        write('src/suma.js', bien),
+        for (var i = 0; i < 12; i++)
+          write('test/nueva_suma.test.js',
+              "const t = require('node:test');\nt('nada', () => require('node:assert').ok(true));"),
+      ]);
+      expect(res.verificado, isFalse);
+      expect(res.evidencia.join(), contains('no comprueban el cambio'));
+    });
+
+    test('un cambio que rompe lo que funcionaba se deshace', () async {
+      final r = MemoryRepo({
+        'src/b.js': 'exports.buscar = (l, t) => {\n  return l.filter((x) => x.includes(t));\n};\n',
+        'test/b.test.js': "const t = require('node:test');\nconst a = require('node:assert');\n"
+            "t('parte', () => a.equal(require('../src/b').buscar(['Ana Gil'], 'Ana').length, 1));\n",
+      });
+      final (res, log) = await correr(r, 'Haz que ignore mayúsculas', [
+        'plan',
+        write('src/b.js',
+            'exports.buscar = (l, t) => {\n  return l.filter((x) => x.toLowerCase() === t.toLowerCase());\n};'),
+        write('src/b.js',
+            'exports.buscar = (l, t) => {\n  return l.filter((x) => x.toLowerCase().includes(t.toLowerCase()));\n};'),
+      ]);
+      expect(log.join('\n'), contains('Se deshace'));
+      expect(res.verificado, isTrue);
+      expect(r.files.contents('src/b.js'), contains('includes'));
+    });
+  });
+}

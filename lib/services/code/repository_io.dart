@@ -286,7 +286,8 @@ class DiskRepo implements LocalRepo {
       else ...['--cpu=150', '--nproc=768', '--fsize=536870912'],
       '--', '/usr/bin/bwrap', '--unshare-all', '--die-with-parent',
       '--new-session', '--cap-drop', 'ALL', '--ro-bind', '/usr', '/usr',
-      for (final path in ['/lib', '/lib64', '/bin'])
+      // /etc/alternatives: solo enlaces; en Debian, python3 puede ser uno.
+      for (final path in ['/lib', '/lib64', '/bin', '/etc/alternatives'])
         if (Directory(path).existsSync()) ...['--ro-bind', path, path],
       '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp',
       if (sdk != null) ...sdk!.mounts(dir),

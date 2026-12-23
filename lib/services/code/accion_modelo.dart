@@ -75,10 +75,19 @@ class AccionModelo {
     final cierre = RegExp(r'^\s*```[ \t]*\n(?=\s*```)').firstMatch(s.substring(pos));
     if (cierre != null) pos += cierre.end;
     final siguiente = RegExp(r'\{\s*"(tool|final)"').firstMatch(s.substring(pos));
-    final bloques = _bloque.allMatches(s, pos).take(cuantos).toList();
-    if (bloques.length < cuantos ||
-        (siguiente != null && pos + siguiente.start < bloques.first.start)) {
-      return (a, desde);
+    // Solo cuentan los bloques que hay antes de la acción siguiente.
+    final bloques = _bloque
+        .allMatches(s, pos)
+        .takeWhile((m) => siguiente == null || m.start < pos + siguiente.start)
+        .take(cuantos)
+        .toList();
+    if (bloques.isEmpty) return (a, desde);
+    if (bloques.length < cuantos) {
+      // `replace` con un solo bloque: es el archivo o la función ya cambiados.
+      return (
+        {...a, 'tool': 'write', 'content': '${bloques[0][1]}\n'},
+        bloques[0].end
+      );
     }
     return cuantos == 1
         ? ({...a, 'content': '${bloques[0][1]}\n'}, bloques[0].end)
