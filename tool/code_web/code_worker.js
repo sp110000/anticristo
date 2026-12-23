@@ -27,7 +27,10 @@ self.onmessage=async ({data})=>{
       const h=vm.getProp(vm.global,'__informe');
       const texto=vm.dump(h);
       h.dispose();
-      self.postMessage({informe:typeof texto==='string'?texto:null});
+      // Resumen directo (passed, output) y el informe completo para Dart.
+      const informe=typeof texto==='string'?texto:null;
+      const {passed=false,output='Sin resultado'}=informe?JSON.parse(informe):{};
+      self.postMessage({passed,output,informe});
     } finally {vm.dispose();}
   } catch(e){self.postMessage({passed:false,output:String(e).slice(0,1600)});}
 };

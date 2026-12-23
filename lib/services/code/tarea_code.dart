@@ -646,12 +646,15 @@ Reglas:
     // y se intenta de otra manera: un modelo pequeño acierta más empezando de
     // nuevo con el fallo delante que parcheando su propio error.
     var rotos = 0;
+    String? directo;
     for (var i = 0; i < 7 && !stopped(); i++) {
       final r = await _ronda('Plan:\n$plan\n'
           '${fallo.isEmpty ? '' : '\nLas pruebas fallan ahora:\n${ProjectTeam.clip(fallo, 1400)}\n'}'
           '${notas.isEmpty ? '' : '\nResultados:\n$notas\n'}'
-          '\nPaso actual: aplica el cambio en el código con write o replace.'
+          '\nPaso actual: ${directo == null ? 'aplica el cambio en el código con write o replace.' : 'responde SOLO con un bloque ``` que contenga $directo '
+              'completo y ya cambiado, de la primera a la última línea. Sin JSON.'}'
           '${_pidePruebas && prueba ? ' Las pruebas se escriben en el paso siguiente.' : ''}',
+          destino: directo,
           temperatura: rotos == 0 ? null : math.min(.8, .2 + rotos * .2));
       if (r.cambios > 0 && !(prueba && fallo.isEmpty && repo.canTest && rotos < 3)) break;
       if (r.cambios > 0) {
@@ -673,6 +676,19 @@ Reglas:
         continue;
       }
       notas = ProjectTeam.clip('${r.notas}\n$notas', 2600);
+      // Dos rondas sin acertar con el formato: se pide solo el código del
+      // archivo más probable, si es corto.
+      if (_estancado >= 2) {
+        directo = {..._refs.map((r) => r.ruta), ..._rutas}
+            .where((n) =>
+                _files.names.contains(n) &&
+                repo.editable(n) &&
+                !Proteccion.esPrueba(n) &&
+                RegExp(r'\.(?!md|txt|json|ya?ml)\w+$').hasMatch(n) &&
+                _files.contents(n).length < 5000)
+            .firstOrNull;
+        notas = '';
+      }
     }
     if (stopped()) return ResultadoTarea(false, 'Cancelado', plan: plan);
 
@@ -709,6 +725,7 @@ Reglas:
     _estancado = 0;
     final mirados = <String>{};
     var reiniciado = false;
+    var trasMejor = 0;
     var revisado = false;
     TestResult? ultimo;
     var probado = '';
@@ -744,6 +761,9 @@ Reglas:
         continue;
       }
       if (intento == 8) break;
+      // Ya hubo una versión buena y el repaso la ha estropeado: dos intentos de
+      // arreglarlo y se vuelve a ella, en vez de gastar el resto del tiempo.
+      if (mejor != null && ++trasMejor > 2) break;
       // Atascado: primero, otro archivo de los que ejecuta la prueba; si no
       // queda ninguno, se empieza de cero una sola vez.
       final otro = ok || _estancado == 0
