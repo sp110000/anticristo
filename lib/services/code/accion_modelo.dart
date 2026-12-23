@@ -26,6 +26,23 @@ class AccionModelo {
     return (abierto < 0 ? limpio : limpio.substring(0, abierto)).trim();
   }
 
+  static final _consulta = RegExp(
+      r'^\s*\{\s*"tool"\s*:\s*"(?:read|search|map|list|git)"[^{}]*\}',
+      multiLine: true);
+  static final _final = RegExp(
+      r'^\s*\{\s*"final"\s*:\s*"(?:[^"\\]|\\.)*"\s*\}', multiLine: true);
+
+  /// No hace falta seguir generando: ya terminó, está en bucle o ha pedido
+  /// consultas cuyo resultado no puede conocer (lo que siga es inventado).
+  static bool basta(String texto) {
+    if (texto.contains('<think>') && !texto.contains('</think>')) {
+      return seRepite(texto);
+    }
+    return _final.hasMatch(texto) ||
+        _consulta.allMatches(texto).take(2).length == 2 ||
+        seRepite(texto);
+  }
+
   /// El modelo ha entrado en bucle: el final de [texto] ya ha salido varias
   /// veces seguidas. Seguir generando solo gasta batería.
   static bool seRepite(String texto) {

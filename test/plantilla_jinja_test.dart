@@ -56,6 +56,15 @@ void main() {
         '<<system>>SIS</e><<user>>P1</e><<assistant>>R1</e><<user>>P2</e><<assistant>>');
   });
 
+  test('corta cuando el modelo ya no puede aportar nada', () {
+    const leer = '{"tool":"read","file":"a.js","line":1}\n';
+    expect(AccionModelo.basta('Miro.\n$leer'), isFalse);
+    expect(AccionModelo.basta('Miro.\n$leer$leer'), isTrue);
+    expect(AccionModelo.basta('<think>\n$leer$leer'), isFalse);
+    expect(AccionModelo.basta('{"final":"hecho"}'), isTrue);
+    expect(AccionModelo.basta("{\"tool\":\"write\",\"file\":\"a\"}\n```\nx('$leer$leer')\n"), isFalse);
+  });
+
   test('detecta una generación en bucle y no el código normal', () {
     expect(AccionModelo.seRepite('Hola. ' * 200), isTrue);
     expect(AccionModelo.seRepite('x = 1;\n${'  a.push({ nombre: "Ana", ciudad: "León" });\n' * 40}'), isTrue);

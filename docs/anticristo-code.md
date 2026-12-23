@@ -1,5 +1,62 @@
 # Anticristo Code
 
+## Anticristo Code 1.7
+
+### Empezar
+
+1. **Mis modelos** (icono del chip, en Chat y en Code) → Importar → **Usar**.
+   Vale cualquier GGUF generador que admita el motor, esté o no en el catálogo.
+2. **Code** → abre una carpeta, un ZIP o archivos, o crea un proyecto.
+3. Describe el cambio. El agente trabaja en una copia, ejecuta las pruebas y
+   enseña las diferencias en **Cambios**: acepta, rechaza por fragmentos,
+   guarda o exporta un parche o un ZIP.
+4. Antes de quedarte sin red, el icono del avión comprueba qué falta.
+
+### Qué ejecuta las pruebas
+
+| Proyecto | Linux | Android, Windows, iOS | Web |
+|---|---|---|---|
+| JavaScript CommonJS | Node o QuickJS | QuickJS (iOS no) | QuickJS |
+| Jest, Vitest, Mocha | Node y `node_modules` | no | no |
+| Python | unittest, pytest | no | no |
+| Dart, Flutter | SDK en el PATH | no | no |
+| Go, Rust, Ruby, PHP, Make | la herramienta instalada | no | no |
+| Otros | no | no | no |
+
+Donde pone «no» se puede editar, pedir cambios, revisar y exportar; la app dice
+que el cambio está sin comprobar. Las órdenes son fijas
+(`lib/services/code/herramientas_proyecto.dart`): ni el modelo ni el proyecto
+las eligen. Corren en Bubblewrap, sin red, sobre una copia, y las dependencias
+se montan en solo lectura. Instálalas antes de viajar (`npm install`,
+`cargo fetch`, `go mod download`).
+
+### Terminal
+
+```sh
+anticristo-code task /ruta/modelo.gguf 'Añade …' --patch cambio.patch --stats medidas.json
+anticristo-code plan /ruta/modelo.gguf '¿Cómo añadirías …?'
+```
+
+`task` usa el mismo agente que la app. Sin terminal interactiva nunca escribe
+en el proyecto.
+
+### Medir
+
+`tool/banco_code.py` da a cada modelo 12 encargos en JavaScript, Python, Go,
+Rust, Dart y Ruby, y juzga el parche con pruebas reservadas:
+
+```sh
+python3 tool/banco_code.py anticristo-code medidas.json modelo1.gguf modelo2.gguf
+```
+
+### Volver a la versión estable
+
+La estable es la [1.6.0](https://github.com/sp110000/vierordt/releases/tag/v1.6.0).
+En escritorio ábrela en otra carpeta; los chats y los modelos se conservan. Las
+sesiones de Code de la 1.7 se guardan aparte y la 1.6 no las lee: exporta antes
+el parche o el ZIP. En Android no se puede instalar encima una versión anterior
+sin desinstalar, y eso borra los datos: haz antes una copia.
+
 ## Anticristo Code 1.6
 
 La opción **Dos agentes en paralelo** está desactivada al iniciar. En Linux,

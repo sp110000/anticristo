@@ -162,7 +162,7 @@ Future<void> run(List<String> original) async {
           stops: allStopSequences)) {
         primero ??= sw.elapsedMilliseconds;
         salida.write(t);
-        if (++piezas % 32 == 0 && AccionModelo.seRepite(salida.toString())) break;
+        if (++piezas % 16 == 0 && AccionModelo.basta(salida.toString())) break;
       }
       llamadas++;
       promptChars += prompt.length;

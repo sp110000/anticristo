@@ -7,6 +7,37 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.7.0] · pendiente de publicar
+
+### Mis modelos
+
+- Selector desde Chat y Code: importar, reutilizar y liberar un GGUF, con
+  arquitectura, cuantización, memoria estimada, contexto, plantilla y ajustes
+  de hilos, contexto y temperatura. Distingue reconocido, cargado, genera y
+  resuelve.
+- Un GGUF de una familia desconocida usa su propia plantilla Jinja
+  (`lib/services/mini_jinja.dart`); antes se le hablaba en ChatML.
+
+### Anticristo Code
+
+- Entorno de trabajo: explorador, editor con pestañas, agente y consola en
+  escritorio; vista dividida en tableta; cuatro pestañas en teléfono.
+- El agente planifica, edita, crea archivos y pruebas, interpreta los fallos,
+  deshace lo que rompe pruebas y comprueba que las nuevas fallan sin el cambio.
+- La sesión se recupera al reabrir la app. Diferencias por fragmento, parche,
+  ZIP, Git y «Preparar para trabajar sin internet».
+- JavaScript sin Node también fuera de la web (QuickJS,
+  `packages/anticristo_js`).
+- Linux: ejecuta pruebas de pytest, Go, Rust, Ruby, PHP, Jest, Vitest, Mocha y
+  Make con lo que ya esté instalado, aislado y sin red. Abre repositorios de
+  hasta 5000 archivos de código.
+
+### Rendimiento
+
+- La taza y los logos animados redibujaban sin fin. En un equipo sin GPU eso
+  ocupaba casi dos núcleos en reposo y dejaba el modelo a un tercio de su
+  velocidad. Ahora se detienen y vuelven a moverse al pasar el puntero.
+
 ### Anticristo Code
 
 - El chat y Code ya no se cortan entre sí: mientras uno tiene una tarea en
