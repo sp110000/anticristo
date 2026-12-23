@@ -135,6 +135,11 @@ class DiskRepo implements LocalRepo {
 
   /// Archivos que no se indexan pero se copian para las pruebas.
   final _auxiliares = <String>[];
+
+  /// Archivos de prueba que fallaron en la última ejecución (Dart y Flutter).
+  List<String> _foco = const [];
+  static final _archivoFallido = RegExp(
+      r'(test/[\w/.\-]+_test\.dart)[^\n]*\[E\]');
   static const _maxAuxiliares = 200 * 1024 * 1024;
   HerramientasProyecto? _herramientas;
   List<Herramienta> get _ejecutores =>
@@ -302,6 +307,9 @@ class DiskRepo implements LocalRepo {
         if (!r.passed) return (passed: false, output: logs.join('\n'));
       }
       for (final command in [
+        // Lo que falló la última vez va primero: el fallo se ve en segundos.
+        // Si pasa, la suite completa decide igualmente.
+        if (sdk != null && _foco.isNotEmpty) [...sdk!.command, ..._foco],
         if (sdk != null) sdk!.command,
         if (sdk == null && conPython) ['/usr/bin/python3', '-B', '-m', 'unittest', 'discover', '-s', 'tests'],
         if (sdk == null && conNode && _nodeReal) ['/usr/bin/node', '--test',
@@ -310,6 +318,17 @@ class DiskRepo implements LocalRepo {
         if (_cancelled) throw StateError('Cancelado');
         final result = await _run(tmp.path, command);
         logs.add(result.output);
+        if (sdk != null && !sdk!.standalone) {
+          final fallan = result.passed
+              ? <String>{}
+              : {
+                  for (final m in _archivoFallido.allMatches(result.output))
+                    if (contenidos.containsKey(m[1])) m[1]!
+                };
+          if (result.passed ? command.length == sdk!.command.length : true) {
+            _foco = fallan.length > 6 ? const [] : fallan.toList();
+          }
+        }
         if (!result.passed) return (passed: false, output: logs.join('\n'));
       }
       if (conNode && _quickjs) {
@@ -334,7 +353,7 @@ class DiskRepo implements LocalRepo {
     final compila = sdk != null || h != null;
     final proc = await Process.start('/usr/bin/prlimit', [
       if (!compila) ...['--cpu=25', '--nproc=256', '--fsize=8388608', '--as=2147483648']
-      else ...['--cpu=${h == null ? 150 : 400}', '--nproc=768', '--fsize=536870912'],
+      else ...['--cpu=400', '--nproc=768', '--fsize=536870912'],
       '--', '/usr/bin/bwrap', '--unshare-all', '--die-with-parent',
       '--new-session', '--cap-drop', 'ALL', '--ro-bind', '/usr', '/usr',
       // /etc/alternatives: solo enlaces; en Debian, python3 puede ser uno.
@@ -373,7 +392,7 @@ class DiskRepo implements LocalRepo {
       proc.stderr.transform(decoder).forEach(collect),
     ]);
     var timedOut = false;
-    final timer = Timer(Duration(seconds: compila ? 210 : 40), () {
+    final timer = Timer(Duration(seconds: compila ? 420 : 40), () {
       timedOut = true;
       proc.kill(ProcessSignal.sigkill);
     });

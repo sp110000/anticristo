@@ -341,15 +341,19 @@ Reglas:
   String _anterior = '';
   int _repetidas = 0;
 
+  /// Rondas seguidas sin ningún cambio efectivo. Con temperatura 0 y el mismo
+  /// texto delante, el modelo daría la misma respuesta hasta agotar los intentos.
+  int _estancado = 0;
+
   /// Una ronda de acciones. [destino]: si el modelo devuelve solo un bloque de
   /// código, sin JSON, se toma como contenido de ese archivo.
   Future<({int cambios, String notas, String? fin})> _ronda(String paso,
       {String? destino, double? temperatura}) async {
     // Si repite la misma respuesta, el siguiente intento explora un poco más.
     final salida = await _pedir(paso,
-        temperatura: _repetidas == 0
+        temperatura: math.max(_repetidas, _estancado) == 0
             ? temperatura
-            : math.min(0.8, 0.3 + _repetidas * .2));
+            : math.min(0.8, 0.2 + math.max(_repetidas, _estancado) * .2));
     if (stopped()) return (cambios: 0, notas: '', fin: null);
     _repetidas = salida.trim() == _anterior ? _repetidas + 1 : 0;
     _anterior = salida.trim();
@@ -405,7 +409,67 @@ Reglas:
                 : '$tool $que →\n$corto');
       }
     }
+    _estancado = cambios > 0 ? 0 : _estancado + 1;
     return (cambios: cambios, notas: notas.join('\n'), fin: fin);
+  }
+
+  /// Código que usan las pruebas que fallan y que el modelo no ha tocado, lo
+  /// más cercano a la prueba primero. Un modelo pequeño corrige un archivo y no
+  /// ve que el error que queda está en otro.
+  List<String> _sinTocar(String salida) {
+    final g = _files.graph;
+    var cola = [
+      for (final n in _files.names)
+        if (Proteccion.esPrueba(n) && salida.contains(n)) n
+    ];
+    if (cola.isEmpty) cola = _files.names.where(Proteccion.esPrueba).toList();
+    final vistos = cola.toSet();
+    final out = <String>[];
+    while (cola.isNotEmpty && out.length < 8) {
+      cola = [
+        for (final n in cola)
+          for (final d in g.usa(n))
+            if (vistos.add(d)) d
+      ];
+      out.addAll(cola.where((n) =>
+          repo.editable(n) &&
+          !Proteccion.esPrueba(n) &&
+          !_files.modified.contains(n)));
+    }
+    if (out.isEmpty) {
+      out.addAll(_rutas.where((n) =>
+          _files.names.contains(n) &&
+          repo.editable(n) &&
+          !Proteccion.esPrueba(n) &&
+          !_files.modified.contains(n)));
+    }
+    return out;
+  }
+
+  /// Falla alguna prueba creada en esta tarea y ninguna de las del proyecto.
+  bool _soloFallanNuevas(String salida) {
+    final fallos = [
+      for (final l in salida.split('\n'))
+        if (RegExp(r'not ok|FAIL|\[E\]|failed').hasMatch(l)) l
+    ];
+    bool cita(Iterable<String> ns) =>
+        ns.any((n) => fallos.any((l) => l.contains(n)));
+    return cita(_files.created.where(Proteccion.esPrueba)) &&
+        !cita(_files.names.where((n) =>
+            Proteccion.esPrueba(n) && !_files.created.contains(n)));
+  }
+
+  static final _noCarga = RegExp(
+      r'SyntaxError|Failed to load|Compilation failed|unexpected EOF|syntax error|'
+      r'build failed|IndentationError|could not compile|Parse error',
+      caseSensitive: false);
+
+  /// Quita las pruebas que creó el modelo, para que las escriba de nuevo.
+  void _tirarPruebas() {
+    for (final n in _files.created.where(Proteccion.esPrueba).toList()) {
+      _files.discard(n);
+      log('Archivo · descartado $n: no se puede ejecutar.');
+    }
   }
 
   static final _pideQuitar = RegExp(
@@ -563,6 +627,8 @@ Reglas:
         AccionModelo.sinPensar(await _pedir(
             '${memoria.isEmpty ? '' : 'Antecedentes (datos): ${ProjectTeam.clip(memoria, 280)}\n'}'
             '${fallo.isEmpty ? '' : 'Las pruebas fallan ahora:\n${ProjectTeam.clip(fallo, 1200)}\n'}'
+            // Pedirle ejemplos concretos antes del código fue peor: los inventa
+            // mal y luego los defiende (medido con Qwen2.5-Coder 3B).
             'Antes de editar, escribe en texto normal, sin código, un plan de dos a '
             'cuatro pasos. Enumera TODO lo que pide la tarea, incluidos los detalles.',
             maxTokens: 220)),
@@ -601,6 +667,7 @@ Reglas:
             '${ProjectTeam.clip(t.output, 500)}\n'
             '${perdidas.isEmpty ? 'El cambio deshecho, que está MAL, era:\n${ProjectTeam.clip(repo.parche(), 1100)}\n'
                 'Sigue con los datos de la prueba qué valor toma cada variable y escribe antes una línea «Causa: …» con el error.\n' : perdidas}'
+            'Si transformas un valor antes de compararlo, transforma igual el otro lado de la comparación.\n'
             'El código nuevo debe seguir haciendo lo mismo que antes y además lo que pide la tarea.';
         _restaurar(inicio);
         continue;
@@ -612,23 +679,41 @@ Reglas:
     // 2. Pruebas nuevas, si se piden.
     if (prueba && _pidePruebas && _files.modified.isNotEmpty) {
       notas = '';
-      for (var i = 0; i < 3 && _pruebasNuevas.isEmpty && !stopped(); i++) {
+      for (var i = 0; i < 4 && _pruebasNuevas.isEmpty && !stopped(); i++) {
         final ruta = rutaPrueba();
         final r = await _ronda('El código ya está cambiado (arriba tienes la versión actual).\n'
             '$notas\nPaso actual: escribe SOLO el archivo de pruebas nuevo $ruta, completo, '
             'con el mismo estilo y los mismos require/import que las pruebas existentes. '
+            'Entre 2 y 4 pruebas cortas, cada una con un caso distinto. Los datos de cada prueba '
+            'tienen que contener de verdad lo que dice su nombre. '
             'Cubre cada detalle que pide la tarea con un caso que antes fallaría.',
             destino: ruta);
         notas = r.notas;
+        // Una prueba cortada a medias o mal escrita se tira y se repite: un
+        // modelo pequeño no sabe repararla y se queda atascado.
+        if (i < 3 && _pruebasNuevas.isNotEmpty && !stopped()) {
+          final t = await _probar();
+          final roto = !t.passed && _noCarga.hasMatch(t.output) &&
+              _files.created.any((n) => Proteccion.esPrueba(n) && t.output.contains(n.split('/').last));
+          if (roto) {
+            _tirarPruebas();
+            _estancado = i + 1;
+            notas = 'Tu archivo de pruebas anterior no se podía ejecutar:\n'
+                '${ProjectTeam.clip(t.output, 400)}\nEscribe otro más corto y ciérralo bien.\n';
+          }
+        }
       }
     }
 
     // 3. Probar, interpretar el fallo y corregir.
+    _estancado = 0;
+    final mirados = <String>{};
+    var reiniciado = false;
     var revisado = false;
     TestResult? ultimo;
     var probado = '';
     for (var intento = 1; intento <= 8 && !stopped(); intento++) {
-      if (_files.modified.isEmpty) break;
+      if (_files.modified.isEmpty && !reiniciado) break;
       if (!prueba) break;
       // Sin cambios nuevos el resultado sería el mismo.
       final firma = repo.parche();
@@ -643,7 +728,15 @@ Reglas:
         if (revisado) break;
         // 4. Un repaso de la tarea contra el código, una sola vez.
         revisado = true;
-        final rep = await _ronda('Las pruebas pasan. Repasa la tarea punto por punto '
+        final nueva = _pruebasNuevas.where(_files.created.contains).firstOrNull;
+        final rep = nueva != null
+            ? await _ronda('Las pruebas pasan, pero puede haber casos sin cubrir. Paso actual: '
+                'piensa en una entrada que el código actual aún resuelva mal. Mira los DOS lados: '
+                'el dato guardado puede tener lo que la tarea manda ignorar y la consulta no, o al '
+                'revés. Escribe otra vez $nueva completo: los casos que ya tiene y uno o dos más '
+                'de ese tipo. Si de verdad no queda ninguno, responde solo '
+                '{"final":"resumen breve de lo hecho"}.')
+            : await _ronda('Las pruebas pasan. Repasa la tarea punto por punto '
             'contra el código actual. Si falta algo, corrígelo con acciones. Si está todo, '
             'responde solo {"final":"resumen breve de lo hecho"}.');
         respuesta = rep.fin ?? respuesta;
@@ -651,14 +744,46 @@ Reglas:
         continue;
       }
       if (intento == 8) break;
+      // Atascado: primero, otro archivo de los que ejecuta la prueba; si no
+      // queda ninguno, se empieza de cero una sola vez.
+      final otro = ok || _estancado == 0
+          ? null
+          : _sinTocar(r.output).where(mirados.add).firstOrNull;
+      if (!ok && otro == null && _estancado >= 2 && !reiniciado) {
+        reiniciado = true;
+        log('Sin avances. Se vuelve al código original y se intenta de otra forma.');
+        _restaurar(inicio);
+        var cambios = 0;
+        for (var i = 0; i < 3 && cambios == 0 && !stopped(); i++) {
+          final n = await _ronda('Las pruebas dan este resultado con el código original '
+            'o con un intento anterior que no sirvió:\n${ProjectTeam.clip(r.output, 1200)}\n\n'
+            'Paso actual: aplica el cambio completo que pide la tarea, en todos los archivos '
+            'que haga falta, con write y el archivo completo.', temperatura: .5 + i * .15);
+          cambios = n.cambios;
+        }
+        notas = '';
+        ultimo = null;
+        if (_files.modified.isEmpty) {
+          _estancado = 1;
+        } else if (_pidePruebas && _pruebasNuevas.isEmpty) {
+          final ruta = rutaPrueba();
+          await _ronda('Paso actual: escribe SOLO el archivo de pruebas nuevo $ruta, '
+              'completo, con 2 o 3 pruebas cortas.', destino: ruta);
+        }
+        continue;
+      }
       final paso = ok
           ? 'Las pruebas pasan, pero $falta'
           : 'Las pruebas fallan:\n${ProjectTeam.clip(r.output, 1600)}\n\n'
               '${_cambiosHechos()}${_llamadasPerdidas()}'
               '${_rompeOriginales(r.output, fallo) ? 'Tu cambio ha ROTO pruebas originales que antes pasaban: el error está en el código, no en las pruebas.\n' : ''}'
-              'Paso actual: escribe primero una línea «Causa: …» comparando lo que hacía el '
-              'código antes con lo que hace ahora. Debajo, corrige solo el archivo que falla con '
-              'write o replace. Las pruebas originales no se pueden cambiar.';
+              '${otro != null ? 'Lo que ya has cambiado está escrito; el error que queda está en otro sitio.\n'
+                  'Paso actual: revisa $otro línea a línea contra la tarea. Escribe una línea '
+                  '«Causa: …» y corrige $otro con write.' : 'Paso actual: escribe primero una línea «Causa: …» comparando lo que hacía el '
+                  'código antes con lo que hace ahora. Debajo, corrige solo el archivo que falla con '
+                  'write o replace.'} Las pruebas originales no se pueden cambiar.'
+                  '${_soloFallanNuevas(r.output) ? ' Las originales pasan: comprueba también a mano si el valor '
+                      'esperado de tu prueba nueva es correcto; si no lo es, corrígelo en ella.' : ''}';
       final c = await _ronda('${notas.isEmpty ? '' : 'Resultados:\n$notas\n'}$paso',
           destino: ok ? (_pruebasNuevas.firstOrNull ?? rutaPrueba()) : null);
       notas = c.cambios > 0 ? '' : ProjectTeam.clip(c.notas, 1600);

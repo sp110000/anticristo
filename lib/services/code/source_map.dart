@@ -86,6 +86,9 @@ class SourceMap {
     }
   }
 
+  /// Archivos que importa [name].
+  List<String> usa(String name) => [...?_rows[name]?.$2];
+
   List<String> related(String name) => [
     ...?_rows[name]?.$2,
     for (final e in _rows.entries) if (e.value.$2.contains(name)) e.key,
