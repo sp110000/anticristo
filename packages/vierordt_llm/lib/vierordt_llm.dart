@@ -91,6 +91,10 @@ class LlamaModel {
   /// Tokens del prompt reutilizados de la caché KV en la última generación (el
   /// resto se evaluó). En una conversación, casi todo el prompt se reutiliza.
   int lastReusedTokens = 0;
+
+  /// Tokens generados en la última generación (lo que devuelve
+  /// `vllm_generate`; 0 si terminó con error).
+  int lastGeneratedTokens = 0;
   bool _disposed = false;
   VllmBindings? _stopBindings;
 
@@ -140,6 +144,7 @@ class LlamaModel {
           lastReusedTokens = m[2] as int;
           port.close();
           final code = m[1] as int;
+          lastGeneratedTokens = code < 0 ? 0 : code;
           if (code < 0 && !out.isClosed) {
             out.addError(LlamaException(_describe(code)));
           }
@@ -339,7 +344,8 @@ class LlamaEmbedder {
     await _queue;
     final done = ReceivePort();
     _commands.send(['free', done.sendPort]);
-    await done.first.timeout(const Duration(seconds: 30), onTimeout: () => null);
+    await done.first
+        .timeout(const Duration(seconds: 30), onTimeout: () => null);
     done.close();
     _isolate.kill(priority: Isolate.beforeNextEvent);
   }

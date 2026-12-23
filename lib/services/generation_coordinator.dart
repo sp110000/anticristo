@@ -30,6 +30,41 @@ import 'token_bus.dart';
 /// Una futura implementación para otra plataforma (p. ej. llama.cpp compilado a
 /// WebAssembly para Flutter web) se conecta implementando esta misma interfaz,
 /// sin tocar `ModelManager` ni `GenerationCoordinator`.
+/// Parámetros de muestreo pedidos por quien llama (p. ej. la API local
+/// compatible con OpenAI). Los `null` dejan el valor por defecto del motor.
+///
+/// [usage] es un objeto de SALIDA: el motor que sepa contarlo lo rellena al
+/// terminar (tokens generados y motivo de fin). Un motor que no lo soporte lo
+/// deja como está ([GenerationUsage.completionTokens] = `null`).
+class GenerationOptions {
+  final int? maxTokens;
+  final double? temperature;
+  final double? topP;
+  final int? seed;
+
+  /// Secuencias de parada ADICIONALES a las de la plantilla de chat.
+  final List<String> stop;
+  final GenerationUsage? usage;
+
+  const GenerationOptions({
+    this.maxTokens,
+    this.temperature,
+    this.topP,
+    this.seed,
+    this.stop = const [],
+    this.usage,
+  });
+}
+
+/// Resultado contable de una generación (lo rellena el motor).
+class GenerationUsage {
+  /// Tokens generados según el motor nativo, o `null` si no lo informa.
+  int? completionTokens;
+
+  /// `true` si la generación terminó por agotar `maxTokens`.
+  bool truncated = false;
+}
+
 abstract class InferenceEngine {
   /// Carga el modelo de [path] en memoria y devuelve el **identificador de
   /// contexto** con el que luego se generará (o `null` si la carga falla).
@@ -59,9 +94,10 @@ abstract class InferenceEngine {
   ///
   /// Si el motor soporta streaming, invoca [onToken] con cada token incremental
   /// a medida que se genera. Puede lanzar si el contexto está ocupado (contrato
-  /// de llama.cpp/fllama).
+  /// de llama.cpp/fllama). [options] es opcional: un motor que no soporte
+  /// algún parámetro lo ignora (hoy solo `LlamaCppEngine` los aplica todos).
   Future<String?> complete(double contextId, String prompt,
-      {void Function(String token)? onToken});
+      {void Function(String token)? onToken, GenerationOptions? options});
 
   /// Solicita **abortar** la generación en curso de [contextId] (libera el
   /// contexto de forma determinista).
@@ -143,7 +179,7 @@ class GenerationCoordinator {
   /// construcción del prompt), de modo que una sola línea de tiempo cubra la
   /// petición entera. Si no se pasa, se abre una nueva con [traceFactory].
   Stream<String> generate(double contextId, String prompt,
-      {GenerationTrace? trace}) {
+      {GenerationTrace? trace, GenerationOptions? options}) {
     final controller = StreamController<String>();
     final gtrace = trace ?? traceFactory?.call() ?? GenerationTrace.disabled();
 
@@ -228,6 +264,7 @@ class GenerationCoordinator {
         final text = await _engine.complete(
           contextId,
           prompt,
+          options: options,
           onToken: (tok) {
             // Streaming token a token: emite cada token en cuanto llega.
             if (streamClosed || gen.cancelled || tok.isEmpty) return;

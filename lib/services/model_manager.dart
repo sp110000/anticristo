@@ -908,7 +908,7 @@ class ModelManager extends ChangeNotifier {
       {required dynamic contextId,
       required String prompt,
       GenerationTrace? trace,
-      UsuarioModelo? usuario}) {
+      UsuarioModelo? usuario, GenerationOptions? options}) {
     // Antes de tocar el coordinador: una generación nueva aborta la anterior.
     final impedimento = uso.impedimento(usuario);
     if (impedimento != null) return Stream.error(StateError(impedimento));
@@ -920,7 +920,8 @@ class ModelManager extends ChangeNotifier {
       return c.stream;
     }
     final contextIdDouble = (contextId as num).toDouble();
-    return _generation.generate(contextIdDouble, prompt, trace: trace);
+    return _generation.generate(contextIdDouble, prompt,
+        trace: trace, options: options);
   }
 
   // TAREA 4h: Auto-unload por inactividad
