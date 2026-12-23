@@ -107,7 +107,10 @@ class _PanelAgenteState extends State<PanelAgente> {
 
   @override
   Widget build(BuildContext context) {
-    if (e.mensajes.length != _vistos) {
+    // Al escribir, sigue el final salvo que la persona haya subido a leer.
+    final alFinal = _scroll.hasClients &&
+        _scroll.position.maxScrollExtent - _scroll.offset < 40;
+    if (e.mensajes.length != _vistos || (e.ocupado && alFinal)) {
       _vistos = e.mensajes.length;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
@@ -302,7 +305,8 @@ class _PanelAgenteState extends State<PanelAgente> {
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const LinearProgressIndicator(minHeight: 2),
+        // Sin animación: sin GPU, redibujar a 60 Hz le quita CPU al modelo.
+        Container(height: 2, color: Theme.of(context).colorScheme.primary),
         const SizedBox(height: 6),
         Text(
             t.isEmpty

@@ -183,8 +183,10 @@ Future<void> run(List<String> original) async {
         ? const <String>[]
         : await ProjectIndex().rank(files, goal, stopped:stopped);
     bool verified;
+    TareaCode? agente;
     if (action == 'task' || action == 'plan') {
-      tarea = await TareaCode(repo, policy, generate, report, stopped).ejecutar(
+      agente = TareaCode(repo, policy, generate, report, stopped);
+      tarea = await agente.ejecutar(
           goal, action == 'plan' ? ModoCode.planificar : ModoCode.programar);
       report(tarea.respuesta);
       tarea.evidencia.forEach(report);
@@ -227,6 +229,8 @@ Future<void> run(List<String> original) async {
         'modificados': files.modified.toList(),
         'creados': files.created.toList(),
         'evidencia': tarea?.evidencia,
+        'injertos': agente?.injertos,
+        'restauraciones': agente?.restauraciones,
       }));
     }
     if (cancelled) { exitCode = 130; return; }

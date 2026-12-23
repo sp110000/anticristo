@@ -415,6 +415,9 @@ Reglas:
   /// Cuántas veces el código colocó en su sitio una función suelta.
   int injertos = 0;
 
+  /// Veces que se deshizo un intento del modelo por romper las pruebas.
+  int restauraciones = 0;
+
   /// Un `write` que solo trae algunas funciones del archivo se coloca en él.
   void _injertar(Map<String, dynamic> a) {
     final ruta = a['file'], nuevo = a['content'];
@@ -479,6 +482,7 @@ Reglas:
       {for (final n in _files.modified) n: _files.contents(n)};
 
   void _restaurar(Map<String, String> copia) {
+    restauraciones++;
     for (final n in _files.modified.toList()) {
       if (copia.containsKey(n)) continue;
       _files.created.contains(n)

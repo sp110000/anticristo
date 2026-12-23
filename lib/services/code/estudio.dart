@@ -478,7 +478,7 @@ class Estudio extends ChangeNotifier {
         if (piezas % 32 == 0 && AccionModelo.seRepite(out.toString())) break;
         if (out.length > 24000) throw StateError('Salida demasiado larga');
         final ahora = DateTime.now();
-        if (ahora.difference(pintado).inMilliseconds > 120) {
+        if (ahora.difference(pintado).inMilliseconds > 400) {
           pintado = ahora;
           parcial = out.toString();
           if (piezas > 4) ritmo = (piezas - 1) * 1000 / sw.elapsedMilliseconds;

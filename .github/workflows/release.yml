@@ -95,10 +95,12 @@ jobs:
           set -eu
           root=$(dirname "$(readlink -f "$0")")
           export VIERORDT_LLM_LIB="$root/lib/libvierordt_llm.so"
+          export ANTICRISTO_JS_LIB="$root/lib/libanticristo_js.so"
           exec "$root/anticristo-code.bin" "$@"
           SCRIPT
           chmod +x "$bundle/anticristo-code"
           test -s "$bundle/lib/libvierordt_llm.so"
+          test -s "$bundle/lib/libanticristo_js.so"
           "$bundle/anticristo-code" --help
       - run: tar -czf vierordt-linux-x64.tar.gz -C build/linux/x64/release bundle --transform 's/^bundle/vierordt/'
       - uses: actions/upload-artifact@v4

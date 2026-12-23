@@ -1,0 +1,202 @@
+"""Banco de Anticristo Code: 12 tareas x modelos GGUF, sin conexión.
+
+Cada tarea es un proyecto pequeño en una carpeta desechable. El binario recibe
+solo el objetivo. Después se aplica SU parche a la copia, se añaden pruebas
+reservadas que el modelo nunca vio y se ejecuta la suite.
+
+  python3 tool/banco_code.py <anticristo-code> <salida.json> <modelo.gguf>... \
+      [--tareas a,b] [--segundos 420]
+
+`resuelta` exige: parche del modelo, pruebas originales intactas y pruebas
+reservadas en verde. Se anota por separado la ayuda de algoritmos (injertos y
+restauraciones). Ninguna tarea recibe correcciones de una persona.
+"""
+import argparse
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import time
+
+A = "const assert = require('node:assert/strict');\n"
+T = "const test = require('node:test');\n" + A
+
+TAREAS = {
+    'js-tildes': dict(
+        archivos={
+            'package.json': '{"name":"agenda","version":"1.0.0"}\n',
+            'src/agenda.js': "class Agenda {\n  constructor() {\n    this.contactos = [];\n  }\n\n  agregar(nombre) {\n    this.contactos.push({ nombre });\n  }\n\n  buscar(texto) {\n    return this.contactos.filter((c) => c.nombre.includes(texto));\n  }\n}\n\nmodule.exports = { Agenda };\n",
+            'test/agenda.test.js': T + "const { Agenda } = require('../src/agenda');\n\ntest('busca exacto', () => {\n  const a = new Agenda();\n  a.agregar('Marta Gil');\n  a.agregar('Luis Sanz');\n  assert.deepEqual(a.buscar('Marta').map((c) => c.nombre), ['Marta Gil']);\n});\n"},
+        objetivo='Añade búsqueda sin distinguir mayúsculas ni tildes. Escribe pruebas, ejecútalas, corrige los errores y enséñame el diff',
+        reservadas={'test/reservada.test.js': T + "const { Agenda } = require('../src/agenda');\ntest('reservada', () => {\n  const a = new Agenda();\n  a.agregar('José Núñez');\n  a.agregar('Ana Ruiz');\n  const n = (t) => a.buscar(t).map((c) => c.nombre);\n  assert.deepEqual(n('jose'), ['José Núñez']);\n  assert.deepEqual(n('JOSÉ'), ['José Núñez']);\n  assert.deepEqual(n('RUIZ'), ['Ana Ruiz']);\n  assert.deepEqual(n('zzz'), []);\n});\n"}),
+    'js-descuento': dict(
+        archivos={
+            'package.json': '{"name":"tienda","version":"1.0.0"}\n',
+            'src/precio.js': "function subtotal(lineas) {\n  return lineas.reduce((s, l) => s + l.precio * l.cantidad, 0);\n}\nmodule.exports = { subtotal };\n",
+            'src/descuento.js': "function descuento(total) {\n  if (total > 100) return total * 0.1;\n  return 0;\n}\nmodule.exports = { descuento };\n",
+            'src/pedido.js': "const { subtotal } = require('./precio');\nconst { descuento } = require('./descuento');\nfunction total(lineas) {\n  const s = subtotal(lineas);\n  return s + descuento(s);\n}\nmodule.exports = { total };\n",
+            'test/pedido.test.js': T + "const { total } = require('../src/pedido');\ntest('sin descuento', () => assert.equal(total([{ precio: 10, cantidad: 2 }]), 20));\ntest('con descuento', () => assert.equal(total([{ precio: 100, cantidad: 2 }]), 180));\ntest('justo 100 también descuenta', () => assert.equal(total([{ precio: 50, cantidad: 2 }]), 90));\n"},
+        objetivo='Las pruebas del pedido fallan. El descuento del 10 % se resta y se aplica a partir de 100 incluido. Corrige el código.',
+        reservadas={'test/reservada.test.js': T + "const { total } = require('../src/pedido');\ntest('reservada', () => {\n  assert.equal(total([]), 0);\n  assert.equal(total([{ precio: 99, cantidad: 1 }]), 99);\n  assert.equal(total([{ precio: 1000, cantidad: 1 }]), 900);\n});\n"}),
+    'js-paginas': dict(
+        archivos={
+            'package.json': '{"name":"lista","version":"1.0.0"}\n',
+            'src/paginas.js': "function pagina(elementos, numero, tam) {\n  const inicio = numero * tam;\n  return elementos.slice(inicio, inicio + tam);\n}\nfunction totalPaginas(elementos, tam) {\n  return Math.floor(elementos.length / tam);\n}\nmodule.exports = { pagina, totalPaginas };\n",
+            'test/paginas.test.js': T + "const { pagina, totalPaginas } = require('../src/paginas');\ntest('la primera página es la 1', () => assert.deepEqual(pagina([1, 2, 3, 4, 5], 1, 2), [1, 2]));\ntest('cuenta la página incompleta', () => assert.equal(totalPaginas([1, 2, 3, 4, 5], 2), 3));\n"},
+        objetivo='Corrige la paginación: la primera página es la número 1 y la última página incompleta también cuenta.',
+        reservadas={'test/reservada.test.js': T + "const { pagina, totalPaginas } = require('../src/paginas');\ntest('reservada', () => {\n  assert.deepEqual(pagina([1, 2, 3, 4, 5], 3, 2), [5]);\n  assert.equal(totalPaginas([1, 2, 3, 4], 2), 2);\n  assert.equal(totalPaginas([], 2), 0);\n});\n"}),
+    'js-iniciales': dict(
+        archivos={
+            'package.json': '{"name":"texto","version":"1.0.0"}\n',
+            'src/texto.js': "function capitalizar(s) {\n  return s.charAt(0).toUpperCase() + s.slice(1);\n}\nmodule.exports = { capitalizar };\n",
+            'test/texto.test.js': T + "const { capitalizar } = require('../src/texto');\ntest('capitaliza', () => assert.equal(capitalizar('hola'), 'Hola'));\n"},
+        objetivo="Añade y exporta en src/texto.js una función iniciales(nombre) que devuelva las iniciales en mayúsculas sin separadores: 'ana maría ruiz' da 'AMR'. Ignora los espacios de más. Escribe pruebas.",
+        reservadas={'test/reservada.test.js': T + "const { capitalizar, iniciales } = require('../src/texto');\ntest('reservada', () => {\n  assert.equal(iniciales('luis sanz'), 'LS');\n  assert.equal(iniciales('  eva   gil '), 'EG');\n  assert.equal(capitalizar('hola'), 'Hola');\n});\n"}),
+    'py-factura': dict(
+        archivos={
+            'pricing.py': 'def line_total(price, quantity):\n    return price + quantity\n',
+            'tax.py': 'def with_tax(net, percent):\n    return net - net * percent // 100\n',
+            'invoice.py': 'from pricing import line_total\nfrom tax import with_tax\n\n\ndef issue(lines, percent):\n    return with_tax(sum(line_total(*row) for row in lines), percent)\n',
+            'tests/test_invoice.py': 'import unittest\nfrom invoice import issue\nfrom tax import with_tax\nfrom pricing import line_total\n\n\nclass Invoice(unittest.TestCase):\n    def test_lines(self):\n        self.assertEqual(line_total(120, 3), 360)\n\n    def test_tax(self):\n        self.assertEqual(with_tax(100, 19), 119)\n\n    def test_invoice(self):\n        self.assertEqual(issue([(50, 2), (100, 3)], 19), 476)\n'},
+        objetivo='Las pruebas de la factura fallan. El total de línea es precio por cantidad y el impuesto se suma al neto. Corrige el código.',
+        reservadas={'tests/test_reservada.py': 'import unittest\nfrom invoice import issue\n\n\nclass R(unittest.TestCase):\n    def test_r(self):\n        self.assertEqual(issue([(40, 5), (25, 4)], 10), 330)\n        self.assertEqual(issue([], 19), 0)\n'}),
+    'py-csv': dict(
+        archivos={
+            'lector.py': "def leer(texto):\n    filas = texto.split('\\n')\n    cabecera = filas[0].split(',')\n    return [dict(zip(cabecera, f.split(','))) for f in filas[1:]]\n",
+            'tests/test_lector.py': "import unittest\nfrom lector import leer\n\n\nclass Lector(unittest.TestCase):\n    def test_basico(self):\n        self.assertEqual(leer('a,b\\n1,2'), [{'a': '1', 'b': '2'}])\n\n    def test_linea_vacia_final(self):\n        self.assertEqual(leer('a,b\\n1,2\\n'), [{'a': '1', 'b': '2'}])\n"},
+        objetivo='leer() devuelve filas de más cuando hay líneas en blanco. Ignora las líneas vacías y quita los espacios alrededor de cada valor y de cada cabecera.',
+        reservadas={'tests/test_reservada.py': "import unittest\nfrom lector import leer\n\n\nclass R(unittest.TestCase):\n    def test_r(self):\n        self.assertEqual(leer('a, b\\n\\n 1 ,2 \\n\\n3,4'), [{'a': '1', 'b': '2'}, {'a': '3', 'b': '4'}])\n"}),
+    'py-mediana': dict(
+        archivos={
+            'estadistica.py': 'def media(valores):\n    return sum(valores) / len(valores)\n',
+            'tests/test_estadistica.py': 'import unittest\nfrom estadistica import media\n\n\nclass Media(unittest.TestCase):\n    def test_media(self):\n        self.assertEqual(media([1, 2, 3]), 2)\n'},
+        objetivo='Añade en estadistica.py una función mediana(valores) que no modifique la lista recibida y que lance ValueError si está vacía. Con un número par de valores, devuelve la media de los dos centrales. Escribe pruebas.',
+        reservadas={'tests/test_reservada.py': 'import unittest\nfrom estadistica import media, mediana\n\n\nclass R(unittest.TestCase):\n    def test_r(self):\n        v = [5, 1, 3]\n        self.assertEqual(mediana(v), 3)\n        self.assertEqual(v, [5, 1, 3])\n        self.assertEqual(mediana([4, 1, 3, 2]), 2.5)\n        self.assertEqual(media([2, 4]), 3)\n        with self.assertRaises(ValueError):\n            mediana([])\n'}),
+    'go-intervalos': dict(
+        necesita='go',
+        archivos={
+            'go.mod': 'module ejemplo\n\ngo 1.21\n',
+            'intervalo.go': 'package ejemplo\n\ntype Intervalo struct {\n\tInicio, Fin int\n}\n\nfunc (a Intervalo) Solapa(b Intervalo) bool {\n\treturn a.Inicio < b.Fin || b.Inicio < a.Fin\n}\n\nfunc (a Intervalo) Duracion() int {\n\treturn a.Inicio - a.Fin\n}\n',
+            'intervalo_test.go': 'package ejemplo\n\nimport "testing"\n\nfunc TestSolapa(t *testing.T) {\n\tif (Intervalo{1, 3}).Solapa(Intervalo{5, 8}) {\n\t\tt.Fatal("no se solapan")\n\t}\n\tif !(Intervalo{1, 6}).Solapa(Intervalo{5, 8}) {\n\t\tt.Fatal("se solapan")\n\t}\n}\n\nfunc TestDuracion(t *testing.T) {\n\tif d := (Intervalo{2, 6}).Duracion(); d != 4 {\n\t\tt.Fatalf("duración %d, quiero 4", d)\n\t}\n}\n'},
+        objetivo='Fallan las pruebas de los intervalos. Dos intervalos se solapan solo si cada uno empieza antes de que acabe el otro. La duración es fin menos inicio.',
+        reservadas={'reservada_test.go': 'package ejemplo\n\nimport "testing"\n\nfunc TestReservada(t *testing.T) {\n\tif (Intervalo{5, 8}).Solapa(Intervalo{1, 5}) || !(Intervalo{1, 9}).Solapa(Intervalo{2, 3}) {\n\t\tt.Fatal("solapa")\n\t}\n\tif (Intervalo{3, 3}).Duracion() != 0 {\n\t\tt.Fatal("duración")\n\t}\n}\n'}),
+    'rust-pila': dict(
+        necesita='cargo',
+        archivos={
+            'Cargo.toml': '[package]\nname = "pila"\nversion = "0.1.0"\nedition = "2021"\n',
+            'src/lib.rs': 'pub struct Pila {\n    datos: Vec<i32>,\n}\n\nimpl Pila {\n    pub fn nueva() -> Self {\n        Pila { datos: Vec::new() }\n    }\n\n    pub fn meter(&mut self, v: i32) {\n        self.datos.insert(0, v);\n    }\n\n    pub fn sacar(&mut self) -> Option<i32> {\n        self.datos.pop()\n    }\n\n    pub fn cima(&self) -> Option<i32> {\n        self.datos.first().copied()\n    }\n}\n',
+            'tests/pila.rs': 'use pila::Pila;\n\n#[test]\nfn ultimo_en_entrar_primero_en_salir() {\n    let mut p = Pila::nueva();\n    p.meter(1);\n    p.meter(2);\n    assert_eq!(p.cima(), Some(2));\n    assert_eq!(p.sacar(), Some(2));\n    assert_eq!(p.sacar(), Some(1));\n    assert_eq!(p.sacar(), None);\n}\n'},
+        objetivo='La pila devuelve los elementos en el orden equivocado. El último en entrar debe ser el primero en salir y cima() devuelve ese mismo elemento sin sacarlo.',
+        reservadas={'tests/reservada.rs': 'use pila::Pila;\n\n#[test]\nfn reservada() {\n    let mut p = Pila::nueva();\n    for i in 0..50 {\n        p.meter(i);\n        assert_eq!(p.cima(), Some(i));\n    }\n    for i in (0..50).rev() {\n        assert_eq!(p.cima(), Some(i));\n        assert_eq!(p.sacar(), Some(i));\n    }\n    assert_eq!(p.cima(), None);\n}\n'}),
+    'dart-reservas': dict(
+        necesita='dart',
+        archivos={
+            'pubspec.yaml': 'name: reservas\n',
+            'lib/capacity.dart': 'int available(int seats, int reserved) => seats + reserved;\n',
+            'lib/rules.dart': 'bool accepts(int left, int request) => request > 0 && request < left;\n',
+            'lib/booking.dart': "import 'capacity.dart';\nimport 'rules.dart';\n\nbool book(int seats, int used, int count) =>\n    accepts(available(seats, used), count);\n",
+            'test/run.dart': "import '../lib/booking.dart';\nimport '../lib/capacity.dart';\nimport '../lib/rules.dart';\n\nvoid main() {\n  if (available(8, 3) != 5) throw StateError('capacity expected 5');\n  if (!accepts(5, 5)) throw StateError('exact fit must be allowed');\n  if (book(10, 6, 5) || !book(10, 6, 4)) throw StateError('reservation');\n  print('TESTS_OK');\n}\n"},
+        objetivo='Corrige las reservas. Las plazas libres son las totales menos las reservadas. Se acepta una petición positiva menor o igual que las plazas libres.',
+        reservadas={'test/run.dart': "import '../lib/booking.dart';\n\nvoid main() {\n  if (book(6, 6, 1) || book(6, 1, 0) || !book(20, 5, 15) || book(20, 5, 16)) {\n    throw StateError('reservada');\n  }\n  print('TESTS_OK');\n}\n"}),
+    'rb-slug': dict(
+        necesita='ruby',
+        archivos={
+            'lib/slug.rb': "def slug(texto)\n  texto.gsub(' ', '-')\nend\n",
+            'test/slug_test.rb': "require 'minitest/autorun'\nrequire 'slug'\n\nclass SlugTest < Minitest::Test\n  def test_espacios\n    assert_equal 'hola-mundo', slug('hola mundo')\n  end\n\n  def test_mayusculas\n    assert_equal 'hola-mundo', slug('Hola Mundo')\n  end\nend\n"},
+        objetivo='slug() debe devolver minúsculas, convertir varios espacios seguidos en un solo guion y no dejar guiones al principio ni al final.',
+        reservadas={'test/reservada_test.rb': "require 'minitest/autorun'\nrequire 'slug'\n\nclass ReservadaTest < Minitest::Test\n  def test_r\n    assert_equal 'a-b', slug('  A   B ')\n  end\nend\n"}),
+    'js-cache': dict(
+        archivos={
+            'package.json': '{"name":"cache","version":"1.0.0"}\n',
+            'src/cache.js': "class Cache {\n  constructor(maximo) {\n    this.maximo = maximo;\n    this.datos = new Map();\n  }\n\n  leer(clave) {\n    return this.datos.get(clave);\n  }\n\n  guardar(clave, valor) {\n    this.datos.set(clave, valor);\n    if (this.datos.size > this.maximo) {\n      this.datos.delete(this.datos.keys().next().value);\n    }\n  }\n}\n\nmodule.exports = { Cache };\n",
+            'test/cache.test.js': T + "const { Cache } = require('../src/cache');\ntest('expulsa la menos usada', () => {\n  const c = new Cache(2);\n  c.guardar('a', 1);\n  c.guardar('b', 2);\n  c.leer('a');\n  c.guardar('c', 3);\n  assert.equal(c.leer('a'), 1);\n  assert.equal(c.leer('b'), undefined);\n});\n"},
+        objetivo='La caché debe expulsar la clave usada hace más tiempo. Leer o volver a guardar una clave la convierte en la más reciente.',
+        reservadas={'test/reservada.test.js': T + "const { Cache } = require('../src/cache');\ntest('reservada', () => {\n  const c = new Cache(2);\n  c.guardar('a', 1);\n  c.guardar('b', 2);\n  c.guardar('a', 9);\n  c.guardar('c', 3);\n  assert.equal(c.leer('a'), 9);\n  assert.equal(c.leer('b'), undefined);\n  assert.equal(c.leer('x'), undefined);\n  c.guardar('d', 4);\n  assert.equal(c.leer('c'), undefined);\n});\n"}),
+}
+
+
+def corre(cwd, orden, limite):
+    try:
+        r = subprocess.run(orden, cwd=cwd, capture_output=True, text=True,
+                           timeout=limite, stdin=subprocess.DEVNULL, check=False)
+        return r.returncode, r.stdout, r.stderr
+    except subprocess.TimeoutExpired as e:
+        texto = e.stderr or b''
+        return 124, '', texto if isinstance(texto, str) else texto.decode('utf8', 'replace')
+
+
+def evalua(cli, modelo, nombre, limite, registro):
+    t = TAREAS[nombre]
+    fila = dict(tarea=nombre, modelo=Path(modelo).name, resuelta=False)
+    if t.get('necesita') and not shutil.which(t['necesita']):
+        return dict(fila, motivo=f"omitida: falta {t['necesita']}", omitida=True)
+    with tempfile.TemporaryDirectory(prefix='banco') as d:
+        raiz, fuera = Path(d) / 'p', Path(d)
+        for f, s in t['archivos'].items():
+            (raiz / f).parent.mkdir(parents=True, exist_ok=True)
+            (raiz / f).write_text(s)
+        # El objetivo empieza por un signo que no es de shell: se pasa tal cual.
+        ini = time.monotonic()
+        rc, _, err = corre(raiz, [cli, 'task', modelo, t['objetivo'],
+                                  '--patch', str(fuera / 'p.patch'),
+                                  '--stats', str(fuera / 's.json')], limite)
+        fila['segundos'] = round(time.monotonic() - ini, 1)
+        registro.write_text(err)
+        if any((raiz / f).read_text() != s for f, s in t['archivos'].items()):
+            return dict(fila, motivo='ERROR GRAVE: tocó el original')
+        if (fuera / 's.json').exists():
+            m = json.loads((fuera / 's.json').read_text())
+            for k in ('tokPorSegundo', 'tokensGenerados', 'llamadas', 'ramMaxMb',
+                      'injertos', 'restauraciones', 'modificados', 'creados', 'verificado'):
+                fila[k] = m.get(k)
+        fila['salida'] = rc
+        parche = fuera / 'p.patch'
+        if not parche.exists() or not parche.stat().st_size:
+            return dict(fila, motivo='tiempo agotado' if rc == 124 else 'sin parche')
+        r = subprocess.run(['git', 'apply', '--whitespace=nowarn', str(parche)],
+                           cwd=raiz, capture_output=True, text=True, check=False)
+        if r.returncode:
+            return dict(fila, motivo='el parche no aplica: ' + r.stderr[:200])
+        for f in t['archivos']:
+            if 'test' in f and not (raiz / f).read_text().startswith(t['archivos'][f].rstrip()[:-20]):
+                fila['pruebas_tocadas'] = True
+        # Primero las pruebas originales; luego las reservadas, sin las del modelo.
+        for f in fila.get('creados') or []:
+            if 'test' in f and (raiz / f).exists():
+                (raiz / f).unlink()
+        for f, s in t['archivos'].items():
+            if 'test' in f:
+                (raiz / f).write_text(s)
+        antes = corre(raiz, [cli, 'test'], 400)
+        for f, s in t['reservadas'].items():
+            (raiz / f).write_text(s)
+        fin = corre(raiz, [cli, 'test'], 400)
+        fila['regresion'] = antes[0] != 0
+        fila['resuelta'] = antes[0] == 0 and fin[0] == 0
+        fila['motivo'] = ('ok' if fila['resuelta'] else
+                          'rompe las originales' if antes[0] else 'fallan las reservadas')
+        # Lo que creyó el agente frente a lo que dicen las reservadas.
+        fila['falso_ok'] = bool(fila.get('verificado')) and not fila['resuelta']
+        return fila
+
+
+if __name__ == '__main__':
+    p = argparse.ArgumentParser()
+    p.add_argument('cli')
+    p.add_argument('salida', type=Path)
+    p.add_argument('modelos', nargs='+')
+    p.add_argument('--tareas', default=','.join(TAREAS))
+    p.add_argument('--segundos', type=int, default=420)
+    a = p.parse_args()
+    filas = []
+    a.salida.parent.mkdir(parents=True, exist_ok=True)
+    for m in a.modelos:
+        for n in a.tareas.split(','):
+            r = evalua(str(Path(a.cli).resolve()), str(Path(m).resolve()), n, a.segundos,
+                       a.salida.with_name(f'{a.salida.stem}-{Path(m).stem}-{n}.txt'))
+            print(json.dumps(r, ensure_ascii=False), flush=True)
+            filas.append(r)
+            a.salida.write_text(json.dumps(filas, ensure_ascii=False, indent=1))
+        hechas = [f for f in filas if f['modelo'] == Path(m).name and not f.get('omitida')]
+        print(f"{Path(m).name}: {sum(f['resuelta'] for f in hechas)}/{len(hechas)}", flush=True)
