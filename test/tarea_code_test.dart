@@ -109,5 +109,36 @@ void main() {
       expect(res.verificado, isTrue);
       expect(r.files.contents('src/b.js'), contains('includes'));
     });
+
+    String nueva(int esperado) => write('test/nueva_suma.test.js',
+        "const t = require('node:test');\nconst a = require('node:assert');\n"
+            "t('más', () => a.equal(require('../src/suma')(2, 2), $esperado));\n");
+
+    test('descarta sus pruebas nuevas imposibles y lo cuenta', () async {
+      final r = proyecto();
+      final (res, log) = await correr(r, 'Corrige la suma y añade pruebas', [
+        'plan',
+        write('src/suma.js', bien),
+        nueva(5),
+        'Causa: no sé',
+        nueva(4),
+      ]);
+      expect(log.join('\n'), contains('no cuadran con el código'));
+      expect(res.verificado, isTrue);
+      expect(res.evidencia.join(), contains('descartó sus primeras pruebas'));
+      expect(r.files.contents('test/nueva_suma.test.js'), contains(', 4)'));
+    });
+
+    test('si solo fallan las suyas, no lo da por bueno y dice cuáles', () async {
+      final r = proyecto();
+      final (res, _) = await correr(r, 'Corrige la suma y añade pruebas', [
+        'plan',
+        write('src/suma.js', bien),
+        for (var i = 0; i < 14; i++) nueva(5 + i),
+      ]);
+      expect(res.verificado, isFalse);
+      expect(res.evidencia.join(), contains('Solo fallan las que ha escrito'));
+      expect(r.files.contents('test/suma.test.js'), contains('s(1, 2), 3'));
+    });
   });
 }
