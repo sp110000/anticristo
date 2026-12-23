@@ -29,6 +29,7 @@
 // gestionada por la app queda solo para nativo.
 
 import 'dart:js_interop';
+import 'dart:typed_data';
 
 import 'model_file_ref.dart';
 import 'model_store.dart';
@@ -108,4 +109,9 @@ class WebModelStore implements ModelStore {
   Future<void> deleteStored(String locator) async {
     await requireGlue().deleteStored(locator).toDart;
   }
+
+  @override
+  Future<Uint8List> cabecera(String locator,
+          {int maximo = 32 * 1024 * 1024}) async =>
+      (await requireGlue().cabecera(locator, maximo).toDart).toDart;
 }

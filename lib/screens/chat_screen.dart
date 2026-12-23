@@ -4,7 +4,9 @@
 // lib/screens/chat_screen.dart
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../services/code/estudio.dart';
 import 'code_screen.dart';
+import 'mis_modelos_screen.dart';
 import '../app_colors.dart';
 import '../app_state.dart';
 import '../models/message.dart';
@@ -264,17 +266,16 @@ class _ChatScreenState extends State<ChatScreen> {
                   onPressed: state.isLoading || state.isLoadingModel
                       ? null
                       : () => Navigator.of(context).push(MaterialPageRoute<void>(
-                          builder: (_) => const CodeScreen())),
+                          builder: (_) => CodeScreen(estudio: Estudio.app))),
                 ),
-                // En web no hay descarga automática de modelos: el usuario elige
-                // un .gguf local para probar la inferencia (wllama/WASM).
-                if (state.supportsModelPicker)
-                  IconButton(
-                    icon: const Icon(Icons.upload_file_rounded, size: 20),
-                    tooltip: 'Cargar modelo .gguf',
-                    onPressed:
-                        state.isLoadingModel ? null : () => _pickModel(state),
-                  ),
+                IconButton(
+                  icon: const Icon(Icons.memory, size: 20),
+                  tooltip: 'Mis modelos',
+                  onPressed: state.isLoadingModel
+                      ? null
+                      : () => Navigator.of(context).push(MaterialPageRoute<void>(
+                          builder: (_) => const MisModelosScreen())),
+                ),
                 IconButton(
                   icon: const Icon(Icons.ios_share_rounded, size: 20),
                   tooltip: 'Exportar conversación',

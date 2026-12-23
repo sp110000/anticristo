@@ -14,10 +14,17 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'plantilla_jinja.dart';
+
 /// Familias de plantilla soportadas.
 enum ChatTemplate {
   /// Qwen, Phi-4, SmolLM, Hermes, Yi y muchos *fine-tunes*.
   chatml,
+
+  /// ChatML con razonamiento opcional (Qwen3, Qwen3.5…): el turno del
+  /// asistente se abre con el bloque `<think>` ya cerrado, que es como su
+  /// plantilla desactiva el razonamiento (`enable_thinking=false`).
+  qwen3,
   qwen4,
   deepseek,
   zephyr,
@@ -30,11 +37,17 @@ enum ChatTemplate {
   /// Gemma 1/2/3 (sin rol de sistema: se antepone al primer turno de usuario).
   gemma,
 
+  /// Gemma 4: `<|turn>rol … <turn|>`, ahora con rol de sistema propio.
+  gemma4,
+
   /// Phi-3 / Phi-3.5.
   phi3,
 
   /// Mistral / Mixtral (`[INST]`); sin rol de sistema propio.
   mistral,
+
+  /// Familia desconocida: se interpreta la Jinja del GGUF ([PlantillaJinja]).
+  propia,
 }
 
 /// Unión de los fines de turno de todas las plantillas. Los motores la usan
@@ -49,6 +62,8 @@ const List<String> allStopSequences = [
   '<|eot_id|>',
   '<|end_of_text|>',
   '<end_of_turn>',
+  '<turn|>',
+  '<|turn>',
   '<|end|>',
   '<|user|>',
   '</s>',
@@ -69,6 +84,10 @@ class TemplateTurn {
 String formatChat(ChatTemplate t, List<TemplateTurn> turns) {
   final b = StringBuffer();
   switch (t) {
+    case ChatTemplate.propia:
+      final p = PlantillaJinja.activa;
+      if (p == null || turns.isEmpty) return formatChat(ChatTemplate.chatml, turns);
+      return p.formatear(turns);
     case ChatTemplate.deepseek:
       for (final x in turns) {
         if (x.role == 'system') {
@@ -102,10 +121,18 @@ String formatChat(ChatTemplate t, List<TemplateTurn> turns) {
       }
       b.write('<|im_start|>assistant\n<think></think>');
     case ChatTemplate.chatml:
+    case ChatTemplate.qwen3:
       for (final x in turns) {
         b.write('<|im_start|>${x.role}\n${x.content}<|im_end|>\n');
       }
       b.write('<|im_start|>assistant\n');
+      if (t == ChatTemplate.qwen3) b.write('<think>\n\n</think>\n\n');
+    case ChatTemplate.gemma4:
+      for (final x in turns) {
+        final role = x.role == 'assistant' ? 'model' : x.role;
+        b.write('<|turn>$role\n${x.content.trim()}<turn|>\n');
+      }
+      b.write('<|turn>model\n');
     case ChatTemplate.llama3:
       for (final x in turns) {
         b.write('<|start_header_id|>${x.role}<|end_header_id|>\n\n'
@@ -155,7 +182,12 @@ ChatTemplate? detectFromJinja(String? jinja) {
   if (jinja == null || jinja.isEmpty) return null;
   if (jinja.contains('<|start_header_id|>')) return ChatTemplate.llama3;
   if (jinja.contains('<start_of_turn>')) return ChatTemplate.gemma;
-  if (jinja.contains('<|im_start|>')) return ChatTemplate.chatml;
+  if (jinja.contains('<|turn>')) return ChatTemplate.gemma4;
+  if (jinja.contains('<|im_start|>')) {
+    return jinja.contains('enable_thinking')
+        ? ChatTemplate.qwen3
+        : ChatTemplate.chatml;
+  }
   if (jinja.contains('<|assistant|>') && jinja.contains('<|end|>')) {
     return ChatTemplate.phi3;
   }
@@ -177,12 +209,16 @@ ChatTemplate? detectFromName(String? name) {
   if (RegExp(r'llama-?3').hasMatch(n)) return ChatTemplate.llama3;
   if (n.contains('zephyr')) return ChatTemplate.zephyr;
   if (n.contains('deepseek-r1') && !n.contains('distill')) return ChatTemplate.deepseek;
+  if (RegExp(r'gemma-?4').hasMatch(n)) return ChatTemplate.gemma4;
   if (n.contains('gemma')) return ChatTemplate.gemma;
   if (RegExp(r'phi-?3').hasMatch(n)) return ChatTemplate.phi3;
   if (n.contains('mistral') || n.contains('mixtral')) {
     return ChatTemplate.mistral;
   }
   if (RegExp(r'qwen-?4(?:exp|[^0-9]|$)').hasMatch(n)) return ChatTemplate.qwen4;
+  if (RegExp(r'qwen-?3').hasMatch(n) && !n.contains('coder')) {
+    return ChatTemplate.qwen3;
+  }
   if (n.contains('qwen') ||
       RegExp(r'phi-?4').hasMatch(n) ||
       n.contains('smollm') ||
@@ -197,7 +233,11 @@ ChatTemplate resolveTemplate({String? jinja, String? name}) =>
     detectFromName(name) == ChatTemplate.qwen4 &&
             (jinja == null || jinja.contains('<|im_start|>'))
         ? ChatTemplate.qwen4
-        : detectFromJinja(jinja) ?? detectFromName(name) ?? ChatTemplate.chatml;
+        : detectFromJinja(jinja) ??
+            detectFromName(name) ??
+            (PlantillaJinja.compilar(jinja) != null
+                ? ChatTemplate.propia
+                : ChatTemplate.chatml);
 
 /// Lee `tokenizer.chat_template` de los **primeros bytes** de un GGUF (v2/v3).
 ///
@@ -206,7 +246,7 @@ ChatTemplate resolveTemplate({String? jinja, String? name}) =>
 /// existe o si [header] se corta antes de llegar a ella (basta con leer los
 /// primeros ~32 MB del fichero).
 String? readGgufChatTemplate(Uint8List header) {
-  final r = _Reader(header);
+  final r = LectorGguf(header);
   try {
     if (r.u32() != 0x46554747) return null; // 'GGUF' little-endian
     final version = r.u32();
@@ -225,10 +265,11 @@ String? readGgufChatTemplate(Uint8List header) {
   return null;
 }
 
-class _Reader {
+/// Lector secuencial de la cabecera de un GGUF. Lanza [RangeError] si se corta.
+class LectorGguf {
   final ByteData _d;
   int _o = 0;
-  _Reader(Uint8List b) : _d = ByteData.sublistView(b);
+  LectorGguf(Uint8List b) : _d = ByteData.sublistView(b);
 
   int u32() {
     final v = _d.getUint32(_o, Endian.little);
@@ -265,6 +306,40 @@ class _Reader {
     11: 8,
     12: 8
   };
+
+  void saltar(int n) => _o += n;
+  int get posicion => _o;
+
+  /// Valor de tipo [type]. De las listas largas (vocabulario) solo se avanza:
+  /// devuelve `null`.
+  Object? valor(int type) {
+    final ini = _o;
+    if (type == 8) return str();
+    if (type == 9) {
+      final item = u32();
+      final n = u64();
+      if (_fixed.containsKey(item) && n <= 512) {
+        return [for (var i = 0; i < n; i++) valor(item)];
+      }
+      _o = ini;
+      skipValue(type);
+      return null;
+    }
+    skipValue(type);
+    return switch (type) {
+      0 => _d.getUint8(ini),
+      1 => _d.getInt8(ini),
+      2 => _d.getUint16(ini, Endian.little),
+      3 => _d.getInt16(ini, Endian.little),
+      4 => _d.getUint32(ini, Endian.little),
+      5 => _d.getInt32(ini, Endian.little),
+      6 => _d.getFloat32(ini, Endian.little),
+      7 => _d.getUint8(ini) != 0,
+      12 => _d.getFloat64(ini, Endian.little),
+      _ => _d.getUint32(ini, Endian.little) +
+          _d.getUint32(ini + 4, Endian.little) * 0x100000000,
+    };
+  }
 
   void skipValue(int type) {
     final size = _fixed[type];

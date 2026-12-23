@@ -9,16 +9,40 @@ abstract class LocalRepo {
 
   /// Qué no está disponible en este proyecto y por qué (vacío si nada falta).
   List<String> get avisos;
+  /// Nombre visible del proyecto (la carpeta o el ZIP del que viene).
+  String get nombre;
   String get suite;
+
+  /// Hay pruebas y un entorno real capaz de ejecutarlas.
   bool get canTest;
+
+  /// Hay entorno para el lenguaje del proyecto aunque todavía no haya pruebas.
+  bool get puedeProbar;
   Future<String> recall();
   Future<void> remember(String summary);
   Future<void> forget();
   GitSession? get git;
+
+  /// ¿Puede tocarlo el agente? Nunca las pruebas ni la configuración que ya
+  /// existían; sí lo que se haya creado en esta copia.
   bool editable(String name);
+
+  /// ¿Puede editarlo la persona a mano? Todo menos el código generado.
+  bool editableAMano(String name);
+
+  /// Contenido en el proyecto original ('' si el archivo es nuevo).
   String original(String name);
+
+  /// Prueba la copia actual.
   Future<TestResult> test();
-  Future<void> save();
+
+  /// Prueba otro conjunto de contenidos con el mismo aislamiento, sin tocar la
+  /// copia. Sirve para saber si unas pruebas nuevas detectan el cambio.
+  Future<TestResult> probarCon(Map<String, String> contenidos);
+
+  /// Escribe los cambios en el proyecto. Sin suite verificable exige que quien
+  /// llama lo pida expresamente con [sinPruebas].
+  Future<void> save({bool sinPruebas = false});
   void cancel();
 }
 
@@ -28,4 +52,37 @@ abstract class GitSession {
   Future<String> inspect(String command);
   Future<String> diff(List<String> paths);
   Future<String> commit(Map<String, String> expected);
+}
+
+/// Reglas de protección comunes a todos los proyectos.
+class Proteccion {
+  static final _prueba = RegExp(
+      r'(^|/)(test|tests|__tests__|spec|integration_test)/|(^|/)test_[^/]*$|'
+      r'[._](test|spec)\.[a-z]+$|Tests?\.(php|java|kt|cs|swift)$');
+  static final _generado = RegExp(r'\.(g|freezed)\.dart$|\.min\.js$');
+  static final _configuracion = RegExp(
+      r'(^|/)(package(-lock)?\.json|pubspec\.yaml|dart_test\.yaml|'
+      r'analysis_options\.yaml|tsconfig\.json|pyproject\.toml|'
+      r'(jest|vitest|babel|eslint|vite)[^/]*|go\.(mod|sum)|Cargo\.(toml|lock)|'
+      r'composer\.(json|lock)|Gemfile|Makefile|CMakeLists\.txt|conftest\.py|'
+      r'setup\.(py|cfg)|tox\.ini|build\.gradle(\.kts)?|pom\.xml)$');
+
+  static bool esPrueba(String ruta) => _prueba.hasMatch(ruta);
+  /// Archivo que el ejecutor de pruebas recoge (no un ayudante).
+  static final _suite = RegExp(
+      r'[._](test|spec)\.[a-z]+$|(^|/)test_[^/]*\.(py|rb)$|'
+      r'(^|/)test/run\.dart$|Tests?\.(php|java|kt|cs|swift)$|^tests/[^/]+\.rs$');
+  static bool esSuite(String ruta) => _suite.hasMatch(ruta);
+
+  static bool esGenerado(String ruta) => _generado.hasMatch(ruta);
+
+  /// Lo que decide si las pruebas pasan: el agente no lo toca.
+  static bool vedadoAlAgente(String ruta) =>
+      esPrueba(ruta) || esGenerado(ruta) || _configuracion.hasMatch(ruta);
+
+  /// Comprobaciones que hace un archivo de pruebas, para no debilitarlo.
+  static int comprobaciones(String texto) =>
+      RegExp(r'\bassert\w*\b\s*[.(]|\bexpect(Later)?\s*\(|\bself\.assert|\bthrow\b')
+          .allMatches(texto)
+          .length;
 }

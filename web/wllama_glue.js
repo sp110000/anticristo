@@ -260,6 +260,15 @@ async function listStored() {
   }));
 }
 
+/// Primeros [maximo] bytes de un modelo de OPFS (cabecera del GGUF).
+async function cabecera(locator, maximo) {
+  const { models } = managers();
+  const m = (await models.getModels()).find((x) => x.url === locator);
+  if (!m) throw new Error(`modelo no encontrado en OPFS: ${locator}`);
+  const shards = await m.open();
+  return new Uint8Array(await shards[0].slice(0, maximo).arrayBuffer());
+}
+
 /// Elimina de OPFS el modelo identificado por [locator].
 async function deleteStored(locator) {
   const { cache } = managers();
@@ -443,8 +452,8 @@ async function descargarYCargar(url, crear, params) {
 // ("Invalid typed array length: 1163217991" = cabecera GLUE). Reproducido en
 // Chromium.
 let loadQueue = Promise.resolve();
-function load(locator, nCtx) {
-  const run = loadQueue.then(() => loadNow(locator, nCtx));
+function load(locator, nCtx, nThreads) {
+  const run = loadQueue.then(() => loadNow(locator, nCtx, nThreads));
   run.catch((e) => anotarError('cargar ' + locator, e));
   loadQueue = run.catch(() => {});
   return run;
@@ -465,7 +474,7 @@ async function assertRemoteGguf(url) {
   }
 }
 
-async function loadNow(locator, nCtx) {
+async function loadNow(locator, nCtx, nThreads) {
   if (!locator.startsWith(LOCAL_URL_PREFIX)) {
     await assertRemoteGguf(new URL(locator, document.baseURI).href);
   }
@@ -479,7 +488,7 @@ async function loadNow(locator, nCtx) {
   const cores = navigator.hardwareConcurrency || 2;
   const params = {
     n_ctx: nCtx,
-    n_threads: Math.max(1, Math.min(8, cores - 1)),
+    n_threads: nThreads > 0 ? nThreads : Math.max(1, Math.min(8, cores - 1)),
     n_batch: 512,
   };
 
@@ -888,6 +897,7 @@ globalThis.vierordt = {
   importFile,
   listStored,
   deleteStored,
+  cabecera,
   // inferencia
   load,
   complete,

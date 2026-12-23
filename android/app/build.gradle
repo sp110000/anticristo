@@ -62,9 +62,25 @@ android {
         noCompress "onnx"
     }
 
+    // Clave propia (key.properties, fuera del repositorio). Android solo actualiza
+    // una app si la firma no cambia, y la de depuración es distinta en cada equipo.
+    def claves = rootProject.file('key.properties')
+    if (claves.exists()) {
+        def k = new Properties()
+        claves.withInputStream { k.load(it) }
+        signingConfigs {
+            propia {
+                storeFile rootProject.file(k['storeFile'])
+                storePassword k['storePassword']
+                keyAlias k['keyAlias']
+                keyPassword k['keyPassword']
+            }
+        }
+    }
+
     buildTypes {
         release {
-            signingConfig signingConfigs.debug
+            signingConfig claves.exists() ? signingConfigs.propia : signingConfigs.debug
         }
     }
 }

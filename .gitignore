@@ -60,3 +60,4 @@ node_modules/
 web/models/
 dist/
 .e2e-modelos/
+__pycache__/

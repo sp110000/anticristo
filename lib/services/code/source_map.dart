@@ -9,8 +9,28 @@ class SourceMap {
     r'''(?:^\s*(?:import|export|part)\s+|\bfrom\s+|\brequire\s*\(\s*)['"]([^'"]+)['"]''',
     multiLine: true);
   static final _decl = RegExp(
-    r'^\s*(?:(?:abstract|sealed|final|base|export|async|static)\s+)*(?:class|enum|mixin|typedef|extension|function|def|void|Future<[^>]+>|String|int|bool|double)\s+(\w+)',
+    r'^\s*(?:(?:abstract|sealed|final|base|export|async|static)\s+)*(?:pub(?:\([^)]*\))?\s+|public\s+|private\s+|protected\s+|default\s+)*(?:class|enum|mixin|typedef|extension|function|def|void|Future<[^>]+>|String|int|bool|double|func(?:\s*\([^)]*\))?|fn|fun|struct|trait|interface|module|type|const|val|var)\s+(\w+)',
     multiLine: true);
+
+  static final _python = RegExp(
+      r'^\s*(?:from\s+([.\w]+)\s+import\b|import\s+([\w.]+))', multiLine: true);
+  static final _rust = RegExp(r'^\s*(?:pub\s+)?mod\s+(\w+)\s*;', multiLine: true);
+
+  static String? _modulo(String file, String m, Map<String, String> files) {
+    final puntos = m.length - m.replaceFirst(RegExp(r'^\.+'), '').length;
+    var dir = p.posix.dirname(file);
+    for (var i = 1; i < puntos; i++) {
+      dir = p.posix.dirname(dir);
+    }
+    final ruta = m.substring(puntos).replaceAll('.', '/');
+    for (final base in [if (puntos > 0) dir else ...['.', 'src', dir]]) {
+      final t = p.posix.normalize(p.posix.join(base, ruta));
+      for (final c in ['$t.py', '$t/__init__.py']) {
+        if (files.containsKey(c)) return c;
+      }
+    }
+    return null;
+  }
 
   String? _resolve(String file, String uri, Map<String,String> files) {
     String target;
@@ -20,7 +40,13 @@ class SourceMap {
       if (uri.contains(':') || uri.startsWith('/')) return null;
       target = p.posix.normalize(p.posix.join(p.posix.dirname(file), uri));
     }
-    for (final candidate in [target, '$target.js', '$target.cjs', '$target/index.js']) {
+    for (final candidate in [
+      target,
+      for (final e in const ['js', 'cjs', 'mjs', 'jsx', 'ts', 'tsx', 'vue', 'svelte'])
+        '$target.$e',
+      '$target/index.js', '$target/index.ts', '$target/index.tsx',
+      '$target.rb', '$target.php',
+    ]) {
       if (files.containsKey(candidate)) return candidate;
     }
     return null;
@@ -35,6 +61,19 @@ class SourceMap {
         final dest = _resolve(entry.key,m[1]!,files);
         if (dest != null) edges.add(dest);
       }
+      if (entry.key.endsWith('.py')) {
+        for (final m in _python.allMatches(entry.value)) {
+          final dest = _modulo(entry.key, (m[1] ?? m[2])!, files);
+          if (dest != null) edges.add(dest);
+        }
+      } else if (entry.key.endsWith('.rs')) {
+        for (final m in _rust.allMatches(entry.value)) {
+          final dir = p.posix.dirname(entry.key);
+          for (final c in ['$dir/${m[1]}.rs', '$dir/${m[1]}/mod.rs']) {
+            if (files.containsKey(c)) edges.add(c);
+          }
+        }
+      }
       final symbols = <String>[];
       var i = 0;
       for (final line in const LineSplitter().convert(entry.value)) {
@@ -46,6 +85,9 @@ class SourceMap {
       _rows[entry.key] = (entry.value, edges, symbols);
     }
   }
+
+  /// Archivos que importa [name].
+  List<String> usa(String name) => [...?_rows[name]?.$2];
 
   List<String> related(String name) => [
     ...?_rows[name]?.$2,

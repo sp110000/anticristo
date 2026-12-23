@@ -15,17 +15,15 @@ import '../chat_template.dart';
 import '../generation_coordinator.dart';
 import '../gpu/gpu_settings.dart';
 import '../token_bus.dart';
+import 'hilos.dart';
+import 'sampling_defaults.dart';
 
 class LlamaCppEngine implements InferenceEngine {
   static final Logger _log = Logger('LlamaCppEngine');
 
   /// Mismos valores que el motor móvil, para un comportamiento homogéneo.
-  static const _sampling = LlamaSampling(
-    nPredict: 1024,
-    temperature: 0.3,
-    repeatPenalty: 1.1,
-    repeatLastN: 256,
-  );
+  /// Definidos en `sampling_defaults.dart` (los usa también el benchmark).
+  static const _sampling = appSampling;
 
   final Map<double, LlamaModel> _models = {};
   final Map<String, String?> _templates = {};
@@ -38,8 +36,8 @@ class LlamaCppEngine implements InferenceEngine {
       required int nThreads,
       required bool useMlock}) async {
     try {
-      // nThreads=0: la librería elige (mitad de núcleos: en móvil big.LITTLE
-      // evita los núcleos lentos). ModelManager ya incluye el ajuste de escritorio.
+      // 0 = automático: ver `hilosRecomendados`.
+      final hilos = nThreads > 0 ? nThreads : hilosRecomendados();
       final ctx = nCtx;
       final gpu = GpuSettings.instance;
       LlamaModel model;
@@ -47,16 +45,16 @@ class LlamaCppEngine implements InferenceEngine {
         await gpu.beginLoad();
         try {
           model = await LlamaModel.load(path,
-              nCtx: ctx, nThreads: 0, nGpuLayers: -1);
+              nCtx: ctx, nThreads: hilos, nGpuLayers: -1);
           _log.info('[MODEL] GPU: ${gpu.devices}');
         } on LlamaException catch (e) {
           // Sin cierre pero con error (memoria de vídeo, driver): a CPU.
           _log.warning('[MODEL] falló con GPU ($e); se reintenta en CPU');
-          model = await LlamaModel.load(path, nCtx: ctx, nThreads: 0);
+          model = await LlamaModel.load(path, nCtx: ctx, nThreads: hilos);
         }
         await gpu.markLoaded();
       } else {
-        model = await LlamaModel.load(path, nCtx: ctx, nThreads: 0);
+        model = await LlamaModel.load(path, nCtx: ctx, nThreads: hilos);
       }
       final id = _nextId++;
       _models[id] = model;
@@ -84,13 +82,15 @@ class LlamaCppEngine implements InferenceEngine {
 
   @override
   Future<String?> complete(double contextId, String prompt,
-      {void Function(String token)? onToken}) async {
+      {void Function(String token)? onToken,
+      GenerationOptions? options}) async {
     final model = _models[contextId];
     if (model == null) throw StateError('Contexto $contextId no cargado.');
     if (model.isGenerating) throw Exception('Context is busy');
+    final sampling = samplingFor(options);
     final buf = StringBuffer();
     await for (final piece in model.generate(prompt,
-        sampling: _sampling, stops: allStopSequences)) {
+        sampling: sampling, stops: [...allStopSequences, ...?options?.stop])) {
       _stats
         ..events += 1
         ..tokensDelivered += 1;
@@ -99,8 +99,33 @@ class LlamaCppEngine implements InferenceEngine {
     }
     _log.info('[GEN] llama.cpp: ${model.lastReusedTokens} tokens del prompt '
         'reutilizados de la caché KV');
+    final usage = options?.usage;
+    if (usage != null) {
+      usage
+        ..completionTokens = model.lastGeneratedTokens
+        ..truncated = model.lastGeneratedTokens >= sampling.nPredict;
+    }
     return buf.toString();
   }
+
+  /// Muestreo efectivo: los valores por defecto de Anticristo ([_sampling])
+  /// con lo que pida [options] encima. Público para tests y diagnóstico.
+  static LlamaSampling samplingFor(GenerationOptions? options) {
+    if (options == null) return _sampling;
+    return LlamaSampling(
+      nPredict: options.maxTokens ?? _sampling.nPredict,
+      temperature: options.temperature ?? _sampling.temperature,
+      topK: _sampling.topK,
+      topP: options.topP ?? _sampling.topP,
+      minP: _sampling.minP,
+      repeatPenalty: options.repeatPenalty ?? _sampling.repeatPenalty,
+      repeatLastN: _sampling.repeatLastN,
+      seed: options.seed ?? _sampling.seed,
+    );
+  }
+
+  /// Valores por defecto de muestreo (para el benchmark y la documentación).
+  static LlamaSampling get defaultSampling => _sampling;
 
   @override
   Future<void> stop(double contextId) async => _models[contextId]?.stop();

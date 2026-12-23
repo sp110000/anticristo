@@ -68,10 +68,10 @@ class WebLlamaEngine implements InferenceEngine {
       required int nThreads,
       required bool useMlock}) async {
     // `path` es el localizador de `WebModelStore` (URL `local://` en OPFS, o
-    // http). `useMlock` no aplica en el navegador y se ignora. `nThreads` no se
-    // propaga: wllama decide según `hardwareConcurrency` y el soporte real de
-    // multihilo (degrada a un hilo sin COOP/COEP, en vez de fallar).
-    final ok = (await requireGlue().load(path, nCtx).toDart).toDart;
+    // http). `useMlock` no aplica en el navegador y se ignora. `nThreads` 0 =
+    // decide el puente según `hardwareConcurrency`; sin COOP/COEP se queda en un
+    // hilo, en vez de fallar.
+    final ok = (await requireGlue().load(path, nCtx, nThreads).toDart).toDart;
     _loaded = ok;
     return ok ? _webContextId : null;
   }
@@ -92,7 +92,8 @@ class WebLlamaEngine implements InferenceEngine {
 
   @override
   Future<String?> complete(double contextId, String prompt,
-      {void Function(String token)? onToken}) async {
+      {void Function(String token)? onToken,
+      GenerationOptions? options}) async {
     if (!_loaded) {
       throw StateError('wllama: no hay modelo cargado.');
     }
@@ -103,9 +104,9 @@ class WebLlamaEngine implements InferenceEngine {
     final result = await requireGlue()
         .complete(
           prompt,
-          _maxResponseTokens,
-          _temperature,
-          _penaltyRepeat,
+          options?.maxTokens ?? _maxResponseTokens,
+          options?.temperature ?? _temperature,
+          options?.repeatPenalty ?? _penaltyRepeat,
           _penaltyLastN,
           _stopSequences.map((s) => s.toJS).toList().toJS,
           handle.toJS,

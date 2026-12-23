@@ -44,13 +44,21 @@ class _VierordtLogoState extends State<VierordtLogo>
     _sync();
   }
 
+  bool _hecha = false;
+
   void _sync() {
     final animar =
         widget.animate &&
         WidgetsBinding.instance is WidgetsFlutterBinding &&
         !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
     if (animar) {
-      if (!_c.isAnimating) _c.repeat();
+      // Acotada: una animación sin fin roba CPU al modelo en equipos sin GPU.
+      if (!_c.isAnimating && !_hecha) {
+        _hecha = true;
+        _c.repeat(count: 3).whenCompleteOrCancel(() {
+          if (mounted) _c.value = 0;
+        });
+      }
     } else if (_c.isAnimating || _c.value != 0) {
       _c
         ..stop()

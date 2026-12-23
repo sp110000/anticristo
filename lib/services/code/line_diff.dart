@@ -23,15 +23,17 @@ class LineDiff {
   /// devuelve «todo quitado / todo añadido».
   static const int maxCeldas = 4000000;
 
-  static List<String> _lineas(String s) {
-    final l = s.replaceAll('\r\n', '\n').split('\n');
+  static List<String> _lineas(String s, bool normalizar) {
+    final l = (normalizar ? s.replaceAll('\r\n', '\n') : s).split('\n');
     if (l.isNotEmpty && l.last.isEmpty) l.removeLast();
     return l;
   }
 
-  /// Diferencias de [antes] a [despues].
-  static List<DiffLine> calcular(String antes, String despues) {
-    final a = _lineas(antes), b = _lineas(despues);
+  /// Diferencias de [antes] a [despues]. Con [normalizar], un cambio de CRLF a
+  /// LF no cuenta como diferencia; un parche exacto necesita `false`.
+  static List<DiffLine> calcular(String antes, String despues,
+      {bool normalizar = true}) {
+    final a = _lineas(antes, normalizar), b = _lineas(despues, normalizar);
     // Prefijo y sufijo comunes fuera de la tabla (lo habitual en un cambio).
     var ini = 0;
     while (ini < a.length && ini < b.length && a[ini] == b[ini]) {

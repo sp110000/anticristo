@@ -1,0 +1,208 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
+// lib/widgets/code/panel_cambios.dart
+//
+// Revisión: diferencias por fragmento, conflictos con el disco y salida del
+// trabajo (guardar en el proyecto, ZIP o parche).
+
+import 'package:flutter/material.dart';
+
+import '../../app_colors.dart';
+import '../../services/code/estudio.dart';
+import '../../services/code/parche.dart';
+
+class PanelCambios extends StatelessWidget {
+  final Estudio estudio;
+  final VoidCallback alGuardar;
+  final void Function(bool parche) alExportar;
+  final void Function(String ruta, [int? linea]) abrir;
+  const PanelCambios(
+      {super.key,
+      required this.estudio,
+      required this.alGuardar,
+      required this.alExportar,
+      required this.abrir});
+
+  @override
+  Widget build(BuildContext context) {
+    final e = estudio;
+    final repo = e.repo;
+    if (repo == null) return const SizedBox();
+    final f = repo.files;
+    final rutas = f.modified.toList()..sort();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Expanded(
+        child: ListView(padding: const EdgeInsets.all(12), children: [
+          for (final c in e.conflictos.entries) _conflicto(c.key),
+          if (rutas.isEmpty && e.conflictos.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                  'Sin cambios. Lo que edites tú o el agente aparece aquí antes '
+                  'de tocar tu proyecto.',
+                  style: TextStyle(color: AppColors.textMuted)),
+            ),
+          if (rutas.isNotEmpty) _estado(e),
+          for (final n in rutas) _archivo(n),
+        ]),
+      ),
+      const Divider(height: 1),
+      Padding(
+        padding: const EdgeInsets.all(8),
+        child: Wrap(spacing: 8, runSpacing: 6, alignment: WrapAlignment.end, children: [
+          OutlinedButton(
+              onPressed: e.bloqueado ? null : () => alExportar(false),
+              child: const Text('Descargar ZIP')),
+          OutlinedButton(
+              onPressed:
+                  e.bloqueado || rutas.isEmpty ? null : () => alExportar(true),
+              child: const Text('Parche Git')),
+          if (e.enDisco)
+            FilledButton(
+                onPressed: e.bloqueado || rutas.isEmpty ? null : alGuardar,
+                child: const Text('Aceptar y guardar')),
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _estado(Estudio e) {
+    final prueba = e.ultimaPrueba;
+    final (icono, color, texto) = e.verificado
+        ? (Icons.check_circle, AppColors.success, 'Verificado con pruebas')
+        : prueba != null && !prueba.passed
+            ? (Icons.error, AppColors.danger, 'Las pruebas fallan')
+            : (Icons.help_outline, AppColors.warning, 'Sin verificar: ejecuta las pruebas');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icono, size: 18, color: color),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(texto, style: TextStyle(color: color, fontWeight: FontWeight.w600)),
+            for (final t in e.evidencia)
+              Text(t, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _conflicto(String n) => Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(12),
+        color: const Color(0xFFFFFBEB),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('$n cambió en disco', style: const TextStyle(fontWeight: FontWeight.w600)),
+          const Text('Tu copia anterior está guardada, pero no se ha aplicado.',
+              style: TextStyle(fontSize: 12)),
+          Wrap(spacing: 8, children: [
+            TextButton(
+                onPressed: () => estudio.usarConflicto(n, true),
+                child: const Text('Aplicar mi copia encima')),
+            TextButton(
+                onPressed: () => estudio.usarConflicto(n, false),
+                child: const Text('Quedarme con la del disco')),
+          ]),
+        ]),
+      );
+
+  Widget _archivo(String n) {
+    final e = estudio, f = e.files!;
+    final nuevo = f.created.contains(n);
+    final despues = f.contents(n);
+    final fs = Parche.fragmentos(e.repo!.original(n), despues);
+    final mas = fs.fold(0, (s, x) => s + x.anadidas.length);
+    final menos = fs.fold(0, (s, x) => s + x.quitadas.length);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(
+          border: Border.all(color: AppColors.line),
+          borderRadius: BorderRadius.circular(8)),
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Container(
+          color: AppColors.surface,
+          padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+          child: Row(children: [
+            Expanded(
+              child: InkWell(
+                onTap: () => abrir(n),
+                child: Text(n,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+              ),
+            ),
+            Text(nuevo ? 'nuevo · +$mas' : '+$mas −$menos',
+                style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+            IconButton(
+                tooltip: nuevo ? 'Quitar archivo nuevo' : 'Descartar cambios del archivo',
+                visualDensity: VisualDensity.compact,
+                onPressed: e.bloqueado ? null : () => e.restaurar(n),
+                icon: const Icon(Icons.undo, size: 18)),
+          ]),
+        ),
+        for (var i = 0; i < fs.length; i++)
+          _fragmento(n, despues, fs[i], i, unico: nuevo),
+      ]),
+    );
+  }
+
+  Widget _fragmento(String n, String despues, Fragmento f, int i, {required bool unico}) {
+    final l = Parche.lineas(despues);
+    final desde = f.inicioDespues, hasta = desde + f.anadidas.length;
+    final tope = f.anadidas.length > 400 ? 400 : f.anadidas.length;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (!unico)
+        Padding(
+          padding: const EdgeInsets.only(left: 12, right: 4),
+          child: Row(children: [
+            Expanded(
+              child: InkWell(
+                onTap: () => abrir(n, desde + 1),
+                child: Text('Línea ${desde + 1}',
+                    style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+              ),
+            ),
+            TextButton(
+                onPressed: estudio.bloqueado
+                    ? null
+                    : () => estudio.rechazarFragmento(n, i),
+                child: const Text('Rechazar', style: TextStyle(fontSize: 12))),
+          ]),
+        ),
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: IntrinsicWidth(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (!unico)
+              for (var k = desde - 2; k < desde; k++)
+                if (k >= 0 && k < l.length) _linea(' ', l[k]),
+            for (final x in f.quitadas) _linea('−', x),
+            for (final x in f.anadidas.take(tope)) _linea('+', x),
+            if (tope < f.anadidas.length)
+              _linea(' ', '… ${f.anadidas.length - tope} líneas más: ábrelo en el editor'),
+            if (!unico)
+              for (var k = hasta; k < hasta + 2; k++)
+                if (k < l.length) _linea(' ', l[k]),
+          ]),
+        ),
+      ),
+    ]);
+  }
+
+  static Widget _linea(String signo, String t) => Container(
+        color: switch (signo) {
+          '+' => const Color(0xFFE9F7EE),
+          '−' => const Color(0xFFFDECEC),
+          _ => null,
+        },
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Text('$signo ${t.isEmpty ? ' ' : t}',
+            softWrap: false,
+            style: const TextStyle(
+                fontFamily: 'JetBrainsMono', fontSize: 12, height: 1.6)),
+      );
+}

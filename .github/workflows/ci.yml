@@ -66,7 +66,7 @@ jobs:
       - name: Los scripts de Code incluidos corresponden a sus fuentes
         run: |
           bash scripts/vendor_code_web.sh
-          git diff --exit-code -- web/code_workspace.js web/code_worker.js web/code-licenses.txt
+          git diff --exit-code -- web/code_workspace.js web/code_worker.js web/code-licenses.txt lib/services/code/suite_js.dart
       - name: Code web en Chromium
         run: |
           python3 scripts/csp_web.py build/web/index.html
@@ -103,9 +103,17 @@ jobs:
           /tmp/anticristo-code git status
           /tmp/anticristo-code search 'class CodeWorkspace' 2>&1 | grep -F 'lib/services/code/code_agent.dart'
           git diff --exit-code
-      - run: flutter test test/local_repo_test.dart test/sdk_repo_test.dart --timeout 6m
+      - name: VM de JavaScript nativa
+        run: |
+          cmake -S packages/anticristo_js/src -B /tmp/js -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/js -j 3
+      - run: >
+          flutter test test/local_repo_test.dart test/sdk_repo_test.dart
+          test/herramientas_proyecto_test.dart test/js_local_test.dart
+          test/tarea_code_test.dart test/estudio_test.dart --timeout 6m
         env:
           ANTICRISTO_BWRAP_TEST: '1'
+          ANTICRISTO_JS_LIB: /tmp/js/libanticristo_js.so
 
   agent-gguf:
     if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'feat/anticristo-')

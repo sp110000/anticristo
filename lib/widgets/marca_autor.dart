@@ -68,10 +68,25 @@ class _TazaCafeState extends State<TazaCafe>
     final animar = WidgetsBinding.instance is WidgetsFlutterBinding &&
         !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
     if (animar && !_c.isAnimating) {
-      _c.repeat();
+      _mover();
     } else if (!animar) {
       _c.value = 0.35;
       _c.stop();
+    }
+  }
+
+  /// Tres vueltas y descansa. Sin GPU, una animación sin fin ocupaba casi dos
+  /// núcleos con la app en reposo y se los quitaba al modelo.
+  void _mover() =>
+      _c.repeat(count: 3).whenCompleteOrCancel(() {
+        if (mounted) _c.value = 0.35;
+      });
+
+  void _puntero() {
+    if (WidgetsBinding.instance is WidgetsFlutterBinding &&
+        !(MediaQuery.maybeDisableAnimationsOf(context) ?? false) &&
+        !_c.isAnimating) {
+      _mover();
     }
   }
 
@@ -83,13 +98,16 @@ class _TazaCafeState extends State<TazaCafe>
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 22,
-      height: 26,
-      child: AnimatedBuilder(
-        animation: _c,
-        builder: (context, _) =>
-            CustomPaint(painter: _PintorTaza(_c.value, widget.color)),
+    return MouseRegion(
+      onEnter: (_) => _puntero(),
+      child: SizedBox(
+        width: 22,
+        height: 26,
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (context, _) =>
+              CustomPaint(painter: _PintorTaza(_c.value, widget.color)),
+        ),
       ),
     );
   }

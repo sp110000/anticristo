@@ -25,6 +25,7 @@ import 'services/model_manager.dart';
 import 'screens/conversations_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/code_screen.dart';
+import 'services/code/estudio.dart';
 import 'screens/knowledge_screen.dart';
 import 'screens/settings_screen.dart';
 
@@ -353,7 +354,7 @@ class _MainScreenState extends State<MainScreen> {
     // Usamos IndexedStack para preservar el estado de cada pantalla al cambiar de pestaña.
     final List<Widget> widgetOptions = <Widget>[
       ConversationsScreen(onOpenChat: openChat),
-      const CodeScreen(),
+      CodeScreen(estudio: Estudio.app),
       const KnowledgeScreen(),
       const SettingsScreen(),
     ];

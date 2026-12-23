@@ -64,7 +64,11 @@ extension type VierordtGlue._(JSObject _) implements JSObject {
   // ── Inferencia ────────────────────────────────────────────────────────────
 
   /// Carga el modelo de `locator`; resuelve a `true` si quedó cargado.
-  external JSPromise<JSBoolean> load(String locator, int nCtx);
+  /// [nThreads] 0 = automático.
+  external JSPromise<JSBoolean> load(String locator, int nCtx, int nThreads);
+
+  /// Primeros bytes de un modelo de OPFS, para leer su cabecera.
+  external JSPromise<JSUint8Array> cabecera(String locator, int maximo);
 
   /// Genera desde `prompt` invocando `onToken` por fragmento; resuelve al texto
   /// completo.

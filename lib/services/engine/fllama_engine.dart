@@ -89,7 +89,7 @@ class FllamaEngine implements InferenceEngine {
     final context = await Fllama.instance()?.initContext(
       path,
       nCtx: nCtx,
-      nThreads: nThreads,
+      nThreads: nThreads > 0 ? nThreads : 4,
       useMlock: useMlock,
     );
     // fllama devuelve un mapa con la clave numérica `contextId`; el resto de la
@@ -135,7 +135,8 @@ class FllamaEngine implements InferenceEngine {
 
   @override
   Future<String?> complete(double contextId, String prompt,
-      {void Function(String token)? onToken}) async {
+      {void Function(String token)? onToken,
+      GenerationOptions? options}) async {
     TokenSink? sink;
 
     if (onToken != null) {
@@ -147,10 +148,10 @@ class FllamaEngine implements InferenceEngine {
       final result = await Fllama.instance()?.completion(
         contextId,
         prompt: prompt,
-        nPredict: _maxResponseTokens,
-        temperature: _temperature,
+        nPredict: options?.maxTokens ?? _maxResponseTokens,
+        temperature: options?.temperature ?? _temperature,
         penaltyRepeat:
-            _penaltyRepeat, // evita bucles de repetición (000…, listas)
+            options?.repeatPenalty ?? _penaltyRepeat, // evita bucles de repetición (000…, listas)
         penaltyLastN: _penaltyLastN,
         stop: _stopSequences,
         emitRealtimeCompletion: onToken != null, // streaming token a token

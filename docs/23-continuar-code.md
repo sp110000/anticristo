@@ -1,0 +1,131 @@
+# Continuar Anticristo Code
+
+Estado de la rama `claude/code-estudio` (1.7.0, PR sin fusionar). Uso:
+[anticristo-code.md](anticristo-code.md).
+
+> Fusionar en `main` **publica**: `release.yml` crea la release y `pages.yml`
+> actualiza la web. Hazlo solo con permiso expreso del propietario.
+
+## Dónde está cada cosa
+
+| Qué | Archivo |
+|---|---|
+| Flujo del agente (plan, edición, pruebas, repaso) | `lib/services/code/tarea_code.dart` |
+| Leer acciones del modelo y cortar bucles | `lib/services/code/accion_modelo.dart` |
+| Colocar código parcial en su archivo | `lib/services/code/injerto.dart` |
+| Qué pruebas se ejecutan y con qué orden | `lib/services/code/herramientas_proyecto.dart` |
+| Aislamiento en Linux | `lib/services/code/repository_io.dart` |
+| Archivos incluidos y secretos excluidos | `lib/services/code/filtro_fuentes.dart` |
+| Estado de la pantalla y sesión guardada | `lib/services/code/estudio.dart` |
+| Plantillas de familias desconocidas | `lib/services/mini_jinja.dart`, `plantilla_jinja.dart` |
+| JavaScript sin Node | `packages/anticristo_js`, `lib/services/code/suite_js.dart` |
+
+La suite de JavaScript está en `tool/code_web/suite.js`. Tras tocar
+`tool/code_web/`, ejecuta `bash scripts/vendor_code_web.sh`.
+
+## Medidas
+
+Contenedor Linux de 4 vCPU y 15 GB, sin GPU y sin red. Doce encargos de
+`tool/banco_code.py`, juzgados con pruebas reservadas que el modelo no ve.
+
+Una pasada por tarea con la versión final del agente:
+
+| Modelo | Resueltas | Falso «verificado» | No resueltas y avisadas | Media por tarea | tok/s | RAM máx. |
+|---|---|---|---|---|---|---|
+| Qwen2.5-Coder 3B Q4_K_M | 6 de 12 | 4 | 2 | 183 s | 5,7–6,8 | 4,1 GB |
+| Gemma 4 E2B Q4_K_M | 7 de 12 | 3 | 2 | 153 s | 6,7–10,4 | 4,6 GB |
+| Qwen3.5 4B Q4_K_M | 9 de 12 | 1 | 2 (una por agotar 800 s) | 250 s | 4,4–5,6 | 5,7 GB |
+
+| Tarea | 3B | Gemma | 4B |
+|---|---|---|---|
+| `js-tildes` | falso | falso | sí |
+| `js-descuento` | no | no | sí |
+| `js-paginas` | falso | sí | sí |
+| `js-iniciales` | sí | sí | no |
+| `js-cache` | sí | falso | no |
+| `py-factura` | sí | sí | sí |
+| `py-csv` | falso | sí | sí |
+| `py-mediana` | falso | sí | sí |
+| `go-intervalos` | sí | sí | sí |
+| `rust-pila` | sí | sí | sí |
+| `dart-reservas` | no | no | sí |
+| `rb-slug` | sí | falso | falso |
+
+«Falso»: el agente dijo «verificado» y las pruebas reservadas fallaron. El
+resultado varía entre pasadas (`dart-reservas` había salido bien con el 3B y
+`rb-slug` con el 4B), así que una diferencia de una o dos tareas no es
+concluyente. La primera pasada, con el agente anterior, dio 6/11, 6/11 y 7/10.
+
+- **Quién lo resolvió:** el código lo escribe siempre el GGUF. El banco anota
+  aparte `injertos` (el agente colocó en su sitio código parcial) y
+  `restauraciones` (deshizo un intento que rompía pruebas). Claude no corrigió
+  ningún parche: corrigió el agente y repitió la tarea.
+- **Ayudas del agente:** 2 injertos (4B, en `js-tildes`) y 5 restauraciones (3 del
+  3B, 1 de Gemma, 1 del 4B) en las 36 ejecuciones.
+- **Regresiones:** 1 parche (4B, en `js-iniciales`) rompía una prueba que antes
+  pasaba. La app dio el cambio por no verificado.
+- **Falsos positivos:** 8 de 36. «Verificado» significa que pasan las pruebas que
+  hay. Revisa el diff.
+
+### Aceptación de la CLI (sin red, Qwen3.5 4B, modo `task`)
+
+Los tres casos pasan, con pruebas reservadas: pedidos en Python con 85 archivos
+(94 s), factura en Python (103 s) y reservas en Dart (130 s).
+
+### Recorrido en la app (Linux, sin red)
+
+| Paso | Resultado |
+|---|---|
+| Cerrar y reabrir: proyecto, pestaña, modelo y tarea a medias | se recuperan |
+| Cambiar del 3B al 4B sin perder la sesión | correcto |
+| «Añade búsqueda sin distinguir mayúsculas ni tildes…» con Qwen3.5 4B | resuelto en menos de 9 min; 8 de 8 pruebas y las reservadas |
+| El mismo encargo con Qwen2.5-Coder 3B | no: perdía la búsqueda por ciudad. Ahora la app lo avisa |
+| Rechazar un archivo, exportar parche y ZIP, guardar | correcto; `git apply --check` acepta el parche |
+| Anchos de tableta (1000 px) y teléfono (412 px) | correcto |
+
+### Autorreparación
+
+`tool/autorreparar.py`, con Qwen2.5-Coder 3B, sin red: reparó una regresión en
+`vector_math.dart` sobre una copia sin historial. 204 s, 3 llamadas, 4,2 GB.
+Pasan la suite completa y las reservadas. El repositorio original no cambió.
+
+### Por plataforma
+
+| Plataforma | Comprobado | Sin comprobar |
+|---|---|---|
+| Linux x64 | app, CLI, instalador de CI, actualización 1.6.0 → 1.7.0 y vuelta | GPU real |
+| Web (Chromium) | arranque y Code sin red, motor (e2e en CI) | una tarea completa de Code con modelo; Safari y Firefox |
+| Windows x64 | instalador y pruebas de proyecto en CI | la app en un equipo |
+| Android | el APK compila e incluye QuickJS | la app en un dispositivo |
+| iOS, macOS | nada en esta rama | todo; macOS no tiene motor |
+
+## Reproducir
+
+```sh
+python3 tool/banco_code.py anticristo-code medidas.json modelo.gguf --segundos 600
+python3 tool/autorreparar.py anticristo-code modelo.gguf informe.json
+python3 tool/acceptance_linux16.py anticristo-code modelo.gguf task
+```
+
+`ANTICRISTO_TRACE=archivo` guarda cada petición y respuesta del modelo. La
+traza contiene el código del proyecto: no la compartas.
+
+## Pendiente
+
+1. **Firma de Android (S3).** Cada release lleva una clave distinta y no se puede
+   instalar encima de la anterior. El propietario debe crear la clave y guardarla
+   también fuera de GitHub: si se pierde, se pierde la actualización.
+
+   ```sh
+   keytool -genkeypair -v -keystore anticristo.jks -alias anticristo -keyalg RSA -keysize 4096 -validity 10000
+   base64 -w0 anticristo.jks
+   ```
+
+   El segundo resultado va en el secreto `ANDROID_KEYSTORE_BASE64` y la
+   contraseña en `ANDROID_KEYSTORE_PASSWORD`. La primera versión firmada así
+   todavía exigirá desinstalar; las siguientes, no.
+2. Probar en un teléfono Android y en un Windows reales.
+3. Reducir los falsos «verificado» (8 de 36): faltan pruebas que cubran el encargo.
+4. PHP y Jest se detectan, pero no se han ejecutado con un proyecto real.
+5. TypeScript, C, C++, Java, Kotlin y C# se editan sin ejecutar pruebas, salvo
+   que el proyecto use Jest, Vitest o Make.

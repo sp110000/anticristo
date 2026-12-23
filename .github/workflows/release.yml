@@ -56,6 +56,21 @@ jobs:
       - name: NDK r28c
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" > /dev/null
       - run: flutter pub get --enforce-lockfile
+      # Sin estos secretos se firma con la clave de depuración de la máquina,
+      # distinta cada vez: el APK no se puede instalar encima del anterior.
+      - name: Clave de firma
+        env:
+          ALMACEN: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          CLAVE: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$ALMACEN" ]; then
+            echo "::warning::Sin clave de firma propia: este APK no actualiza al anterior."
+            exit 0
+          fi
+          umask 077
+          printf '%s' "$ALMACEN" | base64 -d > android/anticristo.jks
+          printf 'storeFile=anticristo.jks\nstorePassword=%s\nkeyAlias=anticristo\nkeyPassword=%s\n' \
+            "$CLAVE" "$CLAVE" > android/key.properties
       - run: flutter build apk --release --target-platform android-arm64
         env:
           VLLM_VULKAN: '1' # módulo ggml-vulkan (opcional; Android 10+)
@@ -95,10 +110,12 @@ jobs:
           set -eu
           root=$(dirname "$(readlink -f "$0")")
           export VIERORDT_LLM_LIB="$root/lib/libvierordt_llm.so"
+          export ANTICRISTO_JS_LIB="$root/lib/libanticristo_js.so"
           exec "$root/anticristo-code.bin" "$@"
           SCRIPT
           chmod +x "$bundle/anticristo-code"
           test -s "$bundle/lib/libvierordt_llm.so"
+          test -s "$bundle/lib/libanticristo_js.so"
           "$bundle/anticristo-code" --help
       - run: tar -czf vierordt-linux-x64.tar.gz -C build/linux/x64/release bundle --transform 's/^bundle/vierordt/'
       - uses: actions/upload-artifact@v4

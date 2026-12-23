@@ -18,6 +18,8 @@
 // usarlos sin arrastrar el binding nativo. `model_downloader.dart` los reexporta
 // por compatibilidad.
 
+import 'dart:typed_data';
+
 import 'model_file_ref.dart';
 
 /// Resultado de una descarga que no lanzó excepción.
@@ -118,4 +120,7 @@ abstract class ModelStore {
   /// Elimina del almacén el modelo identificado por [locator] (el que devuelven
   /// [listStored] e [importFile]).
   Future<void> deleteStored(String locator);
+
+  /// Primeros [maximo] bytes de un modelo del almacén, para leer su cabecera.
+  Future<Uint8List> cabecera(String locator, {int maximo = 32 * 1024 * 1024});
 }

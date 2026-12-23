@@ -48,7 +48,7 @@ def run(root, command, timeout=300):
     return subprocess.run(command,cwd=root,capture_output=True,text=True,
                           timeout=timeout,stdin=subprocess.DEVNULL,check=False)
 
-def evaluate(cli, model, case):
+def evaluate(cli, model, case, mode='parallel'):
     name, sources, task, hidden = case
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
@@ -60,18 +60,29 @@ def evaluate(cli, model, case):
         if before.returncode != 1 or 'exit=' not in before.stderr:
             raise RuntimeError(before.stderr)
         start = time.monotonic()
-        result = run(root,[cli,'parallel',model,task],timeout=900)
+        out = Path(folder + '.patch')
+        stats = Path(folder + '.json')
+        extra = ['--patch',str(out),'--stats',str(stats)] if mode=='task' else []
+        result = run(root,[cli,mode,model,task,*extra],timeout=900)
         elapsed = round(time.monotonic()-start,1)
         print(result.stderr[-2000:],flush=True)
         if any((root/p).read_text()!=s for p,s in sources.items()):
             raise RuntimeError('CLI modified a source without approval')
         report = dict(case=name, model=Path(model).name, seconds=elapsed,
-                      status='unsolved', exit=result.returncode)
-        if result.returncode or not result.stdout:
+                      mode=mode, status='unsolved', exit=result.returncode)
+        # `task` (el agente de la app) deja el parche y sus medidas en archivos.
+        if stats.exists():
+            report['stats'] = json.loads(stats.read_text())
+            stats.unlink()
+        patch = result.stdout
+        if mode=='task':
+            patch = out.read_text() if out.exists() else ''
+            out.unlink(missing_ok=True)
+        if result.returncode or not patch:
             return report
         # Apply only the diff produced by the CLI to this disposable fixture.
         subprocess.run(['git','apply','--whitespace=nowarn','-'],cwd=root,
-                       input=result.stdout, text=True,check=True)
+                       input=patch, text=True,check=True)
         changed = [p for p,v in sources.items() if (root/p).read_text()!=v]
         if any(p.startswith(('test/','tests/')) for p in changed):
             raise RuntimeError('modified tests')
@@ -88,10 +99,11 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('cli',type=Path)
     parser.add_argument('model',type=Path)
+    parser.add_argument('--mode',choices=['parallel','task'],default='parallel')
     args = parser.parse_args()
     results = []
     for item in cases:
-        result = evaluate(str(args.cli.resolve()),str(args.model.resolve()),item)
+        result = evaluate(str(args.cli.resolve()),str(args.model.resolve()),item,args.mode)
         print(json.dumps(result),flush=True)
         results.append(result)
     raise SystemExit(int(any(r['status']!='passed' for r in results)))
