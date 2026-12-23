@@ -8,6 +8,7 @@ import 'package:crypto/crypto.dart';
 
 import 'code_agent.dart';
 import 'filtro_fuentes.dart';
+import 'herramientas_proyecto.dart';
 import 'js_local.dart';
 import 'repository.dart';
 import 'sdk_workspace.dart';
@@ -72,9 +73,13 @@ class DiskRepo implements LocalRepo {
   bool get python => files.names.any((n) => n.startsWith('tests/') &&
       p.basename(n).startsWith('test_') && n.endsWith('.py'));
   bool get node => files.names.any(_nodeTest.hasMatch);
+  bool _usa(List<String> n) => _ejecutores.any((h) => n.contains(h.nombre));
+  bool get _unittest => sdk == null && python && _python && !_usa(['pytest']);
+  bool get _nodeTestPropio => sdk == null && node && !_usa(['jest', 'vitest', 'mocha']);
 
   @override
   bool get canTest => !sinSdk && ((sdk != null && _aislamiento) ||
+      _ejecutores.isNotEmpty ||
       (sdk == null && ((python && _python) ||
           (node && (_nodeReal || (_quickjs && files.names.any(JsLocal.esPrueba.hasMatch)))))));
 
@@ -117,7 +122,7 @@ class DiskRepo implements LocalRepo {
     if (await file.exists()) await file.delete();
   }
   @override
-  final files = CodeWorkspace(limit: 400);
+  final files = CodeWorkspace(limit: maxArchivosEscritorio);
   final _baseline = <String, String>{};
   int _bytes = 0;
   int _visited = 0;
@@ -128,11 +133,19 @@ class DiskRepo implements LocalRepo {
   static const _source = {'.py', '.js', '.mjs', '.cjs'};
   final _filtro = FiltroFuentes();
 
+  /// Archivos que no se indexan pero se copian para las pruebas.
+  final _auxiliares = <String>[];
+  static const _maxAuxiliares = 200 * 1024 * 1024;
+  HerramientasProyecto? _herramientas;
+  List<Herramienta> get _ejecutores =>
+      _aislamiento && sdk == null ? _herramientas?.lista ?? const [] : const [];
+
   @override
   String get suite => !canTest ? 'Copias locales' : [
     if (sdk != null) sdk!.label,
-    if (sdk == null && python && _python) 'unittest',
-    if (sdk == null && node) _nodeReal ? 'node --test' : 'QuickJS',
+    ..._ejecutores.map((h) => h.nombre),
+    if (_unittest) 'unittest',
+    if (_nodeTestPropio) _nodeReal ? 'node --test' : 'QuickJS',
   ].join(' + ');
 
   @override
@@ -161,9 +174,12 @@ class DiskRepo implements LocalRepo {
     for (final name in rutas) {
       final file = File(p.join(root, name));
       final size = await file.length();
-      if (size > maxBytesArchivo || _bytes + size > maxBytesProyecto ||
+      if (size > maxBytesArchivo || _bytes + size > maxBytesEscritorio ||
           files.names.length >= files.limit) {
-        if (codigo(name)) throw StateError('Proyecto demasiado grande: $name');
+        if (sdk != null && codigo(name)) {
+          throw StateError('Proyecto demasiado grande: $name');
+        }
+        _auxiliares.add(name);
         omitidos++;
         continue;
       }
@@ -172,6 +188,7 @@ class DiskRepo implements LocalRepo {
       try {
         text = utf8.decode(data);
       } on FormatException {
+        _auxiliares.add(name);
         omitidos++;
         continue;
       }
@@ -190,7 +207,11 @@ class DiskRepo implements LocalRepo {
       files.add(name, text);
       _baseline[name] = text;
     }
-    if (omitidos > 0) avisos.add('$omitidos archivo(s) grandes o no legibles omitidos.');
+    if (sdk == null && _aislamiento) {
+      final h = _herramientas = HerramientasProyecto(root)..detectar(files.names);
+      if (!python && !node || h.lista.isNotEmpty) avisos.addAll(h.faltan);
+    }
+    if (omitidos > 0) avisos.add('$omitidos archivo(s) grandes o no legibles no se han indexado: el modelo no los verá.');
     if (secretos > 0) {
       avisos.add('$secretos archivo(s) con posibles credenciales no se han abierto.');
     }
@@ -207,7 +228,9 @@ class DiskRepo implements LocalRepo {
           utf8.decode(await ignora.readAsBytes(), allowMalformed: true));
     }
     await for (final entry in dir.list(followLinks: false)) {
-      if (++_visited > 12000) throw StateError('Demasiadas entradas');
+      if (++_visited > 80000) {
+        throw StateError('Demasiados archivos. Abre una subcarpeta del repositorio.');
+      }
       final name = relativa(entry.path);
       if (sdk != null && dir.path == root &&
           !{'lib', 'test', 'bin'}.contains(name)) {
@@ -218,6 +241,8 @@ class DiskRepo implements LocalRepo {
       } else if (entry is File && _filtro.fichero(name) &&
           (sdk == null || name.endsWith('.dart'))) {
         rutas.add(name);
+      } else if (entry is File && sdk == null && _filtro.auxiliar(name)) {
+        _auxiliares.add(name);
       }
     }
   }
@@ -241,9 +266,9 @@ class DiskRepo implements LocalRepo {
       }
       throw UnsupportedError('Pruebas no disponibles');
     }
-    final conNode = contenidos.keys.any(_nodeTest.hasMatch);
-    final conPython = python && _python;
-    if (sdk == null && !conPython && _quickjs) {
+    final conNode = _nodeTestPropio && contenidos.keys.any(_nodeTest.hasMatch);
+    final conPython = _unittest;
+    if (sdk == null && !conPython && _ejecutores.isEmpty && _quickjs) {
       _cancelled = false;
       return JsLocal.probar(contenidos);
     }
@@ -257,7 +282,25 @@ class DiskRepo implements LocalRepo {
         await file.writeAsString(entry.value);
       }
       if (sdk != null) await sdk!.prepare(tmp);
+      var auxiliares = 0;
+      for (final name in _auxiliares) {
+        final origen = File(p.join(root, name));
+        if (contenidos.containsKey(name) || !origen.existsSync()) continue;
+        auxiliares += origen.lengthSync();
+        if (auxiliares > _maxAuxiliares) {
+          throw StateError('El proyecto es demasiado grande para probarlo en una copia.');
+        }
+        final destino = File(p.join(tmp.path, name));
+        await destino.parent.create(recursive: true);
+        await origen.copy(destino.path);
+      }
       final logs = <String>[];
+      for (final h in _ejecutores) {
+        if (_cancelled) throw StateError('Cancelado');
+        final r = await _run(tmp.path, h.comando, h);
+        logs.add(r.output);
+        if (!r.passed) return (passed: false, output: logs.join('\n'));
+      }
       for (final command in [
         if (sdk != null) sdk!.command,
         if (sdk == null && conPython) ['/usr/bin/python3', '-B', '-m', 'unittest', 'discover', '-s', 'tests'],
@@ -280,10 +323,18 @@ class DiskRepo implements LocalRepo {
     }
   }
 
-  Future<TestResult> _run(String dir, List<String> command) async {
+  Future<TestResult> _run(String dir, List<String> command,
+      [Herramienta? h]) async {
+    // bwrap necesita que el punto de montaje exista en la copia.
+    for (final d in h?.montajes.values ?? const <String>[]) {
+      if (p.isWithin('/work', d)) {
+        await Directory(p.join(dir, p.relative(d, from: '/work'))).create(recursive: true);
+      }
+    }
+    final compila = sdk != null || h != null;
     final proc = await Process.start('/usr/bin/prlimit', [
-      if (sdk == null) ...['--cpu=25', '--nproc=256', '--fsize=8388608', '--as=2147483648']
-      else ...['--cpu=150', '--nproc=768', '--fsize=536870912'],
+      if (!compila) ...['--cpu=25', '--nproc=256', '--fsize=8388608', '--as=2147483648']
+      else ...['--cpu=${h == null ? 150 : 400}', '--nproc=768', '--fsize=536870912'],
       '--', '/usr/bin/bwrap', '--unshare-all', '--die-with-parent',
       '--new-session', '--cap-drop', 'ALL', '--ro-bind', '/usr', '/usr',
       // /etc/alternatives: solo enlaces; en Debian, python3 puede ser uno.
@@ -291,10 +342,15 @@ class DiskRepo implements LocalRepo {
         if (Directory(path).existsSync()) ...['--ro-bind', path, path],
       '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp',
       if (sdk != null) ...sdk!.mounts(dir),
-      if (sdk == null) ...['--ro-bind', dir, '/work'], '--chdir', '/work', '--', ...command,
+      if (sdk == null) ...[h == null ? '--ro-bind' : '--bind', dir, '/work'],
+      if (h != null) ...[
+        '--bind', _herramientas!.cache().path, '/cache',
+        for (final m in h.montajes.entries) ...['--ro-bind', m.key, m.value],
+      ],
+      '--chdir', '/work', '--', ...command,
     ], includeParentEnvironment: false, environment: {
       'PATH': '/usr/bin:/bin', 'HOME': '/tmp', 'LANG': 'C.UTF-8',
-      ...?sdk?.environment,
+      ...?sdk?.environment, ...?h?.entorno,
     });
     _active = proc;
     if (_cancelled) cancel();
@@ -317,7 +373,7 @@ class DiskRepo implements LocalRepo {
       proc.stderr.transform(decoder).forEach(collect),
     ]);
     var timedOut = false;
-    final timer = Timer(Duration(seconds: sdk == null ? 40 : 210), () {
+    final timer = Timer(Duration(seconds: compila ? 210 : 40), () {
       timedOut = true;
       proc.kill(ProcessSignal.sigkill);
     });
@@ -330,7 +386,8 @@ class DiskRepo implements LocalRepo {
       }
       final count = RegExp(r'Ran (\d+) tests?').firstMatch(output);
       final skipped = RegExp(r'skipped=(\d+)').firstMatch(output);
-      final ran = sdk != null ? sdk!.passed(output) : command.first.endsWith('python3')
+      final ran = h != null ? h.exito.hasMatch(output)
+          : sdk != null ? sdk!.passed(output) : command.first.endsWith('python3')
           ? int.parse(count?.group(1) ?? '0') > int.parse(skipped?.group(1) ?? '0')
           : RegExp(r'# pass [1-9]').hasMatch(output);
       return (passed: code == 0 && ran, output: 'exit=$code\n$output\n$diagnostic');

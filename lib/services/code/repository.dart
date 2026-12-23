@@ -58,14 +58,22 @@ abstract class GitSession {
 class Proteccion {
   static final _prueba = RegExp(
       r'(^|/)(test|tests|__tests__|spec|integration_test)/|(^|/)test_[^/]*$|'
-      r'[._](test|spec)\.[a-z]+$');
+      r'[._](test|spec)\.[a-z]+$|Tests?\.(php|java|kt|cs|swift)$');
   static final _generado = RegExp(r'\.(g|freezed)\.dart$|\.min\.js$');
   static final _configuracion = RegExp(
       r'(^|/)(package(-lock)?\.json|pubspec\.yaml|dart_test\.yaml|'
       r'analysis_options\.yaml|tsconfig\.json|pyproject\.toml|'
-      r'(jest|vitest|babel|eslint)[^/]*)$');
+      r'(jest|vitest|babel|eslint|vite)[^/]*|go\.(mod|sum)|Cargo\.(toml|lock)|'
+      r'composer\.(json|lock)|Gemfile|Makefile|CMakeLists\.txt|conftest\.py|'
+      r'setup\.(py|cfg)|tox\.ini|build\.gradle(\.kts)?|pom\.xml)$');
 
   static bool esPrueba(String ruta) => _prueba.hasMatch(ruta);
+  /// Archivo que el ejecutor de pruebas recoge (no un ayudante).
+  static final _suite = RegExp(
+      r'[._](test|spec)\.[a-z]+$|(^|/)test_[^/]*\.(py|rb)$|'
+      r'(^|/)test/run\.dart$|Tests?\.(php|java|kt|cs|swift)$|^tests/[^/]+\.rs$');
+  static bool esSuite(String ruta) => _suite.hasMatch(ruta);
+
   static bool esGenerado(String ruta) => _generado.hasMatch(ruta);
 
   /// Lo que decide si las pruebas pasan: el agente no lo toca.

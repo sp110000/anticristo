@@ -75,6 +75,18 @@ void main() {
     expect(again, isNotEmpty);
   }, skip: skip);
 
+  test('cortar el bucle deja el modelo libre para la petición siguiente', () async {
+    await for (final _ in m.generate(prompt,
+        sampling: const LlamaSampling(nPredict: 400))) {
+      break;
+    }
+    expect(m.isGenerating, isFalse);
+    expect(
+        await m.generate(prompt,
+            sampling: const LlamaSampling(temperature: 0, nPredict: 8)).join(),
+        isNotEmpty);
+  }, skip: skip);
+
   test('reutiliza la caché KV del prefijo entre turnos', () async {
     const sys = '<|im_start|>system\nEres un asistente conciso.<|im_end|>\n';
     const t1 = '$sys<|im_start|>user\nMe llamo Ana.<|im_end|>\n'

@@ -9,9 +9,14 @@
 
 import 'package:path/path.dart' as p;
 
-const int maxArchivosProyecto = 400;
+const int maxArchivosProyecto = 1500;
 const int maxBytesArchivo = 200000;
 const int maxBytesProyecto = 8000000;
+
+/// En escritorio caben repositorios mayores. Lo que no entra en el índice se
+/// copia igualmente para las pruebas, pero el modelo no lo ve.
+const int maxArchivosEscritorio = 5000;
+const int maxBytesEscritorio = 40000000;
 
 class FiltroFuentes {
   static const extensiones = {
@@ -19,6 +24,10 @@ class FiltroFuentes {
     '.rs', '.go', '.php', '.kt', '.swift', '.rb', '.cpp', '.cc', '.hpp', //
     '.cs', '.c', '.h', '.html', '.css', '.scss', '.sql', '.sh', '.json', //
     '.yml', '.yaml', '.md', '.txt', '.xml', '.toml', '.csv', '.svg', //
+    '.kts', '.scala', '.lua', '.r', '.jl', '.ex', '.exs', '.erl', '.hs', //
+    '.pl', '.vue', '.svelte', '.astro', '.sass', '.less', '.graphql', //
+    '.proto', '.ps1', '.bat', '.cmake', '.gradle', '.m', '.mm', '.cxx', //
+    '.hh', '.hxx', '.pyi', '.mts', '.cts', '.zig', '.nim', '.sol', '.mod', //
   };
   static const carpetasGeneradas = {
     'node_modules', 'build', 'dist', 'venv', '__pycache__', 'target', //
@@ -52,7 +61,13 @@ class FiltroFuentes {
           s.trim() == s &&
           !{'__proto__', 'constructor', 'prototype'}.contains(s));
 
+  /// Archivos sin extensión que son texto de proyecto.
+  static const _sinExtension = {
+    'Makefile', 'Dockerfile', 'Gemfile', 'Rakefile', 'CMakeLists.txt', //
+  };
+
   static bool _extension(String ruta) =>
+      _sinExtension.contains(p.posix.basename(ruta)) ||
       extensiones.contains(p.posix.extension(ruta).toLowerCase()) &&
       !RegExp(r'\.(min\.js|g\.dart|freezed\.dart)$').hasMatch(ruta);
 
@@ -83,6 +98,18 @@ class FiltroFuentes {
     return !base.startsWith('.') &&
         !carpetasGeneradas.contains(base) &&
         !ignorado(ruta, carpeta: true);
+  }
+
+  /// Archivo que no se enseña al modelo pero que las pruebas pueden necesitar
+  /// (imágenes, datos, configuración con punto). Nunca credenciales.
+  bool auxiliar(String ruta) {
+    final base = p.posix.basename(ruta);
+    return base.length < 120 &&
+        !RegExp(r'[\\\x00-\x1f]').hasMatch(ruta) &&
+        !esSecreto(base) &&
+        !RegExp(r'^\.(env.*|npmrc|yarnrc.*|netrc|pypirc|git.*|htpasswd|DS_Store)$')
+            .hasMatch(base) &&
+        !ignorado(ruta, carpeta: false);
   }
 
   /// ¿Entra [ruta]? Comprueba también las carpetas que la contienen.

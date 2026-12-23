@@ -10,6 +10,7 @@
 import 'dart:typed_data';
 
 import 'code_agent.dart';
+import 'filtro_fuentes.dart';
 import 'js_local.dart';
 import 'parche.dart';
 import 'repository.dart';
@@ -47,7 +48,7 @@ class MemoryRepo implements LocalRepo {
   Map<String, String> get base => Map.unmodifiable(_base);
 
   @override
-  final files = CodeWorkspace(limit: 400);
+  final files = CodeWorkspace(limit: maxArchivosProyecto);
   @override
   bool get puedeProbar =>
       JsLocal.disponible &&

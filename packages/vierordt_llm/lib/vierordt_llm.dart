@@ -131,8 +131,12 @@ class LlamaModel {
     _busy = true;
     final port = ReceivePort();
     late final StreamController<String> out;
+    // Cancelar termina cuando el motor ha parado de verdad: así quien corta un
+    // `await for` puede pedir otra generación a continuación.
+    final parado = Completer<void>();
     out = StreamController<String>(onCancel: () {
-      stop();
+      if (!parado.isCompleted) stop();
+      return parado.future;
     });
     port.listen((msg) {
       final m = msg as List;
@@ -141,6 +145,7 @@ class LlamaModel {
           if (!out.isClosed) out.add(m[1] as String);
         case 'done':
           _busy = false;
+          parado.complete();
           lastReusedTokens = m[2] as int;
           port.close();
           final code = m[1] as int;

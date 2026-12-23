@@ -175,12 +175,26 @@ class TareaCode {
 
   String _ejemploPrueba() {
     final previa = _files.names
-        .where((n) => Proteccion.esPrueba(n) && !_files.created.contains(n))
+        .where((n) => Proteccion.esSuite(n) && !_files.created.contains(n))
         .firstOrNull;
     if (previa == null) {
-      return _files.names.any((n) => n.endsWith('.py'))
-          ? 'tests/test_nueva.py'
-          : 'test/nueva.test.js';
+      final cuenta = <String, int>{};
+      for (final n in _files.names) {
+        final e = n.split('.').last;
+        cuenta[e] = (cuenta[e] ?? 0) + 1;
+      }
+      const donde = {
+        'py': 'tests/test_nueva.py',
+        'go': 'nueva_test.go',
+        'rs': 'tests/nueva.rs',
+        'rb': 'test/nueva_test.rb',
+        'php': 'tests/NuevaTest.php',
+        'dart': 'test/nueva_test.dart',
+        'ts': 'test/nueva.test.ts',
+        'js': 'test/nueva.test.js',
+      };
+      return donde[donde.keys.fold<String>(
+          'js', (m, k) => (cuenta[k] ?? 0) > (cuenta[m] ?? 0) ? k : m)]!;
     }
     final corte = previa.lastIndexOf('/') + 1;
     final base = previa.substring(corte);
@@ -213,13 +227,11 @@ class TareaCode {
     if (firma == _pruebasComprobadas) return _detectan;
     // Las pruebas que ya existían no cuentan: si alguna fallaba de antes, haría
     // pasar por buena una prueba nueva que no comprueba nada.
-    final suite = RegExp(
-        r'(\.test\.[cm]?js|_test\.dart|(^|/)test_[^/]*\.py|(^|/)test/run\.dart)$');
     final antes = <String, String>{
       for (final n in _files.names)
         if (!_files.created.contains(n) &&
             !_files.modified.contains(n) &&
-            suite.hasMatch(n))
+            Proteccion.esSuite(n))
           ...{}
         else if (Proteccion.esPrueba(n))
           n: _files.contents(n)
@@ -262,7 +274,7 @@ class TareaCode {
     if (existe && !repo.editable(ruta)) {
       _motivo = '$ruta está protegido: no se puede modificar. Las pruebas '
           'nuevas van en un archivo nuevo, por ejemplo ${rutaPrueba()}.';
-    } else if (Proteccion.esPrueba(ruta) &&
+    } else if ((Proteccion.esPrueba(ruta) || antes.contains('#[test]')) &&
         Proteccion.comprobaciones(despues) < Proteccion.comprobaciones(antes)) {
       _motivo = 'quitaría comprobaciones de $ruta';
     } else if (_omision.hasMatch(despues) && !_omision.hasMatch(antes)) {

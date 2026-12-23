@@ -40,6 +40,19 @@ class _PanelProyectoState extends State<PanelProyecto> {
   Estudio get e => widget.estudio;
 
   @override
+  void initState() {
+    super.initState();
+    // Un repositorio grande empieza plegado: pintar miles de filas es lento.
+    final n = e.files?.names.toList() ?? const <String>[];
+    if (n.length > 150) {
+      _plegadas.addAll({
+        for (final x in n)
+          if (x.contains('/')) '${x.split('/').first}/'
+      });
+    }
+  }
+
+  @override
   void dispose() {
     _filtro.dispose();
     super.dispose();
