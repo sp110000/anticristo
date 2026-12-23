@@ -1,10 +1,11 @@
 # CLAUDE.md
 
-Guía para Claude Code al trabajar en el repositorio **Vierordt**: IA de propósito general, offline y local (modelos GGUF + RAG sobre documentos del usuario), una sola app Flutter para Android, iOS, web, macOS, Windows y Linux.
+Guía para Claude Code al trabajar en el repositorio **Anticristo** (antes **Vierordt**; el repositorio, el paquete Dart y los identificadores internos conservan `vierordt`): IA de propósito general, offline y local (modelos GGUF + RAG sobre documentos del usuario), una sola app Flutter para Android, iOS, web, macOS, Windows y Linux.
 
 > Historia: Vierordt nació como asistente médico clínico; pasó por una fase
 > llamada **dropGGUF** (port multiplataforma y retirada del dominio clínico, ver
-> `docs/17-plan-dropgguf.md`) y vuelve a llamarse **Vierordt** como IA general.
+> `docs/17-plan-dropgguf.md`), volvió a llamarse **Vierordt** como IA general y
+> hoy la app se presenta como **Anticristo** (`docs/19-vision.md`).
 > El código clínico sigue en el historial de git; podrá volver como **paquete de
 > dominio opcional**, nunca acoplado al núcleo.
 > Desde la unificación hay **una sola rama: `main`**.
@@ -38,6 +39,9 @@ Guía para Claude Code al trabajar en el repositorio **Vierordt**: IA de propós
 - `flutter analyze` y `flutter test` (lógica y widgets).
 - `bash scripts/e2e_web.sh`: motor web de extremo a extremo (el `wllama_glue.js` real con modelos reales en Chromium y la CSP de producción; ~15 s con los modelos ya descargados en `.e2e-modelos/`). Ejecútalo si tocas `web/wllama_glue.js` o `web/wllama/`.
 - El workflow `.github/workflows/ci.yml` corre las tres cosas en cada pull request.
+- Evaluación del RAG: `dart test test/rag_eval/rag_eval_test.dart` (BM25; denso y RRF con `VIERORDT_LLM_LIB` y `VIERORDT_EMBED_MODEL`). Si tocas el troceado, FTS5, el umbral o RRF, vuelve a medir y actualiza `docs/21`.
+- Benchmark por sustrato: `tool/benchmark/` (procedimiento y cifras en `docs/22`). No publiques cifras de un sustrato que no hayas medido.
+- Finalidad prevista: `docs/20`. El aviso de límites del chat (`lib/widgets/aviso_limites.dart`) no se quita.
 
 ## Reglas de comportamiento
 
@@ -121,7 +125,8 @@ Claves para leer la traza (detalle y árbol de decisión en `docs/14` §6.2):
 - **Android: verificado en dispositivo** (Samsung S22, Qwen2.5 3B Q4_K_M, APK release de `26068a6`): la app arranca, el motor llama.cpp genera, el botón ⏹ detiene y la respuesta parcial se conserva. Para compilar en un entorno limpio hacen falta JDK 17 (AGP 8.2.0 falla con JDK 21) y el NDK **28.2.13676358** (r28c; el anterior 28.0.12433566 era una beta). `jniLibs/` **ya no existe** (F12 resuelto: se retiró y la app arranca en el S22).
 - **Variantes de CPU en Android:** `vierordt_llm` compila las variantes ARMv8 de ggml (armv8.0, 8.2 dotprod, 8.2 dotprod+fp16, 8.6 +i8mm) y `vierordt_llm.cpp` carga **por nombre** la de mayor puntuación que admite la CPU (las `.so` no se extraen del APK: `ggml_backend_load_all` no las vería). Las ARMv9 (SVE/SME) están **excluidas**: con ellas la app se cerraba al responder en el S22. No las reactives sin una prueba en dispositivo.
 - `vierordt_llm`: Dart solo conoce `src/vierordt_llm.h`. Al actualizar llama.cpp, adapta **solo** `src/vierordt_llm.cpp` y pasa los tests con modelo real (procedimiento en `packages/vierordt_llm/README.md`). Tras clonar: `git submodule update --init --recursive`.
-- **Publicación web:** Vierordt web vive en **https://anticristo.historiasclinicas.net/** (subdominio propio desde la v1.3.4: otro origen que el consultorio, ver `docs/09` S1). La publica `.github/workflows/pages.yml` de este repo en cada push a `main`, con la CSP de `scripts/csp_web.py` (si añades un `<script>` en línea o una conexión a otro host, revisa ese script). `historiasclinicas.net/vierordt/` queda como aviso de mudanza y sigue sirviendo `catalog/models.json` para las apps ≤ 1.3.3.
+- **Estado por sustrato:** la tabla única es la del `README.md` («Estado por sustrato»); `docs/10` y `docs/18` remiten a ella.
+- **Publicación web:** la web vive en **https://anticristo.historiasclinicas.net/** (subdominio propio desde la v1.3.4: otro origen que el consultorio, ver `docs/09` S1). La publica `.github/workflows/pages.yml` de este repo en cada push a `main`, con la CSP de `scripts/csp_web.py` (si añades un `<script>` en línea o una conexión a otro host, revisa ese script). `historiasclinicas.net/vierordt/` queda como aviso de mudanza y sigue sirviendo `catalog/models.json` para las apps ≤ 1.3.3.
 - **Versión de Flutter: 3.38.10** (es con la que se resolvió `pubspec.lock`; la usan los workflows de Windows y de historiasclinicas.net). Con un Flutter más nuevo, `--enforce-lockfile` falla.
 - **GPU (Vulkan, experimental):** `GpuSettings` (`lib/services/gpu/`), desactivada por defecto; se decide al arrancar con `llamaConfigure` ANTES de cargar nada (solo cuenta la primera inicialización del proceso). Marca `gpu_pending` contra cierres del driver. El módulo `ggml-vulkan` se compila con `VLLM_VULKAN=1` en el entorno (workflows de release y Windows) y **no se abre** si la GPU no está permitida. Solo verificado con Mesa llvmpipe: no lo presentes como probado en GPUs reales. Test: `packages/vierordt_llm/test/gpu_e2e_test.dart` (`GGML_VK_VISIBLE_DEVICES=0` para llvmpipe).
 - **Variantes de CPU x86 (Windows y Linux):** módulos `ggml-cpu-*` que `vierordt_llm.cpp` puntúa y carga desde la carpeta de la propia librería. En Linux se quitan las versiones del nombre (`libllama.so`) y el RUNPATH es `$ORIGIN`: Flutter copia los ficheros sin los enlaces de versión.

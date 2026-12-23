@@ -9,6 +9,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vierordt/services/chat_template.dart';
 import 'package:vierordt/services/engine/llama_cpp_engine.dart';
+import 'package:vierordt/services/generation_coordinator.dart';
 import 'package:vierordt/services/llm_engine.dart';
 import 'package:vierordt/services/prompt_builder.dart';
 
@@ -18,6 +19,18 @@ void main() {
       (model == null || Platform.environment['VIERORDT_LLM_LIB'] == null)
           ? 'define VIERORDT_LLM_LIB y VIERORDT_TEST_MODEL'
           : null;
+
+  test('opciones de la API sobre el muestreo por defecto (sin modelo)', () {
+    final d = LlamaCppEngine.samplingFor(null);
+    expect(d.temperature, 0.3);
+    expect(d.nPredict, 1024);
+    final o = LlamaCppEngine.samplingFor(const GenerationOptions(
+        maxTokens: 9, temperature: 0, topP: 0.5, seed: 7));
+    expect([o.nPredict, o.temperature, o.topP, o.seed], [9, 0.0, 0.5, 7]);
+    // Lo no pedido conserva el valor de Anticristo.
+    expect(
+        [o.topK, o.minP, o.repeatPenalty], [d.topK, d.minP, d.repeatPenalty]);
+  });
 
   test('pipeline completo: plantilla del GGUF + memoria + motor llama.cpp',
       () async {

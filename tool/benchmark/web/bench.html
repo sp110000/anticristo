@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <!-- Misma CSP que producción (scripts/csp_web.py), como tool/e2e_web. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'">
+  <script type="module" src="wllama_glue.js"></script>
+  <script type="module" src="bench.js"></script>
+</head>
+<body></body>
+</html>

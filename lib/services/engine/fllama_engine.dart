@@ -135,7 +135,8 @@ class FllamaEngine implements InferenceEngine {
 
   @override
   Future<String?> complete(double contextId, String prompt,
-      {void Function(String token)? onToken}) async {
+      {void Function(String token)? onToken,
+      GenerationOptions? options}) async {
     TokenSink? sink;
 
     if (onToken != null) {

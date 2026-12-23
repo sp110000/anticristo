@@ -38,6 +38,15 @@ class AvisoLegalScreen extends StatelessWidget {
           'elijas.'
     ),
     (
+      'Finalidad prevista',
+      'Anticristo es una herramienta de inteligencia artificial de uso general '
+          'que se ejecuta en tu dispositivo. No es un producto sanitario: no '
+          'diagnostica, no indica tratamientos y no sustituye el criterio de '
+          'un profesional (médico, legal, financiero ni de otro tipo). Las '
+          'aplicaciones que la usen como infraestructura responden de su '
+          'propio uso.'
+    ),
+    (
       'Contenido generado por IA',
       'Las respuestas las genera un modelo de lenguaje que tú eliges y pueden '
           'ser incorrectas o incompletas. No constituyen asesoría profesional '

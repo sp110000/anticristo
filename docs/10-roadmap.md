@@ -1,5 +1,9 @@
 # 10 · Roadmap
 
+> Las tablas «Quick Wins» y siguientes son **históricas** (del producto clínico
+> anterior); muchas filas citan componentes retirados (ONNX, `fllama` en
+> Android, `jniLibs`). El estado vigente está en `docs/09` y en el README.
+
 > Prioridades derivadas de `docs/09-known-issues.md`. Los identificadores `Fx` referencian ese documento.
 
 ## Estado (tras Fase 1 de estabilización)
@@ -17,25 +21,20 @@ F12 (binarios `llama-*`), F15 (cifrado de auditoría), versionado incoherente,
 refactors de `AppState`/`ModelManager` (DI), isolates para embeddings/inferencia,
 saneo ejecutable de `widget_test.dart`.
 
-## 🚨 URGENTE · Estado real por plataforma (multiplataforma)
+## Estado por plataforma
 
-> Verificado **por lectura** (carpetas de plataforma + dependencias nativas en
-> `pubspec.yaml`), no por ejecución. Las 6 carpetas (`android/ios/windows/macos/
-> linux/web`) existen, pero "carpeta presente" ≠ "funciona".
+> **Corregido el 21/12/2026 (Fase 0).** Esta sección decía que la web estaba
+> «⛔ RETIRADA» y que Android usaba `fllama`/`onnxruntime`/`jniLibs`. El código
+> lo desmiente: `web/` existe, se compila y publica con
+> `.github/workflows/pages.yml`, y Android usa `packages/vierordt_llm`
+> (`engine_factory_io.dart`). La tabla vigente es **la del README**
+> («Estado por sustrato»); no se duplica aquí para que no vuelva a divergir.
 
-| Plataforma | Estado | Base |
-|-----------|--------|------|
-| **Android** (arm64) | ✅ Objetivo primario | `fllama`, `onnxruntime`, `sqlite3_flutter_libs` soportan Android; `jniLibs` **solo arm64** (no x86/armv7 → no emuladores x86 ni 32-bit) |
-| **Windows / macOS / Linux** (escritorio) | 🟡 Plausible, **sin verificar en ejecución** | `fllama` (llama.cpp), `onnxruntime` y `sqlite3` soportan escritorio; falta build+run real |
-| **iOS** | 🟡 Plausible, **sin verificar** (requiere Mac para compilar) | Mismas deps soportan iOS |
-| **Web** | ⛔ **RETIRADO** | No funcional para el núcleo (`onnxruntime` sin soporte web, `fllama` sin inferencia GGUF en navegador, `drift`/web sin WASM sqlite). Se eliminó `web/` y la entrada en `.metadata` para no dar falsa sensación de soporte |
-
-**Tareas urgentes derivadas:**
-- ✅ **[Web] Retirado**: eliminada la carpeta `web/` y la plataforma en `.metadata`. Reintroducir solo si en el futuro se rediseña el motor (WASM o cliente-servidor).
-- 🟡 **[Web · motor+almacenamiento] Costura de plataforma lista (pasos 2–3)**: el motor LLM (`services/engine/engine_factory.dart`) y el almacenamiento de modelos (`services/storage/model_store_factory.dart`) se seleccionan por plataforma con imports condicionales. `ModelManager` ya **no importa `dart:io`** (es web-compilable).
-- 🟠 **[Web · motor wllama] Implementado pero NO VERIFICADO (paso 4)**: `WebLlamaEngine` sobre wllama (llama.cpp→WASM, mismo GGUF) con puente `web/wllama_glue.js` y `dart:js_interop`. **Sin compilar ni ejecutar** (borrador que requiere depuración en navegador); supuestos, preparación y gaps en **`docs/16-motor-web-wllama.md`**. **Sigue sin habilitar web**: falta (a) `WebModelStore.locate`→URL real + almacén IndexedDB/OPFS, y (b) portar `onnxruntime` (RAG), `drift` (DB) y el resto del grafo (`app_state`, pantallas) a web.
-- **[Escritorio]** Verificar por ejecución Windows/macOS/Linux (build + carga de modelo + RAG); documentar resultado.
-- **[Android]** Evaluar multi-ABI (`armeabi-v7a`, `x86_64`) — hoy solo arm64 (ver "Mejoras futuras").
+**Fase 0 (medir antes de afirmar), 21/12/2026:** documentación coherente, CI de
+análisis y tests por PR, API local más fiel a OpenAI, evaluación del RAG
+(`docs/21-evaluacion-rag.md`), benchmark por sustrato
+(`docs/22-benchmark-sustratos.md`) y finalidad prevista
+(`docs/20-finalidad-prevista.md`).
 
 ## Estrategia de inferencia · mediano plazo (modelo propio en centro de datos)
 

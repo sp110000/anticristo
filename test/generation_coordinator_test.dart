@@ -53,7 +53,8 @@ class FakeEngine with _NoLifecycleEngine implements InferenceEngine {
 
   @override
   Future<String?> complete(double contextId, String prompt,
-      {void Function(String token)? onToken}) async {
+      {void Function(String token)? onToken,
+      GenerationOptions? options}) async {
     if (_predicting[contextId] == true) {
       busyErrors++;
       throw Exception('Context is busy'); // contrato nativo
@@ -88,7 +89,7 @@ class HangingEngine with _NoLifecycleEngine implements InferenceEngine {
 
   @override
   Future<String?> complete(double contextId, String prompt,
-      {void Function(String token)? onToken}) {
+      {void Function(String token)? onToken, GenerationOptions? options}) {
     completeCalls++;
     return _never.future; // no emite tokens, no retorna nunca
   }
@@ -112,7 +113,7 @@ class AbortableHangingEngine
 
   @override
   Future<String?> complete(double contextId, String prompt,
-      {void Function(String token)? onToken}) {
+      {void Function(String token)? onToken, GenerationOptions? options}) {
     completeCalls++;
     if (_pending != null) throw Exception('Context is busy'); // contrato nativo
     final c = Completer<String?>();
@@ -137,7 +138,7 @@ class StallAfterFirstEngine with _NoLifecycleEngine implements InferenceEngine {
 
   @override
   Future<String?> complete(double contextId, String prompt,
-      {void Function(String token)? onToken}) {
+      {void Function(String token)? onToken, GenerationOptions? options}) {
     onToken?.call('primer ');
     return _never.future;
   }
@@ -444,7 +445,8 @@ class _SlowPrefillEngine with _NoLifecycleEngine implements InferenceEngine {
 
   @override
   Future<String?> complete(double contextId, String prompt,
-      {void Function(String token)? onToken}) async {
+      {void Function(String token)? onToken,
+      GenerationOptions? options}) async {
     await Future<void>.delayed(prefill); // evaluación del prompt
     for (var i = 0; i < tokens; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 5));
