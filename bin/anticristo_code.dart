@@ -7,7 +7,10 @@ import 'package:vierordt/services/code/parallel_repair.dart';
 import 'package:vierordt/services/code/second_context.dart';
 import 'package:vierordt/services/chat_template.dart';
 import 'package:vierordt/services/plantilla_jinja.dart';
+import 'package:crypto/crypto.dart';
+import 'package:path/path.dart' as p;
 import 'package:vierordt/services/code/accion_modelo.dart';
+import 'package:vierordt/services/engine/hilos.dart';
 import 'package:vierordt/services/code/code_agent.dart';
 import 'package:vierordt/services/code/context_policy.dart';
 import 'package:vierordt/services/code/project_team.dart';
@@ -32,6 +35,9 @@ anticristo-code team <modelo.gguf> <objetivo>
 anticristo-code task <modelo.gguf> <objetivo>   (como la app: planifica, crea
     archivos y pruebas, prueba, corrige y comprueba el resultado)
 anticristo-code plan <modelo.gguf> <objetivo>   (solo lee)
+
+anticristo-code resume <modelo.gguf>            (sigue la última tarea
+    interrumpida de este proyecto, también con otro modelo)
 
 --patch <archivo>   guarda el parche revisable sin tocar el proyecto
 --stats <archivo>   guarda medidas en JSON (tiempo, tokens, memoria)
@@ -74,13 +80,64 @@ int? _memoriaMaxMb() {
   return m == null ? null : int.parse(m[1]!) ~/ 1024;
 }
 
+/// Copia de trabajo de una tarea a medias, fuera del proyecto. Se borra al
+/// terminar bien. Lleva el original de cada archivo: si el proyecto ha cambiado
+/// entretanto, esa copia no se recupera.
+class SesionCli {
+  final File archivo;
+  SesionCli(String root) : archivo = File(p.join(
+      Platform.environment['XDG_DATA_HOME'] ??
+          '${Platform.environment['HOME']}/.local/share',
+      'anticristo-code',
+      '${'${sha256.convert(utf8.encode(root))}'.substring(0, 24)}.json'));
+
+  void guardar(String objetivo, LocalRepo repo) {
+    final f = repo.files;
+    archivo.parent.createSync(recursive: true);
+    final tmp = File('${archivo.path}.tmp')
+      ..writeAsStringSync(jsonEncode({
+        'objetivo': objetivo,
+        'archivos': [
+          for (final n in f.modified)
+            [n, f.contents(n), f.created.contains(n) ? null : repo.original(n)]
+        ],
+      }), flush: true);
+    Process.runSync('chmod', ['600', tmp.path]);
+    tmp.renameSync(archivo.path);
+  }
+
+  String recuperar(LocalRepo repo) {
+    if (!archivo.existsSync()) {
+      throw StateError('No hay ninguna tarea interrumpida en este proyecto');
+    }
+    final j = jsonDecode(archivo.readAsStringSync()) as Map;
+    for (final fila in j['archivos'] as List) {
+      final n = fila[0] as String, texto = fila[1] as String;
+      final existe = repo.files.names.contains(n);
+      if (fila[2] == null ? existe : !existe || repo.original(n) != fila[2]) {
+        report('Aviso: $n ha cambiado en el proyecto; no se recupera su copia.');
+      } else if (existe) {
+        repo.files.updateCopy(n, texto, repo.original(n));
+      } else {
+        repo.files.create(n, texto);
+      }
+    }
+    return j['objetivo'] as String;
+  }
+
+  void borrar() {
+    if (archivo.existsSync()) archivo.deleteSync();
+  }
+}
+
 Future<void> run(List<String> original) async {
   final args = [...original];
   final parche = _opcion(args, '--patch');
   final medidas = _opcion(args, '--stats');
-  final action = args.first;
+  final continuar = args.first == 'resume';
+  final action = continuar ? 'task' : args.first;
   const arity = {'probe':2,'parallel':3,'test':1,'map':2,'search':2,'git':2,'ask':3,'repair':3,'team':3,'task':3,'plan':3};
-  if (!Platform.isLinux || args.length < (arity[action] ?? 999)) {
+  if (!Platform.isLinux || args.length < (continuar ? 2 : arity[action] ?? 999)) {
     throw ArgumentError(usage);
   }
   if (action == 'probe') {
@@ -121,7 +178,11 @@ Future<void> run(List<String> original) async {
   }
   final readOnly = action == 'ask' || action == 'plan';
   if (!readOnly && !(action == 'task' ? repo.puedeProbar : repo.canTest)) throw StateError('Falta una suite compatible');
-  final goal = args.skip(2).join(' ').trim();
+  final sesion = SesionCli(Directory.current.resolveSymbolicLinksSync());
+  final goal = continuar
+      ? sesion.recuperar(repo)
+      : args.skip(2).join(' ').trim();
+  if (continuar) report('Continúa · $goal');
   if (goal.isEmpty) throw ArgumentError(usage);
   final path = (await GgufFile.inspect(File(args[1]).absolute.path)).path;
   final nCtx = int.tryParse(Platform.environment['ANTICRISTO_CTX'] ?? '') ??
@@ -129,7 +190,7 @@ Future<void> run(List<String> original) async {
   final hilos = int.tryParse(Platform.environment['ANTICRISTO_THREADS'] ?? '');
   final reloj = Stopwatch()..start();
   final model = await LlamaModel.load(path, nCtx: nCtx,
-      nThreads: hilos ?? (action == 'parallel' ? 2 : 0));
+      nThreads: hilos ?? (action == 'parallel' ? 2 : hilosRecomendados()));
   final cargaMs = reloj.elapsedMilliseconds;
   var llamadas = 0, tokens = 0, promptChars = 0, prefillMs = 0, genMs = 0;
   ResultadoTarea? tarea;
@@ -185,12 +246,25 @@ Future<void> run(List<String> original) async {
     bool verified;
     TareaCode? agente;
     if (action == 'task' || action == 'plan') {
-      agente = TareaCode(repo, policy, generate, report, stopped);
+      void registro(String t) {
+        report(t);
+        if (action == 'task') sesion.guardar(goal, repo);
+      }
+
+      agente = TareaCode(repo, policy, generate, registro, stopped);
       tarea = await agente.ejecutar(
           goal, action == 'plan' ? ModoCode.planificar : ModoCode.programar);
       report(tarea.respuesta);
       tarea.evidencia.forEach(report);
       verified = tarea.verificado;
+      if (action == 'task') {
+        if (cancelled) {
+          sesion.guardar(goal, repo);
+          report('Interrumpida. Sigue con: anticristo-code resume <modelo.gguf>');
+        } else {
+          sesion.borrar();
+        }
+      }
     } else if (action == 'parallel') {
       await second.open(path,template);
       verified = await ParallelRepair(files,[generate,second.generate],repo.test,

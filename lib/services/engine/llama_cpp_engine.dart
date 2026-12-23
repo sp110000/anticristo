@@ -16,6 +16,7 @@ import '../chat_template.dart';
 import '../generation_coordinator.dart';
 import '../gpu/gpu_settings.dart';
 import '../token_bus.dart';
+import 'hilos.dart';
 import 'sampling_defaults.dart';
 
 class LlamaCppEngine implements InferenceEngine {
@@ -29,25 +30,6 @@ class LlamaCppEngine implements InferenceEngine {
   final Map<String, String?> _templates = {};
   final TokenBusStats _stats = TokenBusStats();
   double _nextId = 1;
-
-  /// Hilos en automático. En escritorio Linux, los núcleos físicos: medido con
-  /// Qwen2.5-Coder 3B en 4 núcleos, 4 hilos frente a 2 dan 1,7 veces más
-  /// velocidad de lectura del prompt y 1,4 de generación. En el resto, 0: decide la librería
-  /// (la mitad, que en un móvil evita los núcleos lentos).
-  static int hilosRecomendados() {
-    if (!Platform.isLinux) return 0;
-    try {
-      final fisicos = <String>{};
-      String? zocalo;
-      for (final l in File('/proc/cpuinfo').readAsLinesSync()) {
-        if (l.startsWith('physical id')) zocalo = l.split(':').last.trim();
-        if (l.startsWith('core id')) fisicos.add('$zocalo/${l.split(':').last.trim()}');
-      }
-      return fisicos.length.clamp(0, 16);
-    } on FileSystemException {
-      return 0;
-    }
-  }
 
   @override
   Future<double?> loadContext(String path,
