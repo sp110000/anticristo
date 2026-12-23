@@ -73,6 +73,7 @@ Future<void> run(List<String> args) async {
   }
   final repo = await LocalRepo.open(Directory.current.path);
   final files = repo.files;
+  repo.avisos.forEach(report);
   if (action == 'test') {
     final result = await repo.test();
     report(result.output);

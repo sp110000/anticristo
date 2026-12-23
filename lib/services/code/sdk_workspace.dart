@@ -12,14 +12,15 @@ class SdkWorkspace {
   final bool standalone;
   SdkWorkspace(this.root, this.sdk, this.flutter, this.cache, this.standalone);
 
-  static Future<SdkWorkspace?> detect(String root) async {
+  static Future<SdkWorkspace?> detect(String root,
+      {Map<String, String>? entorno}) async {
     final manifest = File('$root/pubspec.yaml');
     if (FileSystemEntity.typeSync(manifest.path, followLinks: false) !=
         FileSystemEntityType.file || !Directory('$root/test').existsSync()) {
       return null;
     }
     final flutter = RegExp(r'sdk:\s*flutter\b').hasMatch(await manifest.readAsString());
-    final env = Platform.environment;
+    final env = entorno ?? Platform.environment;
     final home = env['HOME']!;
     final candidate = flutter ? env['FLUTTER_ROOT'] : env['DART_SDK'];
     final bin = flutter ? 'flutter' : 'dart';

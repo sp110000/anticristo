@@ -25,6 +25,8 @@ assert.strictEqual(suma(-1, 1), 0);
 """,
   });
   @override
+  List<String> get avisos => const [];
+  @override
   final files = CodeWorkspace(limit: 400);
   @override
   bool get canTest => files.names.any((n) => RegExp(r'\.test\.c?js$').hasMatch(n));

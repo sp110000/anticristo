@@ -13,6 +13,7 @@ import 'models/knowledge_chunk.dart';
 import 'services/database_service.dart';
 import 'services/model_manager.dart'; // Importar el nuevo gestor
 import 'services/llm_engine.dart';
+import 'services/uso_modelo.dart';
 import 'services/rag_service.dart';
 import 'services/gpu/gpu_settings.dart';
 import 'services/conversation_exporter.dart';
@@ -456,6 +457,8 @@ class AppState extends ChangeNotifier {
     // Cancelar cualquier generación previa (por si acaso)
     await _cancelCurrentGeneration();
 
+    // La pantalla ya avisa antes de enviar; esto cubre la carrera con Code.
+    if (!ModelManager.instance.uso.ocupar(UsuarioModelo.chat)) return;
     isLoading = true;
     notifyListeners();
 
@@ -786,6 +789,7 @@ class AppState extends ChangeNotifier {
 
   /// Resetea de forma segura el estado de carga y la suscripción (v1.3.1).
   void _cleanupGenerationState() {
+    ModelManager.instance.uso.liberar(UsuarioModelo.chat);
     isLoading = false;
     _currentStreamSubscription = null;
     // Cerrar el canal de grano fino del streaming. El contenido ya quedó

@@ -13,7 +13,8 @@ import 'git_local.dart';
 
 bool get supported => Platform.isLinux || Platform.isWindows || Platform.isMacOS;
 
-Future<LocalRepo> open(String root) async {
+/// [entorno] solo lo pasan los tests (buscar el SDK con otro PATH).
+Future<LocalRepo> open(String root, {Map<String, String>? entorno}) async {
   if (!supported) throw UnsupportedError('Requiere escritorio');
   final dir = await Directory(root).resolveSymbolicLinks();
   if (p.dirname(dir) == dir || dir == Platform.environment['HOME'] ||
@@ -22,8 +23,21 @@ Future<LocalRepo> open(String root) async {
   }
   final repo = DiskRepo(dir);
   if (Platform.isLinux) {
-    repo.sdk = await SdkWorkspace.detect(dir);
-    repo.git = await GitLocal.detect(dir);
+    // Ni el SDK ni Git son imprescindibles para leer y editar copias: si
+    // faltan, el proyecto se abre igual y se dice qué no estará disponible.
+    try {
+      repo.sdk = await SdkWorkspace.detect(dir, entorno: entorno);
+    } on StateError catch (e) {
+      repo.sinSdk = true;
+      repo.avisos.add('Sin pruebas de Dart ni guardado directo: ${e.message}');
+    }
+    try {
+      repo.git = await GitLocal.detect(dir);
+    } on StateError catch (e) {
+      repo.avisos.add('Git no disponible (¿repositorio sin commits?): ${e.message}');
+    } on ProcessException catch (e) {
+      repo.avisos.add('Git no disponible, falta Bubblewrap: ${e.message}');
+    }
   }
   await repo.scan(Directory(dir));
   if (repo.files.names.isEmpty) throw StateError('No hay fuentes compatibles');
@@ -33,11 +47,16 @@ Future<LocalRepo> open(String root) async {
 class DiskRepo implements LocalRepo {
   final String root;
   SdkWorkspace? sdk;
+
+  /// Proyecto Dart cuyo SDK no se encontró: solo copias, como en Windows.
+  bool sinSdk = false;
+  @override
+  final List<String> avisos = [];
   @override
   GitLocal? git;
   DiskRepo(this.root);
   @override
-  bool get canTest => Platform.isLinux && (sdk != null || python || node);
+  bool get canTest => Platform.isLinux && !sinSdk && (sdk != null || python || node);
 
   Future<File> _memory() async {
     final home = Platform.environment['HOME'];
@@ -116,7 +135,7 @@ class DiskRepo implements LocalRepo {
       } else if (entry is File &&
           (sdk != null ? base.endsWith('.dart') && !base.endsWith('.g.dart') :
           _source.contains(p.extension(base)) || base == 'package.json' ||
-          (!Platform.isLinux && base.endsWith('.dart') && !base.endsWith('.g.dart')))) {
+          ((!Platform.isLinux || sinSdk) && base.endsWith('.dart') && !base.endsWith('.g.dart')))) {
         final name = p.relative(entry.path, from: root);
         final size = await entry.length();
         _bytes += size;

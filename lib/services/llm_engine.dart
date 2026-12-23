@@ -16,6 +16,7 @@ import 'generation_trace.dart';
 import 'model_manager.dart';
 import 'code/context_policy.dart';
 import 'prompt_builder.dart';
+import 'uso_modelo.dart';
 
 /// Motor de inferencia lógico.
 ///
@@ -127,6 +128,7 @@ class LLMEngine {
       });
 
       return manager.generateStream(
+        usuario: UsuarioModelo.chat,
           contextId: contextId, prompt: prompt, trace: gtrace);
     } catch (e, stackTrace) {
       _log.severe(

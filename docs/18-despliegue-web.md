@@ -60,6 +60,7 @@ Además del bundle de Flutter, `build/web` incluye estos assets, todos necesario
 | `drift_worker.js` | worker precompilado de drift | idem |
 | `canvaskit/canvaskit.wasm` | renderizador de Flutter | **la app no pinta nada** |
 | `assets/fonts/Roboto-*.ttf` | fuente empaquetada | la interfaz sale **sin texto** |
+| `code_workspace.js`, `code_worker.js` | Anticristo Code; fuentes en `tool/code_web/`, se regeneran con `scripts/vendor_code_web.sh` | Code no puede abrir ni probar proyectos |
 | `pdfjs/pdf.min.mjs` | pdf.js 4.6.82 vendorizado | **la app no arranca en debug** (assert de `pdfx`) |
 
 ⚠️ Los `.wasm` deben servirse con `Content-Type: application/wasm`. Si el host

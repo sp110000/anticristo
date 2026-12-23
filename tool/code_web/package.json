@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "description": "Dependencias de los scripts web de Anticristo Code (ver scripts/vendor_code_web.sh)",
+  "dependencies": {
+    "@jitl/quickjs-singlefile-cjs-release-sync": "0.31.0",
+    "esbuild": "0.25.12",
+    "fflate": "0.8.2",
+    "quickjs-emscripten-core": "0.31.0"
+  }
+}

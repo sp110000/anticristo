@@ -4,6 +4,7 @@
 // lib/services/model_manager.dart
 
 import 'chat_template.dart';
+import 'uso_modelo.dart';
 import 'code/context_policy.dart';
 import 'catalog/catalog_persistence.dart';
 import 'catalog/model_catalog.dart';
@@ -212,6 +213,9 @@ class ModelManager extends ChangeNotifier {
     // divergencia (carga · prefill · primer token · ritmo) sin adivinar.
     traceFactory: GenerationTrace.start,
   );
+
+  /// Reserva del modelo entre el chat y Code (ver [UsoModelo]).
+  final uso = UsoModelo();
 
   /// Contadores del bus de tokens, para incluirlos en la traza al cerrar una
   /// generación: si el bus vio eventos pero ninguno tenía destinatario, el motor
@@ -903,7 +907,11 @@ class ModelManager extends ChangeNotifier {
   Stream<String> generateStream(
       {required dynamic contextId,
       required String prompt,
-      GenerationTrace? trace}) {
+      GenerationTrace? trace,
+      UsuarioModelo? usuario}) {
+    // Antes de tocar el coordinador: una generación nueva aborta la anterior.
+    final impedimento = uso.impedimento(usuario);
+    if (impedimento != null) return Stream.error(StateError(impedimento));
     if (contextId == null) {
       final c = StreamController<String>();
       c

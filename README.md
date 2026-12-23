@@ -62,6 +62,8 @@ Interfaces seleccionadas por plataforma: motor de inferencia
   verificación de checksum SHA-256, URLs configurables.
 - **Streaming de grano fino**: durante la generación solo se reconstruye la
   burbuja activa, no la pantalla entera.
+- **Anticristo Code**: agente de programación local sobre copias de tu proyecto
+  (ver [`docs/anticristo-code.md`](docs/anticristo-code.md)).
 - **100 % offline**: sin telemetría. La única red posible es la descarga de un
   modelo, si el usuario la solicita.
 
