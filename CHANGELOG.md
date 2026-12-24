@@ -7,6 +7,14 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Entrar y empezar
+- La pantalla inicial pregunta qué quieres hacer: programar, preguntar o
+  investigar con tus documentos.
+- La IA recomendada para el dispositivo se descarga con un botón, que dice cuánto
+  ocupa. En la web ahora se ve el porcentaje.
+- La web ofrece la app de tu sistema (Android, Windows o Linux). En iPhone, iPad y
+  Mac explica cómo instalarla desde el navegador.
+
 ### Anticristo Code
 
 - Vista previa: ejecuta la aplicación del proyecto y recibe los cambios en directo.
