@@ -15,7 +15,7 @@ cd "$(dirname "$0")/.."
 
 MODELOS="${E2E_MODELOS:-.e2e-modelos}"
 CHAT_URL="https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/resolve/main/SmolLM2-135M-Instruct-Q8_0.gguf"
-EMBED_URL="https://github.com/sp110000/vierordt/releases/download/modelos/multilingual-e5-small-q5_0.gguf"
+EMBED_URL="https://github.com/sp110000/anticristo/releases/download/modelos/multilingual-e5-small-q5_0.gguf"
 
 mkdir -p "$MODELOS"
 [ -s "$MODELOS/chat.gguf" ] || curl -fsSL --retry 3 -o "$MODELOS/chat.gguf" "$CHAT_URL"
