@@ -7,6 +7,27 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Anticristo Code
+
+- Vista previa: ejecuta la aplicación del proyecto y recibe los cambios en directo.
+  Páginas en todas las plataformas; programas, servidores y ventanas en Linux.
+- Edición conjunta: escribe mientras trabaja el agente. Tus archivos no los toca.
+- «Escribir aquí» completa en el cursor; F12 va a la definición.
+- Conversación con seguimiento e instrucciones del proyecto (`AGENTS.md`).
+- Commits con mensaje propio, archivos nuevos y ramas.
+- Analizador de cada lenguaje: el agente corrige los errores de compilación nuevos.
+- Cualquier lenguaje y alfabeto, y archivos con BOM.
+- Herramientas externas por MCP: locales, aisladas y con permiso (Linux).
+- Windows: pruebas de Node y Python aisladas.
+
+### Corregido
+
+- Commit: fallaba si había archivos nuevos.
+- Un proyecto JavaScript sin pruebas ya no se trata como si fallaran: el agente
+  deshacía cambios buenos.
+- Web: las letras fuera del alfabeto latino salían como cuadros. Sus fuentes se
+  sirven ahora desde la propia web.
+
 ## [1.8.0] · 2026-12-24
 
 ### Anticristo Code

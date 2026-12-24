@@ -316,12 +316,12 @@ class DiskRepo implements LocalRepo {
         if (sdk != null) sdk!.command,
         if (sdk == null && conPython) [AislamientoWindows.python ?? '/usr/bin/python3', '-B', '-m', 'unittest', 'discover', '-s', 'tests'],
         // En un AppContainer Node no puede abrir las tuberías de `--test`.
-        if (sdk == null && conNode && AislamientoWindows.node != null) [
-          AislamientoWindows.node!, '--test-reporter=tap', '-e',
+        if (sdk == null && conNode && AislamientoWindows.node != null) AislamientoWindows.ordenNode([
+          '--test-reporter=tap', '-e',
           "(async()=>{for(const f of process.argv.slice(1))await import(require('url').pathToFileURL(f).href)})()"
               ".catch(e=>{console.error(e);process.exitCode=1})",
           ...contenidos.keys.where(_nodeTest.hasMatch),
-        ] else if (sdk == null && conNode && _nodeReal) ['/usr/bin/node', '--test',
+        ]) else if (sdk == null && conNode && _nodeReal) ['/usr/bin/node', '--test',
           ...contenidos.keys.where(_nodeTest.hasMatch).map((n) => './$n')],
       ]) {
         if (_cancelled) throw StateError('Cancelado');

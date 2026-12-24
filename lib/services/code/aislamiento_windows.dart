@@ -35,6 +35,11 @@ class AislamientoWindows {
   }
 
   static final String? node = _buscar([r'nodejs\node.exe']);
+
+  /// Al resolver enlaces, Node consulta la raíz `C:\`, que el aislamiento veda.
+  static List<String> ordenNode(List<String> args) =>
+      [node!, '--preserve-symlinks', '--preserve-symlinks-main', ...args];
+
   static final String? python = _buscar([
     for (var v = 20; v >= 9; v--) 'Python3$v\\python.exe',
   ]);

@@ -1,5 +1,55 @@
 # Anticristo Code
 
+## Sin publicar
+
+### Ver la aplicación
+
+Pestaña **Vista previa** (en el teléfono, **Vista**): elige qué arrancar y pulsa
+**Ver**. Lo que edites tú o el agente llega a la aplicación abierta sin guardar
+nada en el proyecto. Si falla, **Pedir al agente que lo corrija** le lleva el error.
+
+| Qué | Linux | Web y Android | Windows y macOS |
+|---|---|---|---|
+| Páginas HTML con CSS, módulos e imágenes; SVG; Markdown | en el navegador | dentro de la app | en el navegador |
+| JavaScript suelto | Node | dentro de la app | no |
+| Programas de consola, con entrada por teclado | sí | no | no |
+| Servidores web (Vite, Next, Django, Flask, Go…) | en el navegador | no | no |
+| Programas con ventanas | dentro de la app, con Xvfb | no | no |
+
+- **Lenguajes.** Se abre, colorea y edita texto en cualquier lenguaje y alfabeto. En
+  Linux hay arranque para unos 45, siempre que esté instalado: `Lanzador` en
+  `lib/services/code/lanzador_io.dart`. Si falta algo, la app dice qué instalar.
+- **Aislamiento.** En Linux corre en Bubblewrap, sin internet y sin tus archivos. En la
+  web, en un marco sin origen y con una política que bloquea toda la red
+  (`VistaWeb.politica`). En Android, en un WebView sin red.
+- La aplicación no puede usar internet: una página que cargue bibliotecas de un CDN
+  no las encontrará. Inclúyelas en el proyecto.
+
+### Editar junto con el agente
+
+- Puedes escribir mientras trabaja. El archivo que tocas pasa a ser tuyo: el agente no
+  lo cambia ni lo deshace, y al terminar se repiten las pruebas con tus cambios.
+- **Escribir aquí** (Ctrl+Espacio) completa en el cursor. Lo escrito queda
+  seleccionado: bórralo o sigue.
+- Las líneas cambiadas llevan el número en rojo. **F12** va a la definición o enseña
+  los usos.
+- El agente recuerda lo hablado y lee `AGENTS.md`, `CLAUDE.md` o `GEMINI.md` si
+  existe en la raíz.
+- Los commits llevan tu mensaje, incluyen archivos nuevos y pueden ir en otra rama.
+
+### Herramientas externas (MCP)
+
+Solo Linux. Agente → Opciones → **Herramientas externas (MCP)**. Añade un servidor de
+este equipo (carpeta y orden, sin shell). Corre sin internet, ve una copia del proyecto
+que no puede cambiar y pide permiso en cada llamada. Nunca se leen servidores del
+propio proyecto. Un servidor que necesite internet no funcionará.
+
+### Pruebas en Windows
+
+JavaScript con Node y Python con unittest, en un AppContainer sin red. Node o Python
+tienen que estar en «Archivos de programa» (instalación para todos los usuarios):
+Windows no deja que el aislamiento lea los programas de tu carpeta personal.
+
 ## Anticristo Code 1.7
 
 ### Empezar

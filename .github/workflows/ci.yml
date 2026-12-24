@@ -74,6 +74,8 @@ jobs:
           server=$!
           trap 'kill "$server"' EXIT
           node tool/code_web_test.cjs
+      - name: Vista previa aislada en Chromium
+        run: bash scripts/vista_web_test.sh
       - name: Modelos de prueba (caché)
         uses: actions/cache@v4
         with:
@@ -110,7 +112,8 @@ jobs:
       - run: >
           flutter test test/local_repo_test.dart test/sdk_repo_test.dart
           test/herramientas_proyecto_test.dart test/js_local_test.dart
-          test/tarea_code_test.dart test/estudio_test.dart --timeout 6m
+          test/tarea_code_test.dart test/estudio_test.dart test/lanzador_test.dart
+          test/comprobador_test.dart test/mcp_test.dart test/panel_vista_test.dart --timeout 6m
         env:
           ANTICRISTO_BWRAP_TEST: '1'
           ANTICRISTO_JS_LIB: /tmp/js/libanticristo_js.so

@@ -17,13 +17,19 @@ Estado de la 1.8.0. Uso:
 | Colocar código parcial en su archivo | `lib/services/code/injerto.dart` |
 | Qué pruebas se ejecutan y con qué orden | `lib/services/code/herramientas_proyecto.dart` |
 | Aislamiento en Linux | `lib/services/code/repository_io.dart` |
+| Aislamiento en Windows (AppContainer) | `lib/services/code/aislamiento_windows.dart` |
+| Ejecutar la aplicación en Linux | `lib/services/code/lanzador_io.dart`, `puente_py.dart` |
+| Vista previa de páginas | `lib/services/code/vista_web.dart`, `servidor_vista.dart`, `web/coi_sw.js`, `Vista.kt` |
+| Herramientas externas | `lib/services/code/mcp.dart`, `mcp_io.dart` |
+| Errores de compilación nuevos | `lib/services/code/comprobador.dart` |
 | Archivos incluidos y secretos excluidos | `lib/services/code/filtro_fuentes.dart` |
 | Estado de la pantalla y sesión guardada | `lib/services/code/estudio.dart` |
 | Plantillas de familias desconocidas | `lib/services/mini_jinja.dart`, `plantilla_jinja.dart` |
 | JavaScript sin Node | `packages/anticristo_js`, `lib/services/code/suite_js.dart` |
 
 La suite de JavaScript está en `tool/code_web/suite.js`. Tras tocar
-`tool/code_web/`, ejecuta `bash scripts/vendor_code_web.sh`.
+`tool/code_web/`, ejecuta `bash scripts/vendor_code_web.sh`. Si tocas la vista previa,
+`bash scripts/vista_web_test.sh` comprueba en Chromium que sigue aislada.
 
 ## Medidas
 

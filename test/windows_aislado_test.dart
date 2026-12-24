@@ -35,7 +35,7 @@ const s = require('net').connect(443, '1.1.1.1');
 s.on('connect', () => { console.log('red ABIERTO'); process.exit(); });
 s.on('error', (e) => { console.log('red cerrado', e.code); process.exit(3); });
 ''');
-    final r = await AislamientoWindows.ejecutar(dir.path, [node!, 'p.js'], cancelado: () => false);
+    final r = await AislamientoWindows.ejecutar(dir.path, AislamientoWindows.ordenNode(['p.js']), cancelado: () => false);
     expect(r.salida, contains('leer cerrado'));
     expect(r.salida, contains('escribir cerrado'));
     expect(r.salida, contains('propio ABIERTO'));
@@ -47,14 +47,14 @@ s.on('error', (e) => { console.log('red cerrado', e.code); process.exit(3); });
   test('tiempo, cancelación y memoria', () async {
     File('${dir.path}\\b.js').writeAsStringSync('for(;;);');
     await expectLater(
-        AislamientoWindows.ejecutar(dir.path, [node!, 'b.js'],
+        AislamientoWindows.ejecutar(dir.path, AislamientoWindows.ordenNode(['b.js']),
             cancelado: () => false, maximo: const Duration(seconds: 2)),
         throwsStateError);
     await expectLater(
-        AislamientoWindows.ejecutar(dir.path, [node, 'b.js'], cancelado: () => true),
+        AislamientoWindows.ejecutar(dir.path, AislamientoWindows.ordenNode(['b.js']), cancelado: () => true),
         throwsStateError);
     File('${dir.path}\\m.js').writeAsStringSync('const a=[];for(let i=0;i<40;i++)a.push(Buffer.alloc(1<<26,1));console.log("SOBRA")');
-    final r = await AislamientoWindows.ejecutar(dir.path, [node, 'm.js'],
+    final r = await AislamientoWindows.ejecutar(dir.path, AislamientoWindows.ordenNode(['m.js']),
         cancelado: () => false, memoria: 512 << 20);
     expect(r.codigo, isNot(0));
     expect(r.salida, isNot(contains('SOBRA')));
