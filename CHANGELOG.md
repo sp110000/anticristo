@@ -20,6 +20,11 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   no se cumple y permite guardar. A menudo el equivocado es el caso.
 - `vierordt_llm` pasa a la ABI 4.
 
+### Corregido
+
+- Linux: el instalador de la 1.7.0 exigía glibc 2.43 y no cargaba modelos en
+  Ubuntu 24.04. Ahora se compila en ese sistema y la release lo comprueba.
+
 ## [1.7.0] · 2026-12-23
 
 ### Mis modelos

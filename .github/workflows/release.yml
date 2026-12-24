@@ -81,7 +81,9 @@ jobs:
           path: vierordt-android-arm64.apk
 
   linux:
-    runs-on: ubuntu-latest
+    # Fijado: con ubuntu-latest (26.04) el motor exigía glibc 2.43 y no cargaba en
+    # Ubuntu 24.04. Lo compilado aquí funciona en este sistema y en los posteriores.
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -117,6 +119,14 @@ jobs:
           test -s "$bundle/lib/libvierordt_llm.so"
           test -s "$bundle/lib/libanticristo_js.so"
           "$bundle/anticristo-code" --help
+      - name: Glibc que exige el paquete (máximo 2.39, la de Ubuntu 24.04)
+        run: |
+          set -eu
+          max=$(find build/linux/x64/release/bundle -type f \( -name '*.so*' -o -perm -u+x \) \
+            -exec objdump -T {} + 2>/dev/null | grep -oE 'GLIBC_[0-9.]+' | sort -uV | tail -1)
+          echo "Exige $max"
+          test -n "$max"
+          test "$(printf '%s\nGLIBC_2.39\n' "$max" | sort -V | tail -1)" = GLIBC_2.39
       - run: tar -czf vierordt-linux-x64.tar.gz -C build/linux/x64/release bundle --transform 's/^bundle/vierordt/'
       - uses: actions/upload-artifact@v4
         with:
