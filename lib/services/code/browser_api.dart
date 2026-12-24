@@ -1,11 +1,12 @@
 import 'dart:convert';
 import 'dart:js_interop';
+import 'dart:typed_data';
 
 import 'code_agent.dart';
 import 'js_local.dart';
 
 @JS('anticristoWorkspace.open')
-external JSPromise<JSString> _open(JSBoolean folder);
+external JSPromise<JSArray<JSArray<JSAny>>> _open(JSBoolean folder);
 @JS('anticristoWorkspace.test')
 external JSPromise<JSString> _test(JSString source);
 @JS('anticristoWorkspace.download')
@@ -15,8 +16,10 @@ external void _guardar(JSString nombre, JSString base64, JSString tipo);
 @JS('anticristoWorkspace.stop')
 external void stop();
 
-Future<Map<String, String>> pick(bool folder) async =>
-    (jsonDecode((await _open(folder.toJS).toDart).toDart) as Map).cast<String,String>();
+Future<Map<String, Uint8List>> pick(bool folder) async => {
+      for (final e in (await _open(folder.toJS).toDart).toDart)
+        (e.toDart[0] as JSString).toDart: (e.toDart[1] as JSUint8Array).toDart
+    };
 
 Future<TestResult> test(Map<String, String> files) async {
   final output = (await _test(jsonEncode(files).toJS).toDart).toDart;

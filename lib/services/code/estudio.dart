@@ -220,6 +220,7 @@ class Estudio extends ChangeNotifier {
     _reloj?.cancel();
     await almacen.escribir('sesion', null);
     await almacen.escribir('base', null);
+    await almacen.escribir('recursos', null);
     avisar(false);
   }
 
@@ -389,13 +390,29 @@ class Estudio extends ChangeNotifier {
     avisar();
   }
 
+  Future<void> crearRama(String nombre) async {
+    try {
+      await repo!.git!.crearRama(nombre);
+      anotar(TipoMensaje.aviso, 'Rama nueva: $nombre. Los próximos commits van en ella.');
+    } catch (e) {
+      anotar(TipoMensaje.error, 'Git: ${_texto(e)}');
+    }
+  }
+
   Future<String> diffGit() => repo!.git!.diff(guardados.keys.toList());
 
-  Future<void> commit() async {
+  /// Mensaje propuesto para el commit: la tarea que lo produjo.
+  String get mensajeCommit {
+    final t = (_objetivo ?? 'Edita ${guardados.keys.join(', ')}')
+        .replaceAll(RegExp(r'\s+'), ' ').trim();
+    return t.length <= 72 ? t : '${t.substring(0, 69)}…';
+  }
+
+  Future<void> commit(String mensaje) async {
     try {
-      final h = await repo!.git!.commit(guardados);
+      final h = await repo!.git!.commit(guardados, mensaje: mensaje);
       guardados.clear();
-      anotar(TipoMensaje.aviso, 'Commit local $h. Cierra el proyecto y vuelve a abrirlo para otro commit.');
+      anotar(TipoMensaje.aviso, 'Commit local ${h.substring(0, 8)}: ${mensaje.split('\n').first}');
     } catch (e) {
       anotar(TipoMensaje.error, 'Git: ${_texto(e)}');
     }
@@ -636,8 +653,11 @@ class Estudio extends ChangeNotifier {
     _reloj = Timer(const Duration(milliseconds: 700), guardarSesion);
   }
 
-  Future<void> _guardarBase(MemoryRepo r) =>
-      almacen.escribir('base', jsonEncode(r.base));
+  Future<void> _guardarBase(MemoryRepo r) async {
+    await almacen.escribir('base', jsonEncode(r.base));
+    await almacen.escribir('recursos', r.recursos.isEmpty ? null : jsonEncode(
+        {for (final e in r.recursos.entries) e.key: base64Encode(e.value)}));
+  }
 
   Future<void> guardarSesion() async {
     _reloj?.cancel();
@@ -685,9 +705,13 @@ class Estudio extends ChangeNotifier {
         r = await LocalRepo.open(carpeta);
       } else {
         final base = jsonDecode(await almacen.leer('base') ?? '{}') as Map;
+        final recursos = {
+          for (final e in (jsonDecode(await almacen.leer('recursos') ?? '{}') as Map).entries)
+            '${e.key}': base64Decode('${e.value}')
+        };
         r = kIsWeb
-            ? BrowserProject(base.cast<String, String>(), nombre: '${j['nombre']}')
-            : MemoryRepo(base.cast<String, String>(), nombre: '${j['nombre']}');
+            ? BrowserProject(base.cast<String, String>(), nombre: '${j['nombre']}', recursos: recursos)
+            : MemoryRepo(base.cast<String, String>(), nombre: '${j['nombre']}', recursos: recursos);
       }
       if (repo != null || _cerrado) return false;
       _poner(r, carpeta);

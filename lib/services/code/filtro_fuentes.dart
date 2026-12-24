@@ -18,17 +18,26 @@ const int maxBytesProyecto = 8000000;
 const int maxArchivosEscritorio = 5000;
 const int maxBytesEscritorio = 40000000;
 
+/// Imágenes, fuentes y sonidos de un proyecto en memoria.
+const int maxBytesRecurso = 4000000;
+const int maxBytesRecursos = 30000000;
+
 class FiltroFuentes {
-  static const extensiones = {
-    '.js', '.jsx', '.cjs', '.mjs', '.ts', '.tsx', '.dart', '.py', '.java', //
-    '.rs', '.go', '.php', '.kt', '.swift', '.rb', '.cpp', '.cc', '.hpp', //
-    '.cs', '.c', '.h', '.html', '.css', '.scss', '.sql', '.sh', '.json', //
-    '.yml', '.yaml', '.md', '.txt', '.xml', '.toml', '.csv', '.svg', //
-    '.kts', '.scala', '.lua', '.r', '.jl', '.ex', '.exs', '.erl', '.hs', //
-    '.pl', '.vue', '.svelte', '.astro', '.sass', '.less', '.graphql', //
-    '.proto', '.ps1', '.bat', '.cmake', '.gradle', '.m', '.mm', '.cxx', //
-    '.hh', '.hxx', '.pyi', '.mts', '.cts', '.zig', '.nim', '.sol', '.mod', //
-  };
+  static final _recurso = RegExp(
+      r'\.(png|jpe?g|gif|webp|bmp|ico|avif|mp[34]|m4a|wav|ogg|webm|ttf|otf|woff2?|wasm)$',
+      caseSensitive: false);
+  static bool esRecurso(String ruta) => _recurso.hasMatch(ruta);
+
+  /// Se abre cualquier archivo de texto, sea del lenguaje que sea; esto solo
+  /// descarta lo que nunca es una fuente. Lo binario que no esté aquí se
+  /// detecta después por su contenido.
+  static final _noFuente = RegExp(
+      r'\.(png|jpe?g|gif|webp|bmp|ico|icns|tiff?|psd|avif|heic|mp[34]|m4[av]|wav|ogg|flac|'
+      r'webm|mov|avi|mkv|pdf|docx?|xlsx?|pptx?|od[tsp]|zip|gz|tgz|bz2|xz|zst|7z|rar|jar|war|'
+      r'aar|apk|aab|ipa|exe|dll|so|dylib|a|o|obj|lib|class|pyc|wasm|bin|dat|db|sqlite3?|'
+      r'gguf|onnx|safetensors|pt|npy|ttf|otf|woff2?|eot|lock|log|map|sum|snap|'
+      r'min\.js|min\.css|g\.dart|freezed\.dart)$',
+      caseSensitive: false);
   static const carpetasGeneradas = {
     'node_modules', 'build', 'dist', 'venv', '__pycache__', 'target', //
     'vendor', 'coverage', 'Pods',
@@ -60,16 +69,6 @@ class FiltroFuentes {
           !s.startsWith('.') &&
           s.trim() == s &&
           !{'__proto__', 'constructor', 'prototype'}.contains(s));
-
-  /// Archivos sin extensión que son texto de proyecto.
-  static const _sinExtension = {
-    'Makefile', 'Dockerfile', 'Gemfile', 'Rakefile', 'CMakeLists.txt', //
-  };
-
-  static bool _extension(String ruta) =>
-      _sinExtension.contains(p.posix.basename(ruta)) ||
-      extensiones.contains(p.posix.extension(ruta).toLowerCase()) &&
-      !RegExp(r'\.(min\.js|g\.dart|freezed\.dart)$').hasMatch(ruta);
 
   /// Reglas del `.gitignore` de la carpeta [base] ('' = raíz).
   void ignorar(String base, String gitignore) {
@@ -114,7 +113,7 @@ class FiltroFuentes {
 
   /// ¿Entra [ruta]? Comprueba también las carpetas que la contienen.
   bool fichero(String ruta) {
-    if (!rutaValida(ruta) || !_extension(ruta) || esSecreto(ruta)) return false;
+    if (!rutaValida(ruta) || _noFuente.hasMatch(ruta) || esSecreto(ruta)) return false;
     final partes = ruta.split('/');
     for (var i = 1; i < partes.length; i++) {
       if (!carpeta(partes.take(i).join('/'))) return false;

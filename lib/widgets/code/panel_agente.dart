@@ -67,7 +67,7 @@ class _PanelAgenteState extends State<PanelAgente> {
     final t = widget.tarea.text;
     final s = widget.tarea.selection;
     final fin = s.isValid ? s.end.clamp(0, t.length) : t.length;
-    return RegExp(r'(?:^|\s)@([\w\-./]*)$').firstMatch(t.substring(0, fin));
+    return RegExp(r'(?:^|\s)@([\p{L}\p{M}\p{N}_\-./]*)$', unicode: true).firstMatch(t.substring(0, fin));
   }
 
   List<String> get _sugerencias {

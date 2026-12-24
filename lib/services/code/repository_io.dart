@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 import 'package:crypto/crypto.dart';
@@ -13,6 +14,7 @@ import 'js_local.dart';
 import 'repository.dart';
 import 'sdk_workspace.dart';
 import 'git_local.dart';
+import 'zip_proyecto.dart';
 
 bool get supported => Platform.isLinux || Platform.isWindows || Platform.isMacOS;
 
@@ -130,7 +132,6 @@ class DiskRepo implements LocalRepo {
   bool _cancelled = false;
 
   static final _nodeTest = RegExp(r'\.test\.(js|mjs|cjs)$');
-  static const _source = {'.py', '.js', '.mjs', '.cjs'};
   final _filtro = FiltroFuentes();
 
   /// Archivos que no se indexan pero se copian para las pruebas.
@@ -182,12 +183,20 @@ class DiskRepo implements LocalRepo {
   @override
   String original(String name) => _baseline[name] ?? '';
 
+  @override
+  Uint8List? recurso(String name) {
+    if (!_auxiliares.contains(name)) return null;
+    final f = File(p.join(root, name));
+    return f.existsSync() && f.resolveSymbolicLinksSync() == f.path &&
+        f.lengthSync() < 50000000 ? f.readAsBytesSync() : null;
+  }
+
   Future<void> scan(Directory dir) async {
     final rutas = <String>[];
     await _recorrer(dir, rutas);
     // Primero el código que se puede probar: si el proyecto no cabe entero, lo
     // que se queda fuera es documentación o datos, nunca una fuente.
-    bool codigo(String n) => _source.contains(p.extension(n)) || n.endsWith('.dart');
+    bool codigo(String n) => !RegExp(r'\.(md|txt|csv|tsv|json|xml|svg|html?|ya?ml)$').hasMatch(n);
     rutas.sort((a, b) => codigo(a) == codigo(b) ? a.compareTo(b) : codigo(a) ? -1 : 1);
     var omitidos = 0;
     var secretos = 0;
@@ -204,19 +213,11 @@ class DiskRepo implements LocalRepo {
         continue;
       }
       final data = await file.readAsBytes();
-      final String text;
-      try {
-        text = utf8.decode(data);
-      } on FormatException {
+      final text = ZipProyecto.decodificar(data);
+      if (text == null) {
         _auxiliares.add(name);
-        omitidos++;
-        continue;
-      }
-      if (utf8.encode(text).length != data.length) {
-        throw StateError('UTF-8 con BOM: $name');
-      }
-      if (text.contains('\x00')) {
-        omitidos++;
+        // Una imagen sin extensión conocida no es una fuente que falte.
+        if (!data.contains(0)) omitidos++;
         continue;
       }
       if (FiltroFuentes.contieneSecreto(text)) {
@@ -439,8 +440,7 @@ class DiskRepo implements LocalRepo {
   File _check(String name) {
     final file = File(p.join(root, name));
     if (file.resolveSymbolicLinksSync() != file.path ||
-        file.readAsStringSync() != original(name) ||
-        file.lengthSync() != utf8.encode(original(name)).length) {
+        ZipProyecto.decodificar(file.readAsBytesSync()) != original(name)) {
       throw StateError('Conflicto externo en $name. Vuelve a abrir el proyecto.');
     }
     return file;

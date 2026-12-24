@@ -23,7 +23,11 @@ class MemoryRepo implements LocalRepo {
   @override
   final List<String> avisos;
 
-  MemoryRepo(this._base, {this.nombre = 'Proyecto', this.avisos = const []}) {
+  /// Imágenes, fuentes y sonidos: no se editan.
+  final Map<String, Uint8List> recursos;
+
+  MemoryRepo(this._base,
+      {this.nombre = 'Proyecto', this.avisos = const [], this.recursos = const {}}) {
     for (final e in _base.entries) {
       files.add(e.key, e.value);
     }
@@ -31,7 +35,8 @@ class MemoryRepo implements LocalRepo {
 
   factory MemoryRepo.zip(Uint8List bytes, {required String nombre}) {
     final leido = ZipProyecto.leer(bytes);
-    return MemoryRepo(leido.archivos, nombre: nombre, avisos: leido.avisos);
+    return MemoryRepo(leido.archivos,
+        nombre: nombre, avisos: leido.avisos, recursos: leido.recursos);
   }
 
   /// Proyecto nuevo de JavaScript con una prueba que ya se puede ejecutar.
@@ -69,6 +74,9 @@ class MemoryRepo implements LocalRepo {
   @override
   String original(String name) => _base[name] ?? '';
 
+  @override
+  Uint8List? recurso(String name) => recursos[name];
+
   void edit(String name, String text) {
     if (!editable(name) || text.length > 200000 || text.contains('\x00')) {
       throw const FormatException('Revisa el tamaño y el tipo de archivo');
@@ -98,7 +106,8 @@ class MemoryRepo implements LocalRepo {
 /// Exportación común a cualquier proyecto.
 extension Exportar on LocalRepo {
   Uint8List zip() => ZipProyecto.escribir(
-      {for (final n in files.names) n: files.contents(n)});
+      {for (final n in files.names) n: files.contents(n)},
+      this is MemoryRepo ? (this as MemoryRepo).recursos : const {});
 
   /// Parche con los cambios de la copia, aplicable con `git apply`.
   String parche([Iterable<String>? rutas]) => Parche.unificado({

@@ -25,7 +25,9 @@ class Referencia {
   final int? desde, hasta;
   const Referencia(this.ruta, [this.desde, this.hasta]);
 
-  static final _re = RegExp(r'(?<![\w.])@([\w\-./ñÑáéíóúÁÉÍÓÚ]+)(?::(\d+)(?:-(\d+))?)?');
+  static final _re = RegExp(
+      r'(?<![\p{L}\p{N}_.])@([\p{L}\p{M}\p{N}_\-./]+)(?::(\d+)(?:-(\d+))?)?',
+      unicode: true);
 
   static List<Referencia> buscar(String texto, Iterable<String> rutas) {
     final out = <Referencia>[];
@@ -44,7 +46,9 @@ class Referencia {
     return out;
   }
 
-  static final _ruta = RegExp(r'(?<![\w@/.\-])[\w\-./]*\w\.[A-Za-z]\w{0,5}\b');
+  static final _ruta = RegExp(
+      r'(?<![\p{L}\p{N}_@/.\-])[\p{L}\p{M}\p{N}_\-./]*[\p{L}\p{N}_]\.[A-Za-z][A-Za-z0-9_]{0,5}\b',
+      unicode: true);
 
   /// Archivos que la petición nombra sin `@`: por su ruta, o por su nombre si
   /// solo hay uno. «Fallan las pruebas en test/x_test.dart» ya dice dónde mirar.

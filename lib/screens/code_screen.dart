@@ -247,12 +247,20 @@ class _CodeScreenState extends State<CodeScreen> {
     try {
       final d = await e.diffGit();
       if (d.isEmpty || !mounted) return;
-      if (await _preguntar('Confirmar commit local', d, 'Crear commit') == true) {
-        await e.commit();
-      }
+      if (await _preguntar('Confirmar commit local', d, 'Continuar') != true || !mounted) return;
+      final m = await pedirTexto(context,
+          titulo: 'Mensaje del commit', pista: 'Qué cambia', boton: 'Crear commit',
+          inicial: e.mensajeCommit);
+      if (m != null) await e.commit(m);
     } catch (err) {
       _decir('Git: $err');
     }
+  }
+
+  Future<void> _rama() async {
+    final n = await pedirTexto(context,
+        titulo: 'Rama nueva', pista: 'mejora-busqueda', boton: 'Crear rama');
+    if (n != null) await e.crearRama(n);
   }
 
   // ───────────────────────────── Navegación ────────────────────────────────
@@ -450,7 +458,7 @@ class _CodeScreenState extends State<CodeScreen> {
   }
 
   Widget _proyecto() => PanelProyecto(
-      estudio: e, abrir: _abrir, alCerrar: _cerrar, alCommit: _commit);
+      estudio: e, abrir: _abrir, alCerrar: _cerrar, alCommit: _commit, alRama: _rama);
 
   Widget _cambios() => PanelCambios(
       estudio: e, alGuardar: _guardar, alExportar: _exportar, abrir: _abrir);

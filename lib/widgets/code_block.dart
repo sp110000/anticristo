@@ -11,28 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:highlight/highlight_core.dart' show Highlight, Node;
-import 'package:highlight/languages/bash.dart' as l_bash;
-import 'package:highlight/languages/cpp.dart' as l_cpp;
-import 'package:highlight/languages/cs.dart' as l_cs;
-import 'package:highlight/languages/css.dart' as l_css;
-import 'package:highlight/languages/dart.dart' as l_dart;
-import 'package:highlight/languages/dockerfile.dart' as l_docker;
-import 'package:highlight/languages/go.dart' as l_go;
-import 'package:highlight/languages/java.dart' as l_java;
-import 'package:highlight/languages/javascript.dart' as l_js;
-import 'package:highlight/languages/json.dart' as l_json;
-import 'package:highlight/languages/kotlin.dart' as l_kotlin;
-import 'package:highlight/languages/php.dart' as l_php;
-import 'package:highlight/languages/powershell.dart' as l_ps;
-import 'package:highlight/languages/python.dart' as l_python;
-import 'package:highlight/languages/r.dart' as l_r;
-import 'package:highlight/languages/ruby.dart' as l_ruby;
-import 'package:highlight/languages/rust.dart' as l_rust;
-import 'package:highlight/languages/sql.dart' as l_sql;
-import 'package:highlight/languages/swift.dart' as l_swift;
-import 'package:highlight/languages/typescript.dart' as l_ts;
-import 'package:highlight/languages/xml.dart' as l_xml;
-import 'package:highlight/languages/yaml.dart' as l_yaml;
+import 'package:highlight/languages/all.dart' show allLanguages;
 import 'package:markdown/markdown.dart' as md;
 
 import '../app_colors.dart';
@@ -40,33 +19,14 @@ import '../screens/aplicar_cambios_screen.dart';
 import '../services/code/ficheros_proyecto.dart';
 import '../services/code/line_diff.dart';
 
-/// Resaltador con un juego acotado de lenguajes (registrar todos engorda la
-/// app web sin aportar).
+/// Todos los lenguajes del paquete: el editor abre cualquier archivo de texto.
 final Highlight _resaltador = Highlight()..registerLanguages(_lenguajes);
+final _lenguajes = allLanguages;
 
-final _lenguajes = {
-  'bash': l_bash.bash,
-  'cpp': l_cpp.cpp,
-  'cs': l_cs.cs,
-  'css': l_css.css,
-  'dart': l_dart.dart,
-  'dockerfile': l_docker.dockerfile,
-  'go': l_go.go,
-  'java': l_java.java,
-  'javascript': l_js.javascript,
-  'json': l_json.json,
-  'kotlin': l_kotlin.kotlin,
-  'php': l_php.php,
-  'powershell': l_ps.powershell,
-  'python': l_python.python,
-  'r': l_r.r,
-  'ruby': l_ruby.ruby,
-  'rust': l_rust.rust,
-  'sql': l_sql.sql,
-  'swift': l_swift.swift,
-  'typescript': l_ts.typescript,
-  'xml': l_xml.xml,
-  'yaml': l_yaml.yaml,
+/// Extensión o alias → lenguaje, con los alias que declara cada uno.
+final _porAlias = {
+  for (final e in _lenguajes.entries)
+    for (final a in e.value.aliases ?? const <String>[]) a.toLowerCase(): e.key,
 };
 
 /// Alias habituales en los bloques ```lenguaje.
@@ -90,13 +50,37 @@ const _alias = {
   'yml': 'yaml',
   'ps1': 'powershell',
   'docker': 'dockerfile',
+  'mjs': 'javascript',
+  'cjs': 'javascript',
+  'mts': 'typescript',
+  'cts': 'typescript',
+  'vue': 'xml',
+  'svelte': 'xml',
+  'astro': 'xml',
+  'cc': 'cpp',
+  'cxx': 'cpp',
+  'hh': 'cpp',
+  'hxx': 'cpp',
+  'ino': 'cpp',
+  'kts': 'kotlin',
+  'ex': 'elixir',
+  'exs': 'elixir',
+  'jl': 'julia',
+  'ml': 'ocaml',
+  'mli': 'ocaml',
+  'f90': 'fortran',
+  'pas': 'delphi',
+  'asm': 'x86asm',
+  's': 'x86asm',
+  'sv': 'verilog',
+  'toml': 'ini',
 };
 
 /// Lenguaje registrado para la etiqueta [etiqueta] (o `null`).
 String? lenguajeResaltado(String? etiqueta) {
   if (etiqueta == null || etiqueta.isEmpty) return null;
   final l = etiqueta.toLowerCase();
-  final nombre = _alias[l] ?? l;
+  final nombre = _alias[l] ?? (_lenguajes.containsKey(l) ? l : _porAlias[l] ?? l);
   return _lenguajes.containsKey(nombre) ? nombre : null;
 }
 

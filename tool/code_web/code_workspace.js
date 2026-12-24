@@ -19,23 +19,20 @@ function validate(name) {
       name.split('/').some(s => !s || s.startsWith('.') ||
       ['__proto__','constructor','prototype'].includes(s))) throw Error('Ruta inválida: '+name);
 }
+// Solo lee los archivos. Qué entra y qué no lo decide Dart (ZipProyecto.reunir),
+// con las mismas reglas que un ZIP.
 async function open(folder) {
-  const files = await choose(folder);
-  const data = Object.create(null);
-  let total = 0, count = 0;
-  for (const file of files) {
+  const out = [];
+  let total = 0;
+  for (const file of await choose(folder)) {
     const name = file.webkitRelativePath ? file.webkitRelativePath.split('/').slice(1).join('/') : file.name;
-    if (name.split('/').some(s=>s.startsWith('.') || ['node_modules','build','dist','venv','__pycache__','target'].includes(s)) ||
-        !/\.(js|jsx|cjs|mjs|ts|tsx|dart|py|java|rs|go|php|kt|swift|rb|cpp|cs|c|h|html|css|scss|sql|sh|json|yml|yaml|md|txt|xml|toml)$/i.test(name) ||
-        /\.(min\.js|g\.dart)$/i.test(name)) continue;
-    validate(name);
-    if (name in data) throw Error('Nombre duplicado. Importa la carpeta raíz.');
-    if (file.size > 200000 || (total+=file.size)>8000000 || ++count>400)
-      throw Error('Límite excedido en '+name+'. Abre una subcarpeta.');
-    data[name] = new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());
+    const partes = name.split('/');
+    if (partes.some(s => ['node_modules','build','dist','venv','__pycache__','target','.git'].includes(s))) continue;
+    if (file.size > 4000000 || (partes.at(-1).startsWith('.') && partes.at(-1) !== '.gitignore')) continue;
+    if ((total += file.size) > 60000000) throw Error('El proyecto supera 60 MB. Abre una subcarpeta.');
+    out.push([name, new Uint8Array(await file.arrayBuffer())]);
   }
-  if (files.length && !count) throw Error('No se encontraron fuentes UTF-8 compatibles.');
-  return JSON.stringify(data);
+  return out;
 }
 
 let cancel;

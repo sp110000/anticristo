@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'code_agent.dart';
 import 'repository_stub.dart'
     if (dart.library.io) 'repository_io.dart' as platform;
@@ -33,6 +35,9 @@ abstract class LocalRepo {
   /// Contenido en el proyecto original ('' si el archivo es nuevo).
   String original(String name);
 
+  /// Bytes de una imagen u otro archivo del proyecto que no es texto.
+  Uint8List? recurso(String name);
+
   /// Prueba la copia actual.
   Future<TestResult> test();
 
@@ -51,7 +56,11 @@ abstract class GitSession {
   Future<String> status();
   Future<String> inspect(String command);
   Future<String> diff(List<String> paths);
-  Future<String> commit(Map<String, String> expected);
+  Future<String> commit(Map<String, String> expected, {required String mensaje});
+  Future<String> rama();
+
+  /// Crea una rama en el commit actual y pasa a ella.
+  Future<void> crearRama(String nombre);
 }
 
 /// Reglas de protección comunes a todos los proyectos.
