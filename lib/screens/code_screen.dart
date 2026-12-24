@@ -272,6 +272,26 @@ class _CodeScreenState extends State<CodeScreen> {
 
   // ───────────────────────────── Navegación ────────────────────────────────
 
+  /// Abre la definición; si hay varias o ninguna, se elige entre los usos.
+  Future<void> _definicion(String nombre) async {
+    final g = e.files!.graph;
+    final defs = g.definiciones(nombre);
+    if (defs.length == 1) return _abrir(defs.single.$1, defs.single.$2);
+    final usos = g.referencias(nombre);
+    if (usos.isEmpty) return;
+    final r = await showDialog<(String, int, String)>(
+        context: context,
+        builder: (ctx) => SimpleDialog(title: Text('Usos de «$nombre»'), children: [
+              for (final u in usos)
+                SimpleDialogOption(
+                    onPressed: () => Navigator.pop(ctx, u),
+                    child: Text('${u.$1}:${u.$2}  ${u.$3}',
+                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontFamily: 'JetBrainsMono', fontSize: 12))),
+            ]));
+    if (r != null && mounted) _abrir(r.$1, r.$2);
+  }
+
   void _abrir(String ruta, [int? linea]) {
     setState(() {
       _linea = linea;
@@ -558,6 +578,7 @@ class _CodeScreenState extends State<CodeScreen> {
           alEscribir: e.bloqueado || !e.repo!.editableAMano(n)
               ? null
               : (c) => e.escribirAqui(n, c),
+          alDefinir: _definicion,
           cambiadas: _cambiadas(n),
           nota: f.dePersona.contains(n) ? 'tuyo: el agente no lo toca' : null,
           alPedir: _pedir,

@@ -54,6 +54,9 @@ class EditorCodigo extends StatefulWidget {
   /// Pide al modelo que escriba en el cursor. Devuelve lo insertado.
   final Future<(int, int)?> Function(int cursor)? alEscribir;
 
+  /// Ir a donde se define la palabra del cursor (F12).
+  final void Function(String nombre)? alDefinir;
+
   /// Líneas (base 0) que difieren del proyecto guardado.
   final Set<int> cambiadas;
 
@@ -71,6 +74,7 @@ class EditorCodigo extends StatefulWidget {
       required this.alCambiar,
       required this.alPedir,
       this.alEscribir,
+      this.alDefinir,
       this.cambiadas = const {},
       this.nota,
       this.linea,
@@ -160,6 +164,15 @@ class _EditorCodigoState extends State<EditorCodigo> {
     _mostrarLinea('\n'.allMatches(_c.text.substring(0, i)).length);
   }
 
+  void _definicion() {
+    final s = _c.selection;
+    if (!s.isValid) return;
+    for (final m in RegExp(r'[\p{L}\p{N}_$]+', unicode: true).allMatches(_c.text)) {
+      if (m.start <= s.extentOffset && m.end >= s.extentOffset) return widget.alDefinir?.call(m[0]!);
+      if (m.start > s.extentOffset) return;
+    }
+  }
+
   Future<void> _escribirAqui() async {
     final f = widget.alEscribir;
     if (f == null) return;
@@ -240,6 +253,7 @@ class _EditorCodigoState extends State<EditorCodigo> {
           bindings: {
             const SingleActivator(LogicalKeyboardKey.tab): _tabulador,
             const SingleActivator(LogicalKeyboardKey.space, control: true): _escribirAqui,
+            const SingleActivator(LogicalKeyboardKey.f12): _definicion,
             const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
                 setState(() => _buscando = true),
             const SingleActivator(LogicalKeyboardKey.keyF, meta: true): () =>
