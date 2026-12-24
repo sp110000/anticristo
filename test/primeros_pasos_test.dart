@@ -1,0 +1,48 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:vierordt/services/catalog/model_catalog.dart';
+import 'package:vierordt/services/model_manager.dart';
+import 'package:vierordt/services/platform/descargas.dart';
+import 'package:vierordt/widgets/primeros_pasos.dart';
+
+void main() {
+  tearDown(() => ModelManager.instance.recommendedModel = null);
+
+  for (final (nombre, ancho, alto, letra) in [
+    ('teléfono pequeño con letra grande', 320.0, 568.0, 1.6),
+    ('tableta', 820.0, 1180.0, 1.0),
+    ('escritorio', 1920.0, 1080.0, 1.0),
+  ]) {
+    testWidgets('los tres caminos funcionan en $nombre', (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = Size(ancho, alto);
+      t.platformDispatcher.textScaleFactorTestValue = letra;
+      addTearDown(t.view.reset);
+      addTearDown(t.platformDispatcher.clearAllTestValues);
+      ModelManager.instance.recommendedModel = ModelCatalog.bundled.entries.first;
+      final pulsados = <String>[];
+      await t.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body: PrimerosPasos(
+                  web: true,
+                  alProgramar: () => pulsados.add('p'),
+                  alPreguntar: () => pulsados.add('q'),
+                  alInvestigar: () => pulsados.add('i')))));
+      for (final x in ['Programar', 'Preguntar', 'Investigar']) {
+        await t.ensureVisible(find.text(x));
+        await t.tap(find.text(x));
+      }
+      expect(pulsados, ['p', 'q', 'i']);
+      expect(find.text('Descargar IA (468 MB)'), findsOneWidget);
+      expect(find.text('Descargar para Android'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  test('cada sistema recibe su descarga; iOS y macOS usan el navegador', () {
+    expect(descargaPara(TargetPlatform.windows)!.$2, endsWith('vierordt-windows-x64.zip'));
+    expect(descargaPara(TargetPlatform.linux)!.$2, endsWith('vierordt-linux-x64.tar.gz'));
+    expect(descargaPara(TargetPlatform.iOS), isNull);
+    expect(descargaPara(TargetPlatform.macOS), isNull);
+  });
+}

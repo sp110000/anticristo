@@ -34,6 +34,7 @@ import 'dart:typed_data';
 import '../generation_coordinator.dart';
 import '../storage/web_glue.dart';
 import '../token_bus.dart';
+import 'progreso_descarga.dart';
 
 /// Motor de inferencia para el navegador (wllama / WASM).
 class WebLlamaEngine implements InferenceEngine {
@@ -71,6 +72,16 @@ class WebLlamaEngine implements InferenceEngine {
     // http). `useMlock` no aplica en el navegador y se ignora. `nThreads` 0 =
     // decide el puente según `hardwareConcurrency`; sin COOP/COEP se queda en un
     // hilo, en vez de fallar.
+    var ultimo = -1;
+    requireGlue().alDescargar = ((JSNumber n, JSNumber total) {
+      final t = total.toDartDouble;
+      if (t <= 0) return;
+      final ahora = (n.toDartDouble / t * 100).floor();
+      // Un aviso por punto: hay miles de trozos.
+      if (ahora == ultimo) return;
+      ultimo = ahora;
+      alAvanzarDescarga?.call(ahora / 100);
+    }).toJS;
     final ok = (await requireGlue().load(path, nCtx, nThreads).toDart).toDart;
     _loaded = ok;
     return ok ? _webContextId : null;

@@ -353,7 +353,10 @@ class _MainScreenState extends State<MainScreen> {
     // Las pantallas se definen aquí para poder pasarles callbacks.
     // Usamos IndexedStack para preservar el estado de cada pantalla al cambiar de pestaña.
     final List<Widget> widgetOptions = <Widget>[
-      ConversationsScreen(onOpenChat: openChat),
+      ConversationsScreen(
+          onOpenChat: openChat,
+          alProgramar: () => _onItemTapped(1),
+          alInvestigar: () => _onItemTapped(2)),
       CodeScreen(estudio: Estudio.app),
       const KnowledgeScreen(),
       const SettingsScreen(),

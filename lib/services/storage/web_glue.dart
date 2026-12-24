@@ -67,6 +67,9 @@ extension type VierordtGlue._(JSObject _) implements JSObject {
   /// [nThreads] 0 = automático.
   external JSPromise<JSBoolean> load(String locator, int nCtx, int nThreads);
 
+  /// `(recibidos, total)` mientras [load] descarga de una URL.
+  external set alDescargar(JSFunction? f);
+
   /// Primeros bytes de un modelo de OPFS, para leer su cabecera.
   external JSPromise<JSUint8Array> cabecera(String locator, int maximo);
 
