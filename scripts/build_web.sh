@@ -36,6 +36,16 @@ cd "$(dirname "$0")/.."
 echo "▸ flutter build web --release --no-web-resources-cdn $*"
 flutter build web --release --no-web-resources-cdn "$@"
 
+# Fuentes Noto de reserva (japonés, árabe, hindi, emojis…): el navegador solo baja
+# el trozo que necesita, y de esta web, no de Google. La lista sale del propio
+# build porque depende de la versión de Flutter.
+echo "▸ fuentes para todos los alfabetos"
+grep -oE '"[a-z0-9]+/v[0-9]+/[A-Za-z0-9_.-]+\.(woff2|ttf|otf)"' build/web/main.dart.js | tr -d '"' | sort -u \
+  | sed 's#.*#url = "https://fonts.gstatic.com/s/&"\noutput = "build/web/fuentes/&"#' \
+  | curl -fsS --parallel --parallel-max 16 --retry 3 --create-dirs --config -
+sed 's/^Copyright .*/Copyright The Noto Project Authors (https:\/\/github.com\/notofonts)/' \
+  assets/fonts/OFL-JetBrainsMono.txt > build/web/fuentes/OFL.txt
+
 # Comprobación de assets: si falta alguno, el fallo en el navegador es oscuro
 # (p. ej. un .wasm ausente hace que el servidor devuelva index.html y el
 # navegador se queje del tipo MIME, no de que el fichero no esté).
@@ -43,6 +53,7 @@ faltan=0
 for f in \
   build/web/code_workspace.js \
   build/web/code_worker.js \
+  build/web/fuentes/notosansjp \
   build/web/code-licenses.txt \
   build/web/wllama_glue.js \
   build/web/wllama/esm/index.js \

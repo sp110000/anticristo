@@ -62,7 +62,7 @@ abstract class Ejecucion {
   /// Mensaje de la consola de una página.
   void registrar(String nivel, String texto) {
     if (nivel == 'error') errores = true;
-    anotar('${const {'error': '✗ ', 'warn': '⚠ '}[nivel] ?? ''}$texto\n');
+    anotar('${const {'error': 'Error: ', 'warn': 'Aviso: '}[nivel] ?? ''}$texto\n');
   }
 
   /// La página ha dado algún error.
