@@ -61,11 +61,19 @@ class Aislamiento {
         // /etc/alternatives: solo enlaces; en Debian, python3 puede ser uno.
         for (final path in ['/lib', '/lib64', '/bin', '/etc/alternatives'])
           if (Directory(path).existsSync()) ...['--ro-bind', path, path],
+        '--ro-bind', _hosts, '/etc/hosts',
         '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp',
         escribir ? '--bind' : '--ro-bind', dir, '/work',
         ...extra,
         '--chdir', '/work', '--', ...comando,
       ];
+
+  /// Solo `localhost`: muchos servidores lo piden por su nombre. No se enseña
+  /// el archivo del sistema, que puede llevar nombres de otros equipos.
+  static final String _hosts = (File(
+          '${Directory.systemTemp.createTempSync('anticristo-red-').path}/hosts')
+        ..writeAsStringSync('127.0.0.1 localhost\n'))
+      .path;
 
   static const entorno = {'PATH': '/usr/bin:/bin', 'HOME': '/tmp', 'LANG': 'C.UTF-8'};
 }
