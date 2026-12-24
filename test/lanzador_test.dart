@@ -64,9 +64,12 @@ void main() {
   });
 
   test('sin red ni archivos de la persona', () async {
+    final suyo = await Directory(Platform.environment['HOME']!).createTemp('de-la-persona-');
+    addTearDown(() => suyo.delete(recursive: true));
     final e = await lanza({'main.py': '''
 import os, socket
-print('casa', os.path.exists('${Platform.environment['HOME']}'))
+print('casa', os.path.exists('${suyo.path}'))
+print('localhost', socket.gethostbyname('localhost'))
 try:
     socket.create_connection(('1.1.1.1', 53), 2)
     print('RED')
@@ -80,6 +83,7 @@ except OSError:
 '''});
     await hasta(e, () => !e.viva);
     expect(e.salida, contains('casa False'));
+    expect(e.salida, contains('localhost 127.0.0.1'));
     expect(e.salida, contains('sin red'));
     expect(e.salida, contains('puente cerrado'));
   });
