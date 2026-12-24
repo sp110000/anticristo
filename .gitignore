@@ -55,6 +55,8 @@ node_modules/
 # 3. Ignorar archivos de base de datos locales de SQLite.
 *.db
 *.sqlite
+# Base v2 con datos inventados para probar la migración.
+!test/fixtures/*.sqlite
 *.sqlite-journal
 # Modelos GGUF locales para probar en web (no versionar; pueden pesar GB)
 web/models/
