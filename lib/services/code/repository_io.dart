@@ -8,6 +8,7 @@ import 'package:crypto/crypto.dart';
 
 
 import 'aislamiento.dart';
+import 'aislamiento_windows.dart';
 import 'code_agent.dart';
 import 'comprobador.dart';
 import 'filtro_fuentes.dart';
@@ -68,8 +69,10 @@ class DiskRepo implements LocalRepo {
   /// Bubblewrap y prlimit: sin ellos no se ejecuta código del proyecto fuera
   /// de la VM de JavaScript.
   static final bool _aislamiento = Aislamiento.disponible;
-  bool get _python => _aislamiento && File('/usr/bin/python3').existsSync();
-  bool get _nodeReal => _aislamiento && File('/usr/bin/node').existsSync();
+  bool get _python => AislamientoWindows.python != null ||
+      _aislamiento && File('/usr/bin/python3').existsSync();
+  bool get _nodeReal => AislamientoWindows.node != null ||
+      _aislamiento && File('/usr/bin/node').existsSync();
 
   /// JavaScript sin Node instalado: VM QuickJS incluida en la app.
   bool get _quickjs => sdk == null && !_nodeReal && JsLocal.disponible;
@@ -311,8 +314,14 @@ class DiskRepo implements LocalRepo {
         // Si pasa, la suite completa decide igualmente.
         if (sdk != null && _foco.isNotEmpty) [...sdk!.command, ..._foco],
         if (sdk != null) sdk!.command,
-        if (sdk == null && conPython) ['/usr/bin/python3', '-B', '-m', 'unittest', 'discover', '-s', 'tests'],
-        if (sdk == null && conNode && _nodeReal) ['/usr/bin/node', '--test',
+        if (sdk == null && conPython) [AislamientoWindows.python ?? '/usr/bin/python3', '-B', '-m', 'unittest', 'discover', '-s', 'tests'],
+        // En un AppContainer Node no puede abrir las tuberías de `--test`.
+        if (sdk == null && conNode && AislamientoWindows.node != null) [
+          AislamientoWindows.node!, '--test-reporter=tap', '-e',
+          "(async()=>{for(const f of process.argv.slice(1))await import(require('url').pathToFileURL(f).href)})()"
+              ".catch(e=>{console.error(e);process.exitCode=1})",
+          ...contenidos.keys.where(_nodeTest.hasMatch),
+        ] else if (sdk == null && conNode && _nodeReal) ['/usr/bin/node', '--test',
           ...contenidos.keys.where(_nodeTest.hasMatch).map((n) => './$n')],
       ]) {
         if (_cancelled) throw StateError('Cancelado');
@@ -439,7 +448,7 @@ class DiskRepo implements LocalRepo {
     final count = RegExp(r'Ran (\d+) tests?').firstMatch(output);
     final skipped = RegExp(r'skipped=(\d+)').firstMatch(output);
     final ran = h != null ? h.exito.hasMatch(output)
-        : sdk != null ? sdk!.passed(output) : command.first.endsWith('python3')
+        : sdk != null ? sdk!.passed(output) : command.contains('unittest')
         ? int.parse(count?.group(1) ?? '0') > int.parse(skipped?.group(1) ?? '0')
         : RegExp(r'# pass [1-9]').hasMatch(output);
     final passed = code == 0 && ran;
@@ -451,6 +460,15 @@ class DiskRepo implements LocalRepo {
 
   Future<({int codigo, String salida, String diagnostico})> _lanzar(String dir, List<String> command,
       [Herramienta? h, int maximo = 6000]) async {
+    if (AislamientoWindows.disponible) {
+      final r = await AislamientoWindows.ejecutar(dir, command, cancelado: () => _cancelled);
+      final s = r.salida;
+      return (
+        codigo: r.codigo,
+        salida: s.length > maximo ? s.substring(s.length - maximo) : s,
+        diagnostico: ''
+      );
+    }
     // bwrap necesita que el punto de montaje exista en la copia.
     for (final d in h?.montajes.values ?? const <String>[]) {
       if (p.isWithin('/work', d)) {

@@ -5,6 +5,8 @@ on:
     paths:
       - 'test/project_storage_test.dart'
       - 'lib/services/code/repository_io.dart'
+      - 'lib/services/code/aislamiento_windows.dart'
+      - 'test/windows_aislado_test.dart'
 permissions:
   contents: read
 jobs:
@@ -22,4 +24,10 @@ jobs:
           flutter-version: 3.38.10
           cache: true
       - run: flutter pub get --enforce-lockfile
-      - run: flutter test test/project_storage_test.dart test/code_v4_test.dart
+      - name: Python en Archivos de programa, como lo instala una persona
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $v = python -c "import sys; print(f'{sys.version_info.major}{sys.version_info.minor}')"
+          Copy-Item -Recurse (python -c "import sys; print(sys.base_prefix)") "$env:ProgramFiles\Python$v"
+      - run: flutter test test/project_storage_test.dart test/code_v4_test.dart test/windows_aislado_test.dart

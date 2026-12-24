@@ -1,0 +1,240 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
+// lib/services/code/aislamiento_windows.dart
+//
+// Pruebas del proyecto en Windows dentro de un AppContainer sin capacidades:
+// sin red y sin acceso a los archivos de la persona, solo a la copia desechable.
+// Un Job Object limita memoria y procesos y los cierra todos al terminar.
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:ffi';
+import 'dart:io';
+
+import 'package:ffi/ffi.dart';
+import 'package:path/path.dart' as p;
+
+typedef _P = Pointer<Void>;
+
+class AislamientoWindows {
+  static final bool disponible = Platform.isWindows && sizeOf<IntPtr>() == 8;
+
+  /// Solo programas instalados para todo el equipo: Windows deja que un
+  /// AppContainer lea «Archivos de programa», pero no la carpeta de la persona,
+  /// y cambiar esos permisos no nos toca.
+  static String? _buscar(List<String> rutas) {
+    if (!disponible) return null;
+    final raiz = Platform.environment['ProgramFiles'];
+    if (raiz == null) return null;
+    for (final r in rutas) {
+      final f = File(p.join(raiz, r));
+      if (f.existsSync()) return f.path;
+    }
+    return null;
+  }
+
+  static final String? node = _buscar([r'nodejs\node.exe']);
+  static final String? python = _buscar([
+    for (var v = 20; v >= 9; v--) 'Python3$v\\python.exe',
+  ]);
+
+  static final _k = DynamicLibrary.open('kernel32.dll');
+  static final _u = DynamicLibrary.open('userenv.dll');
+  static final _a = DynamicLibrary.open('advapi32.dll');
+
+  static final _crearPerfil = _u.lookupFunction<
+      Int32 Function(Pointer<Utf16>, Pointer<Utf16>, Pointer<Utf16>, _P, Uint32, Pointer<_P>),
+      int Function(Pointer<Utf16>, Pointer<Utf16>, Pointer<Utf16>, _P, int, Pointer<_P>)>('CreateAppContainerProfile');
+  static final _derivar = _u.lookupFunction<Int32 Function(Pointer<Utf16>, Pointer<_P>),
+      int Function(Pointer<Utf16>, Pointer<_P>)>('DeriveAppContainerSidFromAppContainerName');
+  static final _sidTexto = _a.lookupFunction<Int32 Function(_P, Pointer<Pointer<Utf16>>),
+      int Function(_P, Pointer<Pointer<Utf16>>)>('ConvertSidToStringSidW');
+  static final _abrir = _k.lookupFunction<
+      IntPtr Function(Pointer<Utf16>, Uint32, Uint32, _P, Uint32, Uint32, IntPtr),
+      int Function(Pointer<Utf16>, int, int, _P, int, int, int)>('CreateFileW');
+  static final _cerrar = _k.lookupFunction<Int32 Function(IntPtr), int Function(int)>('CloseHandle');
+  static final _crearTrabajo = _k.lookupFunction<IntPtr Function(_P, Pointer<Utf16>),
+      int Function(_P, Pointer<Utf16>)>('CreateJobObjectW');
+  static final _limitar = _k.lookupFunction<Int32 Function(IntPtr, Int32, _P, Uint32),
+      int Function(int, int, _P, int)>('SetInformationJobObject');
+  static final _asignar = _k.lookupFunction<Int32 Function(IntPtr, IntPtr),
+      int Function(int, int)>('AssignProcessToJobObject');
+  static final _iniLista = _k.lookupFunction<Int32 Function(_P, Uint32, Uint32, Pointer<IntPtr>),
+      int Function(_P, int, int, Pointer<IntPtr>)>('InitializeProcThreadAttributeList');
+  static final _atributo = _k.lookupFunction<
+      Int32 Function(_P, Uint32, IntPtr, _P, IntPtr, _P, _P),
+      int Function(_P, int, int, _P, int, _P, _P)>('UpdateProcThreadAttribute');
+  static final _crearProceso = _k.lookupFunction<
+      Int32 Function(Pointer<Utf16>, Pointer<Utf16>, _P, _P, Int32, Uint32, _P, Pointer<Utf16>, _P, _P),
+      int Function(Pointer<Utf16>, Pointer<Utf16>, _P, _P, int, int, _P, Pointer<Utf16>, _P, _P)>('CreateProcessW');
+  static final _reanudar = _k.lookupFunction<Uint32 Function(IntPtr), int Function(int)>('ResumeThread');
+  static final _terminar = _k.lookupFunction<Int32 Function(IntPtr, Uint32), int Function(int, int)>('TerminateProcess');
+  static final _esperar = _k.lookupFunction<Uint32 Function(IntPtr, Uint32), int Function(int, int)>('WaitForSingleObject');
+  static final _codigo = _k.lookupFunction<Int32 Function(IntPtr, Pointer<Uint32>),
+      int Function(int, Pointer<Uint32>)>('GetExitCodeProcess');
+  static final _error = _k.lookupFunction<Uint32 Function(), int Function()>('GetLastError');
+
+  static _P? _sid;
+  static late String _sidLegible;
+
+  static _P _identidad(Arena m) {
+    if (_sid case final s?) return s;
+    final nombre = 'Anticristo.Code.Pruebas'.toNativeUtf16(allocator: m);
+    final out = m<_P>();
+    final r = _crearPerfil(nombre, nombre, nombre, nullptr, 0, out);
+    // 0x800700B7: el perfil ya existe de otra vez.
+    if (r != 0 && _derivar(nombre, out) != 0) {
+      throw StateError('Windows no permite crear el aislamiento (0x${(r & 0xffffffff).toRadixString(16)})');
+    }
+    final t = m<Pointer<Utf16>>();
+    if (_sidTexto(out.value, t) == 0) throw StateError('Identidad de aislamiento no válida');
+    _sidLegible = t.value.toDartString();
+    return _sid = out.value;
+  }
+
+  /// Comillas de la línea de órdenes de Windows (reglas de CommandLineToArgvW).
+  static String linea(List<String> args) => args.map((a) {
+        if (a.isNotEmpty && !a.contains(RegExp(r'[\s"]'))) return a;
+        final b = a
+            .replaceAllMapped(RegExp(r'(\\*)"'), (m) => '${m[1]}${m[1]}\\"')
+            .replaceAllMapped(RegExp(r'(\\+)$'), (m) => '${m[1]}${m[1]}');
+        return '"$b"';
+      }).join(' ');
+
+  /// Ejecuta [comando] en la copia [dir]. [cancelado] se consulta a menudo.
+  static Future<({int codigo, String salida})> ejecutar(String dir, List<String> comando,
+      {required bool Function() cancelado,
+      Duration maximo = const Duration(seconds: 40),
+      int memoria = 2 << 30}) async {
+    final registro = await Directory.systemTemp.createTemp('anticristo-salida-');
+    final salida = File(p.join(registro.path, 'salida.txt'));
+    final m = Arena();
+    var trabajo = 0;
+    final abiertos = <int>[];
+    try {
+      final sid = _identidad(m);
+      final tmp = await Directory(p.join(dir, '.tmp-anticristo')).create();
+      final permisos = await Process.run('icacls', [dir, '/grant', '*$_sidLegible:(OI)(CI)M', '/T', '/Q']);
+      if (permisos.exitCode != 0) throw StateError('No se pudo preparar la copia: ${permisos.stderr}');
+
+      // SECURITY_ATTRIBUTES con herencia: solo estos dos ficheros pasan al hijo.
+      final sa = m<Uint8>(24);
+      for (var i = 0; i < 24; i++) {
+        sa[i] = 0;
+      }
+      sa.cast<Uint32>().value = 24;
+      (sa + 16).cast<Int32>().value = 1;
+      int abre(String ruta, int acceso, int modo) {
+        final h = _abrir(ruta.toNativeUtf16(allocator: m), acceso, 7, sa.cast(), modo, 0x80, 0);
+        if (h == -1) throw StateError('No se pudo abrir $ruta (${_error()})');
+        abiertos.add(h);
+        return h;
+      }
+
+      final nulo = abre('NUL', 0x80000000, 3);
+      final log = abre(salida.path, 0x40000000, 2);
+
+      trabajo = _crearTrabajo(nullptr, nullptr);
+      final lim = m<Uint8>(144);
+      for (var i = 0; i < 144; i++) {
+        lim[i] = 0;
+      }
+      // KILL_ON_JOB_CLOSE | JOB_MEMORY | ACTIVE_PROCESS
+      (lim + 16).cast<Uint32>().value = 0x2000 | 0x200 | 0x8;
+      (lim + 40).cast<Uint32>().value = 64;
+      (lim + 120).cast<Uint64>().value = memoria;
+      if (trabajo == 0 || _limitar(trabajo, 9, lim.cast(), 144) == 0) {
+        throw StateError('No se pudieron fijar los límites (${_error()})');
+      }
+      // Sin portapapeles, sin escritorio y sin cerrar la sesión.
+      final ui = m<Uint32>()..value = 0xff;
+      _limitar(trabajo, 4, ui.cast(), 4);
+
+      final cab = m<Uint8>(24);
+      for (var i = 0; i < 24; i++) {
+        cab[i] = 0;
+      }
+      cab.cast<IntPtr>().value = sid.address;
+      final tam = m<IntPtr>();
+      _iniLista(nullptr, 2, 0, tam);
+      final lista = m<Uint8>(tam.value).cast<Void>();
+      final heredan = m<IntPtr>(2);
+      heredan[0] = nulo;
+      heredan[1] = log;
+      if (_iniLista(lista, 2, 0, tam) == 0 ||
+          _atributo(lista, 0, 0x20009, cab.cast(), 24, nullptr, nullptr) == 0 ||
+          _atributo(lista, 0, 0x20002, heredan.cast(), 16, nullptr, nullptr) == 0) {
+        throw StateError('No se pudo preparar el aislamiento (${_error()})');
+      }
+
+      final si = m<Uint8>(112);
+      for (var i = 0; i < 112; i++) {
+        si[i] = 0;
+      }
+      si.cast<Uint32>().value = 112;
+      (si + 60).cast<Uint32>().value = 0x100; // STARTF_USESTDHANDLES
+      (si + 80).cast<IntPtr>().value = nulo;
+      (si + 88).cast<IntPtr>().value = log;
+      (si + 96).cast<IntPtr>().value = log;
+      (si + 104).cast<IntPtr>().value = lista.address;
+
+      final raiz = Platform.environment['SystemRoot'] ?? r'C:\Windows';
+      final entorno = {
+        'PATH': '${p.dirname(comando.first)};$raiz\\System32',
+        'PYTHONIOENCODING': 'utf-8',
+        'SystemRoot': raiz,
+        'TEMP': tmp.path,
+        'TMP': tmp.path,
+        'USERPROFILE': tmp.path,
+      };
+      final unidades = [
+        for (final e in entorno.entries) ...['${e.key}=${e.value}'.codeUnits, [0]],
+        [0],
+      ].expand((x) => x).toList();
+      final env = m<Uint16>(unidades.length);
+      for (var i = 0; i < unidades.length; i++) {
+        env[i] = unidades[i];
+      }
+
+      final pi = m<Uint8>(24);
+      // SUSPENDED | UNICODE_ENVIRONMENT | EXTENDED_STARTUPINFO | NO_WINDOW
+      if (_crearProceso(comando.first.toNativeUtf16(allocator: m), linea(comando).toNativeUtf16(allocator: m),
+              nullptr, nullptr, 1, 0x4 | 0x400 | 0x80000 | 0x08000000, env.cast(),
+              dir.toNativeUtf16(allocator: m), si.cast(), pi.cast()) == 0) {
+        throw StateError('No se pudo ejecutar ${p.basename(comando.first)} aislado (${_error()})');
+      }
+      final proceso = pi.cast<IntPtr>().value, hilo = (pi + 8).cast<IntPtr>().value;
+      abiertos.addAll([proceso, hilo]);
+      // Suspendido hasta tener los límites puestos: si no se pueden, no corre.
+      if (_asignar(trabajo, proceso) == 0) {
+        _terminar(proceso, 1);
+        throw StateError('No se pudieron aplicar los límites (${_error()})');
+      }
+      _reanudar(hilo);
+
+      final reloj = Stopwatch()..start();
+      while (_esperar(proceso, 0) != 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        if (cancelado() || reloj.elapsed > maximo || await salida.length() > 8000000) {
+          throw StateError('Cancelado o tiempo agotado');
+        }
+      }
+      final c = m<Uint32>();
+      _codigo(proceso, c);
+      return (codigo: c.value, salida: utf8.decode(await salida.readAsBytes(), allowMalformed: true).replaceAll('\r\n', '\n'));
+    } finally {
+      if (trabajo != 0) _cerrar(trabajo); // cierra también a los hijos
+      abiertos.forEach(_cerrar);
+      m.releaseAll();
+      for (var i = 0; i < 20; i++) {
+        try {
+          await registro.delete(recursive: true);
+          break;
+        } on FileSystemException {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+      }
+    }
+  }
+}

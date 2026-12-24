@@ -17,6 +17,7 @@ dependencies:
 
   logging: ^1.2.0
   http: ^1.2.1
+  ffi: ^2.1.0 # AppContainer de Windows (pruebas aisladas)
   crypto: ^3.0.0 # Verificación de checksum SHA-256 de modelos descargados
   unorm_dart: ^0.3.0 # Normalización Unicode NFKC para el tokenizer SentencePiece
   # Motor IA nativo (llama.cpp / GGUF)
