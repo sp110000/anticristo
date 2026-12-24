@@ -7,6 +7,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.9.0] · 2026-12-24
+
 ### Entrar y empezar
 - La pantalla inicial pregunta qué quieres hacer: programar, preguntar o
   investigar con tus documentos.

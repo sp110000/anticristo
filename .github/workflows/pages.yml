@@ -49,7 +49,7 @@ jobs:
           # Modelo de la búsqueda por significado (96 MB): servido desde este
           # sitio porque las descargas de GitHub no llevan CORS.
           curl -fsSL -o $W/embed/multilingual-e5-small-q5_0.gguf \
-            https://github.com/sp110000/vierordt/releases/download/modelos/multilingual-e5-small-q5_0.gguf \
+            https://github.com/sp110000/anticristo/releases/download/modelos/multilingual-e5-small-q5_0.gguf \
             || echo "::warning::sin modelo de embeddings para la web"
           python3 scripts/csp_web.py $W/index.html
       - uses: actions/upload-pages-artifact@v3

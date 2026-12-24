@@ -1,118 +1,96 @@
-# Vierordt — IA local, en tu dispositivo
+# Anticristo
 
-**Vierordt** ejecuta modelos de lenguaje en formato **GGUF** de forma 100 %
-offline: en el navegador o como aplicación nativa. Arrastras un `.gguf`, empiezas
-a conversar y, si quieres, añades documentos PDF para que el modelo los use como
-contexto. Ni el modelo ni tus documentos ni tus conversaciones salen del
-dispositivo.
+IA que funciona en tu propio dispositivo, para programar, preguntar e investigar.
+Usa modelos abiertos en formato GGUF. Una vez descargado el modelo, no necesita
+internet y nada sale de tu equipo.
 
-Construido en Flutter. Un único código para web, escritorio y Android.
+**[Abrir en el navegador](https://anticristo.historiasclinicas.net/)** · **[Descargar la última versión](https://github.com/sp110000/anticristo/releases/latest)**
 
-## Arquitectura
+## Empezar
 
-El punto de diseño central es que **cada capa que depende de la plataforma vive
-detrás de una interfaz Dart puro**, y la implementación se elige con *imports
-condicionales* (`export … if (dart.library.js_interop) …`). No con `kIsWeb`: es
-una constante de *runtime*, obligaría a que ambas ramas compilaran en las dos
-plataformas, y ni `fllama` ni `onnxruntime` compilan a web.
+1. Abre la web o descarga la app:
 
-```
-┌──────────────────────────────────────────────────────────────────┐
-│                    UI  (screens/ · widgets/)                     │
-└───────────────────────────────┬──────────────────────────────────┘
-                                ▼
-┌──────────────────────────────────────────────────────────────────┐
-│                       AppState  (provider)                       │
-└───────────────────────────────┬──────────────────────────────────┘
-              ┌─────────────────┴──────────────────┐
-              ▼ contexto                           ▼ generación
-┌──────────────────────────────┐      ┌────────────────────────────┐
-│         RagService           │      │        LLMEngine           │
-│  BM25 (FTS5) + embeddings    │      │  prompt = sistema +        │
-│  fusionados con RRF          │      │  contexto + pregunta       │
-└──────────────┬───────────────┘      └─────────────┬──────────────┘
-               ▼                                    ▼
-┌──────────────────────────────┐      ┌────────────────────────────┐
-│      DatabaseService         │      │       ModelManager         │
-│  Drift · SQLite · FTS5       │      │  ciclo de vida y memoria   │
-└──────────────────────────────┘      └─────────────┬──────────────┘
-                                                    ▼
-                                      ┌────────────────────────────┐
-                                      │      InferenceEngine       │
-                                      │  nativo → fllama           │
-                                      │  web    → wllama (WASM)    │
-                                      └────────────────────────────┘
-```
+   | Sistema | Descarga | Requisitos |
+   |---|---|---|
+   | Android | [APK](https://github.com/sp110000/anticristo/releases/latest/download/vierordt-android-arm64.apk) | Android 7 o posterior, 64 bits |
+   | Windows | [ZIP](https://github.com/sp110000/anticristo/releases/latest/download/vierordt-windows-x64.zip): descomprime y abre `vierordt.exe` | 64 bits |
+   | Linux | [tar.gz](https://github.com/sp110000/anticristo/releases/latest/download/vierordt-linux-x64.tar.gz): descomprime y abre `vierordt` | 64 bits, glibc 2.39 (Ubuntu 24.04 o posterior) |
+   | iPhone, iPad, Mac y otros | [Web](https://anticristo.historiasclinicas.net/), que se puede instalar desde el navegador | Navegador actualizado |
 
-Interfaces seleccionadas por plataforma: motor de inferencia
-(`services/engine/`), almacén de modelos (`services/storage/`), embeddings
-(`services/embedding/`), conexión de base de datos
-(`services/database/connection/`), importación de documentos
-(`services/import/`) y exportación (`services/conversation_exporter*.dart`).
+2. Pulsa **Descargar IA**. La app elige un modelo adecuado para la memoria de tu
+   equipo; también puedes usar tu propio archivo `.gguf`.
+3. Elige **Programar**, **Preguntar** o **Investigar**.
 
-## Componentes destacados
+Los archivos conservan el nombre anterior del proyecto, `vierordt`.
 
-- **RAG híbrido**: recuperación léxica BM25 sobre FTS5 + recuperación semántica
-  (embeddings ONNX MiniLM, 384-dim, en nativo), fusionadas con *Reciprocal Rank
-  Fusion*. Sin documentos importados, el modelo responde en modo conversacional.
-- **Tokenizer SentencePiece/Unigram** (`UnigramTokenizer`): normalización NFKC +
-  segmentación por Viterbi con los *scores* del modelo. Validado idéntico a la
-  referencia de SentencePiece.
-- **Descarga de modelos GGUF** (`ModelDownloader`): reanudable (HTTP Range),
-  verificación de checksum SHA-256, URLs configurables.
-- **Streaming de grano fino**: durante la generación solo se reconstruye la
-  burbuja activa, no la pantalla entera.
-- **Anticristo Code**: agente de programación local sobre copias de tu proyecto
-  (ver [`docs/anticristo-code.md`](docs/anticristo-code.md)).
-- **Búsqueda en internet opcional**: apagada por defecto y con permiso en cada
-  consulta (Wikipedia, OpenAlex y Stack Overflow).
-- **100 % offline** salvo esa búsqueda: sin telemetría. La única red posible es la descarga de un
-  modelo, si el usuario la solicita.
+## Qué hace
 
-## Estado
+### Programar: Anticristo Code
 
-En refactorización hacia Vierordt. El plan por fases, el análisis de acoplamiento
-y los defectos ya verificados de la ruta web están en
-[`docs/17-plan-dropgguf.md`](docs/17-plan-dropgguf.md).
+- Un agente lee tu proyecto, propone cambios y ejecuta tus pruebas. Trabaja sobre
+  una copia: tu proyecto no cambia hasta que aceptas.
+- Escribes a la vez que él. Lo que tocas tú, no lo cambia.
+- Ves la aplicación funcionando mientras se edita.
+- Abre y edita cualquier lenguaje de texto, en cualquier alfabeto. Lo que se puede
+  **ejecutar** depende del equipo:
 
-Qué funciona y qué no, por plataforma:
+  | | Linux | Windows | Web y Android |
+  |---|---|---|---|
+  | Ver páginas web | sí | sí | sí |
+  | Ver programas, servidores y ventanas | sí, unos 45 lenguajes si están instalados | no | solo JavaScript |
+  | Ejecutar pruebas | JavaScript, Python, Dart, Go, Rust, Ruby, PHP… | JavaScript y Python | JavaScript |
 
-| | Escritorio / Android | Web |
-|---|---|---|
-| Inferencia GGUF | `fllama` — ver **T4** en `docs/09` | `wllama`; en reescritura (fase 1) |
-| Base de datos | SQLite nativo | sqlite3 WASM + OPFS |
-| Embeddings semánticos | ONNX MiniLM | no disponible → solo BM25 |
-| Texto de PDF | sí | sí |
-| OCR de PDF escaneado | sí | no |
-| Exportar a fichero | sí | no |
+  En Linux hace falta Bubblewrap (`sudo apt install bubblewrap`).
+- Hay también una orden de terminal, `anticristo-code`, en el paquete de Linux.
 
-Estado detallado en `CHANGELOG.md` y `docs/09-known-issues.md`.
+Guía completa: [Anticristo Code](docs/anticristo-code.md).
 
-## Documentación
+### Preguntar
 
-La documentación técnica vive en [`docs/`](docs/README.md): arquitectura, base de
-datos, pipeline RAG, sistema LLM, servicios, estado, navegación, problemas
-conocidos, roadmap y reglas de desarrollo. Guía para Claude Code en `CLAUDE.md`.
+Conversa con el modelo. Las conversaciones se guardan en tu dispositivo.
+
+### Investigar
+
+- **En tus documentos:** importa archivos y la respuesta cita de dónde sale.
+- **En internet:** Wikipedia, artículos científicos (OpenAlex) y Stack Overflow. Está
+  apagado por defecto y apruebas cada búsqueda viendo el texto exacto que sale.
+
+## Privacidad
+
+Sin cuentas ni telemetría. La app solo usa internet para descargar modelos, para
+consultar el catálogo cuando lo pides y para las búsquedas que apruebas.
+
+## Lo que conviene saber
+
+- Los modelos se equivocan, sobre todo los pequeños. Revisa el código aunque sus
+  pruebas pasen, y comprueba los enlaces de lo que investigues.
+- La velocidad depende de tu equipo. Más memoria permite modelos mejores.
+- El uso de la GPU es experimental y viene desactivado.
+- No hay app para iOS ni macOS, solo la web. Safari y Firefox no se han probado a fondo.
+
+Problemas abiertos: [docs/09-known-issues.md](docs/09-known-issues.md). Cambios de
+cada versión: [CHANGELOG.md](CHANGELOG.md).
 
 ## Desarrollo
 
-```bash
-flutter pub get                                          # dependencias
-dart run build_runner build --delete-conflicting-outputs # regenerar Drift (*.g.dart)
-dart format .                                            # formato
-flutter analyze                                          # análisis estático
-dart test test/unigram_tokenizer_test.dart               # tests de lógica pura
-flutter test                                             # tests de widget (requiere sqlite3 nativo)
-flutter build web --release                              # bundle web
-git lfs pull                                             # materializar modelos .onnx y librerías .so
-```
-
-Regeneración de assets del modelo/tokenizer (opcional, en PC con Python):
+App en Flutter 3.38.10, con un solo código para todas las plataformas. El motor es
+llama.cpp en Android, Windows y Linux, y wllama (WebAssembly) en el navegador.
 
 ```bash
-pip install transformers torch sentencepiece onnx onnxruntime
-python scripts/export_minilm_to_onnx.py
+git clone --recursive https://github.com/sp110000/anticristo.git
+cd anticristo
+flutter pub get --enforce-lockfile
+flutter analyze
+flutter test
 ```
+
+- Web: `bash scripts/build_web.sh`. No uses `flutter build web` directamente.
+- Prueba del motor web: `bash scripts/e2e_web.sh`.
+- Requisitos por plataforma y normas: [CLAUDE.md](CLAUDE.md). Documentación técnica:
+  [docs/](docs/README.md).
+
+El paquete de Dart, los identificadores internos y los archivos de descarga siguen
+llamándose `vierordt` para no romper las instalaciones existentes.
 
 ## Licencia
 

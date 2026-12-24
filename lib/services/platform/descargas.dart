@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart' show TargetPlatform;
 
 export 'descargas_io.dart' if (dart.library.js_interop) 'descargas_web.dart';
 
-const _base = 'https://github.com/sp110000/vierordt/releases/latest/download/';
+const _base = 'https://github.com/sp110000/anticristo/releases/latest/download/';
 
 /// Texto del botón y dirección, o `null` si no hay app para ese sistema.
 (String, String)? descargaPara(TargetPlatform p) => switch (p) {

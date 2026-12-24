@@ -19,7 +19,7 @@ abstract final class EmbeddingModel {
 
   /// Escritorio/móvil: release `modelos` del repositorio de Vierordt.
   static const String nativeUrl =
-      'https://github.com/sp110000/vierordt/releases/download/modelos/$fileName';
+      'https://github.com/sp110000/anticristo/releases/download/modelos/$fileName';
 
   /// Web: servido junto a la app (mismo origen; las descargas de GitHub no
   /// llevan CORS). Lo copia ahí `.github/workflows/pages.yml`.
