@@ -22,7 +22,8 @@ class IoOcrService implements OcrService {
   static final _log = Logger('OcrService');
 
   @override
-  bool get isSupported => true;
+  // ML Kit solo existe en Android e iOS.
+  bool get isSupported => Platform.isAndroid || Platform.isIOS;
 
   @override
   Future<String> recognizePng(Uint8List pngBytes) async {

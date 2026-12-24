@@ -45,10 +45,12 @@ class DatabaseService {
   /// Vierordt eso es incorrecto: sin documentos importados el modelo debe
   /// responder en modo conversacional, y el contexto sale solo de los ficheros
   /// que aporte el usuario.
-  Future<void> initialize() => _initialization ??= _initializeOnce();
+  /// [base] solo la dan las pruebas (base en memoria).
+  Future<void> initialize({drift.AppDatabase? base}) =>
+      _initialization ??= _initializeOnce(base);
 
-  Future<void> _initializeOnce() async {
-    _db = drift.AppDatabase();
+  Future<void> _initializeOnce(drift.AppDatabase? base) async {
+    _db = base ?? drift.AppDatabase();
     // Fuerza la apertura de la base y la ejecución de las migraciones.
     await _db.initialize();
   }

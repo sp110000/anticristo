@@ -15,7 +15,8 @@ part 'database.g.dart';
     tables: [Conversations, Messages, Documents, KnowledgeChunks, AuditLogs],
     daos: [ConversationsDao, KnowledgeDao, AuditDao])
 class AppDatabase extends _$AppDatabase {
-  AppDatabase() : super(openConnection());
+  /// [conexion] solo la dan las pruebas (base en memoria).
+  AppDatabase([QueryExecutor? conexion]) : super(conexion ?? openConnection());
 
   /// Se asegura de que la base de datos esté abierta y las migraciones se hayan ejecutado.
   Future<void> initialize() async {

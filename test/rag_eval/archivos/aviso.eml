@@ -1,0 +1,22 @@
+From: =?utf-8?q?Luc=C3=ADa?= <lucia@ejemplo.example>
+To: equipo@ejemplo.example
+Subject: Cambio de aula: =?utf-8?q?mi=C3=A9rcoles?=
+Date: Tue, 04 Nov 2025 10:00:00 +0100
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="frontera-fija"
+
+--frontera-fija
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+La clase de cer=C3=A1mica pasa al aula 214.
+Traed delantal y 8 =E2=82=AC para el barro.
+
+--frontera-fija
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: 8bit
+MIME-Version: 1.0
+
+<p>La clase de cerámica pasa al <b>aula 214</b>.</p>
+
+--frontera-fija--

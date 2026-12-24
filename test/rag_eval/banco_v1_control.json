@@ -1,0 +1,513 @@
+{
+  "version": "banco_v1_control",
+  "descripcion": "Conjunto de CONTROL de banco_v1: mismas preguntas nuevas sobre los mismos documentos, escritas DESPUÉS de ajustar la búsqueda de A2 (B2) y no usadas para ajustarla. Sirve para detectar sobreajuste al banco principal.",
+  "ahora": "2026-12-09T10:30:00.000",
+  "documentos": [
+    {
+      "id": "es-d1",
+      "nombre": "politica_vacaciones.pdf",
+      "idioma": "es",
+      "fragmentos": [
+        {
+          "id": "es-d1-f1",
+          "pagina": 1,
+          "texto": "Cada empleado dispone de veintidós días hábiles de vacaciones pagadas al año. Los días no disfrutados pueden trasladarse al primer trimestre del año siguiente."
+        },
+        {
+          "id": "es-d1-f2",
+          "pagina": 2,
+          "texto": "Las solicitudes de vacaciones se presentan con un mínimo de quince días de antelación a través del portal interno. La aprobación corresponde al responsable directo."
+        },
+        {
+          "id": "es-d1-f3",
+          "pagina": 3,
+          "texto": "Durante el mes de agosto la oficina permanece cerrada dos semanas; esos días se descuentan automáticamente del saldo de vacaciones."
+        },
+        {
+          "id": "es-d1-f4",
+          "pagina": 4,
+          "texto": "Quien trabaje un día festivo recibirá un día libre compensatorio que deberá usarse en los tres meses siguientes."
+        }
+      ]
+    },
+    {
+      "id": "es-d2",
+      "nombre": "manual_cafetera.pdf",
+      "idioma": "es",
+      "fragmentos": [
+        {
+          "id": "es-d2-f1",
+          "pagina": 1,
+          "texto": "Antes del primer uso, llene el depósito con agua limpia y haga funcionar la cafetera sin café dos veces para enjuagar los conductos."
+        },
+        {
+          "id": "es-d2-f2",
+          "pagina": 2,
+          "texto": "La cafetera debe descalcificarse cada tres meses con una mezcla de vinagre blanco y agua a partes iguales."
+        },
+        {
+          "id": "es-d2-f3",
+          "pagina": 3,
+          "texto": "Si la luz roja parpadea, el depósito está vacío o mal colocado. Retírelo y vuelva a encajarlo hasta oír un clic."
+        },
+        {
+          "id": "es-d2-f4",
+          "pagina": 4,
+          "texto": "La garantía cubre defectos de fabricación durante dos años desde la fecha de compra; no cubre daños por caídas."
+        }
+      ]
+    },
+    {
+      "id": "es-d3",
+      "nombre": "historia_puerto.pdf",
+      "idioma": "es",
+      "fragmentos": [
+        {
+          "id": "es-d3-f1",
+          "pagina": 1,
+          "texto": "El puerto de Valdemar se fundó en 1784 como fondeadero para barcos pesqueros que buscaban refugio de las tormentas del sur."
+        },
+        {
+          "id": "es-d3-f2",
+          "pagina": 2,
+          "texto": "En 1902 se construyó el faro de piedra, de treinta y ocho metros de altura, que todavía guía a las embarcaciones."
+        },
+        {
+          "id": "es-d3-f3",
+          "pagina": 3,
+          "texto": "La industria conservera llegó en 1931 y llegó a dar empleo a casi mil trabajadoras durante la temporada de la sardina."
+        },
+        {
+          "id": "es-d3-f4",
+          "pagina": 4,
+          "texto": "Hoy el puerto recibe sobre todo veleros de recreo y alberga un museo marítimo inaugurado en 2008."
+        }
+      ]
+    },
+    {
+      "id": "pt-d1",
+      "nombre": "politica_ferias.pdf",
+      "idioma": "pt",
+      "fragmentos": [
+        {
+          "id": "pt-d1-f1",
+          "pagina": 1,
+          "texto": "Cada colaborador tem direito a trinta dias corridos de férias remuneradas por ano, que podem ser divididos em até três períodos."
+        },
+        {
+          "id": "pt-d1-f2",
+          "pagina": 2,
+          "texto": "O pedido de férias deve ser enviado pelo portal interno com pelo menos quarenta e cinco dias de antecedência."
+        },
+        {
+          "id": "pt-d1-f3",
+          "pagina": 3,
+          "texto": "O abono pecuniário permite vender um terço das férias; a solicitação precisa ser feita até quinze dias antes do fim do período aquisitivo."
+        },
+        {
+          "id": "pt-d1-f4",
+          "pagina": 4,
+          "texto": "Quem trabalhar em feriado nacional recebe pagamento em dobro ou uma folga compensatória, à escolha da equipe."
+        }
+      ]
+    },
+    {
+      "id": "pt-d2",
+      "nombre": "manual_bicicleta.pdf",
+      "idioma": "pt",
+      "fragmentos": [
+        {
+          "id": "pt-d2-f1",
+          "pagina": 1,
+          "texto": "Calibre os pneus com sessenta libras de pressão antes de cada passeio longo."
+        },
+        {
+          "id": "pt-d2-f2",
+          "pagina": 2,
+          "texto": "A corrente deve ser lubrificada a cada duzentos quilômetros ou após pedalar na chuva."
+        },
+        {
+          "id": "pt-d2-f3",
+          "pagina": 3,
+          "texto": "Se os freios fizerem barulho, limpe as pastilhas com álcool isopropílico e verifique o alinhamento."
+        },
+        {
+          "id": "pt-d2-f4",
+          "pagina": 4,
+          "texto": "A bateria do modelo elétrico leva quatro horas para carregar completamente e oferece autonomia de setenta quilômetros."
+        }
+      ]
+    },
+    {
+      "id": "pt-d3",
+      "nombre": "historia_cooperativa.pdf",
+      "idioma": "pt",
+      "fragmentos": [
+        {
+          "id": "pt-d3-f1",
+          "pagina": 1,
+          "texto": "A cooperativa de café Serra Alta foi criada em 1958 por vinte e três famílias de pequenos agricultores."
+        },
+        {
+          "id": "pt-d3-f2",
+          "pagina": 2,
+          "texto": "Em 1975 uma geada destruiu quase toda a safra, e a cooperativa sobreviveu graças a um fundo comunitário."
+        },
+        {
+          "id": "pt-d3-f3",
+          "pagina": 3,
+          "texto": "A certificação orgânica chegou em 2004, abrindo as exportações para a Europa e o Japão."
+        },
+        {
+          "id": "pt-d3-f4",
+          "pagina": 4,
+          "texto": "Atualmente a cooperativa reúne mais de seiscentos produtores e mantém uma escola agrícola gratuita."
+        }
+      ]
+    },
+    {
+      "id": "en-d1",
+      "nombre": "remote_work_policy.pdf",
+      "idioma": "en",
+      "fragmentos": [
+        {
+          "id": "en-d1-f1",
+          "pagina": 1,
+          "texto": "Employees may work remotely up to three days per week after completing their probation period."
+        },
+        {
+          "id": "en-d1-f2",
+          "pagina": 2,
+          "texto": "Remote workers must be reachable on the team chat between 10:00 and 15:00 local time."
+        },
+        {
+          "id": "en-d1-f3",
+          "pagina": 3,
+          "texto": "The company reimburses up to 40 dollars per month for home internet costs, upon presentation of a receipt."
+        },
+        {
+          "id": "en-d1-f4",
+          "pagina": 4,
+          "texto": "Equipment such as laptops and monitors remains company property and must be returned within ten days of leaving."
+        }
+      ]
+    },
+    {
+      "id": "en-d2",
+      "nombre": "garden_guide.pdf",
+      "idioma": "en",
+      "fragmentos": [
+        {
+          "id": "en-d2-f1",
+          "pagina": 1,
+          "texto": "Tomatoes need at least six hours of direct sunlight a day and should be watered at the base, never on the leaves."
+        },
+        {
+          "id": "en-d2-f2",
+          "pagina": 2,
+          "texto": "Prune basil regularly by pinching off the flower buds; this keeps the plant producing leaves."
+        },
+        {
+          "id": "en-d2-f3",
+          "pagina": 3,
+          "texto": "Compost is ready when it is dark, crumbly and smells like earth, usually after four to six months."
+        },
+        {
+          "id": "en-d2-f4",
+          "pagina": 4,
+          "texto": "Slugs can be kept away with a ring of crushed eggshells around young seedlings."
+        }
+      ]
+    },
+    {
+      "id": "en-d3",
+      "nombre": "lighthouse_history.pdf",
+      "idioma": "en",
+      "fragmentos": [
+        {
+          "id": "en-d3-f1",
+          "pagina": 1,
+          "texto": "The Greyrock lighthouse was first lit in 1867 and used a whale-oil lamp until 1910."
+        },
+        {
+          "id": "en-d3-f2",
+          "pagina": 2,
+          "texto": "Its last resident keeper, Martha Lowe, retired in 1974 when the light was automated."
+        },
+        {
+          "id": "en-d3-f3",
+          "pagina": 3,
+          "texto": "The tower is 41 metres tall and its beam can be seen from 22 nautical miles away."
+        },
+        {
+          "id": "en-d3-f4",
+          "pagina": 4,
+          "texto": "Since 1998 the keeper's cottage has operated as a small museum open from May to September."
+        }
+      ]
+    },
+    {
+      "id": "fr-d1",
+      "nombre": "reglement_bibliotheque.pdf",
+      "idioma": "fr",
+      "fragmentos": [
+        {
+          "id": "fr-d1-f1",
+          "pagina": 1,
+          "texto": "Chaque lecteur peut emprunter jusqu'à six livres pour une durée de trois semaines."
+        },
+        {
+          "id": "fr-d1-f2",
+          "pagina": 2,
+          "texto": "Les prêts peuvent être prolongés une seule fois, en ligne ou au comptoir, si aucun autre lecteur n'a réservé l'ouvrage."
+        },
+        {
+          "id": "fr-d1-f3",
+          "pagina": 3,
+          "texto": "Tout retard entraîne une pénalité de vingt centimes par jour et par document."
+        },
+        {
+          "id": "fr-d1-f4",
+          "pagina": 4,
+          "texto": "La salle de lecture est ouverte du mardi au samedi, de neuf heures à dix-huit heures."
+        }
+      ]
+    },
+    {
+      "id": "fr-d2",
+      "nombre": "recette_pain.pdf",
+      "idioma": "fr",
+      "fragmentos": [
+        {
+          "id": "fr-d2-f1",
+          "pagina": 1,
+          "texto": "Mélangez cinq cents grammes de farine, trois cents millilitres d'eau tiède, dix grammes de sel et sept grammes de levure."
+        },
+        {
+          "id": "fr-d2-f2",
+          "pagina": 2,
+          "texto": "Pétrissez la pâte pendant dix minutes, puis laissez-la reposer une heure dans un endroit chaud."
+        },
+        {
+          "id": "fr-d2-f3",
+          "pagina": 3,
+          "texto": "Préchauffez le four à deux cent trente degrés avec un bol d'eau pour créer de la vapeur."
+        },
+        {
+          "id": "fr-d2-f4",
+          "pagina": 4,
+          "texto": "Le pain est cuit lorsqu'il sonne creux quand on tape sous la croûte, après environ trente-cinq minutes."
+        }
+      ]
+    },
+    {
+      "id": "fr-d3",
+      "nombre": "histoire_marche.pdf",
+      "idioma": "fr",
+      "fragmentos": [
+        {
+          "id": "fr-d3-f1",
+          "pagina": 1,
+          "texto": "Le marché couvert de Saint-Aubin a été construit en 1896 avec une charpente métallique inspirée des halles parisiennes."
+        },
+        {
+          "id": "fr-d3-f2",
+          "pagina": 2,
+          "texto": "Pendant la guerre, le marché servit d'entrepôt de vivres pour toute la région."
+        },
+        {
+          "id": "fr-d3-f3",
+          "pagina": 3,
+          "texto": "Une restauration complète, achevée en 1989, a remplacé la verrière d'origine."
+        },
+        {
+          "id": "fr-d3-f4",
+          "pagina": 4,
+          "texto": "Aujourd'hui, une quarantaine de commerçants y vendent des produits locaux chaque matin sauf le lundi."
+        }
+      ]
+    }
+  ],
+  "busqueda": [
+    {
+      "id": "c-es-01",
+      "idioma": "es",
+      "tipo": "morfologia",
+      "pregunta": "¿Cuándo cierra la oficina en agosto?",
+      "relevantes": [
+        "es-d1-f3"
+      ]
+    },
+    {
+      "id": "c-es-02",
+      "idioma": "es",
+      "tipo": "morfologia",
+      "pregunta": "¿Quién aprueba las solicitudes?",
+      "relevantes": [
+        "es-d1-f2"
+      ]
+    },
+    {
+      "id": "c-es-03",
+      "idioma": "es",
+      "tipo": "morfologia",
+      "pregunta": "¿Cómo enjuago los conductos antes de usarla?",
+      "relevantes": [
+        "es-d2-f1"
+      ]
+    },
+    {
+      "id": "c-es-04",
+      "idioma": "es",
+      "tipo": "parafrasis",
+      "pregunta": "¿Hasta cuándo dura la cobertura del aparato?",
+      "relevantes": [
+        "es-d2-f4"
+      ]
+    },
+    {
+      "id": "c-es-05",
+      "idioma": "es",
+      "tipo": "morfologia",
+      "pregunta": "¿Qué barcos llegan hoy al puerto?",
+      "relevantes": [
+        "es-d3-f4"
+      ]
+    },
+    {
+      "id": "c-pt-06",
+      "idioma": "pt",
+      "tipo": "morfologia",
+      "pregunta": "Posso dividir minhas férias em períodos?",
+      "relevantes": [
+        "pt-d1-f1"
+      ]
+    },
+    {
+      "id": "c-pt-07",
+      "idioma": "pt",
+      "tipo": "morfologia",
+      "pregunta": "Qual a pressão para calibrar o pneu?",
+      "relevantes": [
+        "pt-d2-f1"
+      ]
+    },
+    {
+      "id": "c-pt-08",
+      "idioma": "pt",
+      "tipo": "morfologia",
+      "pregunta": "Quantos produtores reúne a cooperativa?",
+      "relevantes": [
+        "pt-d3-f4"
+      ]
+    },
+    {
+      "id": "c-pt-09",
+      "idioma": "pt",
+      "tipo": "parafrasis",
+      "pregunta": "Quando começaram a vender para outros países?",
+      "relevantes": [
+        "pt-d3-f3"
+      ]
+    },
+    {
+      "id": "c-pt-10",
+      "idioma": "pt",
+      "tipo": "morfologia",
+      "pregunta": "Qual é a autonomia da bateria elétrica?",
+      "relevantes": [
+        "pt-d2-f4"
+      ]
+    },
+    {
+      "id": "c-en-11",
+      "idioma": "en",
+      "tipo": "morfologia",
+      "pregunta": "Who owns the laptop and the monitor?",
+      "relevantes": [
+        "en-d1-f4"
+      ]
+    },
+    {
+      "id": "c-en-12",
+      "idioma": "en",
+      "tipo": "morfologia",
+      "pregunta": "How often should I prune the basil?",
+      "relevantes": [
+        "en-d2-f2"
+      ]
+    },
+    {
+      "id": "c-en-13",
+      "idioma": "en",
+      "tipo": "morfologia",
+      "pregunta": "How tall is the lighthouse tower?",
+      "relevantes": [
+        "en-d3-f3"
+      ]
+    },
+    {
+      "id": "c-en-14",
+      "idioma": "en",
+      "tipo": "parafrasis",
+      "pregunta": "When can I visit the museum in the cottage?",
+      "relevantes": [
+        "en-d3-f4"
+      ]
+    },
+    {
+      "id": "c-en-15",
+      "idioma": "en",
+      "tipo": "morfologia",
+      "pregunta": "After the probation, how many remote days are allowed?",
+      "relevantes": [
+        "en-d1-f1"
+      ]
+    },
+    {
+      "id": "c-fr-16",
+      "idioma": "fr",
+      "tipo": "morfologia",
+      "pregunta": "Quelle est la pénalité pour un retard ?",
+      "relevantes": [
+        "fr-d1-f3"
+      ]
+    },
+    {
+      "id": "c-fr-17",
+      "idioma": "fr",
+      "tipo": "morfologia",
+      "pregunta": "Combien de farine faut-il mélanger ?",
+      "relevantes": [
+        "fr-d2-f1"
+      ]
+    },
+    {
+      "id": "c-fr-18",
+      "idioma": "fr",
+      "tipo": "morfologia",
+      "pregunta": "Quand la verrière a-t-elle été remplacée ?",
+      "relevantes": [
+        "fr-d3-f3"
+      ]
+    },
+    {
+      "id": "c-fr-19",
+      "idioma": "fr",
+      "tipo": "parafrasis",
+      "pregunta": "Qui vend des produits au marché le matin ?",
+      "relevantes": [
+        "fr-d3-f4"
+      ]
+    },
+    {
+      "id": "c-fr-20",
+      "idioma": "fr",
+      "tipo": "morfologia",
+      "pregunta": "Les prêts sont-ils prolongeables plusieurs fois ?",
+      "relevantes": [
+        "fr-d1-f2"
+      ]
+    }
+  ]
+}

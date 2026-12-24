@@ -1,0 +1,756 @@
+{
+ "informe_ventas.pdf": {
+  "datos": [
+   {
+    "texto": "1.550.625 €",
+    "ocr": false
+   },
+   {
+    "texto": "+25 %",
+    "ocr": false
+   },
+   {
+    "texto": "-10 %",
+    "ocr": false
+   },
+   {
+    "texto": "17,0 %",
+    "ocr": false
+   },
+   {
+    "texto": "38,4 %",
+    "ocr": false
+   },
+   {
+    "texto": "2,2 M€",
+    "ocr": false
+   },
+   {
+    "texto": "https://montelirio.example/plan-2026",
+    "ocr": false
+   },
+   {
+    "texto": "4.200 €",
+    "ocr": false
+   },
+   {
+    "texto": "C. Olmedo",
+    "ocr": false
+   },
+   {
+    "texto": "0,31 kWh/kg",
+    "ocr": false
+   },
+   {
+    "texto": "350 l/m²",
+    "ocr": false
+   },
+   {
+    "texto": "(aceite / aceituna) × 100",
+    "ocr": false
+   }
+  ],
+  "preguntas": [
+   {
+    "pregunta": "¿Cuánto se vendió de virgen extra en 2025?",
+    "ocr": false,
+    "aguja": "1.550.625"
+   },
+   {
+    "pregunta": "¿Quién se encarga de la energía?",
+    "ocr": false,
+    "aguja": "C. Olmedo"
+   },
+   {
+    "pregunta": "¿Cuál es el alquiler de la nave?",
+    "ocr": false,
+    "aguja": "4.200"
+   },
+   {
+    "pregunta": "¿Cuánta electricidad gasta ahora cada kilo?",
+    "ocr": false,
+    "aguja": "0,31"
+   },
+   {
+    "pregunta": "¿Cuál es el mayor peligro para la cosecha?",
+    "ocr": false,
+    "aguja": "sequía"
+   },
+   {
+    "pregunta": "¿Cómo se calcula el rendimiento?",
+    "ocr": false,
+    "aguja": "aceituna) ×"
+   }
+  ]
+ },
+ "humedal_dos_columnas.pdf": {
+  "datos": [
+   {
+    "texto": "412 hectáreas",
+    "ocr": false
+   },
+   {
+    "texto": "6.300 grullas",
+    "ocr": false
+   },
+   {
+    "texto": "laguna norte y se marchan a finales de febrero",
+    "ocr": false
+   },
+   {
+    "texto": "se seca por completo en agosto",
+    "ocr": false
+   },
+   {
+    "texto": "1,8 hm³",
+    "ocr": false
+   }
+  ],
+  "preguntas": [
+   {
+    "pregunta": "¿Cuándo se marchan las grullas?",
+    "ocr": false,
+    "aguja": "febrero"
+   },
+   {
+    "pregunta": "¿Qué planta tiñe de rojo el paisaje?",
+    "ocr": false,
+    "aguja": "salicornia"
+   },
+   {
+    "pregunta": "¿A qué hora se hace el censo de aves?",
+    "ocr": false,
+    "aguja": "amanecer"
+   }
+  ]
+ },
+ "biblioteka_ru.pdf": {
+  "datos": [
+   {
+    "texto": "двадцать один день",
+    "ocr": false
+   },
+   {
+    "texto": "5 рублей",
+    "ocr": false
+   },
+   {
+    "texto": "закрыт по понедельникам",
+    "ocr": false
+   }
+  ],
+  "preguntas": [
+   {
+    "pregunta": "На сколько дней выдаются книги?",
+    "ocr": false,
+    "aguja": "двадцать один"
+   },
+   {
+    "pregunta": "Когда закрыт читальный зал?",
+    "ocr": false,
+    "aguja": "понедельникам"
+   },
+   {
+    "pregunta": "¿Qué día cierra la sala de lectura de la biblioteca rusa?",
+    "ocr": false,
+    "aguja": "понедельникам"
+   }
+  ]
+ },
+ "chayuan_zh.pdf": {
+  "datos": [
+   {
+    "texto": "门票价格为六十元",
+    "ocr": false
+   },
+   {
+    "texto": "四月",
+    "ocr": false
+   },
+   {
+    "texto": "停车场位于东门旁边",
+    "ocr": false
+   }
+  ],
+  "preguntas": [
+   {
+    "pregunta": "门票多少钱？",
+    "ocr": false,
+    "aguja": "六十元"
+   },
+   {
+    "pregunta": "停车场在哪里？",
+    "ocr": false,
+    "aguja": "东门"
+   },
+   {
+    "pregunta": "采茶的最佳季节是什么时候？",
+    "ocr": false,
+    "aguja": "四月"
+   }
+  ]
+ },
+ "acta_escaneada.pdf": {
+  "datos": [
+   {
+    "texto": "7.480 euros",
+    "ocr": true
+   },
+   {
+    "texto": "187 euros",
+    "ocr": true
+   },
+   {
+    "texto": "Aurora Villalba",
+    "ocr": true
+   },
+   {
+    "texto": "9 de octubre",
+    "ocr": true
+   }
+  ],
+  "preguntas": [
+   {
+    "pregunta": "¿Cuánto cuesta arreglar el ascensor?",
+    "ocr": true,
+    "aguja": "7.480"
+   },
+   {
+    "pregunta": "¿Quién preside la comunidad?",
+    "ocr": true,
+    "aguja": "Villalba"
+   }
+  ]
+ },
+ "horario_trenes.png": {
+  "datos": [
+   {
+    "texto": "10:40",
+    "ocr": true
+   },
+   {
+    "texto": "R9",
+    "ocr": true
+   },
+   {
+    "texto": "Villarreal",
+    "ocr": true
+   }
+  ],
+  "preguntas": [
+   {
+    "pregunta": "¿A qué hora sale el tren C2?",
+    "ocr": true,
+    "aguja": "10:40"
+   }
+  ]
+ },
+ "museo_con_figura.pdf": {
+  "datos": [
+   {
+    "texto": "1.127 piezas",
+    "ocr": false
+   },
+   {
+    "texto": "1998",
+    "ocr": false
+   },
+   {
+    "texto": "3975",
+    "ocr": true
+   },
+   {
+    "texto": "Agosto",
+    "ocr": true
+   }
+  ],
+  "preguntas": [
+   {
+    "pregunta": "¿Cuántas piezas conserva el museo del vidrio?",
+    "ocr": false,
+    "aguja": "1.127"
+   },
+   {
+    "pregunta": "¿Cuántos visitantes tuvo el museo en agosto?",
+    "ocr": true,
+    "aguja": "3975"
+   }
+  ]
+ },
+ "contrato.docx": {
+  "datos": [
+   {
+    "texto": "Talleres Quirós",
+    "ocr": false
+   },
+   {
+    "texto": "6 horas",
+    "ocr": false
+   },
+   {
+    "texto": "12 %",
+    "ocr": false
+   },
+   {
+    "texto": "Nevada con alerta roja",
+    "ocr": false
+   },
+   {
+    "texto": "1.390 €",
+    "ocr": false
+   },
+   {
+    "texto": "Cada 5 años",
+    "ocr": false
+   },
+   {
+    "texto": "2.1 Excepciones",
+    "ocr": false
+   }
+  ],
+  "preguntas": [
+   {
+    "pregunta": "¿Qué penalización hay si tardan en atender una avería?",
+    "ocr": false,
+    "aguja": "12 %"
+   },
+   {
+    "pregunta": "¿Cada cuánto se cambian los cables?",
+    "ocr": false,
+    "aguja": "5 años"
+   },
+   {
+    "pregunta": "¿En qué casos no hay penalización?",
+    "ocr": false,
+    "aguja": "Huelga general"
+   },
+   {
+    "pregunta": "¿Quién mantiene los montacargas?",
+    "ocr": false,
+    "aguja": "Quirós"
+   }
+  ]
+ },
+ "toshokan_ja.docx": {
+  "datos": [
+   {
+    "texto": "三週間",
+    "ocr": false
+   },
+   {
+    "texto": "北側の入口",
+    "ocr": false
+   }
+  ],
+  "preguntas": [
+   {
+    "pregunta": "本の貸出期間はどのくらいですか",
+    "ocr": false,
+    "aguja": "三週間"
+   },
+   {
+    "pregunta": "自転車置き場はどこですか",
+    "ocr": false,
+    "aguja": "北側"
+   }
+  ]
+ },
+ "lanzamiento.pptx": {
+  "datos": [
+   {
+    "texto": "48.000 €",
+    "ocr": false
+   },
+   {
+    "texto": "3 de junio",
+    "ocr": false
+   },
+   {
+    "texto": "Bluetooth",
+    "ocr": false
+   },
+   {
+    "texto": "Óscar Lidón",
+    "ocr": false
+   }
+  ],
+  "preguntas": [
+   {
+    "pregunta": "¿Qué día sale la app Brújula?",
+    "ocr": false,
+    "aguja": "3 de junio"
+   },
+   {
+    "pregunta": "¿Quién hace las pruebas de la app?",
+    "ocr": false,
+    "aguja": "Lidón"
+   },
+   {
+    "pregunta": "¿Qué no hay que contar en la presentación?",
+    "ocr": false,
+    "aguja": "Bluetooth"
+   }
+  ]
+ },
+ "inventario.xlsx": {
+  "datos": [
+   {
+    "texto": "Taladro percutor",
+    "ocr": false
+   },
+   {
+    "texto": "1074",
+    "ocr": false
+   },
+   {
+    "texto": "448",
+    "ocr": false
+   },
+   {
+    "texto": "P-3302",
+    "ocr": false
+   },
+   {
+    "texto": "04/12/2025",
+    "ocr": false
+   },
+   {
+    "texto": "Ferretería Almansa",
+    "ocr": false
+   }
+  ],
+  "preguntas": [
+   {
+    "pregunta": "¿Cuántas lijadoras orbitales quedan?",
+    "ocr": false,
+    "aguja": "Lijadora orbital"
+   },
+   {
+    "pregunta": "¿Cuándo se entrega el pedido de Bricomar?",
+    "ocr": false,
+    "aguja": "04/12/2025"
+   },
+   {
+    "pregunta": "¿Qué valen en total los taladros percutores?",
+    "ocr": false,
+    "aguja": "1074"
+   }
+  ]
+ },
+ "inventario.ods": {
+  "datos": [
+   {
+    "texto": "Taladro percutor",
+    "ocr": false
+   },
+   {
+    "texto": "1074",
+    "ocr": false
+   },
+   {
+    "texto": "P-3302",
+    "ocr": false
+   },
+   {
+    "texto": "04/12/2025",
+    "ocr": false
+   }
+  ],
+  "preguntas": []
+ },
+ "huerta.odt": {
+  "datos": [
+   {
+    "texto": "3 litros por planta",
+    "ocr": false
+   },
+   {
+    "texto": "jabón potásico al 2 %",
+    "ocr": false
+   }
+  ],
+  "preguntas": [
+   {
+    "pregunta": "¿Qué hago contra el pulgón?",
+    "ocr": false,
+    "aguja": "jabón potásico"
+   },
+   {
+    "pregunta": "¿Con qué frecuencia riego los tomates?",
+    "ocr": false,
+    "aguja": "dos días"
+   }
+  ]
+ },
+ "huerta.rtf": {
+  "datos": [
+   {
+    "texto": "3 litros por planta",
+    "ocr": false
+   },
+   {
+    "texto": "jabón potásico al 2 %",
+    "ocr": false
+   }
+  ],
+  "preguntas": []
+ },
+ "huerta_libreoffice.pdf": {
+  "datos": [
+   {
+    "texto": "3 litros por planta",
+    "ocr": false
+   },
+   {
+    "texto": "jabón potásico al 2 %",
+    "ocr": false
+   }
+  ],
+  "preguntas": []
+ },
+ "cuento.epub": {
+  "datos": [
+   {
+    "texto": "Baltasar",
+    "ocr": false
+   },
+   {
+    "texto": "galletas inglesas",
+    "ocr": false
+   },
+   {
+    "texto": "once marineros",
+    "ocr": false
+   },
+   {
+    "texto": "Tizón",
+    "ocr": false
+   }
+  ],
+  "preguntas": [
+   {
+    "pregunta": "¿Dónde escondía la llave el farero?",
+    "ocr": false,
+    "aguja": "galletas"
+   },
+   {
+    "pregunta": "¿Cómo se llamaba el perro?",
+    "ocr": false,
+    "aguja": "Tizón"
+   }
+  ]
+ },
+ "receta.html": {
+  "datos": [
+   {
+    "texto": "230 °C",
+    "ocr": false
+   },
+   {
+    "texto": "350 ml de agua",
+    "ocr": false
+   },
+   {
+    "texto": "Hogaza de 1 kg",
+    "ocr": false
+   },
+   {
+    "texto": "55 min",
+    "ocr": false
+   }
+  ],
+  "preguntas": [
+   {
+    "pregunta": "¿A qué temperatura se hornea el pan de centeno?",
+    "ocr": false,
+    "aguja": "230"
+   },
+   {
+    "pregunta": "¿Cuánta agua lleva el pan?",
+    "ocr": false,
+    "aguja": "350 ml"
+   }
+  ]
+ },
+ "funduq_ar.html": {
+  "datos": [
+   {
+    "texto": "الساعة الثانية ظهرا",
+    "ocr": false
+   },
+   {
+    "texto": "الطابق السابع",
+    "ocr": false
+   }
+  ],
+  "preguntas": [
+   {
+    "pregunta": "متى وقت تسجيل الدخول؟",
+    "ocr": false,
+    "aguja": "الثانية"
+   },
+   {
+    "pregunta": "أين يقدم الإفطار؟",
+    "ocr": false,
+    "aguja": "السابع"
+   }
+  ]
+ },
+ "socios.csv": {
+  "datos": [
+   {
+    "texto": "María Peñalver",
+    "ocr": false
+   },
+   {
+    "texto": "Núñez, Íñigo",
+    "ocr": false
+   },
+   {
+    "texto": "20,00",
+    "ocr": false
+   },
+   {
+    "texto": "Oviedo",
+    "ocr": false
+   }
+  ],
+  "preguntas": [
+   {
+    "pregunta": "¿Cuánto paga de cuota Íñigo Núñez?",
+    "ocr": false,
+    "aguja": "20,00"
+   },
+   {
+    "pregunta": "¿De qué ciudad es Zoé Araújo?",
+    "ocr": false,
+    "aguja": "Oviedo"
+   }
+  ]
+ },
+ "aviso.eml": {
+  "datos": [
+   {
+    "texto": "aula 214",
+    "ocr": false
+   },
+   {
+    "texto": "8 €",
+    "ocr": false
+   },
+   {
+    "texto": "Cambio de aula: miércoles",
+    "ocr": false
+   },
+   {
+    "texto": "Lucía",
+    "ocr": false
+   }
+  ],
+  "preguntas": [
+   {
+    "pregunta": "¿En qué aula es la clase de cerámica?",
+    "ocr": false,
+    "aguja": "214"
+   },
+   {
+    "pregunta": "¿Cuánto cuesta el barro?",
+    "ocr": false,
+    "aguja": "8 €"
+   }
+  ]
+ },
+ "analisis.ipynb": {
+  "datos": [
+   {
+    "texto": "R² obtenido fue 0,87",
+    "ocr": false
+   },
+   {
+    "texto": "RMSE = 3.14",
+    "ocr": false
+   },
+   {
+    "texto": "modelo.fit(X, y)",
+    "ocr": false
+   }
+  ],
+  "preguntas": [
+   {
+    "pregunta": "¿Qué RMSE dio el modelo?",
+    "ocr": false,
+    "aguja": "3.14"
+   }
+  ]
+ },
+ "charla.srt": {
+  "datos": [
+   {
+    "texto": "doce horas en secar",
+    "ocr": false
+   },
+   {
+    "texto": "01:10",
+    "ocr": false
+   }
+  ],
+  "preguntas": [
+   {
+    "pregunta": "¿Cuánto tarda en secar la cola de almidón?",
+    "ocr": false,
+    "aguja": "doce horas"
+   }
+  ]
+ },
+ "config.json": {
+  "datos": [
+   {
+    "texto": "8443",
+    "ocr": false
+   },
+   {
+    "texto": "250",
+    "ocr": false
+   }
+  ],
+  "preguntas": [
+   {
+    "pregunta": "¿Cuál es el puerto del servidor?",
+    "ocr": false,
+    "aguja": "8443"
+   }
+  ]
+ },
+ "notas.md": {
+  "datos": [
+   {
+    "texto": "4471#",
+    "ocr": false
+   },
+   {
+    "texto": "Aeropuerto → centro",
+    "ocr": false
+   },
+   {
+    "texto": "3,10 €",
+    "ocr": false
+   },
+   {
+    "texto": "Alojamiento",
+    "ocr": false
+   }
+  ],
+  "preguntas": [
+   {
+    "pregunta": "¿Cuál es la clave de la puerta del hostal?",
+    "ocr": false,
+    "aguja": "4471#"
+   },
+   {
+    "pregunta": "¿Cuánto vale el tranvía 28?",
+    "ocr": false,
+    "aguja": "3,10 €"
+   }
+  ]
+ }
+}

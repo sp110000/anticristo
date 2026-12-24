@@ -1,0 +1,9 @@
+{
+ "servidor": {
+  "puerto": 8443,
+  "tls": true
+ },
+ "limites": {
+  "subida_mb": 250
+ }
+}

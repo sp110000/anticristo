@@ -66,7 +66,15 @@ class PDFProcessor {
       // 2. Solo abrimos el rasterizador si hay OCR y rasterización disponibles
       //    (páginas escaneadas): ML Kit en nativo, tesseract.js en web.
       final canOcr = ocr.isSupported && rasterizer.isSupported;
-      if (canOcr) raster = await rasterizer.open(bytes);
+      // Solo si alguna página lo necesita, y sin que su fallo impida leer el
+      // texto de las demás.
+      if (canOcr && pageTexts.any((t) => t.trim().length < _ocrThreshold)) {
+        try {
+          raster = await rasterizer.open(bytes);
+        } catch (e) {
+          _log.warning('No se pudo abrir el rasterizador para el OCR: $e');
+        }
+      }
 
       for (int i = 0; i < pageTexts.length; i++) {
         // Cede el hilo entre páginas: el troceado de un PDF grande no debe

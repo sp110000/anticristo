@@ -7,6 +7,7 @@
 // selecciona `pdf_rasterizer_factory.dart`. Abre el PDF desde bytes
 // (`openData`) para no depender de una ruta de disco.
 
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:pdfx/pdfx.dart' as pdfx;
@@ -17,7 +18,9 @@ PdfRasterizer createPdfRasterizer() => IoPdfRasterizer();
 
 class IoPdfRasterizer implements PdfRasterizer {
   @override
-  bool get isSupported => true;
+  // pdfx no tiene versión para Linux: sin esto, abrir el rasterizador lanzaba
+  // y NINGÚN PDF se podía importar allí, ni siquiera con texto.
+  bool get isSupported => !Platform.isLinux;
 
   @override
   Future<RasterizedPdf?> open(Uint8List bytes) async {
