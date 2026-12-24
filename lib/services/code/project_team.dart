@@ -52,7 +52,7 @@ class ProjectIndex {
       if (stopped()) return [];
       final source = files.contents(path);
       var row = _cache[path];
-      if (row == null || row.$1 != source || (q.isNotEmpty && row.$3.isEmpty)) {
+      if (row == null || row.$1 != source || (q.isNotEmpty && row.$3.length != q.length)) {
         final symbols = terms('$path $source');
         final descriptor = '$path ${symbols.take(100).join(' ')}';
         final vector = encode == null || q.isEmpty

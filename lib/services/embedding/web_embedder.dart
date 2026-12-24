@@ -3,7 +3,7 @@
 //
 // lib/services/embedding/web_embedder.dart
 //
-// [Embedder] WEB: el mismo multilingual-e5-small en GGUF, ejecutado por una
+// [Embedder] WEB: un [EmbeddingModel] en GGUF, ejecutado por una
 // segunda instancia de wllama (`web/wllama_glue.js`). wllama lo descarga y lo
 // guarda en OPFS: tras la primera vez funciona sin conexión.
 
@@ -16,16 +16,21 @@ import 'embedder.dart';
 import 'embedding_model.dart';
 
 class WebEmbedder implements Embedder {
+  WebEmbedder([this.modelo = EmbeddingModel.e5]);
+
+  @override
+  final EmbeddingModel modelo;
+
   final _log = Logger('WebEmbedder');
   bool _ready = false;
-  int _dim = EmbeddingModel.dimension;
+  late int _dim = modelo.dimension;
 
   @override
   Future<bool> isInstalled() async {
     final glue = vierordtGlue;
     if (glue == null) return false;
     try {
-      return (await glue.embedCached(EmbeddingModel.webUrl).toDart).toDart;
+      return (await glue.embedCached(modelo.webUrl).toDart).toDart;
     } catch (_) {
       return false;
     }
@@ -44,7 +49,7 @@ class WebEmbedder implements Embedder {
   Future<void> install({void Function(double progress)? onProgress}) async {
     final dim = await requireGlue()
         .embedLoad(
-          EmbeddingModel.webUrl,
+          modelo.webUrl,
           ((JSNumber got, JSNumber total) {
             final t = total.toDartDouble;
             if (t > 0) onProgress?.call(got.toDartDouble / t);
@@ -65,12 +70,11 @@ class WebEmbedder implements Embedder {
   @override
   Future<List<double>> encode(String text, {bool query = false}) async {
     final v = await requireGlue()
-        .embed(
-            query ? EmbeddingModel.query(text) : EmbeddingModel.passage(text))
+        .embed(query ? modelo.query(text) : modelo.passage(text))
         .toDart;
     return v.toDart.map((e) => e.toDartDouble).toList(growable: false);
   }
 
   @override
-  void dispose() {}
+  void dispose() => _ready = false; // el puente suelta el anterior al cargar
 }

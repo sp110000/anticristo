@@ -13,6 +13,7 @@ library;
 import 'dart:async';
 import 'dart:ffi';
 import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
@@ -414,6 +415,131 @@ void _embedWorker(SendPort ready) {
         if (e != nullptr) b.embedFree(e);
         if (buf != nullptr) calloc.free(buf);
         e = nullptr;
+        (m[1] as SendPort).send(true);
+        commands.close();
+    }
+  });
+}
+
+/// Modelo de visión que lee imágenes (PaddleOCR-VL y similares): GGUF + mmproj.
+class LlamaVision {
+  LlamaVision._(this._isolate, this._commands, this._address);
+
+  final Isolate _isolate;
+  final SendPort _commands;
+  final int _address;
+  bool _disposed = false;
+  Future<void> _queue = Future.value();
+
+  static Future<LlamaVision> load(String path, String mmproj,
+      {int nThreads = 0}) async {
+    final ready = ReceivePort();
+    final isolate = await Isolate.spawn(_visionWorker, ready.sendPort,
+        debugName: 'vierordt_vision');
+    final events = StreamIterator(ready);
+    await events.moveNext();
+    final commands = events.current as SendPort;
+    commands.send([path, mmproj, nThreads]);
+    await events.moveNext();
+    final reply = events.current as List;
+    await events.cancel();
+    if (reply[0] != 'loaded') {
+      isolate.kill(priority: Isolate.immediate);
+      throw LlamaException(reply[1] as String);
+    }
+    return LlamaVision._(isolate, commands, reply[1] as int);
+  }
+
+  /// Texto de la imagen [data] (PNG o JPEG). [prompt] lleva la plantilla del
+  /// modelo y `<__media__>` donde va la imagen. Las llamadas se serializan.
+  Future<String> read(Uint8List data, String prompt, {int nPredict = 1024}) {
+    if (_disposed) throw StateError('Modelo de visión liberado.');
+    final result = _queue.then((_) async {
+      final port = ReceivePort();
+      _commands.send(['read', port.sendPort, data, prompt, nPredict]);
+      final reply = await port.first as List;
+      port.close();
+      if (reply[0] != 'ok') throw LlamaException(reply[1] as String);
+      return reply[1] as String;
+    });
+    _queue = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+
+  /// Corta la lectura en curso.
+  void stop() {
+    if (!_disposed) {
+      VllmBindings.open().visionStop(Pointer<Void>.fromAddress(_address));
+    }
+  }
+
+  Future<void> dispose() async {
+    if (_disposed) return;
+    stop();
+    _disposed = true;
+    await _queue;
+    final done = ReceivePort();
+    _commands.send(['free', done.sendPort]);
+    await done.first
+        .timeout(const Duration(seconds: 30), onTimeout: () => null);
+    done.close();
+    _isolate.kill(priority: Isolate.beforeNextEvent);
+  }
+}
+
+void _visionWorker(SendPort ready) {
+  final commands = ReceivePort();
+  ready.send(commands.sendPort);
+  VllmBindings? b;
+  Pointer<Void> v = nullptr;
+
+  commands.listen((msg) {
+    final m = msg as List;
+    if (b == null) {
+      final VllmBindings lib;
+      try {
+        lib = b = VllmBindings.open();
+      } catch (err) {
+        ready.send(['error', 'librería nativa no disponible: $err']);
+        return;
+      }
+      final path = (m[0] as String).toNativeUtf8();
+      final mmproj = (m[1] as String).toNativeUtf8();
+      final err = calloc<Uint8>(512).cast<Utf8>();
+      v = lib.visionLoad(path, mmproj, m[2] as int, err, 512);
+      ready.send(
+          v == nullptr ? ['error', err.toDartString()] : ['loaded', v.address]);
+      calloc
+        ..free(path)
+        ..free(mmproj)
+        ..free(err);
+      return;
+    }
+    switch (m[0]) {
+      case 'read':
+        final reply = m[1] as SendPort;
+        final data = m[2] as Uint8List;
+        final buf = calloc<Uint8>(data.length);
+        buf.asTypedList(data.length).setAll(0, data);
+        final prompt = (m[3] as String).toNativeUtf8();
+        final out = StringBuffer();
+        final cb = NativeCallable<TokenCbNative>.isolateLocal(
+            (Pointer<Utf8> piece, Pointer<Void> _) {
+          out.write(piece.toDartString());
+          return 0;
+        }, exceptionalReturn: 1);
+        final rc = b!.visionRead(v, buf, data.length, prompt, m[4] as int,
+            cb.nativeFunction, nullptr);
+        cb.close();
+        calloc
+          ..free(buf)
+          ..free(prompt);
+        reply.send(rc < 0
+            ? ['error', 'no se pudo leer la imagen ($rc)']
+            : ['ok', out.toString()]);
+      case 'free':
+        if (v != nullptr) b!.visionFree(v);
+        v = nullptr;
         (m[1] as SendPort).send(true);
         commands.close();
     }

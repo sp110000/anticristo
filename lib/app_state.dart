@@ -18,6 +18,7 @@ import 'services/model_manager.dart'; // Importar el nuevo gestor
 import 'services/llm_engine.dart';
 import 'services/uso_modelo.dart';
 import 'services/rag_service.dart';
+import 'services/vision/lector_vision.dart';
 import 'services/gpu/gpu_settings.dart';
 import 'services/conversation_exporter.dart';
 import 'services/conversation_exporter_factory.dart';
@@ -153,6 +154,7 @@ class AppState extends ChangeNotifier {
 
     // RAG: carga el modelo de embeddings si ya está descargado.
     await RagService.instance.init();
+    if (!AppState.testMode) await LectorVision.iniciar();
 
     // Si la búsqueda por significado está activa, re-indexar en segundo plano
     // lo que se indexó con otro modelo (p. ej. el antiguo MiniLM/ONNX).

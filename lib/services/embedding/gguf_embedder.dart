@@ -3,7 +3,7 @@
 //
 // lib/services/embedding/gguf_embedder.dart
 //
-// [Embedder] NATIVO: multilingual-e5-small en GGUF ejecutado por llama.cpp
+// [Embedder] NATIVO: un [EmbeddingModel] en GGUF ejecutado por llama.cpp
 // (`vierordt_llm`). Sustituye a MiniLM/ONNX: no va en el instalador, se
 // descarga bajo demanda (reanudable y con SHA-256) a `VierordtEmbed/`.
 
@@ -19,6 +19,11 @@ import 'embedder.dart';
 import 'embedding_model.dart';
 
 class GgufEmbedder implements Embedder {
+  GgufEmbedder([this.modelo = EmbeddingModel.e5]);
+
+  @override
+  final EmbeddingModel modelo;
+
   final _log = Logger('GgufEmbedder');
   LlamaEmbedder? _model;
 
@@ -26,7 +31,7 @@ class GgufEmbedder implements Embedder {
     final base = await getApplicationSupportDirectory();
     final dir = Directory(p.join(base.path, 'VierordtEmbed'));
     await dir.create(recursive: true);
-    return File(p.join(dir.path, EmbeddingModel.fileName));
+    return File(p.join(dir.path, modelo.fileName));
   }
 
   @override
@@ -44,7 +49,7 @@ class GgufEmbedder implements Embedder {
 
   Future<void> _load(File f) async {
     _model ??= await LlamaEmbedder.load(f.path);
-    _log.info('Embeddings listos: ${EmbeddingModel.displayName} '
+    _log.info('Embeddings listos: ${modelo.displayName} '
         'dim=${_model!.dimension}');
   }
 
@@ -53,9 +58,9 @@ class GgufEmbedder implements Embedder {
     final f = await _file();
     if (!await f.exists()) {
       await ModelDownloader().download(
-        url: EmbeddingModel.nativeUrl,
+        url: modelo.nativeUrl,
         target: f,
-        expectedSha256: EmbeddingModel.sha256,
+        expectedSha256: modelo.sha256,
         onProgress: (fr, _, __) => onProgress?.call(fr),
         isCancelled: () => false,
       );
@@ -67,11 +72,11 @@ class GgufEmbedder implements Embedder {
   bool get isAvailable => _model != null;
 
   @override
-  int get dimension => _model?.dimension ?? EmbeddingModel.dimension;
+  int get dimension => _model?.dimension ?? modelo.dimension;
 
   @override
-  Future<List<double>> encode(String text, {bool query = false}) => _model!
-      .embed(query ? EmbeddingModel.query(text) : EmbeddingModel.passage(text));
+  Future<List<double>> encode(String text, {bool query = false}) =>
+      _model!.embed(query ? modelo.query(text) : modelo.passage(text));
 
   @override
   void dispose() {

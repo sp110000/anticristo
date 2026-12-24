@@ -23,7 +23,7 @@
 extern "C" {
 #endif
 
-#define VLLM_ABI_VERSION 4
+#define VLLM_ABI_VERSION 5
 
 typedef struct vllm_model vllm_model;
 
@@ -118,6 +118,26 @@ VLLM_API int32_t vllm_embed_dim(vllm_embedder *e);
 VLLM_API int32_t vllm_embed(vllm_embedder *e, const char *text, float *out,
                             int32_t cap);
 VLLM_API void vllm_embed_free(vllm_embedder *e);
+
+// ── Leer imágenes (ABI 5) ──────────────────────────────────────────────────
+// Modelo de visión (GGUF de texto + su proyector `mmproj`), p. ej.
+// PaddleOCR-VL: convierte la imagen de una página en texto.
+typedef struct vllm_vision vllm_vision;
+
+VLLM_API vllm_vision *vllm_vision_load(const char *path, const char *mmproj,
+                                       int32_t n_threads, char *err,
+                                       int32_t err_len);
+// Lee la imagen `data` (fichero PNG o JPEG completo) con `prompt`, donde
+// «<__media__>» marca el sitio de la imagen, ya con la plantilla del modelo.
+// Devuelve los tokens generados o < 0: -1 nulo · -2 imagen o prompt no
+// válidos · -3 no cabe en el contexto · -4 evaluación.
+VLLM_API int32_t vllm_vision_read(vllm_vision *v, const uint8_t *data,
+                                  int32_t len, const char *prompt,
+                                  int32_t n_predict, vllm_token_cb cb,
+                                  void *user);
+// Pide parar. Seguro desde cualquier hilo.
+VLLM_API void vllm_vision_stop(vllm_vision *v);
+VLLM_API void vllm_vision_free(vllm_vision *v);
 
 #ifdef __cplusplus
 }

@@ -25,7 +25,9 @@ import 'troceador.dart';
 /// Lee lo que hay en una imagen (PNG o JPEG): su texto, sus tablas o qué se ve.
 abstract class LectorImagenes {
   bool get disponible;
-  Future<String> leer(Uint8List imagen);
+
+  /// [pagina]: es una página entera escaneada, no una figura.
+  Future<String> leer(Uint8List imagen, {bool pagina = false});
 }
 
 /// OCR del sistema: ML Kit (Android/iOS) o tesseract.js (web).
@@ -34,7 +36,8 @@ class LectorOcr implements LectorImagenes {
   @override
   bool get disponible => _ocr.isSupported;
   @override
-  Future<String> leer(Uint8List imagen) => _ocr.recognizePng(imagen);
+  Future<String> leer(Uint8List imagen, {bool pagina = false}) =>
+      _ocr.recognizePng(imagen);
 }
 
 class ProcesadorDocumentos {
@@ -153,7 +156,7 @@ class ProcesadorDocumentos {
           : 'Leyendo imagen ${i + 1} de ${porSitio.length}…');
       String t;
       try {
-        t = await lector.leer(im.bytes);
+        t = await lector.leer(im.bytes, pagina: im.escaneo);
       } catch (err) {
         _log.warning('No se pudo leer una imagen: $err');
         continue;

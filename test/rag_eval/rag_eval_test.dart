@@ -57,6 +57,14 @@ void main() {
     await prepararMotores();
     await s.initialize(base: AppDatabase(NativeDatabase.memory()));
 
+    // RUIDO=carpeta: documentos ajenos, para medir con miles de fragmentos.
+    final ruido = Platform.environment['RUIDO'];
+    if (ruido != null) {
+      for (final f in Directory(ruido).listSync()) {
+        await importar(f.path);
+      }
+    }
+
     // A. Manuales en PDF (36 preguntas).
     for (final f in Directory('$dir/pdfs').listSync()) {
       await importar(f.path);
@@ -114,6 +122,36 @@ void main() {
   });
 
   tearDownAll(() => s.db.close());
+
+  // VOLCADO=ruta.json: fragmentos y preguntas, para comparar modelos con
+  // tool/rag_eval/comparar_modelos.py antes de llevarlos a la app.
+  final volcado = Platform.environment['VOLCADO'];
+  test('volcado', () async {
+    final ch = await s.getAllChunks();
+    final preguntas = <Map<String, dynamic>>[];
+    for (final c in casos) {
+      preguntas.add({
+        'banco': c.banco,
+        'tipo': c.tipo,
+        'pregunta': c.pregunta,
+        'valen': [
+          for (final k in ch)
+            if (c.vale(k)) k.id
+        ],
+        'palabras': [
+          for (final k in await s.searchRelevantChunks(c.pregunta, topK: 20))
+            k.id
+        ],
+      });
+    }
+    await File(volcado!).writeAsString(jsonEncode({
+      'fragmentos': [
+        for (final c in ch)
+          {'id': c.id, 'contexto': c.contexto, 'texto': c.content}
+      ],
+      'preguntas': preguntas
+    }));
+  }, skip: volcado == null);
 
   test('recall@k y MRR', () async {
     final n = <String, List<double>>{};

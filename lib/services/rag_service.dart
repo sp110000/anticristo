@@ -40,7 +40,10 @@ class RagService {
   /// Motor de embeddings **seleccionado por plataforma** (`embedding/`):
   /// `GgufEmbedder` (llama.cpp) en escritorio/móvil, `WebEmbedder` (wllama)
   /// en web. Toda la generación de vectores pasa por esta interfaz.
-  Embedder _embedder = createEmbedder();
+  Embedder _embedder = createEmbedder(EmbeddingModel.e5);
+
+  /// Modelo de búsqueda por significado elegido.
+  EmbeddingModel get modeloEmbeddings => _embedder.modelo;
 
   /// Solo para las pruebas: usa otro motor de embeddings.
   @visibleForTesting
@@ -59,6 +62,11 @@ class RagService {
   /// Carga el modelo de embeddings si ya está descargado (sin red).
   Future<void> init() async {
     try {
+      final elegido = await readCatalogFile(_kModelo);
+      if (elegido == EmbeddingModel.gemma.name) {
+        final e = createEmbedder(EmbeddingModel.gemma);
+        if (await e.isInstalled()) _embedder = e;
+      }
       await _embedder.init();
       _onnxReady = _embedder.isAvailable;
       _log.info(_onnxReady
@@ -77,23 +85,36 @@ class RagService {
   /// ¿Está descargado el modelo de embeddings?
   Future<bool> isSemanticInstalled() => _embedder.isInstalled();
 
-  /// Descarga y activa la búsqueda por significado; después re-indexa los
-  /// documentos ya importados. `onProgress(fase, 0..1)`.
+  /// Descarga y activa la búsqueda por significado con [modelo]; después
+  /// re-indexa los documentos ya importados. `onProgress(fase, 0..1)`. Mientras
+  /// se descarga (y si falla) sigue el que hubiera.
   Future<void> installSemantic(
-      {void Function(String phase, double progress)? onProgress}) async {
-    await _embedder.install(
+      {EmbeddingModel? modelo,
+      void Function(String phase, double progress)? onProgress}) async {
+    final antes = _embedder;
+    final nuevo = modelo == null || modelo == antes.modelo
+        ? antes
+        : createEmbedder(modelo);
+    await nuevo.install(
         onProgress: (p) => onProgress?.call('Descargando modelo', p));
-    _onnxReady = _embedder.isAvailable;
+    _embedder = nuevo;
+    _onnxReady = nuevo.isAvailable;
+    if (!identical(nuevo, antes)) {
+      olvidarIndice();
+      antes.dispose();
+    }
+    await writeCatalogFile(_kModelo, nuevo.modelo.name);
     await migrateEmbeddings(
         onProgress: (d, t) =>
             onProgress?.call('Indexando documentos', t == 0 ? 1 : d / t));
   }
 
+  static const _kModelo = 'embedding_model';
   static const _indexMarker = 'embedding_index';
 
   /// Cambia si cambia lo que se le da al modelo de embeddings: obliga a
   /// recalcular los vectores. `c2`: con el documento y los títulos delante.
-  static const _formato = '${EmbeddingModel.sha256}:c2';
+  String get _formato => '${_embedder.modelo.sha256}:c2';
 
   IndiceVectores? _indice;
 
@@ -170,7 +191,7 @@ class RagService {
         (await _cargarIndice()).buscar(q, _candidatos, documentos: documentos);
     return [
       for (final (id, s) in r)
-        if (s >= EmbeddingModel.minSimilarity) id
+        if (s >= _embedder.modelo.minSimilarity) id
     ];
   }
 
@@ -213,7 +234,7 @@ class RagService {
     await writeCatalogFile(_indexMarker, _formato);
     olvidarIndice();
     _log.info(
-        'Re-indexados $total fragmentos con ${EmbeddingModel.displayName}');
+        'Re-indexados $total fragmentos con ${_embedder.modelo.displayName}');
   }
 
   /// Extrae los nombres de documentos fuente de los chunks recuperados.

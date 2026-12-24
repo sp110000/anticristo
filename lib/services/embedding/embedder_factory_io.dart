@@ -7,7 +7,8 @@
 // cuando `dart:js_interop` NO está disponible.
 
 import 'embedder.dart';
+import 'embedding_model.dart';
 import 'gguf_embedder.dart';
 
-/// Motor de embeddings nativo: multilingual-e5-small (GGUF) en llama.cpp.
-Embedder createEmbedder() => GgufEmbedder();
+/// Motor de embeddings nativo: el GGUF de `m` en llama.cpp.
+Embedder createEmbedder(EmbeddingModel m) => GgufEmbedder(m);

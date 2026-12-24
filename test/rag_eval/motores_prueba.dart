@@ -5,9 +5,12 @@
 
 import 'dart:io';
 
+import 'package:vierordt/services/documentos/procesador_documentos.dart';
 import 'package:vierordt/services/embedding/embedder.dart';
 import 'package:vierordt/services/embedding/embedding_model.dart';
 import 'package:vierordt/services/rag_service.dart';
+import 'package:vierordt/services/vision/lector_vision.dart';
+import 'package:vierordt/services/vision/motor_vision_io.dart';
 import 'package:vierordt_llm/vierordt_llm.dart';
 
 final _activos = <String>['palabras'];
@@ -20,9 +23,18 @@ Future<void> prepararMotores() async {
     RagService.instance.usarEmbedder(_Emb(await LlamaEmbedder.load(emb)));
     _activos.add('significado (${emb.split('/').last})');
   }
+  final vision = e['VIERORDT_VISION_DIR'];
+  if (vision != null) {
+    final l = LectorVision(MotorVisionIo(carpeta: Directory(vision)));
+    ProcesadorDocumentos.lectorImagenes = () => l;
+    _activos.add('imágenes');
+  }
 }
 
 class _Emb implements Embedder {
+  @override
+  EmbeddingModel get modelo => EmbeddingModel.values
+      .firstWhere((x) => x.dimension == m.dimension);
   final LlamaEmbedder m;
   _Emb(this.m);
   @override
@@ -31,7 +43,7 @@ class _Emb implements Embedder {
   int get dimension => m.dimension;
   @override
   Future<List<double>> encode(String t, {bool query = false}) =>
-      m.embed(query ? EmbeddingModel.query(t) : EmbeddingModel.passage(t));
+      m.embed(query ? modelo.query(t) : modelo.passage(t));
   @override
   Future<void> init() async {}
   @override

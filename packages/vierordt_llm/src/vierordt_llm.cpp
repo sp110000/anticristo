@@ -19,6 +19,8 @@
 #include <vector>
 
 #include "llama.h"
+#include "mtmd-helper.h"
+#include "mtmd.h"
 
 #if defined(VLLM_CPU_VARIANTS) || defined(VLLM_CPU_VARIANTS_DIR)
 #ifdef _WIN32
@@ -797,6 +799,183 @@ void vllm_embed_free(vllm_embedder *e) {
   if (e->ctx) llama_free(e->ctx);
   if (e->model) llama_model_free(e->model);
   delete e;
+}
+
+// ── Leer imágenes ─────────────────────────────────────────────────────────
+
+struct vllm_vision {
+  llama_model *model = nullptr;
+  llama_context *ctx = nullptr;
+  mtmd_context *mm = nullptr;
+  const llama_vocab *vocab = nullptr;
+  std::atomic<bool> stop{false};
+  // Última imagen leída y posición en la que acaba dentro de la caché KV: otra
+  // pregunta sobre ella (la tabla, el gráfico) no la vuelve a mirar entera.
+  std::vector<uint8_t> imagen;
+  std::string antes;  // texto del prompt anterior a la imagen
+  llama_pos fin_imagen = 0;
+};
+
+static bool abort_vision(void *data) {
+  return static_cast<vllm_vision *>(data)->stop.load();
+}
+
+void vllm_vision_free(vllm_vision *v) {
+  if (!v) return;
+  if (v->mm) mtmd_free(v->mm);
+  if (v->ctx) llama_free(v->ctx);
+  if (v->model) llama_model_free(v->model);
+  delete v;
+}
+
+vllm_vision *vllm_vision_load(const char *path, const char *mmproj,
+                              int32_t n_threads, char *err, int32_t err_len) {
+  init_backends();
+  mtmd_helper_log_set(quiet_log, nullptr);
+  auto *v = new vllm_vision();
+  auto falla = [&](const char *motivo) -> vllm_vision * {
+    set_err(err, err_len, motivo);
+    vllm_vision_free(v);
+    return nullptr;
+  };
+
+  auto mp = llama_model_default_params();
+  mp.n_gpu_layers = 0;
+  static ggml_backend_dev_t no_devices[] = {nullptr};
+  mp.devices = no_devices;
+  v->model = llama_model_load_from_file(path, mp);
+  if (!v->model) return falla("no se pudo cargar el modelo de lectura de imágenes");
+  v->vocab = llama_model_get_vocab(v->model);
+
+  int32_t threads = n_threads;
+  if (threads <= 0) {
+    const unsigned hw = std::thread::hardware_concurrency();
+    threads = hw > 1 ? (int32_t)(hw / 2) : 1;
+  }
+  auto cp = llama_context_default_params();
+  cp.n_ctx = 4096;
+  cp.n_batch = 512;
+  cp.op_offload = false;
+  cp.n_threads = threads;
+  cp.n_threads_batch = threads;
+  v->ctx = llama_init_from_model(v->model, cp);
+  if (!v->ctx) return falla("no se pudo crear el contexto (¿memoria insuficiente?)");
+  llama_set_abort_callback(v->ctx, abort_vision, v);
+
+  auto vp = mtmd_context_params_default();
+  vp.use_gpu = false;
+  vp.print_timings = false;
+  vp.warmup = false;
+  vp.n_threads = threads;
+  v->mm = mtmd_init_from_file(mmproj, v->model, vp);
+  if (!v->mm || !mtmd_support_vision(v->mm)) {
+    return falla("no se pudo cargar el proyector de imágenes (mmproj)");
+  }
+  return v;
+}
+
+int32_t vllm_vision_read(vllm_vision *v, const uint8_t *data, int32_t len,
+                         const char *prompt, int32_t n_predict,
+                         vllm_token_cb cb, void *user) {
+  if (!v || !data || len <= 0 || !prompt) return -1;
+  v->stop.store(false);
+  const char *marca = strstr(prompt, mtmd_default_marker());
+  if (!marca) return -2;
+  const std::string antes(prompt, (size_t)(marca - prompt));
+
+  auto img = mtmd_helper_bitmap_init_from_buf(v->mm, data, (size_t)len, false,
+                                              mtmd_helper_init_opt_default());
+  if (!img.bitmap) return -2;
+  mtmd_input_text texto;
+  texto.text = prompt;
+  texto.text_len = strlen(prompt);
+  texto.add_special = false;  // el prompt ya trae la plantilla completa
+  texto.parse_special = true;
+  mtmd_input_chunks *trozos = mtmd_input_chunks_init();
+  const mtmd_bitmap *mapas[] = {img.bitmap};
+  const int32_t tk = mtmd_tokenize(v->mm, trozos, &texto, mapas, 1);
+  mtmd_bitmap_free(img.bitmap);
+  if (tk != 0) {
+    mtmd_input_chunks_free(trozos);
+    return -2;
+  }
+  const int32_t n_ctx = (int32_t)llama_n_ctx(v->ctx);
+  const int32_t usados = (int32_t)mtmd_helper_get_n_tokens(trozos);
+  if (usados + 16 > n_ctx) {
+    mtmd_input_chunks_free(trozos);
+    return -3;
+  }
+  llama_memory_t mem = llama_get_memory(v->ctx);
+  const bool misma = v->fin_imagen > 0 && v->antes == antes &&
+                     v->imagen.size() == (size_t)len &&
+                     memcmp(v->imagen.data(), data, (size_t)len) == 0 &&
+                     llama_memory_seq_rm(mem, 0, v->fin_imagen, -1);
+  llama_pos pos = misma ? v->fin_imagen : 0;
+  if (!misma) {
+    v->fin_imagen = 0;
+    llama_memory_clear(mem, true);
+  }
+  int32_t ev = 0;
+  const size_t n_trozos = mtmd_input_chunks_size(trozos);
+  size_t tras_imagen = 0;  // primer trozo después de la imagen
+  for (size_t i = 0; i < n_trozos; ++i) {
+    if (mtmd_input_chunk_get_type(mtmd_input_chunks_get(trozos, i)) ==
+        MTMD_INPUT_CHUNK_TYPE_IMAGE) {
+      tras_imagen = i + 1;
+    }
+  }
+  for (size_t i = misma ? tras_imagen : 0; i < n_trozos && ev == 0; ++i) {
+    const mtmd_input_chunk *c = mtmd_input_chunks_get(trozos, i);
+    ev = mtmd_helper_eval_chunk_single(v->mm, v->ctx, c, pos, 0, 512,
+                                       i + 1 == n_trozos, &pos);
+    if (ev == 0 && i + 1 == tras_imagen) {
+      v->fin_imagen = pos;
+      v->imagen.assign(data, data + len);
+      v->antes = antes;
+    }
+  }
+  mtmd_input_chunks_free(trozos);
+  if (ev != 0) {
+    v->fin_imagen = 0;
+    return v->stop.load() ? 0 : -4;
+  }
+
+  const int32_t tope = std::min(n_predict > 0 ? n_predict : 1024, n_ctx - usados);
+  llama_sampler *voraz = llama_sampler_init_greedy();
+  llama_batch_ext *batch = llama_batch_ext_init(v->ctx);
+  int32_t n = 0;
+  int32_t rc = 0;
+  std::string pendiente;
+  char buf[512];
+  while (n < tope && !v->stop.load()) {
+    const llama_token id = llama_sampler_sample(voraz, v->ctx, -1);
+    if (llama_vocab_is_eog(v->vocab, id)) break;
+    ++n;
+    const int32_t k = llama_token_to_piece(v->vocab, id, buf, sizeof(buf), 0, false);
+    if (k > 0) pendiente.append(buf, (size_t)k);
+    const size_t listo = utf8_complete_len(pendiente, pendiente.size());
+    if (listo > 0 && cb) {
+      const std::string sale = pendiente.substr(0, listo);
+      pendiente.erase(0, listo);
+      if (cb(sale.c_str(), user) != 0) break;
+    }
+    llama_batch_ext_clear(batch);
+    const int32_t idx = llama_batch_ext_add_token(batch, 0, id);
+    llama_batch_ext_set_pos(batch, idx, &pos);
+    llama_batch_ext_set_output_logits(batch, idx, true);
+    ++pos;
+    if (llama_process(v->ctx, LLAMA_PROCESS_TYPE_DECODE, batch) != 0) {
+      if (!v->stop.load()) rc = -4;
+      break;
+    }
+  }
+  llama_batch_ext_free(batch);
+  llama_sampler_free(voraz);
+  return rc < 0 ? rc : n;
+}
+
+void vllm_vision_stop(vllm_vision *v) {
+  if (v) v->stop.store(true);
 }
 
 }  // extern "C"

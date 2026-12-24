@@ -6,6 +6,8 @@ import 'package:vierordt/services/catalog/model_catalog.dart';
 import 'package:vierordt/services/embedding/embedding_model.dart';
 import 'package:vierordt/services/model_manager.dart';
 import 'package:vierordt/services/rag_service.dart';
+import 'package:vierordt/services/vision/lector_vision.dart';
+import 'package:vierordt/widgets/tarjeta_vision.dart';
 
 class ModelManagementScreen extends StatefulWidget {
   const ModelManagementScreen({super.key});
@@ -46,6 +48,7 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
         padding: const EdgeInsets.all(16.0),
         children: [
           _buildSemanticCard(),
+          if (LectorVision.motor != null) const TarjetaVision(),
           ..._modelManager.models.values.map(_buildModelTile),
           ..._buildCatalogSection(),
         ],
@@ -60,7 +63,22 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
   double? _semProgress;
 
   Widget _buildSemanticCard() {
-    final active = RagService.instance.isOnnxActive;
+    final rag = RagService.instance;
+    final active = rag.isOnnxActive;
+    Widget opcion(EmbeddingModel m, String que) {
+      final puesto = active && rag.modeloEmbeddings == m;
+      return ListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(que),
+        subtitle: Text('${m.displayName} · ${m.sizeMb} MB'),
+        trailing: puesto
+            ? const Text('En uso')
+            : OutlinedButton(
+                onPressed: _semBusy ? null : () => _installSemantic(m),
+                child: Text(active ? 'Cambiar' : 'Activar')),
+      );
+    }
+
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
       child: Padding(
@@ -82,25 +100,16 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
                 ? 'Activa. Encuentra en tus documentos los fragmentos relacionados con '
                     'la pregunta aunque usen otras palabras.'
                 : 'Sin ella, Anticristo solo encuentra en tus documentos los fragmentos '
-                    'que comparten palabras con la pregunta. Descarga el modelo '
-                    '${EmbeddingModel.displayName} '
-                    '(${EmbeddingModel.sizeMb} MB, una sola vez; después '
-                    'funciona sin conexión).'),
+                    'que comparten palabras con la pregunta. Se descarga una sola '
+                    'vez; después funciona sin conexión.'),
+            opcion(EmbeddingModel.e5, 'Rápida, para cualquier equipo'),
+            opcion(EmbeddingModel.gemma,
+                'Más precisa; tarda unas cuatro veces más al importar'),
             if (_semBusy) ...[
               const SizedBox(height: 12),
               Text(_semPhase),
               const SizedBox(height: 6),
               LinearProgressIndicator(value: _semProgress),
-            ] else if (!active) ...[
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerRight,
-                child: ElevatedButton.icon(
-                  onPressed: _installSemantic,
-                  icon: const Icon(Icons.download),
-                  label: const Text('Activar (${EmbeddingModel.sizeMb} MB)'),
-                ),
-              ),
             ],
           ],
         ),
@@ -108,7 +117,7 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
     );
   }
 
-  Future<void> _installSemantic() async {
+  Future<void> _installSemantic(EmbeddingModel modelo) async {
     setState(() {
       _semBusy = true;
       _semPhase = 'Descargando modelo…';
@@ -116,7 +125,8 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
     });
     String? error;
     try {
-      await RagService.instance.installSemantic(onProgress: (phase, p) {
+      await RagService.instance.installSemantic(
+          modelo: modelo, onProgress: (phase, p) {
         if (!mounted) return;
         setState(() {
           _semPhase = '$phase… ${(p * 100).round()}%';
