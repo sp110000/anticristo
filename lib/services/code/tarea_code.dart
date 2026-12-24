@@ -11,6 +11,7 @@ import 'dart:math' as math;
 
 import 'accion_modelo.dart';
 import 'code_agent.dart';
+import 'contraste.dart';
 import 'context_policy.dart';
 import 'injerto.dart';
 import 'memory_repo.dart' show Exportar;
@@ -69,13 +70,17 @@ typedef Generar = Future<String> Function(String system, String input,
 class ResultadoTarea {
   /// Hay cambios y todas las pruebas pasan en la última ejecución.
   final bool verificado;
+
+  /// Las pruebas pasan, pero queda un caso del encargo sin cumplir. A menudo el
+  /// equivocado es el caso (medido), así que decide la persona.
+  final bool duda;
   final String respuesta;
   final String plan;
 
   /// Qué demuestra el resultado y qué no, en frases para la persona.
   final List<String> evidencia;
   const ResultadoTarea(this.verificado, this.respuesta,
-      {this.plan = '', this.evidencia = const []});
+      {this.duda = false, this.plan = '', this.evidencia = const []});
 }
 
 class TareaCode {
@@ -547,6 +552,9 @@ Reglas:
   /// Cuántas veces el código colocó en su sitio una función suelta.
   int injertos = 0;
 
+  /// Casos de contraste que se pudieron ejecutar.
+  int get casosContraste => _casos?.length ?? 0;
+
   /// Veces que se deshizo un intento del modelo por romper las pruebas.
   int restauraciones = 0;
 
@@ -629,6 +637,67 @@ Reglas:
     return out.isEmpty ? '' : '${out.join('\n')}\n';
   }
 
+  /// Casos escritos sin ver la solución que se pueden ejecutar; `null` si este
+  /// proyecto o este modelo no dan para ello.
+  List<String>? _casos;
+  String _rutaCasos = '';
+
+  Future<void> _escribirCasos() async {
+    final suites = _files.names
+        .where((n) =>
+            Proteccion.esSuite(n) &&
+            !_files.created.contains(n) &&
+            Contraste.admite(n, _files.contents(n)))
+        .toList();
+    final codigo = {
+      for (final n in _files.modified)
+        if (!_files.created.contains(n) && !Proteccion.esPrueba(n))
+          n: ProjectTeam.clip(repo.original(n), 2500)
+    };
+    if (suites.isEmpty || codigo.isEmpty) return;
+    // La suite que usa lo que se ha tocado es el mejor ejemplo.
+    final g = _files.graph;
+    final suite = suites.firstWhere((n) => g.usa(n).any(codigo.containsKey),
+        orElse: () => suites.first);
+    _rutaCasos = _ejemploPrueba().replaceFirst('nueva', 'contraste');
+    if (_files.names.contains(_rutaCasos)) return;
+    log('Contraste · pruebas a partir del encargo, sin ver la solución…');
+    final salida = await generate(
+        Contraste.sistema,
+        Contraste.peticion(
+            objetivo: _objetivo,
+            rutaSuite: suite,
+            suite: ProjectTeam.clip(_files.contents(suite), 2500),
+            codigoAntes: codigo,
+            destino: _rutaCasos),
+        maxTokens: 800);
+    if (stopped()) return;
+    _casos = Contraste.casos(salida, _rutaCasos, _files.contents(suite));
+  }
+
+  /// Casos de contraste que no pasan, con su salida. Los que no se pueden
+  /// ejecutar se descartan. Nunca entran en la copia de trabajo.
+  Future<List<({String caso, String salida})>> _contrastar() async {
+    final fallan = <({String caso, String salida})>[];
+    // Solo el caso: las suites del proyecto ya se han ejecutado aparte.
+    final base = {
+      for (final n in _files.names)
+        if (!Proteccion.esSuite(n)) n: _files.contents(n)
+    };
+    for (final c in [...?_casos]) {
+      if (stopped()) break;
+      final r = await repo.probarCon({...base, _rutaCasos: c});
+      if (r.passed) continue;
+      if (Contraste.malEscrito(r.output)) {
+        _casos!.remove(c);
+      } else {
+        fallan.add((caso: Contraste.cuerpo(c, _rutaCasos), salida: r.output));
+      }
+    }
+    log('Contraste · ${_casos!.length - fallan.length} de ${_casos!.length} casos pasan');
+    return fallan;
+  }
+
   bool _rompeOriginales(String salida, String falloInicial) =>
       falloInicial.isEmpty &&
       _files.names.any((n) =>
@@ -655,6 +724,7 @@ Reglas:
   Future<ResultadoTarea> ejecutar(String objetivo, ModoCode modo,
       {String memoria = ''}) async {
     _objetivo = objetivo.trim();
+    _casos = null;
     if (_objetivo.length > policy.inputChars ~/ 3) {
       throw const FormatException('Acorta la tarea.');
     }
@@ -845,6 +915,9 @@ Reglas:
     var trasMejor = 0, soloNuevas = 0;
     var reescritas = false;
     var revisado = false, avisado = false;
+    var arreglos = 0;
+    var dudas = <({String caso, String salida})>[];
+    Map<String, String>? antesDeDudar;
     TestResult? ultimo;
     var probado = '';
     for (var intento = 1; intento <= 8 && !stopped(); intento++) {
@@ -871,6 +944,51 @@ Reglas:
               'Paso actual: reescribe esa parte de ${e.key} con replace o write para que siga usando '
               '$l y cumpla además la tarea.');
           if (rec.cambios > 0) continue;
+        }
+        if (_casos == null && !revisado) await _escribirCasos();
+        if (stopped()) break;
+        if (_casos?.isNotEmpty ?? false) {
+          final fallan = await _contrastar();
+          if (stopped()) break;
+          if (fallan.isNotEmpty) {
+            if (dudas.isNotEmpty && fallan.length >= dudas.length) {
+              // El arreglo no mejora nada: se queda lo anterior y lo dice.
+              _restaurar(mejor = antesDeDudar!);
+              ultimo = null;
+              break;
+            }
+            dudas = fallan;
+            antesDeDudar = _copia();
+            if (++arreglos > 2) break;
+            final f = fallan.first;
+            log('Un caso del encargo no se cumple. Se corrige.');
+            final n = await _ronda('Las pruebas del proyecto pasan, pero esta comprobación '
+                'del encargo falla:\n${ProjectTeam.clip(f.caso, 700)}\n\n'
+                '${ProjectTeam.clip(f.salida, 500)}\n\nPaso actual: relee la tarea y corrige '
+                'el código con write o replace para que también cumpla eso, sin romper lo demás.');
+            if (n.cambios == 0) break;
+            final t = await _probar();
+            if (stopped()) break;
+            if (!t.passed) {
+              // Cumplir el caso rompe las pruebas del proyecto: se contradicen y
+              // el que está mal es el caso.
+              final siguen = {for (final d in await _contrastar()) d.caso};
+              final antes = _casos!.length;
+              _casos!.removeWhere((c) {
+                final k = Contraste.cuerpo(c, _rutaCasos);
+                return dudas.any((d) => d.caso == k) && !siguen.contains(k);
+              });
+              if (_casos!.length < antes) {
+                log('Contraste · descartado un caso que contradice las pruebas del proyecto.');
+              }
+              _restaurar(antesDeDudar);
+              dudas = const [];
+            }
+            continue;
+          }
+          dudas = const [];
+          // Sin pruebas nuevas que ampliar, el contraste ya ha hecho el repaso.
+          if (!_pidePruebas) revisado = true;
         }
         if (revisado) break;
         // 4. Un repaso de la tarea contra el código, una sola vez.
@@ -965,7 +1083,10 @@ Reglas:
       _restaurar(mejor);
       ok = (await _probar()).passed;
     }
+    // Lo que se devuelve puede no ser la versión que se contrastó.
+    if (ok && (_casos?.isNotEmpty ?? false)) dudas = await _contrastar();
 
+    var duda = false;
     final evidencia = <String>[];
     if (_files.modified.isEmpty) {
       evidencia.add('No se ha modificado ningún archivo.');
@@ -981,6 +1102,15 @@ Reglas:
       if (falta != null) {
         ok = false;
         evidencia.add('Atención: $falta');
+      }
+      if (dudas.isNotEmpty) {
+        duda = ok;
+        ok = false;
+        evidencia.add('Atención: un caso escrito a partir del encargo no se cumple. '
+            'Comprueba quién tiene razón:\n${ProjectTeam.clip(dudas.first.caso, 500)}');
+      } else if (_casos?.isNotEmpty ?? false) {
+        evidencia.add('También pasan ${_casos!.length} casos de contraste, escritos a '
+            'partir del encargo sin ver la solución.');
       }
       if (_pruebasNuevas.isNotEmpty && _detectan) {
         evidencia.add('Las pruebas nuevas fallan con el código original.');
@@ -1002,6 +1132,6 @@ Reglas:
             'el modelo; comprueba si su valor esperado es correcto:\n$casos');
       }
     }
-    return ResultadoTarea(ok, respuesta, plan: plan, evidencia: evidencia);
+    return ResultadoTarea(ok, respuesta, duda: duda, plan: plan, evidencia: evidencia);
   }
 }

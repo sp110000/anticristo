@@ -25,7 +25,7 @@ void main() {
 
   setUpAll(() async {
     if (skip != null) return;
-    m = await LlamaModel.load(model!, nCtx: 2048);
+    m = await LlamaModel.load(model!, nCtx: 4096);
   });
   tearDownAll(() async {
     if (skip == null) await m.dispose();
@@ -34,7 +34,7 @@ void main() {
   test('versión de llama.cpp y plantilla del GGUF', () {
     expect(llamaCppBuild(), isNotEmpty);
     expect(m.chatTemplate, contains('<|im_start|>'));
-    expect(m.nCtx, 2048);
+    expect(m.nCtx, 4096);
   }, skip: skip);
 
   test('genera texto coherente en streaming', () async {
@@ -112,5 +112,35 @@ void main() {
             sampling: const LlamaSampling(temperature: 0, nPredict: 8))
         .join();
     expect(r3.toLowerCase(), contains('par'));
+  }, skip: skip);
+
+  test('al copiar código, el borrador acierta y no altera el texto', () async {
+    const codigo = 'function total(lineas) {\n'
+        '  return lineas.reduce((suma, linea) => suma + linea.precio, 0);\n}\n';
+    const copia = '<|im_start|>user\nCopia exactamente este código:\n$codigo'
+        '<|im_end|>\n<|im_start|>assistant\n```js\n$codigo```\n'
+        'Otra vez, igual:\n```js\nfunction total(';
+    final r = await m.generate(copia,
+        sampling: const LlamaSampling(temperature: 0, nPredict: 40)).join();
+    expect(m.lastAcceptedTokens, greaterThan(5));
+    expect(m.lastAcceptedTokens, lessThanOrEqualTo(m.lastDraftedTokens));
+    // Un modelo de 0,5B mete espacios de más; el código tiene que ser el mismo.
+    expect(r.replaceAll(' ', ''),
+        contains('lineas.reduce((suma,linea)=>suma+linea.precio,0)'));
+  }, skip: skip);
+
+  // Con Qwen3.5 (estado recurrente) esto obligaba a releer el prompt entero.
+  test('reutiliza el prefijo aunque el final del prompt cambie', () async {
+    final largo = List.generate(150, (i) => 'Dato $i: valor ${i * 7}.').join('\n');
+    String pide(String q) => '<|im_start|>user\n$largo\n$q<|im_end|>\n'
+        '<|im_start|>assistant\n';
+    const s = LlamaSampling(temperature: 0, nPredict: 8);
+    await m.generate(pide('¿Cuál es el valor del dato 3?'), sampling: s).join();
+    await m.generate(pide('Di «hola» y nada más.'), sampling: s).join();
+    expect(m.lastReusedTokens, greaterThan(500));
+    final tercera = await m
+        .generate(pide('Resume los datos en una frase.'), sampling: s).join();
+    expect(m.lastReusedTokens, greaterThan(900));
+    expect(tercera.trim(), isNotEmpty);
   }, skip: skip);
 }

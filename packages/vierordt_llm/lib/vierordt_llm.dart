@@ -95,6 +95,11 @@ class LlamaModel {
   /// Tokens generados en la última generación (lo que devuelve
   /// `vllm_generate`; 0 si terminó con error).
   int lastGeneratedTokens = 0;
+
+  /// Tokens propuestos copiando del contexto y cuántos aceptó el modelo en la
+  /// última generación. Los aceptados salen casi gratis.
+  int lastDraftedTokens = 0;
+  int lastAcceptedTokens = 0;
   bool _disposed = false;
   VllmBindings? _stopBindings;
 
@@ -147,6 +152,8 @@ class LlamaModel {
           _busy = false;
           parado.complete();
           lastReusedTokens = m[2] as int;
+          lastDraftedTokens = m[3] as int;
+          lastAcceptedTokens = m[4] as int;
           port.close();
           final code = m[1] as int;
           lastGeneratedTokens = code < 0 ? 0 : code;
@@ -284,7 +291,13 @@ void _worker(SendPort ready) {
           ..free(s)
           ..free(prompt);
         _genPort = null;
-        reply.send(['done', code, b.lastReused(model)]);
+        reply.send([
+          'done',
+          code,
+          b.lastReused(model),
+          b.lastDrafted(model),
+          b.lastAccepted(model),
+        ]);
       case 'free':
         if (model != nullptr) b.free(model);
         model = nullptr;

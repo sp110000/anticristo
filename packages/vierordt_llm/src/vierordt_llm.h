@@ -23,7 +23,7 @@
 extern "C" {
 #endif
 
-#define VLLM_ABI_VERSION 3
+#define VLLM_ABI_VERSION 4
 
 typedef struct vllm_model vllm_model;
 
@@ -86,6 +86,15 @@ VLLM_API int32_t vllm_generate(vllm_model *m, const char *prompt,
 // (diagnóstico). La caché se conserva entre peticiones: solo se evalúa lo que
 // difiere del prompt anterior (prompt de sistema e historial ya están).
 VLLM_API int32_t vllm_last_reused(vllm_model *m);
+
+// Borrador por copia (ABI 4): cuando lo último generado ya apareció en el
+// prompt, se proponen los tokens que seguían y el modelo los comprueba en un
+// solo paso. Decide el modelo, no la copia: solo ahorra pasos. Activo por
+// defecto; 0 lo desactiva.
+VLLM_API void vllm_set_lookup(vllm_model *m, int32_t max_draft);
+// Tokens propuestos y aceptados en la última vllm_generate (diagnóstico).
+VLLM_API int32_t vllm_last_drafted(vllm_model *m);
+VLLM_API int32_t vllm_last_accepted(vllm_model *m);
 
 // Pide detener la generación en curso. Seguro desde CUALQUIER hilo: corta
 // también el prefill (callback de aborto de llama.cpp).

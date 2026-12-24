@@ -76,6 +76,9 @@ class Estudio extends ChangeNotifier {
   bool abriendo = false;
   bool detenido = false;
   bool verificado = false;
+
+  /// Las pruebas pasan, pero un caso del encargo no se cumple.
+  bool duda = false;
   TestResult? ultimaPrueba;
   List<String> evidencia = const [];
 
@@ -182,7 +185,7 @@ class Estudio extends ChangeNotifier {
     // acabaría en un commit y `verificado` permitiría guardar sin probar.
     guardados.clear();
     activo = null;
-    verificado = false;
+    verificado = duda = false;
     ultimaPrueba = null;
     evidencia = const [];
     interrumpida = null;
@@ -296,7 +299,7 @@ class Estudio extends ChangeNotifier {
 
   /// Cualquier cambio en la copia invalida la verificación anterior.
   void _tocado() {
-    verificado = false;
+    verificado = duda = false;
     ultimaPrueba = null;
     evidencia = const [];
     avisar();
@@ -364,8 +367,10 @@ class Estudio extends ChangeNotifier {
       final r = await repo!.test();
       if (_cerrado) return;
       ultimaPrueba = r;
-      verificado = r.passed && !detenido;
-      _registro('PRUEBAS ${verificado ? 'OK' : 'FALLIDAS'}\n${r.output}');
+      // Esas pruebas ya pasaban: repetirlas no resuelve la duda.
+      duda = duda && r.passed;
+      verificado = r.passed && !duda && !detenido;
+      _registro('PRUEBAS ${r.passed && !detenido ? 'OK' : 'FALLIDAS'}\n${r.output}');
     } catch (e) {
       anotar(TipoMensaje.error, 'Pruebas: ${_texto(e)}');
     } finally {
@@ -408,7 +413,7 @@ class Estudio extends ChangeNotifier {
       guardados.addAll(cambios);
       _deshacer.clear();
       _rehacer.clear();
-      verificado = false;
+      verificado = duda = false;
       evidencia = const [];
       mensajes.add(MensajeCode(TipoMensaje.aviso,
           'Guardado en el proyecto: ${cambios.keys.join(', ')}.'));
@@ -525,7 +530,7 @@ class Estudio extends ChangeNotifier {
     ocupado = true;
     detenido = false;
     if (modoReal == ModoCode.programar) {
-      verificado = false;
+      verificado = duda = false;
       evidencia = const [];
     }
     _objetivo = objetivo;
@@ -562,8 +567,9 @@ class Estudio extends ChangeNotifier {
       terminada = true;
       if (modoReal == ModoCode.programar) {
         verificado = r.verificado;
+        duda = r.duda;
         evidencia = r.evidencia;
-        if (r.verificado) await modelos.anotarNivel(NivelModelo.resuelve);
+        if (r.verificado || r.duda) await modelos.anotarNivel(NivelModelo.resuelve);
         final hechos = [
           if (r.respuesta.isNotEmpty) r.respuesta,
           if (proyecto.files.modified.isNotEmpty)
@@ -600,6 +606,7 @@ class Estudio extends ChangeNotifier {
               _generar, _registro, () => detenido || _cerrado, indice: _indice)
           .ejecutar(objetivo, ModoCode.programar);
       verificado = r.verificado;
+      duda = r.duda;
       evidencia = r.evidencia;
       return;
     }
@@ -661,6 +668,7 @@ class Estudio extends ChangeNotifier {
           'borrador': borrador,
           'interrumpida': interrumpida,
           'verificado': verificado,
+          'duda': duda,
           'evidencia': evidencia,
         }));
   }
@@ -708,7 +716,8 @@ class Estudio extends ChangeNotifier {
       borrador = '${j['borrador'] ?? ''}';
       interrumpida = j['interrumpida'] as String?;
       verificado = j['verificado'] == true && conflictos.isEmpty;
-      evidencia = verificado ? (j['evidencia'] as List? ?? []).cast<String>() : const [];
+      duda = j['duda'] == true && conflictos.isEmpty;
+      evidencia = verificado || duda ? (j['evidencia'] as List? ?? []).cast<String>() : const [];
       if (conflictos.isNotEmpty) {
         mensajes.add(MensajeCode(TipoMensaje.aviso,
             'Han cambiado en disco desde la última vez: ${conflictos.keys.join(', ')}. '

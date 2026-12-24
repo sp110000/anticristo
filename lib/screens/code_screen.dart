@@ -205,10 +205,10 @@ class _CodeScreenState extends State<CodeScreen> {
     final n = e.files!.modified.toList()..sort();
     final verificado = e.verificado;
     final ok = await _preguntar(
-        verificado ? 'Guardar en el proyecto' : 'Guardar sin verificar',
-        '${verificado ? 'Las pruebas pasan.' : 'Estos cambios no están verificados con pruebas.'}\n\n'
+        verificado ? 'Guardar en el proyecto' : e.duda ? 'Guardar con una duda' : 'Guardar sin verificar',
+        '${verificado ? 'Las pruebas pasan.' : e.duda ? 'Las pruebas pasan, pero un caso del encargo no se cumple. Revísalo antes de guardar.' : 'Estos cambios no están verificados con pruebas.'}\n\n'
         'Se escribirá en ${e.raiz}:\n${n.map((x) => '· $x${e.files!.created.contains(x) ? ' (nuevo)' : ''}').join('\n')}',
-        verificado ? 'Guardar' : 'Guardar sin verificar');
+        verificado || e.duda ? 'Guardar' : 'Guardar sin verificar');
     if (ok == true) {
       final bien = await e.guardar(sinVerificar: !verificado);
       _decir(bien ? 'Guardado en el proyecto.' : 'No se guardó. Mira el mensaje del agente.');

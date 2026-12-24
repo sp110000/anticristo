@@ -44,6 +44,17 @@ VIERORDT_TEST_MODEL=/ruta/qwen2.5-0.5b-instruct-q4_k_m.gguf \
 git add packages/vierordt_llm/src/llama.cpp && git commit -m "build: llama.cpp bNNNNN"
 ```
 
+## Velocidad (ABI 4)
+
+- **Copia del contexto** (`vllm_set_lookup`): si los últimos tokens ya aparecieron,
+  propone los que seguían y el modelo los comprueba en un paso. Activada por
+  defecto; `vllm_last_drafted` y `vllm_last_accepted` dicen cuánto acertó.
+- **Puntos de control**: los modelos con estado recurrente (Qwen3.5) no pueden
+  retroceder en la caché. Se guarda su estado cada 512 tokens para no releer el
+  prompt: hasta 256 MB de RAM (128 en Android).
+- Restaurar trocea el prompt de otra forma y el redondeo puede cambiar un token
+  casi empatado: el texto no siempre es idéntico al de una lectura desde cero.
+
 ## Clonar
 
 ```bash

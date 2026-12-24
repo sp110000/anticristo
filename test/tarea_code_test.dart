@@ -74,6 +74,60 @@ void main() {
       expect(r.files.modified, {'src/suma.js'});
     });
 
+    group('contraste con el encargo', () {
+      MemoryRepo paginas() => MemoryRepo({
+            'src/p.js': 'exports.total = (n, t) => Math.floor(n / t);\n',
+            'test/p.test.js': "const test = require('node:test');\nconst assert = require('node:assert');\n"
+                "const { total } = require('../src/p');\ntest('impar', () => assert.equal(total(5, 2), 3));\n",
+          });
+      const mal = 'exports.total = (n, t) => Math.floor(n / t) + 1;';
+      const bien = 'exports.total = (n, t) => Math.ceil(n / t);';
+      const caso = "${_f}js\nconst { total } = require('../src/p');\n"
+          "test('exacta', () => assert.equal(total(4, 2), 2));\n$_f";
+      const pide = 'Cuenta también la última página incompleta';
+
+      test('descubre lo que las pruebas no cubren y se corrige', () async {
+        final r = paginas();
+        final (res, _) = await correr(r, pide,
+            ['plan', write('src/p.js', mal), caso, write('src/p.js', bien)]);
+        expect(res.verificado, isTrue);
+        expect(r.files.contents('src/p.js'), contains('ceil'));
+        expect(res.evidencia.join(), contains('casos de contraste'));
+        expect(r.files.modified, {'src/p.js'}); // el caso no entra en el cambio
+      });
+      test('si no lo corrige, no dice «verificado»', () async {
+        final r = paginas();
+        final (res, _) = await correr(
+            r, pide, ['plan', write('src/p.js', mal), caso]);
+        expect(res.verificado, isFalse);
+        expect(res.duda, isTrue);
+        expect(res.evidencia.join(), contains('total(4, 2)'));
+        expect(r.files.contents('src/p.js'), contains('floor'));
+      });
+      test('descarta el caso que contradice las pruebas del proyecto', () async {
+        final r = paginas();
+        final (res, log) = await correr(r, pide, [
+          'plan',
+          write('src/p.js', bien),
+          "${_f}js\nconst { total } = require('../src/p');\n"
+              "test('mal', () => assert.equal(total(5, 2), 2));\n$_f",
+          write('src/p.js', 'exports.total = (n, t) => Math.floor(n / t) || 1;'),
+        ]);
+        expect(log.join('\n'), contains('contradice las pruebas'));
+        expect(res.verificado, isTrue);
+        expect(r.files.contents('src/p.js'), contains('ceil'));
+      });
+      test('un caso que no se puede ejecutar no estorba', () async {
+        final (res, _) = await correr(paginas(), pide, [
+          'plan',
+          write('src/p.js', bien),
+          "${_f}js\ntest('x', () => assert.equal(noExiste(1), 2));\n$_f",
+        ]);
+        expect(res.verificado, isTrue);
+        expect(res.evidencia.join(), isNot(contains('contraste')));
+      });
+    });
+
     test('avisa si el cambio pierde un dato que ninguna prueba cubre', () async {
       MemoryRepo agenda() => MemoryRepo({
             'src/b.js': 'exports.buscar = (l, t) => l.filter(\n'

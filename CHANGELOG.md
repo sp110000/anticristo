@@ -7,7 +7,18 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
-## [1.7.0] · pendiente de publicar
+### Anticristo Code
+
+- Más rápido con el mismo modelo (Android, Linux y Windows): genera copiando del
+  contexto y comprueba cada copia, y ya no relee el prompt entero en modelos con
+  estado recurrente como Qwen3.5. Medido en 12 tareas: 7024 → 5120 s en total.
+- Pruebas de contraste: el modelo escribe casos a partir del encargo sin ver la
+  solución. Falsos «verificado» en las mismas 12 tareas: 8 → 2 de 36.
+- Estado nuevo «las pruebas pasan, con una duda por revisar»: enseña el caso que
+  no se cumple y permite guardar. A menudo el equivocado es el caso.
+- `vierordt_llm` pasa a la ABI 4.
+
+## [1.7.0] · 2026-12-23
 
 ### Mis modelos
 

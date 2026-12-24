@@ -1,16 +1,18 @@
 # Continuar Anticristo Code
 
-Estado de la rama `claude/code-estudio` (1.7.0, PR sin fusionar). Uso:
+Estado tras la 1.7.0 más el motor con copia y el contraste (sin publicar). Uso:
 [anticristo-code.md](anticristo-code.md).
 
-> Fusionar en `main` **publica**: `release.yml` crea la release y `pages.yml`
-> actualiza la web. Hazlo solo con permiso expreso del propietario.
+> Fusionar en `main` actualiza la web (`pages.yml`); si además cambia
+> `lib/app_version.dart`, `release.yml` **publica** una versión. Hazlo solo con
+> permiso expreso del propietario.
 
 ## Dónde está cada cosa
 
 | Qué | Archivo |
 |---|---|
 | Flujo del agente (plan, edición, pruebas, repaso) | `lib/services/code/tarea_code.dart` |
+| Pruebas de contraste escritas desde el encargo | `lib/services/code/contraste.dart` |
 | Leer acciones del modelo y cortar bucles | `lib/services/code/accion_modelo.dart` |
 | Colocar código parcial en su archivo | `lib/services/code/injerto.dart` |
 | Qué pruebas se ejecutan y con qué orden | `lib/services/code/herramientas_proyecto.dart` |
@@ -25,10 +27,47 @@ La suite de JavaScript está en `tool/code_web/suite.js`. Tras tocar
 
 ## Medidas
 
-Contenedor Linux de 4 vCPU y 15 GB, sin GPU y sin red. Doce encargos de
-`tool/banco_code.py`, juzgados con pruebas reservadas que el modelo no ve.
+Contenedor Linux de 4 vCPU y 15 GB, sin GPU y sin red. Encargos de
+`tool/banco_code.py`, juzgados con pruebas reservadas que el modelo no ve. Una
+pasada por tarea: una diferencia de una o dos tareas no es concluyente.
 
-Una pasada por tarea con la versión final del agente:
+### Motor con copia y contraste (sin publicar)
+
+Las 12 tareas de la 1.7.0, antes → ahora:
+
+| Modelo | Resueltas | Falso «verificado» | Tiempo total |
+|---|---|---|---|
+| Qwen2.5-Coder 3B Q4_K_M | 6 → 5 | 4 → 1 | 2192 → 1340 s |
+| Gemma 4 E2B Q4_K_M | 7 → 9 | 3 → 0 | 1834 → 1377 s |
+| Qwen3.5 4B Q4_K_M | 9 → 9 | 1 → 1 | 2998 → 2403 s |
+| **Total (36)** | 22 → 23 | 8 → 2 | 7024 → 5120 s |
+
+- **El total esconde cambios en los dos sentidos.** Empeoran `py-factura` y
+  `js-cache` (3B) y `rust-pila` (4B); mejoran `js-paginas` (3B), `js-descuento` y
+  `dart-reservas` (Gemma) y `js-iniciales` (4B).
+- El tiempo de `js-tildes` con el 4B (590 → 209 s) puede exagerar la mejora: la
+  medida antigua pudo coincidir con otras pruebas en la máquina.
+- **Tareas nuevas** (`js-rangos`, `js-precio`, `py-horas`, `py-agrupa`), no usadas
+  para ajustar el agente: 4B 4 de 4, Gemma 3 de 4, 3B 1 de 4; 2 falsos en 12.
+- **RAM máxima:** 4,2 GB (3B), 4,7 GB (Gemma) y 5,9 GB (4B, unos 240 MB más por los
+  puntos de control de su estado).
+
+Qué vale cada estado, en las 48 ejecuciones:
+
+| Lo que dice el agente | Veces | Correctas |
+|---|---|---|
+| Verificado | 22 | 18 |
+| Las pruebas pasan, con una duda | 18 | 12 |
+| Las pruebas no pasan | 8 | 1 |
+
+En 12 de las 18 dudas el código era correcto y se equivocaba el caso escrito por
+el modelo. Por eso la duda avisa, pero no impide guardar. El coste es real: el 4B
+da por verificadas 3 de sus 9 soluciones correctas de las 12 tareas (antes, 9). El
+estado de duda se añadió después de esta pasada; no cambia lo que hace el agente.
+
+### Versión 1.7.0
+
+Doce encargos, con la versión final del agente:
 
 | Modelo | Resueltas | Falso «verificado» | No resueltas y avisadas | Media por tarea | tok/s | RAM máx. |
 |---|---|---|---|---|---|---|
@@ -125,7 +164,8 @@ traza contiene el código del proyecto: no la compartas.
    contraseña en `ANDROID_KEYSTORE_PASSWORD`. La primera versión firmada así
    todavía exigirá desinstalar; las siguientes, no.
 2. Probar en un teléfono Android y en un Windows reales.
-3. Reducir los falsos «verificado» (8 de 36): faltan pruebas que cubran el encargo.
+3. Contraste: 12 de 18 dudas eran falsas alarmas. Pedir al propio modelo que
+   arbitre no sirvió.
 4. PHP y Jest se detectan, pero no se han ejecutado con un proyecto real.
 5. TypeScript, C, C++, Java, Kotlin y C# se editan sin ejecutar pruebas, salvo
    que el proyecto use Jest, Vitest o Make.
