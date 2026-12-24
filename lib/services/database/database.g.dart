@@ -755,15 +755,9 @@ class $DocumentsTable extends Documents
       type: DriftSqlType.int,
       requiredDuringInsert: false,
       defaultValue: const Constant(0));
-  static const VerificationMeta _resumenMeta =
-      const VerificationMeta('resumen');
-  @override
-  late final GeneratedColumn<String> resumen = GeneratedColumn<String>(
-      'resumen', aliasedName, true,
-      type: DriftSqlType.string, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns =>
-      [id, name, path, chunkCount, addedAt, sizeKb, resumen];
+      [id, name, path, chunkCount, addedAt, sizeKb];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -807,10 +801,6 @@ class $DocumentsTable extends Documents
       context.handle(_sizeKbMeta,
           sizeKb.isAcceptableOrUnknown(data['size_kb']!, _sizeKbMeta));
     }
-    if (data.containsKey('resumen')) {
-      context.handle(_resumenMeta,
-          resumen.isAcceptableOrUnknown(data['resumen']!, _resumenMeta));
-    }
     return context;
   }
 
@@ -832,8 +822,6 @@ class $DocumentsTable extends Documents
           .read(DriftSqlType.dateTime, data['${effectivePrefix}added_at'])!,
       sizeKb: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}size_kb'])!,
-      resumen: attachedDatabase.typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}resumen']),
     );
   }
 
@@ -850,17 +838,13 @@ class DocumentEntry extends DataClass implements Insertable<DocumentEntry> {
   final int chunkCount;
   final DateTime addedAt;
   final int sizeKb;
-
-  /// Resumen generado por el modelo a petición de la persona (v3).
-  final String? resumen;
   const DocumentEntry(
       {required this.id,
       required this.name,
       required this.path,
       required this.chunkCount,
       required this.addedAt,
-      required this.sizeKb,
-      this.resumen});
+      required this.sizeKb});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -870,9 +854,6 @@ class DocumentEntry extends DataClass implements Insertable<DocumentEntry> {
     map['chunk_count'] = Variable<int>(chunkCount);
     map['added_at'] = Variable<DateTime>(addedAt);
     map['size_kb'] = Variable<int>(sizeKb);
-    if (!nullToAbsent || resumen != null) {
-      map['resumen'] = Variable<String>(resumen);
-    }
     return map;
   }
 
@@ -884,9 +865,6 @@ class DocumentEntry extends DataClass implements Insertable<DocumentEntry> {
       chunkCount: Value(chunkCount),
       addedAt: Value(addedAt),
       sizeKb: Value(sizeKb),
-      resumen: resumen == null && nullToAbsent
-          ? const Value.absent()
-          : Value(resumen),
     );
   }
 
@@ -900,7 +878,6 @@ class DocumentEntry extends DataClass implements Insertable<DocumentEntry> {
       chunkCount: serializer.fromJson<int>(json['chunkCount']),
       addedAt: serializer.fromJson<DateTime>(json['addedAt']),
       sizeKb: serializer.fromJson<int>(json['sizeKb']),
-      resumen: serializer.fromJson<String?>(json['resumen']),
     );
   }
   @override
@@ -913,7 +890,6 @@ class DocumentEntry extends DataClass implements Insertable<DocumentEntry> {
       'chunkCount': serializer.toJson<int>(chunkCount),
       'addedAt': serializer.toJson<DateTime>(addedAt),
       'sizeKb': serializer.toJson<int>(sizeKb),
-      'resumen': serializer.toJson<String?>(resumen),
     };
   }
 
@@ -923,8 +899,7 @@ class DocumentEntry extends DataClass implements Insertable<DocumentEntry> {
           String? path,
           int? chunkCount,
           DateTime? addedAt,
-          int? sizeKb,
-          Value<String?> resumen = const Value.absent()}) =>
+          int? sizeKb}) =>
       DocumentEntry(
         id: id ?? this.id,
         name: name ?? this.name,
@@ -932,7 +907,6 @@ class DocumentEntry extends DataClass implements Insertable<DocumentEntry> {
         chunkCount: chunkCount ?? this.chunkCount,
         addedAt: addedAt ?? this.addedAt,
         sizeKb: sizeKb ?? this.sizeKb,
-        resumen: resumen.present ? resumen.value : this.resumen,
       );
   DocumentEntry copyWithCompanion(DocumentsCompanion data) {
     return DocumentEntry(
@@ -943,7 +917,6 @@ class DocumentEntry extends DataClass implements Insertable<DocumentEntry> {
           data.chunkCount.present ? data.chunkCount.value : this.chunkCount,
       addedAt: data.addedAt.present ? data.addedAt.value : this.addedAt,
       sizeKb: data.sizeKb.present ? data.sizeKb.value : this.sizeKb,
-      resumen: data.resumen.present ? data.resumen.value : this.resumen,
     );
   }
 
@@ -955,15 +928,13 @@ class DocumentEntry extends DataClass implements Insertable<DocumentEntry> {
           ..write('path: $path, ')
           ..write('chunkCount: $chunkCount, ')
           ..write('addedAt: $addedAt, ')
-          ..write('sizeKb: $sizeKb, ')
-          ..write('resumen: $resumen')
+          ..write('sizeKb: $sizeKb')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, name, path, chunkCount, addedAt, sizeKb, resumen);
+  int get hashCode => Object.hash(id, name, path, chunkCount, addedAt, sizeKb);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -973,8 +944,7 @@ class DocumentEntry extends DataClass implements Insertable<DocumentEntry> {
           other.path == this.path &&
           other.chunkCount == this.chunkCount &&
           other.addedAt == this.addedAt &&
-          other.sizeKb == this.sizeKb &&
-          other.resumen == this.resumen);
+          other.sizeKb == this.sizeKb);
 }
 
 class DocumentsCompanion extends UpdateCompanion<DocumentEntry> {
@@ -984,7 +954,6 @@ class DocumentsCompanion extends UpdateCompanion<DocumentEntry> {
   final Value<int> chunkCount;
   final Value<DateTime> addedAt;
   final Value<int> sizeKb;
-  final Value<String?> resumen;
   final Value<int> rowid;
   const DocumentsCompanion({
     this.id = const Value.absent(),
@@ -993,7 +962,6 @@ class DocumentsCompanion extends UpdateCompanion<DocumentEntry> {
     this.chunkCount = const Value.absent(),
     this.addedAt = const Value.absent(),
     this.sizeKb = const Value.absent(),
-    this.resumen = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   DocumentsCompanion.insert({
@@ -1003,7 +971,6 @@ class DocumentsCompanion extends UpdateCompanion<DocumentEntry> {
     this.chunkCount = const Value.absent(),
     required DateTime addedAt,
     this.sizeKb = const Value.absent(),
-    this.resumen = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : id = Value(id),
         name = Value(name),
@@ -1016,7 +983,6 @@ class DocumentsCompanion extends UpdateCompanion<DocumentEntry> {
     Expression<int>? chunkCount,
     Expression<DateTime>? addedAt,
     Expression<int>? sizeKb,
-    Expression<String>? resumen,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1026,7 +992,6 @@ class DocumentsCompanion extends UpdateCompanion<DocumentEntry> {
       if (chunkCount != null) 'chunk_count': chunkCount,
       if (addedAt != null) 'added_at': addedAt,
       if (sizeKb != null) 'size_kb': sizeKb,
-      if (resumen != null) 'resumen': resumen,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1038,7 +1003,6 @@ class DocumentsCompanion extends UpdateCompanion<DocumentEntry> {
       Value<int>? chunkCount,
       Value<DateTime>? addedAt,
       Value<int>? sizeKb,
-      Value<String?>? resumen,
       Value<int>? rowid}) {
     return DocumentsCompanion(
       id: id ?? this.id,
@@ -1047,7 +1011,6 @@ class DocumentsCompanion extends UpdateCompanion<DocumentEntry> {
       chunkCount: chunkCount ?? this.chunkCount,
       addedAt: addedAt ?? this.addedAt,
       sizeKb: sizeKb ?? this.sizeKb,
-      resumen: resumen ?? this.resumen,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1073,9 +1036,6 @@ class DocumentsCompanion extends UpdateCompanion<DocumentEntry> {
     if (sizeKb.present) {
       map['size_kb'] = Variable<int>(sizeKb.value);
     }
-    if (resumen.present) {
-      map['resumen'] = Variable<String>(resumen.value);
-    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1091,7 +1051,6 @@ class DocumentsCompanion extends UpdateCompanion<DocumentEntry> {
           ..write('chunkCount: $chunkCount, ')
           ..write('addedAt: $addedAt, ')
           ..write('sizeKb: $sizeKb, ')
-          ..write('resumen: $resumen, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3181,7 +3140,6 @@ typedef $$DocumentsTableCreateCompanionBuilder = DocumentsCompanion Function({
   Value<int> chunkCount,
   required DateTime addedAt,
   Value<int> sizeKb,
-  Value<String?> resumen,
   Value<int> rowid,
 });
 typedef $$DocumentsTableUpdateCompanionBuilder = DocumentsCompanion Function({
@@ -3191,7 +3149,6 @@ typedef $$DocumentsTableUpdateCompanionBuilder = DocumentsCompanion Function({
   Value<int> chunkCount,
   Value<DateTime> addedAt,
   Value<int> sizeKb,
-  Value<String?> resumen,
   Value<int> rowid,
 });
 
@@ -3262,9 +3219,6 @@ class $$DocumentsTableFilterComposer
   ColumnFilters<int> get sizeKb => $composableBuilder(
       column: $table.sizeKb, builder: (column) => ColumnFilters(column));
 
-  ColumnFilters<String> get resumen => $composableBuilder(
-      column: $table.resumen, builder: (column) => ColumnFilters(column));
-
   Expression<bool> knowledgeChunksRefs(
       Expression<bool> Function($$KnowledgeChunksTableFilterComposer f) f) {
     final $$KnowledgeChunksTableFilterComposer composer = $composerBuilder(
@@ -3334,9 +3288,6 @@ class $$DocumentsTableOrderingComposer
 
   ColumnOrderings<int> get sizeKb => $composableBuilder(
       column: $table.sizeKb, builder: (column) => ColumnOrderings(column));
-
-  ColumnOrderings<String> get resumen => $composableBuilder(
-      column: $table.resumen, builder: (column) => ColumnOrderings(column));
 }
 
 class $$DocumentsTableAnnotationComposer
@@ -3365,9 +3316,6 @@ class $$DocumentsTableAnnotationComposer
 
   GeneratedColumn<int> get sizeKb =>
       $composableBuilder(column: $table.sizeKb, builder: (column) => column);
-
-  GeneratedColumn<String> get resumen =>
-      $composableBuilder(column: $table.resumen, builder: (column) => column);
 
   Expression<T> knowledgeChunksRefs<T extends Object>(
       Expression<T> Function($$KnowledgeChunksTableAnnotationComposer a) f) {
@@ -3443,7 +3391,6 @@ class $$DocumentsTableTableManager extends RootTableManager<
             Value<int> chunkCount = const Value.absent(),
             Value<DateTime> addedAt = const Value.absent(),
             Value<int> sizeKb = const Value.absent(),
-            Value<String?> resumen = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               DocumentsCompanion(
@@ -3453,7 +3400,6 @@ class $$DocumentsTableTableManager extends RootTableManager<
             chunkCount: chunkCount,
             addedAt: addedAt,
             sizeKb: sizeKb,
-            resumen: resumen,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -3463,7 +3409,6 @@ class $$DocumentsTableTableManager extends RootTableManager<
             Value<int> chunkCount = const Value.absent(),
             required DateTime addedAt,
             Value<int> sizeKb = const Value.absent(),
-            Value<String?> resumen = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               DocumentsCompanion.insert(
@@ -3473,7 +3418,6 @@ class $$DocumentsTableTableManager extends RootTableManager<
             chunkCount: chunkCount,
             addedAt: addedAt,
             sizeKb: sizeKb,
-            resumen: resumen,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0

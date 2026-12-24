@@ -188,6 +188,7 @@ class _PanelAgenteState extends State<PanelAgente> {
               onSelected: (v) {
                 if (v == 'paralelo') e.paralelo = !e.paralelo;
                 if (v == 'seguir') e.seguir = !e.seguir;
+                if (v == 'documentos') e.usarDocumentos = !e.usarDocumentos;
                 if (v == 'mcp') mostrarMcp(context, e);
                 if (v == 'memoria') {
                   e.cambiarMemoria(!e.usarMemoria);
@@ -201,6 +202,10 @@ class _PanelAgenteState extends State<PanelAgente> {
                     value: 'seguir',
                     checked: e.seguir,
                     child: const Text('Enseñar cada archivo que cambia')),
+                CheckedPopupMenuItem(
+                    value: 'documentos',
+                    checked: e.usarDocumentos,
+                    child: const Text('Consultar mis documentos')),
                 if (parallelAvailable && e.repo!.canTest)
                   CheckedPopupMenuItem(
                       value: 'paralelo',

@@ -55,6 +55,34 @@ void main() {
     expect(f('b.js es ambiguo; 1.5 y e.g. no son archivos'), isEmpty);
   });
 
+  test('consulta los documentos de la persona solo si los ha activado', () async {
+    final vistas = <String>[], pedidas = <String>[];
+    Future<ResultadoTarea> preguntar(bool activados) {
+      var i = 0;
+      vistas.clear();
+      return TareaCode(proyecto(), const ContextPolicy(8192),
+              (s, x, {maxTokens, temperatura}) async {
+        vistas.add(x);
+        return i++ == 0
+            ? '{"tool":"document","query":"IVA reducido"}'
+            : 'El tipo es 10 %.';
+      }, (_) {}, () => false,
+              documentos: activados
+                  ? (q) async {
+                      pedidas.add(q);
+                      return '[normas.pdf]\nEl IVA reducido es del 10 %.';
+                    }
+                  : null)
+          .ejecutar('¿Qué IVA se aplica?', ModoCode.preguntar);
+    }
+
+    expect((await preguntar(true)).respuesta, 'El tipo es 10 %.');
+    expect(pedidas, ['¿Qué IVA se aplica?', 'IVA reducido']);
+    expect(vistas.first, contains('El IVA reducido es del 10 %.'));
+    await preguntar(false);
+    expect(vistas.first, isNot(contains('documentos de la persona')));
+  });
+
   test('preguntar no modifica nada aunque el modelo lo intente', () async {
     final r = proyecto();
     await correr(r, '¿Qué hace?', [write('src/suma.js', 'x')],

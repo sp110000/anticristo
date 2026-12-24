@@ -7,6 +7,27 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Tus documentos
+- Importa casi cualquier archivo: PDF, Word, Excel, PowerPoint, OpenDocument, EPUB,
+  HTML, CSV, correo, texto, código e imágenes. En Android también con «Compartir», y
+  en la web soltándolos en la ventana.
+- **Leer imágenes** (opcional, 1,1 GB): lee escaneados, fotos, tablas y gráficos en
+  Android, Windows, Linux y la web, sin enviar nada fuera.
+- **Cuadernos:** agrupa fuentes, elige cuáles cuentan y pide resúmenes, guías de
+  estudio, preguntas frecuentes o cronologías.
+- Cada cita abre el documento por su página, y se marcan las frases que ninguna fuente
+  respalda.
+- «Leer a fondo» busca, abre y vuelve a buscar. Sirve para preguntas que cruzan
+  documentos.
+- Si las fuentes caben enteras, la IA las lee enteras.
+- Búsqueda en cualquier idioma y alfabeto, y un modelo de búsqueda más preciso a elegir.
+- Anticristo Code puede consultar tus documentos si lo activas.
+
+### Corregido
+- Linux no importaba PDF.
+- Los documentos importados antes siguen ahí y se pueden consultar. Para que lean sus
+  tablas e imágenes hay que volver a importarlos.
+
 ## [1.9.0] · 2026-12-24
 
 ### Entrar y empezar

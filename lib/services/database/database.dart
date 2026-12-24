@@ -46,14 +46,13 @@ class AppDatabase extends _$AppDatabase {
         },
         onUpgrade: (m, from, to) async {
           if (from < 3) {
-            // v2 -> v3: búsqueda en cualquier idioma, cuadernos y resúmenes.
+            // v2 -> v3: búsqueda en cualquier idioma y cuadernos.
             // FTS5 indexa la columna nueva `search_text`, calculada en Dart, en
             // vez del contenido con `porter` (que solo sabe inglés y no separa
             // chino ni japonés). Solo AÑADE columnas y tablas: no toca los
             // documentos ni las conversaciones. También repara una v1, cuyo
             // índice usaba el UUID como rowid: aquí se rehace entero.
             await m.addColumn(knowledgeChunks, knowledgeChunks.searchText);
-            await m.addColumn(documents, documents.resumen);
             await m.addColumn(conversations, conversations.cuadernoId);
             await m.createTable(cuadernos);
             await m.createTable(cuadernoDocumentos);

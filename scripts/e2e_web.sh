@@ -10,6 +10,9 @@
 # Requisitos: python3, node y el paquete `playwright` con Chromium.
 # Modelos: se descargan a $E2E_MODELOS (por defecto .e2e-modelos/) la primera vez.
 #   E2E_SIN_EMBED=1  omite la parte de embeddings.
+#   E2E_VISION=carpeta  prueba además la lectura de imágenes, con los dos
+#     ficheros de PaddleOCR-VL (1,1 GB) que hay en esa carpeta.
+#   E2E_SOLO_VISION=1  solo esa parte.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -24,7 +27,8 @@ if [ -z "${E2E_SIN_EMBED:-}" ]; then
 fi
 
 SITIO="$(mktemp -d)"
-trap 'kill "${SERVIDOR:-0}" 2>/dev/null || true; rm -rf "$SITIO"' EXIT
+PERFIL=""
+trap 'kill "${SERVIDOR:-0}" 2>/dev/null || true; rm -rf "$SITIO" ${PERFIL:+"$PERFIL"}' EXIT
 cp -r web/. "$SITIO/"
 cp tool/e2e_web/prueba.html tool/e2e_web/prueba.js "$SITIO/"
 ln -s "$(realpath "$MODELOS/chat.gguf")" "$SITIO/modelo-chat.gguf"
@@ -37,4 +41,10 @@ sleep 1
 
 Q=""
 [ -n "${E2E_SIN_EMBED:-}" ] && Q="?sin-embed"
+if [ -n "${E2E_VISION:-}" ]; then
+  for f in "$E2E_VISION"/*.gguf; do ln -s "$(realpath "$f")" "$SITIO/$(basename "$f")"; done
+  cp test/rag_eval/archivos/horario_trenes.png "$SITIO/"
+  PERFIL="$(mktemp -d)"; export E2E_PERFIL="$PERFIL"
+  Q="${Q:-?}&vision${E2E_SOLO_VISION:+&solo-vision}"
+fi
 node tool/e2e_web/correr.cjs "http://localhost:$PUERTO/prueba.html$Q" "${E2E_TIMEOUT:-900}"

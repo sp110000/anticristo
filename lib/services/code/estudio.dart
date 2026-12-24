@@ -95,6 +95,9 @@ class Estudio extends ChangeNotifier {
   String borrador = '';
   bool paralelo = false;
   bool usarMemoria = false;
+
+  /// El agente puede buscar en los documentos importados en la app.
+  bool usarDocumentos = false;
   String memoria = '';
   ChatTemplate? plantillaForzada;
 
@@ -219,7 +222,7 @@ class Estudio extends ChangeNotifier {
     interrumpida = null;
     borrador = '';
     paralelo = false;
-    usarMemoria = false;
+    usarMemoria = usarDocumentos = false;
     memoria = '';
     detenido = false;
   }
@@ -496,6 +499,13 @@ class Estudio extends ChangeNotifier {
     }
   }
 
+  /// Fragmentos de los documentos de la persona sobre [consulta], cada uno con
+  /// su origen entre corchetes.
+  static Future<String> buscarEnDocumentos(String consulta) async => [
+        for (final c in await RagService.instance.retrieve(consulta, topK: 4))
+          '[${c.documentName}]\n${c.content}'
+      ].join('\n\n');
+
   Future<void> cambiarMemoria(bool v, {bool borrar = false}) async {
     usarMemoria = v;
     try {
@@ -645,6 +655,7 @@ class Estudio extends ChangeNotifier {
       final r = await TareaCode(proyecto, ContextPolicy(modelos.contextSize),
               _generar, _registro, () => detenido || _cerrado,
               indice: _indice, encode: codificar, externas: externas,
+              documentos: usarDocumentos ? buscarEnDocumentos : null,
               permiso: pedirPermiso == null ? null : (h, a) => pedirPermiso!(h, a))
           .ejecutar(objetivo, modoReal,
               memoria: usarMemoria ? memoria : '', conversacion: hablado);

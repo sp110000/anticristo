@@ -40,9 +40,6 @@ class Documents extends Table {
   DateTimeColumn get addedAt => dateTime()();
   IntColumn get sizeKb => integer().withDefault(const Constant(0))();
 
-  /// Resumen generado por el modelo a petición de la persona (v3).
-  TextColumn get resumen => text().nullable()();
-
   @override
   Set<Column> get primaryKey => {id};
 }
