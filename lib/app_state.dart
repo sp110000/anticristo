@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import 'models/conversation.dart';
 import 'models/message.dart';
 import 'models/knowledge_chunk.dart';
+import 'services/internet/busqueda_internet.dart';
 import 'services/database_service.dart';
 import 'services/model_manager.dart'; // Importar el nuevo gestor
 import 'services/llm_engine.dart';
@@ -130,6 +131,7 @@ class AppState extends ChangeNotifier {
     // GPU: se decide ANTES de que nada cargue el motor nativo (el embedder
     // también lo inicializa).
     if (!AppState.testMode) await GpuSettings.instance.init();
+    if (!AppState.testMode) await BusquedaInternet.instance.cargar();
     // Servidor local compatible con OpenAI (escritorio; apagado por defecto).
     if (!AppState.testMode) await LocalApiServer.instance.init();
 
@@ -450,7 +452,9 @@ class AppState extends ChangeNotifier {
   ///
   /// Flujo: Guardar msg usuario -> Recuperar RAG -> Iniciar Stream IA ->
   /// Actualizar UI palabra por palabra -> Guardar respuesta final.
-  Future<void> sendMessage(String text) async {
+  /// [internet]: resultados de una búsqueda que la persona acaba de aprobar.
+  Future<void> sendMessage(String text,
+      {List<KnowledgeChunk> internet = const []}) async {
     if (isLoading) return;
     if (activeConversationId == null) return;
 
@@ -573,7 +577,7 @@ class AppState extends ChangeNotifier {
       final stream = await LLMEngine.chat(
         history: history,
         userMessage: text,
-        ragContext: ragChunks,
+        ragContext: [...internet, ...ragChunks],
         trace: trace,
       );
 
@@ -606,7 +610,9 @@ class AppState extends ChangeNotifier {
           try {
             final idx = activeMessages.indexWhere((m) => m.id == aiMsgId);
             if (idx != -1) {
-              final finalMsg = activeMessages[idx].copyWith(isStreaming: false);
+              final finalMsg = activeMessages[idx].copyWith(
+                  content: accumulated + BusquedaInternet.enlaces(internet),
+                  isStreaming: false);
               activeMessages[idx] = finalMsg;
               // F8: sincronizar el contador con la BD.
               conv.messageCount =

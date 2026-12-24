@@ -9,19 +9,26 @@ import 'code_screen.dart';
 import 'mis_modelos_screen.dart';
 import '../app_colors.dart';
 import '../app_state.dart';
+import '../models/knowledge_chunk.dart';
 import '../models/message.dart';
 import '../services/conversation_exporter.dart';
+import '../services/internet/busqueda_internet.dart';
 import '../services/model_manager.dart';
 import '../services/uso_modelo.dart';
+import '../widgets/dialogo_internet.dart';
 import '../widgets/message_bubble.dart';
 import '../widgets/vierordt_logo.dart';
 
 class ChatScreen extends StatefulWidget {
   final String conversationId;
 
+  /// Abrir directamente la búsqueda en internet.
+  final bool buscar;
+
   const ChatScreen({
     super.key,
     required this.conversationId,
+    this.buscar = false,
   });
 
   @override
@@ -42,6 +49,9 @@ class _ChatScreenState extends State<ChatScreen> {
     super.initState();
     final state = _state = Provider.of<AppState>(context, listen: false);
     state.loadMessages(widget.conversationId);
+    if (widget.buscar) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _buscar());
+    }
     // Escucha los `.gguf` soltados sobre la ventana. Es idempotente y los
     // listeners son de la ventana, no de este widget, así que no se cancelan al
     // salir del chat (soltar un modelo desde otra pantalla también debe funcionar).
@@ -87,7 +97,16 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
-  Future<void> _send() async {
+  /// Busca lo escrito (o lo que se escriba en el diálogo) y responde con ello.
+  Future<void> _buscar() async {
+    if (_state.isLoading || !await activarInternet(context) || !mounted) return;
+    final r = await pedirBusqueda(context, _controller.text.trim());
+    if (r == null || !mounted) return;
+    if (_controller.text.trim().isEmpty) _controller.text = r.$1;
+    await _send(internet: BusquedaInternet.comoContexto(r.$2));
+  }
+
+  Future<void> _send({List<KnowledgeChunk> internet = const []}) async {
     final state = Provider.of<AppState>(context, listen: false);
     final text = _controller.text.trim();
     // Bloqueamos si el texto está vacío o si el motor ya está trabajando
@@ -102,7 +121,7 @@ class _ChatScreenState extends State<ChatScreen> {
     }
     final currentText = text;
     _controller.clear();
-    await state.sendMessage(currentText);
+    await state.sendMessage(currentText, internet: internet);
   }
 
   void _showExportSheet() {
@@ -570,6 +589,12 @@ class _ChatScreenState extends State<ChatScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
+          IconButton(
+            tooltip: 'Buscar en internet',
+            onPressed: state.isLoading ? null : _buscar,
+            icon: const Icon(Icons.travel_explore_rounded,
+                color: AppColors.textMuted),
+          ),
           Expanded(
             child: Container(
               constraints: const BoxConstraints(maxHeight: 120),

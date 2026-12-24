@@ -13,7 +13,7 @@ import '../app_version.dart';
 import '../models/conversation.dart';
 
 class ConversationsScreen extends StatefulWidget {
-  final void Function(String) onOpenChat;
+  final void Function(String, {bool buscar}) onOpenChat;
   final VoidCallback alProgramar, alInvestigar;
 
   const ConversationsScreen(
@@ -71,7 +71,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
           ? PrimerosPasos(
               alProgramar: widget.alProgramar,
               alPreguntar: () => _newChat(context),
-              alInvestigar: widget.alInvestigar)
+              alInvestigar: () => _investigar(context))
           : Column(
               children: [
                 const PrepararIA(),
@@ -247,11 +247,31 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
     ).then((_) => controller.dispose());
   }
 
-  void _newChat(BuildContext context) async {
+  Future<void> _investigar(BuildContext context) async {
+    final internet = await showModalBottomSheet<bool>(
+        context: context,
+        builder: (c) => SafeArea(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                ListTile(
+                    leading: const Icon(Icons.folder_outlined, color: AppColors.teal),
+                    title: const Text('En mis documentos'),
+                    onTap: () => Navigator.pop(c, false)),
+                ListTile(
+                    leading: const Icon(Icons.travel_explore_rounded, color: AppColors.teal),
+                    title: const Text('En internet'),
+                    subtitle: const Text('Apruebas cada búsqueda antes de que salga'),
+                    onTap: () => Navigator.pop(c, true)),
+              ]),
+            ));
+    if (internet == null || !context.mounted) return;
+    internet ? _newChat(context, buscar: true) : widget.alInvestigar();
+  }
+
+  void _newChat(BuildContext context, {bool buscar = false}) async {
     final state = Provider.of<AppState>(context, listen: false);
     final conv = await state.newConversation();
     await state.loadMessages(conv.id);
-    if (context.mounted) widget.onOpenChat(conv.id);
+    if (context.mounted) widget.onOpenChat(conv.id, buscar: buscar);
   }
 }
 

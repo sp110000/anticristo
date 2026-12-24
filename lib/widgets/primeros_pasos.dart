@@ -42,7 +42,7 @@ class PrimerosPasos extends StatelessWidget {
             _opcion(Icons.chat_bubble_outline_rounded, 'Preguntar',
                 'Conversa con el modelo', alPreguntar),
             _opcion(Icons.folder_outlined, 'Investigar',
-                'Pregunta sobre tus propios documentos', alInvestigar),
+                'En tus documentos o en internet', alInvestigar),
             const SizedBox(height: 12),
             const PrepararIA(),
             if (web) ...[
