@@ -1,6 +1,6 @@
 # Continuar Anticristo Code
 
-Estado tras la 1.7.0 más el motor con copia y el contraste (sin publicar). Uso:
+Estado de la 1.8.0. Uso:
 [anticristo-code.md](anticristo-code.md).
 
 > Fusionar en `main` actualiza la web (`pages.yml`); si además cambia
@@ -31,7 +31,7 @@ Contenedor Linux de 4 vCPU y 15 GB, sin GPU y sin red. Encargos de
 `tool/banco_code.py`, juzgados con pruebas reservadas que el modelo no ve. Una
 pasada por tarea: una diferencia de una o dos tareas no es concluyente.
 
-### Motor con copia y contraste (sin publicar)
+### Versión 1.8.0: motor con copia y contraste
 
 Las 12 tareas de la 1.7.0, antes → ahora:
 

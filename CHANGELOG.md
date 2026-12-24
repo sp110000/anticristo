@@ -7,6 +7,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.8.0] · 2026-12-24
+
 ### Anticristo Code
 
 - Más rápido con el mismo modelo (Android, Linux y Windows): genera copiando del
