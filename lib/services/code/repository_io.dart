@@ -31,6 +31,10 @@ Future<LocalRepo> open(String root, {Map<String, String>? entorno}) async {
   }
   final repo = DiskRepo(dir);
   if (Platform.isLinux) {
+    if (Aislamiento.instalado && !Aislamiento.disponible) {
+      repo.avisos.add('Tu sistema no deja que Bubblewrap aísle programas: no se '
+          'ejecutará nada del proyecto. En Ubuntu 24.04 suele ser AppArmor.');
+    }
     // Ni el SDK ni Git son imprescindibles para leer y editar copias: si
     // faltan, el proyecto se abre igual y se dice qué no estará disponible.
     try {

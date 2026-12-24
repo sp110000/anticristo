@@ -9,8 +9,22 @@
 import 'dart:io';
 
 class Aislamiento {
-  static final bool disponible = Platform.isLinux &&
+  static final bool instalado = Platform.isLinux &&
       File('/usr/bin/bwrap').existsSync() && File('/usr/bin/prlimit').existsSync();
+
+  /// Que esté instalado no basta: algunos sistemas (AppArmor, contenedores) no
+  /// le dejan crear el aislamiento. Se prueba una vez.
+  static final bool disponible = instalado && _funciona();
+  static bool _funciona() {
+    try {
+      return Process.runSync('/usr/bin/prlimit',
+              argumentos('/usr', ['/usr/bin/true'], limites: const ['--nproc=256']),
+              includeParentEnvironment: false, environment: entorno)
+          .exitCode == 0;
+    } on ProcessException {
+      return false;
+    }
+  }
 
   /// Argumentos de `prlimit` para ejecutar [comando] con [dir] en /work.
   static List<String> argumentos(String dir, List<String> comando,

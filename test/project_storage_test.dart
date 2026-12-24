@@ -41,7 +41,7 @@ void main() {
         entorno: {'HOME': '/nonexistent', 'PATH': '/nonexistent'});
     expect(repo.files.names, contains('lib/a.dart'));
     expect(repo.canTest, isFalse);
-    expect(repo.avisos.single, contains('SDK'));
+    expect(repo.avisos.last, contains('SDK'));
     await expectLater(repo.save(), throwsUnsupportedError);
   });
 
@@ -55,6 +55,6 @@ void main() {
     final repo = await LocalRepo.open(dir.path);
     expect(repo.git, isNull);
     expect(repo.files.names, ['a.py']);
-    expect(repo.avisos.single, contains('Git no disponible'));
+    expect(repo.avisos.last, contains('Git no disponible'));
   });
 }

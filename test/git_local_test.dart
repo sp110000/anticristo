@@ -2,10 +2,11 @@
 import 'dart:io';
 
 import 'package:test/test.dart';
+import 'package:vierordt/services/code/aislamiento.dart';
 import 'package:vierordt/services/code/git_local.dart';
 
 void main() {
-  if (!File('/usr/bin/bwrap').existsSync()) return;
+  if (!Aislamiento.disponible) return;
   late Directory dir;
   Future<String> git(List<String> a) async {
     final r = await Process.run('git', a, workingDirectory: dir.path);

@@ -1,12 +1,14 @@
 import 'dart:io';
 
 import 'package:test/test.dart';
+import 'package:vierordt/services/code/aislamiento.dart';
 import 'package:vierordt/services/code/code_agent.dart';
 import 'package:vierordt/services/code/context_policy.dart';
 import 'package:vierordt/services/code/repository.dart';
 
 void main() {
-  if (!LocalRepo.supported) return;
+  // Guardar en el proyecto exige poder probarlo antes.
+  if (!LocalRepo.supported || Platform.isLinux && !Aislamiento.disponible) return;
   late Directory dir;
   late File source;
   late LocalRepo repo;
