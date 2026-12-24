@@ -341,7 +341,8 @@ class DiskRepo implements LocalRepo {
   }
 
   /// Copia desechable con [contenidos] y los archivos auxiliares del proyecto.
-  Future<Directory> copiar(Map<String, String> contenidos) async {
+  /// [completa]: con lo que hace falta para compilar la app, no solo probarla.
+  Future<Directory> copiar(Map<String, String> contenidos, {bool completa = false}) async {
     final tmp = await Directory.systemTemp.createTemp('anticristo-');
     try {
       for (final entry in contenidos.entries) {
@@ -350,7 +351,7 @@ class DiskRepo implements LocalRepo {
         await file.parent.create(recursive: true);
         await file.writeAsString(entry.value);
       }
-      if (sdk != null) await sdk!.prepare(tmp);
+      if (sdk != null) await sdk!.prepare(tmp, completa: completa);
       var auxiliares = 0;
       for (final name in _auxiliares) {
         final origen = File(p.join(root, name));
@@ -375,9 +376,9 @@ class DiskRepo implements LocalRepo {
   @override
   bool get puedeComprobar => _aislamiento && !sinSdk && (sdk != null || _comprobaciones(files.names).isNotEmpty);
 
-  HerramientasProyecto get _h => _herramientas ??= HerramientasProyecto(root);
+  HerramientasProyecto get herramientas => _herramientas ??= HerramientasProyecto(root);
   List<Comprobacion> _comprobaciones(Iterable<String> rutas) =>
-      Comprobador.para(_h, rutas, files.names);
+      Comprobador.para(herramientas, rutas, files.names);
 
   @override
   Future<TestResult?> comprobar() async {
@@ -464,7 +465,7 @@ class DiskRepo implements LocalRepo {
         extra: [
           if (sdk != null) ...sdk!.mounts(dir),
           if (h != null) ...[
-            '--bind', _h.cache().path, '/cache',
+            '--bind', herramientas.cache().path, '/cache',
             for (final m in h.montajes.entries) ...['--ro-bind', m.key, m.value],
           ],
         ]),

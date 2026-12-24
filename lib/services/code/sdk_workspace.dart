@@ -70,7 +70,7 @@ class SdkWorkspace {
   bool passed(String output) => standalone ? output.contains('TESTS_OK') :
       output.contains('All tests passed') && RegExp(r'\+[1-9]').hasMatch(output);
 
-  Future<void> prepare(Directory tmp) async {
+  Future<void> prepare(Directory tmp, {bool completa = false}) async {
     var bytes = 0;
     var count = 0;
     Future<void> copy(String name) async {
@@ -104,7 +104,8 @@ class SdkWorkspace {
       }
       await config.writeAsString(jsonEncode(data));
     }
-    for (final folder in ['lib', 'test', 'assets', 'packages', 'third_party']) {
+    for (final folder in ['lib', 'test', 'assets', 'packages', 'third_party',
+      if (completa) ...['web', 'bin']]) {
       final dir = Directory('$root/$folder');
       if (!dir.existsSync() || dir.resolveSymbolicLinksSync() != dir.path) continue;
       await for (final entity in dir.list(recursive: true, followLinks: false)) {
@@ -113,6 +114,8 @@ class SdkWorkspace {
         if (p.split(name).any((s) => s.startsWith('.') || s == 'build')) continue;
         if (folder == 'lib' || folder == 'test') {
           if (name.endsWith('.dart') && !name.endsWith('.g.dart')) continue;
+        } else if (folder == 'web' || folder == 'bin') {
+          // Todo: iconos, manifiesto y scripts de la página.
         } else if (folder != 'assets' && !name.endsWith('.dart') &&
             !name.endsWith('pubspec.yaml')) {
           continue;
