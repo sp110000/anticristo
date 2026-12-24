@@ -70,13 +70,17 @@ typedef Generar = Future<String> Function(String system, String input,
 class ResultadoTarea {
   /// Hay cambios y todas las pruebas pasan en la última ejecución.
   final bool verificado;
+
+  /// Las pruebas pasan, pero queda un caso del encargo sin cumplir. A menudo el
+  /// equivocado es el caso (medido), así que decide la persona.
+  final bool duda;
   final String respuesta;
   final String plan;
 
   /// Qué demuestra el resultado y qué no, en frases para la persona.
   final List<String> evidencia;
   const ResultadoTarea(this.verificado, this.respuesta,
-      {this.plan = '', this.evidencia = const []});
+      {this.duda = false, this.plan = '', this.evidencia = const []});
 }
 
 class TareaCode {
@@ -1082,6 +1086,7 @@ Reglas:
     // Lo que se devuelve puede no ser la versión que se contrastó.
     if (ok && (_casos?.isNotEmpty ?? false)) dudas = await _contrastar();
 
+    var duda = false;
     final evidencia = <String>[];
     if (_files.modified.isEmpty) {
       evidencia.add('No se ha modificado ningún archivo.');
@@ -1099,6 +1104,7 @@ Reglas:
         evidencia.add('Atención: $falta');
       }
       if (dudas.isNotEmpty) {
+        duda = ok;
         ok = false;
         evidencia.add('Atención: un caso escrito a partir del encargo no se cumple. '
             'Comprueba quién tiene razón:\n${ProjectTeam.clip(dudas.first.caso, 500)}');
@@ -1126,6 +1132,6 @@ Reglas:
             'el modelo; comprueba si su valor esperado es correcto:\n$casos');
       }
     }
-    return ResultadoTarea(ok, respuesta, plan: plan, evidencia: evidencia);
+    return ResultadoTarea(ok, respuesta, duda: duda, plan: plan, evidencia: evidencia);
   }
 }

@@ -100,6 +100,7 @@ void main() {
         final (res, _) = await correr(
             r, pide, ['plan', write('src/p.js', mal), caso]);
         expect(res.verificado, isFalse);
+        expect(res.duda, isTrue);
         expect(res.evidencia.join(), contains('total(4, 2)'));
         expect(r.files.contents('src/p.js'), contains('floor'));
       });

@@ -294,6 +294,7 @@ Future<void> run(List<String> original) async {
         'modelo': path.split('/').last,
         'motor': llamaCppBuild(),
         'verificado': verified,
+        'duda': tarea?.duda,
         'cancelado': cancelled,
         'segundos': reloj.elapsedMilliseconds / 1000,
         'cargaMs': cargaMs,
@@ -315,12 +316,18 @@ Future<void> run(List<String> original) async {
     }
     if (cancelled) { exitCode = 130; return; }
     if (readOnly) return;
-    if (!verified || files.modified.isEmpty) {
+    final duda = tarea?.duda ?? false;
+    if (!verified && !duda || files.modified.isEmpty) {
       report('No hay un cambio verificado para guardar.');
       exitCode = 2;
       return;
     }
     stdout.write(plain(repo.parche()));
+    if (duda) {
+      // Para un script no es un éxito: 2 = sin verificar.
+      exitCode = 2;
+      report('Las pruebas pasan, pero queda una duda (arriba). Decide tú.');
+    }
     if (!stdin.hasTerminal || !stdout.hasTerminal || cancelled) return;
     report('Escribe GUARDAR para aplicar esta revisión. Intro para descartar.');
     final answer = await stdin.transform(utf8.decoder).transform(const LineSplitter()).first;
@@ -328,6 +335,7 @@ Future<void> run(List<String> original) async {
     final finalCheck = await repo.test();
     if (!finalCheck.passed || cancelled) throw StateError('Falló la comprobación final');
     await repo.save();
+    exitCode = 0;
     report('Cambios guardados. Sin commit ni push.');
   } finally {
     await signal.cancel();

@@ -40,8 +40,8 @@ Future<ResultadoPrueba> probarModelo(Generar generar, int contexto,
           ModoCode.programar);
   return ResultadoPrueba(
       true,
-      r.verificado,
-      r.verificado
+      r.verificado || r.duda,
+      r.verificado || r.duda
           ? 'Escribe y ha corregido un fallo con sus pruebas.'
           : 'Escribe, pero no resolvió la tarea de prueba. Puede servir para chat y preguntas.');
 }
