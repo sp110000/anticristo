@@ -61,10 +61,16 @@ struct vllm_model {
 };
 
 static constexpr int32_t kBorrador = 12;
-static constexpr int32_t kBorradorRecurrente = 4;  // cada uno cuesta una copia del estado
+// Cada token de marcha atrás cuesta una copia del estado (62 MB en Qwen3.5 4B).
+#ifdef __ANDROID__
+static constexpr int32_t kBorradorRecurrente = 2;
+static constexpr size_t kMaxBytesPuntos = 128u * 1024 * 1024;
+#else
+static constexpr int32_t kBorradorRecurrente = 4;
+static constexpr size_t kMaxBytesPuntos = 256u * 1024 * 1024;
+#endif
 static constexpr int32_t kPasoPunto = 512;      // tokens entre copias de estado
 static constexpr size_t kMaxPuntos = 8;
-static constexpr size_t kMaxBytesPuntos = 256u * 1024 * 1024;
 
 static std::once_flag g_backend_once;
 static std::string g_build_info;

@@ -675,7 +675,11 @@ Reglas:
   /// ejecutar se descartan. Nunca entran en la copia de trabajo.
   Future<List<({String caso, String salida})>> _contrastar() async {
     final fallan = <({String caso, String salida})>[];
-    final base = {for (final n in _files.names) n: _files.contents(n)};
+    // Solo el caso: las suites del proyecto ya se han ejecutado aparte.
+    final base = {
+      for (final n in _files.names)
+        if (!Proteccion.esSuite(n)) n: _files.contents(n)
+    };
     for (final c in [...?_casos]) {
       if (stopped()) break;
       final r = await repo.probarCon({...base, _rutaCasos: c});
@@ -959,6 +963,23 @@ Reglas:
                 '${ProjectTeam.clip(f.salida, 500)}\n\nPaso actual: relee la tarea y corrige '
                 'el código con write o replace para que también cumpla eso, sin romper lo demás.');
             if (n.cambios == 0) break;
+            final t = await _probar();
+            if (stopped()) break;
+            if (!t.passed) {
+              // Cumplir el caso rompe las pruebas del proyecto: se contradicen y
+              // el que está mal es el caso.
+              final siguen = {for (final d in await _contrastar()) d.caso};
+              final antes = _casos!.length;
+              _casos!.removeWhere((c) {
+                final k = Contraste.cuerpo(c, _rutaCasos);
+                return dudas.any((d) => d.caso == k) && !siguen.contains(k);
+              });
+              if (_casos!.length < antes) {
+                log('Contraste · descartado un caso que contradice las pruebas del proyecto.');
+              }
+              _restaurar(antesDeDudar);
+              dudas = const [];
+            }
             continue;
           }
           dudas = const [];
@@ -1059,7 +1080,7 @@ Reglas:
       ok = (await _probar()).passed;
     }
     // Lo que se devuelve puede no ser la versión que se contrastó.
-    if (ok && dudas.isNotEmpty) dudas = await _contrastar();
+    if (ok && (_casos?.isNotEmpty ?? false)) dudas = await _contrastar();
 
     final evidencia = <String>[];
     if (_files.modified.isEmpty) {

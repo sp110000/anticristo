@@ -103,6 +103,19 @@ void main() {
         expect(res.evidencia.join(), contains('total(4, 2)'));
         expect(r.files.contents('src/p.js'), contains('floor'));
       });
+      test('descarta el caso que contradice las pruebas del proyecto', () async {
+        final r = paginas();
+        final (res, log) = await correr(r, pide, [
+          'plan',
+          write('src/p.js', bien),
+          "${_f}js\nconst { total } = require('../src/p');\n"
+              "test('mal', () => assert.equal(total(5, 2), 2));\n$_f",
+          write('src/p.js', 'exports.total = (n, t) => Math.floor(n / t) || 1;'),
+        ]);
+        expect(log.join('\n'), contains('contradice las pruebas'));
+        expect(res.verificado, isTrue);
+        expect(r.files.contents('src/p.js'), contains('ceil'));
+      });
       test('un caso que no se puede ejecutar no estorba', () async {
         final (res, _) = await correr(paginas(), pide, [
           'plan',
