@@ -181,6 +181,9 @@ class AislamientoWindows {
 
       final raiz = Platform.environment['SystemRoot'] ?? r'C:\Windows';
       final entorno = {
+        // Windows la exige para crear un AppContainer (si no, error 203) y la
+        // cambia por la carpeta propia del aislamiento.
+        'LOCALAPPDATA': Platform.environment['LOCALAPPDATA'] ?? tmp.path,
         'PATH': '${p.dirname(comando.first)};$raiz\\System32',
         'PYTHONIOENCODING': 'utf-8',
         'SystemRoot': raiz,
