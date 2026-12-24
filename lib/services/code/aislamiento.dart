@@ -26,13 +26,37 @@ class Aislamiento {
     }
   }
 
+  /// Límites que ya impone el sistema. Sin privilegios no se pueden subir, y
+  /// pedirlo haría que `prlimit` no ejecutase nada.
+  static final Map<String, int> _maximos = () {
+    const filas = {
+      'cpu': 'Max cpu time', 'nproc': 'Max processes',
+      'fsize': 'Max file size', 'as': 'Max address space',
+    };
+    try {
+      final t = File('/proc/self/limits').readAsStringSync();
+      return {
+        for (final f in filas.entries)
+          if (RegExp('^${f.value}\\s+\\S+\\s+(\\d+)', multiLine: true).firstMatch(t) case final m?)
+            f.key: int.parse(m[1]!)
+      };
+    } on FileSystemException {
+      return const <String, int>{};
+    }
+  }();
+  static String _posible(String limite) {
+    final m = RegExp(r'^--(\w+)=(\d+)$').firstMatch(limite);
+    final tope = _maximos[m?[1]];
+    return tope != null && int.parse(m![2]!) > tope ? '--${m[1]}=$tope' : limite;
+  }
+
   /// Argumentos de `prlimit` para ejecutar [comando] con [dir] en /work.
   static List<String> argumentos(String dir, List<String> comando,
           {required List<String> limites,
           bool escribir = false,
           List<String> extra = const []}) =>
       [
-        ...limites, '--', '/usr/bin/bwrap', '--unshare-all', '--die-with-parent',
+        ...limites.map(_posible), '--', '/usr/bin/bwrap', '--unshare-all', '--die-with-parent',
         '--new-session', '--cap-drop', 'ALL', '--ro-bind', '/usr', '/usr',
         // /etc/alternatives: solo enlaces; en Debian, python3 puede ser uno.
         for (final path in ['/lib', '/lib64', '/bin', '/etc/alternatives'])
