@@ -59,25 +59,21 @@ class KnowledgeDao extends DatabaseAccessor<AppDatabase>
       .get();
   Future<void> insertDocument(DocumentEntry entry) =>
       into(documents).insert(entry);
-  Future<List<KnowledgeChunkEntry>> getAllChunks({String? category}) {
-    final query = select(knowledgeChunks);
-    if (category != null && category != 'general') {
-      query.where((t) => t.categoria.equals(category));
-    }
-    return query.get();
-  }
+  Future<List<KnowledgeChunkEntry>> getAllChunks() =>
+      select(knowledgeChunks).get();
 
   /// Realiza una búsqueda de texto completo usando el índice FTS5.
   /// Retorna los IDs (UUID) de los chunks más relevantes, ordenados por rank.
   ///
   /// La tabla FTS indexa por el `rowid` ENTERO de knowledge_chunks, por lo que
   /// se hace un JOIN para recuperar el `id` textual que consume el resto de la app.
-  Future<List<String>> searchFts(String query) async {
+  Future<List<String>> searchFts(String query,
+      {Set<String>? documentos, int limite = 200}) async {
     // Construimos una consulta FTS5 segura: cada término se entrecomilla como
     // frase (ver `buildFtsMatchQuery`) para que la puntuación y los operadores
     // de FTS5 no rompan la sintaxis del MATCH.
     final formattedQuery = buildFtsMatchQuery(query);
-    if (formattedQuery.isEmpty) return [];
+    if (formattedQuery.isEmpty || (documentos?.isEmpty ?? false)) return [];
 
     try {
       final result = await customSelect(
@@ -85,8 +81,12 @@ class KnowledgeDao extends DatabaseAccessor<AppDatabase>
         'FROM knowledge_chunks_fts '
         'JOIN knowledge_chunks kc ON kc.rowid = knowledge_chunks_fts.rowid '
         'WHERE knowledge_chunks_fts MATCH ? '
-        'ORDER BY knowledge_chunks_fts.rank',
-        variables: [Variable.withString(formattedQuery)],
+        '${documentos == null ? '' : 'AND kc.document_id IN (${List.filled(documentos.length, '?').join(',')}) '}'
+        'ORDER BY knowledge_chunks_fts.rank LIMIT $limite',
+        variables: [
+          Variable.withString(formattedQuery),
+          for (final d in documentos ?? const <String>{}) Variable.withString(d)
+        ],
         readsFrom: {knowledgeChunks},
       ).get();
       return result.map((row) => row.read<String>('id')).toList();

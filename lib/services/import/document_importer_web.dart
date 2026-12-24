@@ -3,12 +3,9 @@
 //
 // lib/services/import/document_importer_web.dart
 //
-// Variante WEB del importador. **Funcional** para PDFs con texto: `file_picker`
-// entrega los bytes en el navegador y `PDFProcessor.processBytes` extrae el texto
-// con syncfusion (Dart puro). Las páginas escaneadas pasan por OCR con
-// tesseract.js (`web/ocr_glue.js`), que se carga solo cuando hace falta. No hay
-// almacenamiento en disco: el documento se indexa en la DB pero sin fichero
-// físico (ruta sintética `web://`).
+// Variante WEB del importador: `file_picker` entrega los bytes en el navegador.
+// No hay almacenamiento en disco: el documento se indexa en la DB pero sin
+// fichero físico (ruta sintética `web://`).
 
 import 'dart:typed_data';
 
@@ -16,8 +13,8 @@ import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 
-import '../pdf_processor.dart';
 import '../code/code_chunker.dart';
+import '../documentos/formatos.dart';
 import 'document_importer.dart';
 
 DocumentImporter createDocumentImporter() => WebDocumentImporter();
@@ -27,33 +24,24 @@ class WebDocumentImporter implements DocumentImporter {
   bool get isSupported => true;
 
   @override
-  Future<ImportedDocument?> pickAndExtract({
-    void Function(String status)? onStatus,
-  }) async {
-    final result = await FilePicker.pickFiles(
+  Future<List<ArchivoElegido>?> elegir() async {
+    final r = await FilePicker.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['pdf'],
+      allowedExtensions: Formatos.todos.toList(),
+      allowMultiple: true,
       withData: true, // en web necesitamos los bytes (no hay ruta de disco)
     );
-    if (result == null || result.files.single.bytes == null) {
-      return null; // cancelado
-    }
-
-    final file = result.files.single;
-    final Uint8List bytes = file.bytes!;
-    onStatus?.call('Extrayendo texto del documento…');
-    final processing =
-        await PDFProcessor.processBytes(bytes, file.name, onStatus: onStatus);
-
-    return ImportedDocument(
-      fileName: file.name,
-      storagePath: 'web://${file.name}', // sin fichero en disco en web
-      sizeKb: (bytes.length / 1024).round(),
-      chunks: processing.chunks,
-      hasError: processing.hasError,
-      errorMessage: processing.errorMessage,
-    );
+    if (r == null) return null;
+    return [
+      for (final f in r.files)
+        if (f.bytes != null)
+          ArchivoElegido(f.name, f.size, () async => f.bytes!)
+    ];
   }
+
+  @override
+  Future<String> guardarCopia(String nombre, Uint8List bytes) async =>
+      'web://$nombre';
 
   @override
   Future<void> deleteStored(String? path) async {

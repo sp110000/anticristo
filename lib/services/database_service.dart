@@ -226,63 +226,54 @@ class DatabaseService {
   /// los chunks y se **preserva ese orden** (SQL `IN` no lo garantiza),
   /// limitando a [topK].
   ///
-  /// NOTA: [category] ya **no filtra** la recuperación y se conserva solo por
-  /// compatibilidad de firma. Filtrar por una categoría inferida descartaba el
-  /// fragmento correcto cuando esa categoría no coincidía con la adivinada para
-  /// la pregunta. La relevancia la decide el ranking (BM25 + reranking
-  /// semántico), no la categoría. El clasificador que la producía se retiró
-  /// junto con el dominio clínico.
+  /// Con [documentos], busca solo en ellos.
   Future<List<KnowledgeChunk>> searchRelevantChunks(String query,
-      {int topK = 3, String? category}) async {
-    final rankedIds = await _db.knowledgeDao.searchFts(query);
-    _log.info(
-        '[PIPE] searchRelevantChunks: BM25 candidatos=${rankedIds.length}');
-    if (rankedIds.isEmpty) return [];
-
-    final topIds = rankedIds.take(topK * 5).toList();
-    final entries = await (_db.select(_db.knowledgeChunks)
-          ..where((t) => t.id.isIn(topIds)))
-        .get();
-    final chunks = entries.map(KnowledgeChunk.fromDriftEntry).toList();
+      {int topK = 3, Set<String>? documentos}) async {
+    final ids = await _db.knowledgeDao
+        .searchFts(query, documentos: documentos, limite: topK * 5);
+    if (ids.isEmpty) return [];
 
     // Umbral de relevancia: BM25 ordena pero no descarta. Un fragmento que solo
     // comparte una palabra suelta con una pregunta larga no es contexto útil
-    // (y hacía que el PDF se citase en preguntas ajenas a él).
+    // (y hacía que el PDF se citase en preguntas ajenas a él). El nombre del
+    // documento y los títulos cuentan como parte del fragmento.
     final terms = informativeTerms(query);
     final need = minTermHits(terms.length);
-
-    // Reordenar por el ranking BM25 de FTS5, filtrar y limitar a topK.
-    final result = orderByIds(chunks, topIds, (c) => c.id)
-        .where((c) => countTermHits(c.content, terms) >= need)
+    final result = (await getChunks(ids))
+        .where(
+            (c) => countTermHits('${c.contexto}\n${c.content}', terms) >= need)
         .take(topK)
         .toList();
-    _log.info(
-        '[PIPE] searchRelevantChunks -> ${result.length} chunk(s) por BM25');
+    _log.info('[PIPE] BM25: ${ids.length} candidatos -> ${result.length}');
     return result;
   }
 
-  /// OPTIMIZACIÓN PARA ONNX: Usa FTS5 para obtener una lista de chunks candidatos.
-  ///
-  /// Este método actúa como un primer filtro rápido y eficiente. En lugar de
-  /// cargar todos los chunks de la base de datos en memoria, solo recupera
-  /// aquellos que tienen una alta probabilidad de ser relevantes según la
-  /// búsqueda de texto completo. El `RagService` luego puede realizar el
-  /// re-ranking semántico (cosine similarity) en esta lista mucho más pequeña.
-  Future<List<KnowledgeChunk>> searchCandidateChunksFTS(String query,
-      {int limit = 25, String? category}) async {
-    // NOTA: searchFts no soporta 'limit'. El filtrado se hace en Dart.
-    var candidateIds = await _db.knowledgeDao.searchFts(query);
-    _log.info('[PIPE] searchCandidateChunksFTS: FTS candidatos='
-        '${candidateIds.length}');
-    candidateIds = candidateIds.take(limit).toList();
-    if (candidateIds.isEmpty) return [];
-
-    // Sin filtro de categoría: la relevancia la decide el reranking semántico
-    // (ver nota en searchRelevantChunks).
-    final entries = await (_db.select(_db.knowledgeChunks)
-          ..where((t) => t.id.isIn(candidateIds)))
+  /// Fragmentos por id, en el orden de [ids]. Los que ya no existen se omiten.
+  Future<List<KnowledgeChunk>> getChunks(List<String> ids) async {
+    if (ids.isEmpty) return [];
+    final r = await (_db.select(_db.knowledgeChunks)
+          ..where((t) => t.id.isIn(ids)))
         .get();
-    return entries.map(KnowledgeChunk.fromDriftEntry).toList();
+    return orderByIds(
+        r.map(KnowledgeChunk.fromDriftEntry).toList(), ids, (c) => c.id);
+  }
+
+  /// Todos los fragmentos de un documento, en orden de lectura.
+  Future<List<KnowledgeChunk>> getDocumentChunks(String documentId) async {
+    final r = await (_db.select(_db.knowledgeChunks)
+          ..where((t) => t.documentId.equals(documentId))
+          ..orderBy([(t) => OrderingTerm(expression: t.chunkIndex)]))
+        .get();
+    return r.map(KnowledgeChunk.fromDriftEntry).toList();
+  }
+
+  /// Letras de cada documento (para saber si cabe entero).
+  Future<Map<String, int>> letrasPorDocumento() async {
+    final r = await _db
+        .customSelect('SELECT document_id AS d, SUM(LENGTH(content)) AS n '
+            'FROM knowledge_chunks GROUP BY document_id')
+        .get();
+    return {for (final f in r) f.read<String>('d'): f.read<int>('n')};
   }
 
   Future<List<KnowledgeDocument>> getDocuments() async {
@@ -331,8 +322,8 @@ class DatabaseService {
   // ── NUEVOS MÉTODOS PARA ONNX ──────────────────────────────
 
   /// Obtiene todos los chunks de conocimiento (útil para re-embedding)
-  Future<List<KnowledgeChunk>> getAllChunks({String? category}) async {
-    final entries = await _db.knowledgeDao.getAllChunks(category: category);
+  Future<List<KnowledgeChunk>> getAllChunks() async {
+    final entries = await _db.knowledgeDao.getAllChunks();
     return entries.map(KnowledgeChunk.fromDriftEntry).toList();
   }
 

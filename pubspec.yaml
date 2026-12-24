@@ -63,6 +63,10 @@ dependencies:
   # Abrir y exportar proyectos de Code en ZIP (Dart puro, sin red). Ya estaba
   # en pubspec.lock como dependencia transitiva.
   archive: ^4.0.9
+  # Leer Word, Excel, PowerPoint, OpenDocument, EPUB y páginas web (Dart puro,
+  # sin red). Ya estaban en pubspec.lock como dependencias transitivas.
+  html: ^0.15.6
+  xml: ^6.6.1
 
   # Internacionalización (fechas en español)
   intl: ^0.20.0

@@ -34,6 +34,7 @@ G = {
  'aviso.eml': (['aula 214', '8 €', 'Cambio de aula: miércoles', 'Lucía'], [['¿En qué aula es la clase de cerámica?', '214'], ['¿Cuánto cuesta el barro?', '8 €']]),
  'analisis.ipynb': (['R² obtenido fue 0,87', 'RMSE = 3.14', 'modelo.fit(X, y)'], [['¿Qué RMSE dio el modelo?', '3.14']]),
  'charla.srt': (['doce horas en secar', '01:10'], [['¿Cuánto tarda en secar la cola de almidón?', 'doce horas']]),
+ 'aviso_piscina.pdf': (['público', 'último baño', '9,50 €', 'Müller', 'sûreté'], [['¿Hasta qué hora se puede uno bañar?', '20:30']]),
  'config.json': (['8443', '250'], [['¿Cuál es el puerto del servidor?', '8443']]),
  'notas.md': (['4471#', 'Aeropuerto → centro', '3,10 €', 'Alojamiento'], [['¿Cuál es la clave de la puerta del hostal?', '4471#'], ['¿Cuánto vale el tranvía 28?', '3,10 €']]),
 }

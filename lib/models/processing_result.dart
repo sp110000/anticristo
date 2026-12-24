@@ -9,7 +9,11 @@ class ProcessingResult {
   final List<KnowledgeChunk> chunks;
   final String? errorMessage;
 
-  ProcessingResult({required this.chunks, this.errorMessage});
+  /// Avisos que no impiden usar el documento (páginas sin leer, filas de más).
+  final List<String> avisos;
+
+  ProcessingResult(
+      {required this.chunks, this.errorMessage, this.avisos = const []});
 
   bool get hasError => errorMessage != null;
 }

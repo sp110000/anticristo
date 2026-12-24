@@ -19,6 +19,7 @@ import 'services/rag_service.dart';
 import 'services/gpu/gpu_settings.dart';
 import 'services/conversation_exporter.dart';
 import 'services/conversation_exporter_factory.dart';
+import 'services/documentos/procesador_documentos.dart';
 import 'services/import/document_importer.dart';
 import 'services/server/local_api_server.dart';
 import 'services/memoria/memoria.dart';
@@ -187,63 +188,76 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Abre el selector de archivos, procesa el PDF e indexa los fragmentos semánticamente.
+  /// Abre el selector y añade los archivos elegidos (cualquier formato de
+  /// `Formatos.todos`) a las fuentes.
   Future<void> pickAndProcessDocument({
-    VoidCallback? onStart,
-    VoidCallback? onFinish,
-    Function(String error)? onError,
+    void Function(String aviso)? onError,
   }) async {
     if (!_importer.isSupported) {
-      onError?.call(
-          'La importación de documentos PDF no está disponible en esta plataforma.');
-      onFinish?.call();
+      onError?.call('Aquí no se pueden importar documentos.');
       return;
     }
-    String? storedPath;
-    var started = false;
+    final elegidos = await _importer.elegir();
+    if (elegidos == null || elegidos.isEmpty) return;
+    await importarArchivos(elegidos, onError: onError);
+  }
+
+  /// Añade [archivos] a las fuentes, uno a uno: si uno falla, siguen los demás.
+  /// [onError] recibe un único resumen con los avisos.
+  Future<void> importarArchivos(
+    List<ArchivoElegido> archivos, {
+    void Function(String aviso)? onError,
+  }) async {
+    if (isImportingDocument) {
+      onError?.call('Espera a que termine la importación en curso.');
+      return;
+    }
+    final avisos = <String>[];
+    _updateImport(importing: true, status: 'Preparando…');
     try {
-      // Selección + copia + extracción de fragmentos. Devuelve null si el usuario
-      // cancela; informa fases por `onStatus`. Todo el `dart:io`/OCR vive en el
-      // importador seleccionado por plataforma (services/import/).
-      final imported = await _importer.pickAndExtract(
-        onStatus: (status) {
-          if (!started) {
-            started = true;
-            onStart?.call();
+      for (var i = 0; i < archivos.length; i++) {
+        final a = archivos[i];
+        final n = archivos.length > 1 ? '(${i + 1}/${archivos.length}) ' : '';
+        void estado(String s) => _updateImport(status: '$n$s');
+        String? ruta;
+        try {
+          if (a.bytes > maxBytesDocumento) {
+            avisos.add('«${a.nombre}» pesa más de '
+                '${maxBytesDocumento ~/ (1024 * 1024)} MB.');
+            continue;
           }
-          _updateImport(importing: true, status: status);
-        },
-      );
-      if (imported == null) return; // cancelado (finally resetea y avisa)
-
-      storedPath = imported.storagePath;
-      final fileName = imported.fileName;
-
-      _log.info('[PDF] Importando "$fileName" (${imported.sizeKb}KB)');
-      logMemory('pdf:antes-de-procesar');
-
-      // Si el procesamiento falla, limpiar el fichero copiado y salir
-      // (no se crea un documento huérfano).
-      if (imported.hasError) {
-        _log.severe('Fallo al procesar PDF: ${imported.errorMessage}');
-        await _importer.deleteStored(storedPath);
-        onError?.call(
-            imported.errorMessage ?? 'Error desconocido al procesar el PDF.');
-        return;
+          estado('Leyendo «${a.nombre}»…');
+          final bytes = await a.leer();
+          final r = await ProcesadorDocumentos.procesar(bytes, a.nombre,
+              onEstado: estado);
+          if (r.hasError) {
+            avisos.add(r.errorMessage!);
+            continue;
+          }
+          ruta = await _importer.guardarCopia(a.nombre, bytes);
+          await _indexImported(
+              ImportedDocument(
+                  fileName: a.nombre,
+                  storagePath: ruta,
+                  sizeKb: (bytes.length / 1024).round(),
+                  chunks: r.chunks),
+              ruta);
+          avisos.addAll(r.avisos.map((x) => '«${a.nombre}»: $x'));
+        } catch (e, st) {
+          _log.severe('Error al importar "${a.nombre}"', e, st);
+          await _importer.deleteStored(ruta);
+          avisos.add('No se ha podido importar «${a.nombre}».');
+        }
       }
-
-      await _indexImported(imported, storedPath);
       await loadDocuments();
-    } catch (e, stackTrace) {
-      final errorMsg = 'Error en carga de documento: $e';
-      _log.severe(errorMsg, e, stackTrace);
-      await _importer.deleteStored(storedPath);
-      onError?.call(errorMsg);
     } finally {
       _updateImport(importing: false, status: '', progress: null);
-      onFinish?.call();
     }
+    if (avisos.isNotEmpty) onError?.call(avisos.join('\n'));
   }
+
+  /// Tope por archivo: se lee entero en memoria.
+  static const maxBytesDocumento = 200 * 1024 * 1024;
 
   /// Registra [imported] como documento e indexa sus fragmentos (embeddings
   /// si la búsqueda por significado está activa), con progreso en la UI.
@@ -258,7 +272,8 @@ class AppState extends ChangeNotifier {
     _updateImport(status: 'Indexando fragmentos…', progress: 0);
     for (var i = 0; i < total; i++) {
       final chunk = imported.chunks[i];
-      final embedding = await RagService.instance.encodeText(chunk.content);
+      final embedding = await RagService.instance.encodeChunk(
+          chunk.copyWith(documentName: fileName));
       await DatabaseService.instance.saveChunk(chunk.copyWith(
         documentId: doc.id,
         documentName: fileName,
@@ -271,6 +286,7 @@ class AppState extends ChangeNotifier {
       if ((i + 1) % 50 == 0) logMemory('import:indexando:${i + 1}/$total');
     }
     importSw.stop();
+    RagService.instance.olvidarIndice();
     _log.info('[IMPORT] "$fileName" indexado: $total fragmentos en '
         '${importSw.elapsedMilliseconds}ms');
   }
@@ -612,8 +628,7 @@ class AppState extends ChangeNotifier {
             final idx = activeMessages.indexWhere((m) => m.id == aiMsgId);
             if (idx != -1) {
               final finalMsg = activeMessages[idx].copyWith(
-                  content: accumulated + _enlaces,
-                  isStreaming: false);
+                  content: accumulated + _enlaces, isStreaming: false);
               activeMessages[idx] = finalMsg;
               // F8: sincronizar el contador con la BD.
               conv.messageCount =
@@ -855,6 +870,7 @@ class AppState extends ChangeNotifier {
     onStart?.call();
     try {
       await DatabaseService.instance.deleteDocument(id);
+      RagService.instance.olvidarIndice(id);
       await loadDocuments();
     } catch (e, stackTrace) {
       _log.severe('Fallo al eliminar documento', e, stackTrace);

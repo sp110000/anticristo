@@ -182,4 +182,8 @@ m.set_content('La clase de cerámica pasa al aula 214.\nTraed delantal y 8 € p
 (D / 'charla.srt').write_text('1\n00:00:01,000 --> 00:00:04,000\nBienvenidos al taller de encuadernación.\n\n2\n00:01:10,500 --> 00:01:15,000\nLa cola de almidón tarda doce horas en secar.\n', encoding='utf-8')
 (D / 'config.json').write_text(json.dumps({'servidor': {'puerto': 8443, 'tls': True}, 'limites': {'subida_mb': 250}}, indent=1), encoding='utf-8')
 (D / 'notas.md').write_text('# Viaje a Lisboa\n\n## Alojamiento\nHostal Alvorada, habitación 12, clave de la puerta 4471#.\n\n## Transporte\n| Trayecto | Coste |\n|---|---|\n| Aeropuerto → centro | 1,80 € |\n| Tranvía 28 | 3,10 € |\n', encoding='utf-8')
+# 12. Acentos en las fuentes estándar de PDF (octales \\371-\\377).
+c = canvas.Canvas(str(D / 'aviso_piscina.pdf'), pagesize=A4, invariant=1); c.setFont('Helvetica', 12)
+c.drawString(50, 780, 'La piscina abre al público del 1 de junio al 15 de septiembre.')
+c.drawString(50, 760, 'El último baño es a las 20:30. Menús infantiles: 9,50 €. Señor Müller, Forlì, sûreté.'); c.showPage(); c.save()
 print(*sorted(f'{f.name} {f.stat().st_size}' for f in D.iterdir()), sep='\n')

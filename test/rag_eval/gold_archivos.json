@@ -702,6 +702,37 @@
    }
   ]
  },
+ "aviso_piscina.pdf": {
+  "datos": [
+   {
+    "texto": "público",
+    "ocr": false
+   },
+   {
+    "texto": "último baño",
+    "ocr": false
+   },
+   {
+    "texto": "9,50 €",
+    "ocr": false
+   },
+   {
+    "texto": "Müller",
+    "ocr": false
+   },
+   {
+    "texto": "sûreté",
+    "ocr": false
+   }
+  ],
+  "preguntas": [
+   {
+    "pregunta": "¿Hasta qué hora se puede uno bañar?",
+    "ocr": false,
+    "aguja": "20:30"
+   }
+  ]
+ },
  "config.json": {
   "datos": [
    {

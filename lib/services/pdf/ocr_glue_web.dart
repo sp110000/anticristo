@@ -19,7 +19,7 @@ extension type JsPdfDoc._(JSObject _) implements JSObject {
 extension type OcrGlue._(JSObject _) implements JSObject {
   external JSPromise<JsPdfDoc> pdfOpen(JSUint8Array bytes);
   external JSPromise<JSUint8Array> pdfRenderPng(int id, int index);
-  external JSPromise<JSString> pdfPageText(int id, int index);
+  external JSPromise<JSString> pdfPageWords(int id, int index);
   external JSPromise<JSAny?> pdfClose(int id);
   external JSPromise<JSString> recognize(JSUint8Array png);
 }

@@ -39,9 +39,15 @@ class $ConversationsTable extends Conversations
       type: DriftSqlType.int,
       requiredDuringInsert: false,
       defaultValue: const Constant(0));
+  static const VerificationMeta _cuadernoIdMeta =
+      const VerificationMeta('cuadernoId');
+  @override
+  late final GeneratedColumn<String> cuadernoId = GeneratedColumn<String>(
+      'cuaderno_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns =>
-      [id, title, createdAt, updatedAt, messageCount];
+      [id, title, createdAt, updatedAt, messageCount, cuadernoId];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -81,6 +87,12 @@ class $ConversationsTable extends Conversations
           messageCount.isAcceptableOrUnknown(
               data['message_count']!, _messageCountMeta));
     }
+    if (data.containsKey('cuaderno_id')) {
+      context.handle(
+          _cuadernoIdMeta,
+          cuadernoId.isAcceptableOrUnknown(
+              data['cuaderno_id']!, _cuadernoIdMeta));
+    }
     return context;
   }
 
@@ -100,6 +112,8 @@ class $ConversationsTable extends Conversations
           .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
       messageCount: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}message_count'])!,
+      cuadernoId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}cuaderno_id']),
     );
   }
 
@@ -116,12 +130,16 @@ class ConversationEntry extends DataClass
   final DateTime createdAt;
   final DateTime updatedAt;
   final int messageCount;
+
+  /// Cuaderno en el que se trabaja (v3). `null` = todas las fuentes.
+  final String? cuadernoId;
   const ConversationEntry(
       {required this.id,
       required this.title,
       required this.createdAt,
       required this.updatedAt,
-      required this.messageCount});
+      required this.messageCount,
+      this.cuadernoId});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -130,6 +148,9 @@ class ConversationEntry extends DataClass
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     map['message_count'] = Variable<int>(messageCount);
+    if (!nullToAbsent || cuadernoId != null) {
+      map['cuaderno_id'] = Variable<String>(cuadernoId);
+    }
     return map;
   }
 
@@ -140,6 +161,9 @@ class ConversationEntry extends DataClass
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       messageCount: Value(messageCount),
+      cuadernoId: cuadernoId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cuadernoId),
     );
   }
 
@@ -152,6 +176,7 @@ class ConversationEntry extends DataClass
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       messageCount: serializer.fromJson<int>(json['messageCount']),
+      cuadernoId: serializer.fromJson<String?>(json['cuadernoId']),
     );
   }
   @override
@@ -163,6 +188,7 @@ class ConversationEntry extends DataClass
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'messageCount': serializer.toJson<int>(messageCount),
+      'cuadernoId': serializer.toJson<String?>(cuadernoId),
     };
   }
 
@@ -171,13 +197,15 @@ class ConversationEntry extends DataClass
           String? title,
           DateTime? createdAt,
           DateTime? updatedAt,
-          int? messageCount}) =>
+          int? messageCount,
+          Value<String?> cuadernoId = const Value.absent()}) =>
       ConversationEntry(
         id: id ?? this.id,
         title: title ?? this.title,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
         messageCount: messageCount ?? this.messageCount,
+        cuadernoId: cuadernoId.present ? cuadernoId.value : this.cuadernoId,
       );
   ConversationEntry copyWithCompanion(ConversationsCompanion data) {
     return ConversationEntry(
@@ -188,6 +216,8 @@ class ConversationEntry extends DataClass
       messageCount: data.messageCount.present
           ? data.messageCount.value
           : this.messageCount,
+      cuadernoId:
+          data.cuadernoId.present ? data.cuadernoId.value : this.cuadernoId,
     );
   }
 
@@ -198,14 +228,15 @@ class ConversationEntry extends DataClass
           ..write('title: $title, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('messageCount: $messageCount')
+          ..write('messageCount: $messageCount, ')
+          ..write('cuadernoId: $cuadernoId')
           ..write(')'))
         .toString();
   }
 
   @override
   int get hashCode =>
-      Object.hash(id, title, createdAt, updatedAt, messageCount);
+      Object.hash(id, title, createdAt, updatedAt, messageCount, cuadernoId);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -214,7 +245,8 @@ class ConversationEntry extends DataClass
           other.title == this.title &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
-          other.messageCount == this.messageCount);
+          other.messageCount == this.messageCount &&
+          other.cuadernoId == this.cuadernoId);
 }
 
 class ConversationsCompanion extends UpdateCompanion<ConversationEntry> {
@@ -223,6 +255,7 @@ class ConversationsCompanion extends UpdateCompanion<ConversationEntry> {
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<int> messageCount;
+  final Value<String?> cuadernoId;
   final Value<int> rowid;
   const ConversationsCompanion({
     this.id = const Value.absent(),
@@ -230,6 +263,7 @@ class ConversationsCompanion extends UpdateCompanion<ConversationEntry> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.messageCount = const Value.absent(),
+    this.cuadernoId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ConversationsCompanion.insert({
@@ -238,6 +272,7 @@ class ConversationsCompanion extends UpdateCompanion<ConversationEntry> {
     required DateTime createdAt,
     required DateTime updatedAt,
     this.messageCount = const Value.absent(),
+    this.cuadernoId = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : id = Value(id),
         title = Value(title),
@@ -249,6 +284,7 @@ class ConversationsCompanion extends UpdateCompanion<ConversationEntry> {
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<int>? messageCount,
+    Expression<String>? cuadernoId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -257,6 +293,7 @@ class ConversationsCompanion extends UpdateCompanion<ConversationEntry> {
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (messageCount != null) 'message_count': messageCount,
+      if (cuadernoId != null) 'cuaderno_id': cuadernoId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -267,6 +304,7 @@ class ConversationsCompanion extends UpdateCompanion<ConversationEntry> {
       Value<DateTime>? createdAt,
       Value<DateTime>? updatedAt,
       Value<int>? messageCount,
+      Value<String?>? cuadernoId,
       Value<int>? rowid}) {
     return ConversationsCompanion(
       id: id ?? this.id,
@@ -274,6 +312,7 @@ class ConversationsCompanion extends UpdateCompanion<ConversationEntry> {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       messageCount: messageCount ?? this.messageCount,
+      cuadernoId: cuadernoId ?? this.cuadernoId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -296,6 +335,9 @@ class ConversationsCompanion extends UpdateCompanion<ConversationEntry> {
     if (messageCount.present) {
       map['message_count'] = Variable<int>(messageCount.value);
     }
+    if (cuadernoId.present) {
+      map['cuaderno_id'] = Variable<String>(cuadernoId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -310,6 +352,7 @@ class ConversationsCompanion extends UpdateCompanion<ConversationEntry> {
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('messageCount: $messageCount, ')
+          ..write('cuadernoId: $cuadernoId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -712,9 +755,15 @@ class $DocumentsTable extends Documents
       type: DriftSqlType.int,
       requiredDuringInsert: false,
       defaultValue: const Constant(0));
+  static const VerificationMeta _resumenMeta =
+      const VerificationMeta('resumen');
+  @override
+  late final GeneratedColumn<String> resumen = GeneratedColumn<String>(
+      'resumen', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   @override
   List<GeneratedColumn> get $columns =>
-      [id, name, path, chunkCount, addedAt, sizeKb];
+      [id, name, path, chunkCount, addedAt, sizeKb, resumen];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -758,6 +807,10 @@ class $DocumentsTable extends Documents
       context.handle(_sizeKbMeta,
           sizeKb.isAcceptableOrUnknown(data['size_kb']!, _sizeKbMeta));
     }
+    if (data.containsKey('resumen')) {
+      context.handle(_resumenMeta,
+          resumen.isAcceptableOrUnknown(data['resumen']!, _resumenMeta));
+    }
     return context;
   }
 
@@ -779,6 +832,8 @@ class $DocumentsTable extends Documents
           .read(DriftSqlType.dateTime, data['${effectivePrefix}added_at'])!,
       sizeKb: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}size_kb'])!,
+      resumen: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}resumen']),
     );
   }
 
@@ -795,13 +850,17 @@ class DocumentEntry extends DataClass implements Insertable<DocumentEntry> {
   final int chunkCount;
   final DateTime addedAt;
   final int sizeKb;
+
+  /// Resumen generado por el modelo a petición de la persona (v3).
+  final String? resumen;
   const DocumentEntry(
       {required this.id,
       required this.name,
       required this.path,
       required this.chunkCount,
       required this.addedAt,
-      required this.sizeKb});
+      required this.sizeKb,
+      this.resumen});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -811,6 +870,9 @@ class DocumentEntry extends DataClass implements Insertable<DocumentEntry> {
     map['chunk_count'] = Variable<int>(chunkCount);
     map['added_at'] = Variable<DateTime>(addedAt);
     map['size_kb'] = Variable<int>(sizeKb);
+    if (!nullToAbsent || resumen != null) {
+      map['resumen'] = Variable<String>(resumen);
+    }
     return map;
   }
 
@@ -822,6 +884,9 @@ class DocumentEntry extends DataClass implements Insertable<DocumentEntry> {
       chunkCount: Value(chunkCount),
       addedAt: Value(addedAt),
       sizeKb: Value(sizeKb),
+      resumen: resumen == null && nullToAbsent
+          ? const Value.absent()
+          : Value(resumen),
     );
   }
 
@@ -835,6 +900,7 @@ class DocumentEntry extends DataClass implements Insertable<DocumentEntry> {
       chunkCount: serializer.fromJson<int>(json['chunkCount']),
       addedAt: serializer.fromJson<DateTime>(json['addedAt']),
       sizeKb: serializer.fromJson<int>(json['sizeKb']),
+      resumen: serializer.fromJson<String?>(json['resumen']),
     );
   }
   @override
@@ -847,6 +913,7 @@ class DocumentEntry extends DataClass implements Insertable<DocumentEntry> {
       'chunkCount': serializer.toJson<int>(chunkCount),
       'addedAt': serializer.toJson<DateTime>(addedAt),
       'sizeKb': serializer.toJson<int>(sizeKb),
+      'resumen': serializer.toJson<String?>(resumen),
     };
   }
 
@@ -856,7 +923,8 @@ class DocumentEntry extends DataClass implements Insertable<DocumentEntry> {
           String? path,
           int? chunkCount,
           DateTime? addedAt,
-          int? sizeKb}) =>
+          int? sizeKb,
+          Value<String?> resumen = const Value.absent()}) =>
       DocumentEntry(
         id: id ?? this.id,
         name: name ?? this.name,
@@ -864,6 +932,7 @@ class DocumentEntry extends DataClass implements Insertable<DocumentEntry> {
         chunkCount: chunkCount ?? this.chunkCount,
         addedAt: addedAt ?? this.addedAt,
         sizeKb: sizeKb ?? this.sizeKb,
+        resumen: resumen.present ? resumen.value : this.resumen,
       );
   DocumentEntry copyWithCompanion(DocumentsCompanion data) {
     return DocumentEntry(
@@ -874,6 +943,7 @@ class DocumentEntry extends DataClass implements Insertable<DocumentEntry> {
           data.chunkCount.present ? data.chunkCount.value : this.chunkCount,
       addedAt: data.addedAt.present ? data.addedAt.value : this.addedAt,
       sizeKb: data.sizeKb.present ? data.sizeKb.value : this.sizeKb,
+      resumen: data.resumen.present ? data.resumen.value : this.resumen,
     );
   }
 
@@ -885,13 +955,15 @@ class DocumentEntry extends DataClass implements Insertable<DocumentEntry> {
           ..write('path: $path, ')
           ..write('chunkCount: $chunkCount, ')
           ..write('addedAt: $addedAt, ')
-          ..write('sizeKb: $sizeKb')
+          ..write('sizeKb: $sizeKb, ')
+          ..write('resumen: $resumen')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, name, path, chunkCount, addedAt, sizeKb);
+  int get hashCode =>
+      Object.hash(id, name, path, chunkCount, addedAt, sizeKb, resumen);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -901,7 +973,8 @@ class DocumentEntry extends DataClass implements Insertable<DocumentEntry> {
           other.path == this.path &&
           other.chunkCount == this.chunkCount &&
           other.addedAt == this.addedAt &&
-          other.sizeKb == this.sizeKb);
+          other.sizeKb == this.sizeKb &&
+          other.resumen == this.resumen);
 }
 
 class DocumentsCompanion extends UpdateCompanion<DocumentEntry> {
@@ -911,6 +984,7 @@ class DocumentsCompanion extends UpdateCompanion<DocumentEntry> {
   final Value<int> chunkCount;
   final Value<DateTime> addedAt;
   final Value<int> sizeKb;
+  final Value<String?> resumen;
   final Value<int> rowid;
   const DocumentsCompanion({
     this.id = const Value.absent(),
@@ -919,6 +993,7 @@ class DocumentsCompanion extends UpdateCompanion<DocumentEntry> {
     this.chunkCount = const Value.absent(),
     this.addedAt = const Value.absent(),
     this.sizeKb = const Value.absent(),
+    this.resumen = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   DocumentsCompanion.insert({
@@ -928,6 +1003,7 @@ class DocumentsCompanion extends UpdateCompanion<DocumentEntry> {
     this.chunkCount = const Value.absent(),
     required DateTime addedAt,
     this.sizeKb = const Value.absent(),
+    this.resumen = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : id = Value(id),
         name = Value(name),
@@ -940,6 +1016,7 @@ class DocumentsCompanion extends UpdateCompanion<DocumentEntry> {
     Expression<int>? chunkCount,
     Expression<DateTime>? addedAt,
     Expression<int>? sizeKb,
+    Expression<String>? resumen,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -949,6 +1026,7 @@ class DocumentsCompanion extends UpdateCompanion<DocumentEntry> {
       if (chunkCount != null) 'chunk_count': chunkCount,
       if (addedAt != null) 'added_at': addedAt,
       if (sizeKb != null) 'size_kb': sizeKb,
+      if (resumen != null) 'resumen': resumen,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -960,6 +1038,7 @@ class DocumentsCompanion extends UpdateCompanion<DocumentEntry> {
       Value<int>? chunkCount,
       Value<DateTime>? addedAt,
       Value<int>? sizeKb,
+      Value<String?>? resumen,
       Value<int>? rowid}) {
     return DocumentsCompanion(
       id: id ?? this.id,
@@ -968,6 +1047,7 @@ class DocumentsCompanion extends UpdateCompanion<DocumentEntry> {
       chunkCount: chunkCount ?? this.chunkCount,
       addedAt: addedAt ?? this.addedAt,
       sizeKb: sizeKb ?? this.sizeKb,
+      resumen: resumen ?? this.resumen,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -993,6 +1073,9 @@ class DocumentsCompanion extends UpdateCompanion<DocumentEntry> {
     if (sizeKb.present) {
       map['size_kb'] = Variable<int>(sizeKb.value);
     }
+    if (resumen.present) {
+      map['resumen'] = Variable<String>(resumen.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1008,6 +1091,7 @@ class DocumentsCompanion extends UpdateCompanion<DocumentEntry> {
           ..write('chunkCount: $chunkCount, ')
           ..write('addedAt: $addedAt, ')
           ..write('sizeKb: $sizeKb, ')
+          ..write('resumen: $resumen, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1070,6 +1154,14 @@ class $KnowledgeChunksTable extends KnowledgeChunks
   late final GeneratedColumn<String> metadata = GeneratedColumn<String>(
       'metadata', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _searchTextMeta =
+      const VerificationMeta('searchText');
+  @override
+  late final GeneratedColumn<String> searchText = GeneratedColumn<String>(
+      'search_text', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(''));
   @override
   List<GeneratedColumn> get $columns => [
         id,
@@ -1079,7 +1171,8 @@ class $KnowledgeChunksTable extends KnowledgeChunks
         chunkIndex,
         embedding,
         categoria,
-        metadata
+        metadata,
+        searchText
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1141,6 +1234,12 @@ class $KnowledgeChunksTable extends KnowledgeChunks
       context.handle(_metadataMeta,
           metadata.isAcceptableOrUnknown(data['metadata']!, _metadataMeta));
     }
+    if (data.containsKey('search_text')) {
+      context.handle(
+          _searchTextMeta,
+          searchText.isAcceptableOrUnknown(
+              data['search_text']!, _searchTextMeta));
+    }
     return context;
   }
 
@@ -1166,6 +1265,8 @@ class $KnowledgeChunksTable extends KnowledgeChunks
           .read(DriftSqlType.string, data['${effectivePrefix}categoria']),
       metadata: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}metadata']),
+      searchText: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}search_text'])!,
     );
   }
 
@@ -1185,6 +1286,10 @@ class KnowledgeChunkEntry extends DataClass
   final String embedding;
   final String? categoria;
   final String? metadata;
+
+  /// Lo que indexa FTS5 (v3): palabras sin tildes y sus claves, con el nombre
+  /// del documento y los títulos por encima (`textoDeBusqueda`).
+  final String searchText;
   const KnowledgeChunkEntry(
       {required this.id,
       required this.documentId,
@@ -1193,7 +1298,8 @@ class KnowledgeChunkEntry extends DataClass
       required this.chunkIndex,
       required this.embedding,
       this.categoria,
-      this.metadata});
+      this.metadata,
+      required this.searchText});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -1209,6 +1315,7 @@ class KnowledgeChunkEntry extends DataClass
     if (!nullToAbsent || metadata != null) {
       map['metadata'] = Variable<String>(metadata);
     }
+    map['search_text'] = Variable<String>(searchText);
     return map;
   }
 
@@ -1226,6 +1333,7 @@ class KnowledgeChunkEntry extends DataClass
       metadata: metadata == null && nullToAbsent
           ? const Value.absent()
           : Value(metadata),
+      searchText: Value(searchText),
     );
   }
 
@@ -1241,6 +1349,7 @@ class KnowledgeChunkEntry extends DataClass
       embedding: serializer.fromJson<String>(json['embedding']),
       categoria: serializer.fromJson<String?>(json['categoria']),
       metadata: serializer.fromJson<String?>(json['metadata']),
+      searchText: serializer.fromJson<String>(json['searchText']),
     );
   }
   @override
@@ -1255,6 +1364,7 @@ class KnowledgeChunkEntry extends DataClass
       'embedding': serializer.toJson<String>(embedding),
       'categoria': serializer.toJson<String?>(categoria),
       'metadata': serializer.toJson<String?>(metadata),
+      'searchText': serializer.toJson<String>(searchText),
     };
   }
 
@@ -1266,7 +1376,8 @@ class KnowledgeChunkEntry extends DataClass
           int? chunkIndex,
           String? embedding,
           Value<String?> categoria = const Value.absent(),
-          Value<String?> metadata = const Value.absent()}) =>
+          Value<String?> metadata = const Value.absent(),
+          String? searchText}) =>
       KnowledgeChunkEntry(
         id: id ?? this.id,
         documentId: documentId ?? this.documentId,
@@ -1276,6 +1387,7 @@ class KnowledgeChunkEntry extends DataClass
         embedding: embedding ?? this.embedding,
         categoria: categoria.present ? categoria.value : this.categoria,
         metadata: metadata.present ? metadata.value : this.metadata,
+        searchText: searchText ?? this.searchText,
       );
   KnowledgeChunkEntry copyWithCompanion(KnowledgeChunksCompanion data) {
     return KnowledgeChunkEntry(
@@ -1291,6 +1403,8 @@ class KnowledgeChunkEntry extends DataClass
       embedding: data.embedding.present ? data.embedding.value : this.embedding,
       categoria: data.categoria.present ? data.categoria.value : this.categoria,
       metadata: data.metadata.present ? data.metadata.value : this.metadata,
+      searchText:
+          data.searchText.present ? data.searchText.value : this.searchText,
     );
   }
 
@@ -1304,14 +1418,15 @@ class KnowledgeChunkEntry extends DataClass
           ..write('chunkIndex: $chunkIndex, ')
           ..write('embedding: $embedding, ')
           ..write('categoria: $categoria, ')
-          ..write('metadata: $metadata')
+          ..write('metadata: $metadata, ')
+          ..write('searchText: $searchText')
           ..write(')'))
         .toString();
   }
 
   @override
   int get hashCode => Object.hash(id, documentId, documentName, content,
-      chunkIndex, embedding, categoria, metadata);
+      chunkIndex, embedding, categoria, metadata, searchText);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1323,7 +1438,8 @@ class KnowledgeChunkEntry extends DataClass
           other.chunkIndex == this.chunkIndex &&
           other.embedding == this.embedding &&
           other.categoria == this.categoria &&
-          other.metadata == this.metadata);
+          other.metadata == this.metadata &&
+          other.searchText == this.searchText);
 }
 
 class KnowledgeChunksCompanion extends UpdateCompanion<KnowledgeChunkEntry> {
@@ -1335,6 +1451,7 @@ class KnowledgeChunksCompanion extends UpdateCompanion<KnowledgeChunkEntry> {
   final Value<String> embedding;
   final Value<String?> categoria;
   final Value<String?> metadata;
+  final Value<String> searchText;
   final Value<int> rowid;
   const KnowledgeChunksCompanion({
     this.id = const Value.absent(),
@@ -1345,6 +1462,7 @@ class KnowledgeChunksCompanion extends UpdateCompanion<KnowledgeChunkEntry> {
     this.embedding = const Value.absent(),
     this.categoria = const Value.absent(),
     this.metadata = const Value.absent(),
+    this.searchText = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   KnowledgeChunksCompanion.insert({
@@ -1356,6 +1474,7 @@ class KnowledgeChunksCompanion extends UpdateCompanion<KnowledgeChunkEntry> {
     required String embedding,
     this.categoria = const Value.absent(),
     this.metadata = const Value.absent(),
+    this.searchText = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : id = Value(id),
         documentId = Value(documentId),
@@ -1372,6 +1491,7 @@ class KnowledgeChunksCompanion extends UpdateCompanion<KnowledgeChunkEntry> {
     Expression<String>? embedding,
     Expression<String>? categoria,
     Expression<String>? metadata,
+    Expression<String>? searchText,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1383,6 +1503,7 @@ class KnowledgeChunksCompanion extends UpdateCompanion<KnowledgeChunkEntry> {
       if (embedding != null) 'embedding': embedding,
       if (categoria != null) 'categoria': categoria,
       if (metadata != null) 'metadata': metadata,
+      if (searchText != null) 'search_text': searchText,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1396,6 +1517,7 @@ class KnowledgeChunksCompanion extends UpdateCompanion<KnowledgeChunkEntry> {
       Value<String>? embedding,
       Value<String?>? categoria,
       Value<String?>? metadata,
+      Value<String>? searchText,
       Value<int>? rowid}) {
     return KnowledgeChunksCompanion(
       id: id ?? this.id,
@@ -1406,6 +1528,7 @@ class KnowledgeChunksCompanion extends UpdateCompanion<KnowledgeChunkEntry> {
       embedding: embedding ?? this.embedding,
       categoria: categoria ?? this.categoria,
       metadata: metadata ?? this.metadata,
+      searchText: searchText ?? this.searchText,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1437,6 +1560,9 @@ class KnowledgeChunksCompanion extends UpdateCompanion<KnowledgeChunkEntry> {
     if (metadata.present) {
       map['metadata'] = Variable<String>(metadata.value);
     }
+    if (searchText.present) {
+      map['search_text'] = Variable<String>(searchText.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1454,6 +1580,530 @@ class KnowledgeChunksCompanion extends UpdateCompanion<KnowledgeChunkEntry> {
           ..write('embedding: $embedding, ')
           ..write('categoria: $categoria, ')
           ..write('metadata: $metadata, ')
+          ..write('searchText: $searchText, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CuadernosTable extends Cuadernos
+    with TableInfo<$CuadernosTable, CuadernoEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CuadernosTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _nombreMeta = const VerificationMeta('nombre');
+  @override
+  late final GeneratedColumn<String> nombre = GeneratedColumn<String>(
+      'nombre', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _creadoMeta = const VerificationMeta('creado');
+  @override
+  late final GeneratedColumn<DateTime> creado = GeneratedColumn<DateTime>(
+      'creado', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  static const VerificationMeta _actualizadoMeta =
+      const VerificationMeta('actualizado');
+  @override
+  late final GeneratedColumn<DateTime> actualizado = GeneratedColumn<DateTime>(
+      'actualizado', aliasedName, false,
+      type: DriftSqlType.dateTime, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [id, nombre, creado, actualizado];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cuadernos';
+  @override
+  VerificationContext validateIntegrity(Insertable<CuadernoEntry> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('nombre')) {
+      context.handle(_nombreMeta,
+          nombre.isAcceptableOrUnknown(data['nombre']!, _nombreMeta));
+    } else if (isInserting) {
+      context.missing(_nombreMeta);
+    }
+    if (data.containsKey('creado')) {
+      context.handle(_creadoMeta,
+          creado.isAcceptableOrUnknown(data['creado']!, _creadoMeta));
+    } else if (isInserting) {
+      context.missing(_creadoMeta);
+    }
+    if (data.containsKey('actualizado')) {
+      context.handle(
+          _actualizadoMeta,
+          actualizado.isAcceptableOrUnknown(
+              data['actualizado']!, _actualizadoMeta));
+    } else if (isInserting) {
+      context.missing(_actualizadoMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CuadernoEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CuadernoEntry(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      nombre: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}nombre'])!,
+      creado: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}creado'])!,
+      actualizado: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}actualizado'])!,
+    );
+  }
+
+  @override
+  $CuadernosTable createAlias(String alias) {
+    return $CuadernosTable(attachedDatabase, alias);
+  }
+}
+
+class CuadernoEntry extends DataClass implements Insertable<CuadernoEntry> {
+  final String id;
+  final String nombre;
+  final DateTime creado;
+  final DateTime actualizado;
+  const CuadernoEntry(
+      {required this.id,
+      required this.nombre,
+      required this.creado,
+      required this.actualizado});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['nombre'] = Variable<String>(nombre);
+    map['creado'] = Variable<DateTime>(creado);
+    map['actualizado'] = Variable<DateTime>(actualizado);
+    return map;
+  }
+
+  CuadernosCompanion toCompanion(bool nullToAbsent) {
+    return CuadernosCompanion(
+      id: Value(id),
+      nombre: Value(nombre),
+      creado: Value(creado),
+      actualizado: Value(actualizado),
+    );
+  }
+
+  factory CuadernoEntry.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CuadernoEntry(
+      id: serializer.fromJson<String>(json['id']),
+      nombre: serializer.fromJson<String>(json['nombre']),
+      creado: serializer.fromJson<DateTime>(json['creado']),
+      actualizado: serializer.fromJson<DateTime>(json['actualizado']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'nombre': serializer.toJson<String>(nombre),
+      'creado': serializer.toJson<DateTime>(creado),
+      'actualizado': serializer.toJson<DateTime>(actualizado),
+    };
+  }
+
+  CuadernoEntry copyWith(
+          {String? id,
+          String? nombre,
+          DateTime? creado,
+          DateTime? actualizado}) =>
+      CuadernoEntry(
+        id: id ?? this.id,
+        nombre: nombre ?? this.nombre,
+        creado: creado ?? this.creado,
+        actualizado: actualizado ?? this.actualizado,
+      );
+  CuadernoEntry copyWithCompanion(CuadernosCompanion data) {
+    return CuadernoEntry(
+      id: data.id.present ? data.id.value : this.id,
+      nombre: data.nombre.present ? data.nombre.value : this.nombre,
+      creado: data.creado.present ? data.creado.value : this.creado,
+      actualizado:
+          data.actualizado.present ? data.actualizado.value : this.actualizado,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CuadernoEntry(')
+          ..write('id: $id, ')
+          ..write('nombre: $nombre, ')
+          ..write('creado: $creado, ')
+          ..write('actualizado: $actualizado')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, nombre, creado, actualizado);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CuadernoEntry &&
+          other.id == this.id &&
+          other.nombre == this.nombre &&
+          other.creado == this.creado &&
+          other.actualizado == this.actualizado);
+}
+
+class CuadernosCompanion extends UpdateCompanion<CuadernoEntry> {
+  final Value<String> id;
+  final Value<String> nombre;
+  final Value<DateTime> creado;
+  final Value<DateTime> actualizado;
+  final Value<int> rowid;
+  const CuadernosCompanion({
+    this.id = const Value.absent(),
+    this.nombre = const Value.absent(),
+    this.creado = const Value.absent(),
+    this.actualizado = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CuadernosCompanion.insert({
+    required String id,
+    required String nombre,
+    required DateTime creado,
+    required DateTime actualizado,
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        nombre = Value(nombre),
+        creado = Value(creado),
+        actualizado = Value(actualizado);
+  static Insertable<CuadernoEntry> custom({
+    Expression<String>? id,
+    Expression<String>? nombre,
+    Expression<DateTime>? creado,
+    Expression<DateTime>? actualizado,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (nombre != null) 'nombre': nombre,
+      if (creado != null) 'creado': creado,
+      if (actualizado != null) 'actualizado': actualizado,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CuadernosCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? nombre,
+      Value<DateTime>? creado,
+      Value<DateTime>? actualizado,
+      Value<int>? rowid}) {
+    return CuadernosCompanion(
+      id: id ?? this.id,
+      nombre: nombre ?? this.nombre,
+      creado: creado ?? this.creado,
+      actualizado: actualizado ?? this.actualizado,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (nombre.present) {
+      map['nombre'] = Variable<String>(nombre.value);
+    }
+    if (creado.present) {
+      map['creado'] = Variable<DateTime>(creado.value);
+    }
+    if (actualizado.present) {
+      map['actualizado'] = Variable<DateTime>(actualizado.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CuadernosCompanion(')
+          ..write('id: $id, ')
+          ..write('nombre: $nombre, ')
+          ..write('creado: $creado, ')
+          ..write('actualizado: $actualizado, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CuadernoDocumentosTable extends CuadernoDocumentos
+    with TableInfo<$CuadernoDocumentosTable, CuadernoDocumentoEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CuadernoDocumentosTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _cuadernoIdMeta =
+      const VerificationMeta('cuadernoId');
+  @override
+  late final GeneratedColumn<String> cuadernoId = GeneratedColumn<String>(
+      'cuaderno_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('REFERENCES cuadernos (id)'));
+  static const VerificationMeta _documentIdMeta =
+      const VerificationMeta('documentId');
+  @override
+  late final GeneratedColumn<String> documentId = GeneratedColumn<String>(
+      'document_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('REFERENCES documents (id)'));
+  static const VerificationMeta _activaMeta = const VerificationMeta('activa');
+  @override
+  late final GeneratedColumn<bool> activa = GeneratedColumn<bool>(
+      'activa', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("activa" IN (0, 1))'),
+      defaultValue: const Constant(true));
+  @override
+  List<GeneratedColumn> get $columns => [cuadernoId, documentId, activa];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cuaderno_documentos';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<CuadernoDocumentoEntry> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('cuaderno_id')) {
+      context.handle(
+          _cuadernoIdMeta,
+          cuadernoId.isAcceptableOrUnknown(
+              data['cuaderno_id']!, _cuadernoIdMeta));
+    } else if (isInserting) {
+      context.missing(_cuadernoIdMeta);
+    }
+    if (data.containsKey('document_id')) {
+      context.handle(
+          _documentIdMeta,
+          documentId.isAcceptableOrUnknown(
+              data['document_id']!, _documentIdMeta));
+    } else if (isInserting) {
+      context.missing(_documentIdMeta);
+    }
+    if (data.containsKey('activa')) {
+      context.handle(_activaMeta,
+          activa.isAcceptableOrUnknown(data['activa']!, _activaMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {cuadernoId, documentId};
+  @override
+  CuadernoDocumentoEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CuadernoDocumentoEntry(
+      cuadernoId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}cuaderno_id'])!,
+      documentId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}document_id'])!,
+      activa: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}activa'])!,
+    );
+  }
+
+  @override
+  $CuadernoDocumentosTable createAlias(String alias) {
+    return $CuadernoDocumentosTable(attachedDatabase, alias);
+  }
+}
+
+class CuadernoDocumentoEntry extends DataClass
+    implements Insertable<CuadernoDocumentoEntry> {
+  final String cuadernoId;
+  final String documentId;
+
+  /// Marcada para consultarse, o apartada sin quitarla del cuaderno.
+  final bool activa;
+  const CuadernoDocumentoEntry(
+      {required this.cuadernoId,
+      required this.documentId,
+      required this.activa});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['cuaderno_id'] = Variable<String>(cuadernoId);
+    map['document_id'] = Variable<String>(documentId);
+    map['activa'] = Variable<bool>(activa);
+    return map;
+  }
+
+  CuadernoDocumentosCompanion toCompanion(bool nullToAbsent) {
+    return CuadernoDocumentosCompanion(
+      cuadernoId: Value(cuadernoId),
+      documentId: Value(documentId),
+      activa: Value(activa),
+    );
+  }
+
+  factory CuadernoDocumentoEntry.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CuadernoDocumentoEntry(
+      cuadernoId: serializer.fromJson<String>(json['cuadernoId']),
+      documentId: serializer.fromJson<String>(json['documentId']),
+      activa: serializer.fromJson<bool>(json['activa']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'cuadernoId': serializer.toJson<String>(cuadernoId),
+      'documentId': serializer.toJson<String>(documentId),
+      'activa': serializer.toJson<bool>(activa),
+    };
+  }
+
+  CuadernoDocumentoEntry copyWith(
+          {String? cuadernoId, String? documentId, bool? activa}) =>
+      CuadernoDocumentoEntry(
+        cuadernoId: cuadernoId ?? this.cuadernoId,
+        documentId: documentId ?? this.documentId,
+        activa: activa ?? this.activa,
+      );
+  CuadernoDocumentoEntry copyWithCompanion(CuadernoDocumentosCompanion data) {
+    return CuadernoDocumentoEntry(
+      cuadernoId:
+          data.cuadernoId.present ? data.cuadernoId.value : this.cuadernoId,
+      documentId:
+          data.documentId.present ? data.documentId.value : this.documentId,
+      activa: data.activa.present ? data.activa.value : this.activa,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CuadernoDocumentoEntry(')
+          ..write('cuadernoId: $cuadernoId, ')
+          ..write('documentId: $documentId, ')
+          ..write('activa: $activa')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(cuadernoId, documentId, activa);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CuadernoDocumentoEntry &&
+          other.cuadernoId == this.cuadernoId &&
+          other.documentId == this.documentId &&
+          other.activa == this.activa);
+}
+
+class CuadernoDocumentosCompanion
+    extends UpdateCompanion<CuadernoDocumentoEntry> {
+  final Value<String> cuadernoId;
+  final Value<String> documentId;
+  final Value<bool> activa;
+  final Value<int> rowid;
+  const CuadernoDocumentosCompanion({
+    this.cuadernoId = const Value.absent(),
+    this.documentId = const Value.absent(),
+    this.activa = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CuadernoDocumentosCompanion.insert({
+    required String cuadernoId,
+    required String documentId,
+    this.activa = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : cuadernoId = Value(cuadernoId),
+        documentId = Value(documentId);
+  static Insertable<CuadernoDocumentoEntry> custom({
+    Expression<String>? cuadernoId,
+    Expression<String>? documentId,
+    Expression<bool>? activa,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (cuadernoId != null) 'cuaderno_id': cuadernoId,
+      if (documentId != null) 'document_id': documentId,
+      if (activa != null) 'activa': activa,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CuadernoDocumentosCompanion copyWith(
+      {Value<String>? cuadernoId,
+      Value<String>? documentId,
+      Value<bool>? activa,
+      Value<int>? rowid}) {
+    return CuadernoDocumentosCompanion(
+      cuadernoId: cuadernoId ?? this.cuadernoId,
+      documentId: documentId ?? this.documentId,
+      activa: activa ?? this.activa,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (cuadernoId.present) {
+      map['cuaderno_id'] = Variable<String>(cuadernoId.value);
+    }
+    if (documentId.present) {
+      map['document_id'] = Variable<String>(documentId.value);
+    }
+    if (activa.present) {
+      map['activa'] = Variable<bool>(activa.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CuadernoDocumentosCompanion(')
+          ..write('cuadernoId: $cuadernoId, ')
+          ..write('documentId: $documentId, ')
+          ..write('activa: $activa, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1871,6 +2521,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $DocumentsTable documents = $DocumentsTable(this);
   late final $KnowledgeChunksTable knowledgeChunks =
       $KnowledgeChunksTable(this);
+  late final $CuadernosTable cuadernos = $CuadernosTable(this);
+  late final $CuadernoDocumentosTable cuadernoDocumentos =
+      $CuadernoDocumentosTable(this);
   late final $AuditLogsTable auditLogs = $AuditLogsTable(this);
   late final ConversationsDao conversationsDao =
       ConversationsDao(this as AppDatabase);
@@ -1880,8 +2533,15 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities =>
-      [conversations, messages, documents, knowledgeChunks, auditLogs];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+        conversations,
+        messages,
+        documents,
+        knowledgeChunks,
+        cuadernos,
+        cuadernoDocumentos,
+        auditLogs
+      ];
 }
 
 typedef $$ConversationsTableCreateCompanionBuilder = ConversationsCompanion
@@ -1891,6 +2551,7 @@ typedef $$ConversationsTableCreateCompanionBuilder = ConversationsCompanion
   required DateTime createdAt,
   required DateTime updatedAt,
   Value<int> messageCount,
+  Value<String?> cuadernoId,
   Value<int> rowid,
 });
 typedef $$ConversationsTableUpdateCompanionBuilder = ConversationsCompanion
@@ -1900,6 +2561,7 @@ typedef $$ConversationsTableUpdateCompanionBuilder = ConversationsCompanion
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<int> messageCount,
+  Value<String?> cuadernoId,
   Value<int> rowid,
 });
 
@@ -1948,6 +2610,9 @@ class $$ConversationsTableFilterComposer
   ColumnFilters<int> get messageCount => $composableBuilder(
       column: $table.messageCount, builder: (column) => ColumnFilters(column));
 
+  ColumnFilters<String> get cuadernoId => $composableBuilder(
+      column: $table.cuadernoId, builder: (column) => ColumnFilters(column));
+
   Expression<bool> messagesRefs(
       Expression<bool> Function($$MessagesTableFilterComposer f) f) {
     final $$MessagesTableFilterComposer composer = $composerBuilder(
@@ -1994,6 +2659,9 @@ class $$ConversationsTableOrderingComposer
   ColumnOrderings<int> get messageCount => $composableBuilder(
       column: $table.messageCount,
       builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get cuadernoId => $composableBuilder(
+      column: $table.cuadernoId, builder: (column) => ColumnOrderings(column));
 }
 
 class $$ConversationsTableAnnotationComposer
@@ -2019,6 +2687,9 @@ class $$ConversationsTableAnnotationComposer
 
   GeneratedColumn<int> get messageCount => $composableBuilder(
       column: $table.messageCount, builder: (column) => column);
+
+  GeneratedColumn<String> get cuadernoId => $composableBuilder(
+      column: $table.cuadernoId, builder: (column) => column);
 
   Expression<T> messagesRefs<T extends Object>(
       Expression<T> Function($$MessagesTableAnnotationComposer a) f) {
@@ -2070,6 +2741,7 @@ class $$ConversationsTableTableManager extends RootTableManager<
             Value<DateTime> createdAt = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<int> messageCount = const Value.absent(),
+            Value<String?> cuadernoId = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               ConversationsCompanion(
@@ -2078,6 +2750,7 @@ class $$ConversationsTableTableManager extends RootTableManager<
             createdAt: createdAt,
             updatedAt: updatedAt,
             messageCount: messageCount,
+            cuadernoId: cuadernoId,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -2086,6 +2759,7 @@ class $$ConversationsTableTableManager extends RootTableManager<
             required DateTime createdAt,
             required DateTime updatedAt,
             Value<int> messageCount = const Value.absent(),
+            Value<String?> cuadernoId = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               ConversationsCompanion.insert(
@@ -2094,6 +2768,7 @@ class $$ConversationsTableTableManager extends RootTableManager<
             createdAt: createdAt,
             updatedAt: updatedAt,
             messageCount: messageCount,
+            cuadernoId: cuadernoId,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0
@@ -2506,6 +3181,7 @@ typedef $$DocumentsTableCreateCompanionBuilder = DocumentsCompanion Function({
   Value<int> chunkCount,
   required DateTime addedAt,
   Value<int> sizeKb,
+  Value<String?> resumen,
   Value<int> rowid,
 });
 typedef $$DocumentsTableUpdateCompanionBuilder = DocumentsCompanion Function({
@@ -2515,6 +3191,7 @@ typedef $$DocumentsTableUpdateCompanionBuilder = DocumentsCompanion Function({
   Value<int> chunkCount,
   Value<DateTime> addedAt,
   Value<int> sizeKb,
+  Value<String?> resumen,
   Value<int> rowid,
 });
 
@@ -2535,6 +3212,24 @@ final class $$DocumentsTableReferences
 
     final cache =
         $_typedResult.readTableOrNull(_knowledgeChunksRefsTable($_db));
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: cache));
+  }
+
+  static MultiTypedResultKey<$CuadernoDocumentosTable,
+      List<CuadernoDocumentoEntry>> _cuadernoDocumentosRefsTable(
+          _$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(db.cuadernoDocumentos,
+          aliasName: $_aliasNameGenerator(
+              db.documents.id, db.cuadernoDocumentos.documentId));
+
+  $$CuadernoDocumentosTableProcessedTableManager get cuadernoDocumentosRefs {
+    final manager = $$CuadernoDocumentosTableTableManager(
+            $_db, $_db.cuadernoDocumentos)
+        .filter((f) => f.documentId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache =
+        $_typedResult.readTableOrNull(_cuadernoDocumentosRefsTable($_db));
     return ProcessedTableManager(
         manager.$state.copyWith(prefetchedData: cache));
   }
@@ -2567,6 +3262,9 @@ class $$DocumentsTableFilterComposer
   ColumnFilters<int> get sizeKb => $composableBuilder(
       column: $table.sizeKb, builder: (column) => ColumnFilters(column));
 
+  ColumnFilters<String> get resumen => $composableBuilder(
+      column: $table.resumen, builder: (column) => ColumnFilters(column));
+
   Expression<bool> knowledgeChunksRefs(
       Expression<bool> Function($$KnowledgeChunksTableFilterComposer f) f) {
     final $$KnowledgeChunksTableFilterComposer composer = $composerBuilder(
@@ -2580,6 +3278,27 @@ class $$DocumentsTableFilterComposer
             $$KnowledgeChunksTableFilterComposer(
               $db: $db,
               $table: $db.knowledgeChunks,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
+
+  Expression<bool> cuadernoDocumentosRefs(
+      Expression<bool> Function($$CuadernoDocumentosTableFilterComposer f) f) {
+    final $$CuadernoDocumentosTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.cuadernoDocumentos,
+        getReferencedColumn: (t) => t.documentId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$CuadernoDocumentosTableFilterComposer(
+              $db: $db,
+              $table: $db.cuadernoDocumentos,
               $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
               joinBuilder: joinBuilder,
               $removeJoinBuilderFromRootComposer:
@@ -2615,6 +3334,9 @@ class $$DocumentsTableOrderingComposer
 
   ColumnOrderings<int> get sizeKb => $composableBuilder(
       column: $table.sizeKb, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get resumen => $composableBuilder(
+      column: $table.resumen, builder: (column) => ColumnOrderings(column));
 }
 
 class $$DocumentsTableAnnotationComposer
@@ -2644,6 +3366,9 @@ class $$DocumentsTableAnnotationComposer
   GeneratedColumn<int> get sizeKb =>
       $composableBuilder(column: $table.sizeKb, builder: (column) => column);
 
+  GeneratedColumn<String> get resumen =>
+      $composableBuilder(column: $table.resumen, builder: (column) => column);
+
   Expression<T> knowledgeChunksRefs<T extends Object>(
       Expression<T> Function($$KnowledgeChunksTableAnnotationComposer a) f) {
     final $$KnowledgeChunksTableAnnotationComposer composer = $composerBuilder(
@@ -2664,6 +3389,28 @@ class $$DocumentsTableAnnotationComposer
             ));
     return f(composer);
   }
+
+  Expression<T> cuadernoDocumentosRefs<T extends Object>(
+      Expression<T> Function($$CuadernoDocumentosTableAnnotationComposer a) f) {
+    final $$CuadernoDocumentosTableAnnotationComposer composer =
+        $composerBuilder(
+            composer: this,
+            getCurrentColumn: (t) => t.id,
+            referencedTable: $db.cuadernoDocumentos,
+            getReferencedColumn: (t) => t.documentId,
+            builder: (joinBuilder,
+                    {$addJoinBuilderToRootComposer,
+                    $removeJoinBuilderFromRootComposer}) =>
+                $$CuadernoDocumentosTableAnnotationComposer(
+                  $db: $db,
+                  $table: $db.cuadernoDocumentos,
+                  $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                  joinBuilder: joinBuilder,
+                  $removeJoinBuilderFromRootComposer:
+                      $removeJoinBuilderFromRootComposer,
+                ));
+    return f(composer);
+  }
 }
 
 class $$DocumentsTableTableManager extends RootTableManager<
@@ -2677,7 +3424,8 @@ class $$DocumentsTableTableManager extends RootTableManager<
     $$DocumentsTableUpdateCompanionBuilder,
     (DocumentEntry, $$DocumentsTableReferences),
     DocumentEntry,
-    PrefetchHooks Function({bool knowledgeChunksRefs})> {
+    PrefetchHooks Function(
+        {bool knowledgeChunksRefs, bool cuadernoDocumentosRefs})> {
   $$DocumentsTableTableManager(_$AppDatabase db, $DocumentsTable table)
       : super(TableManagerState(
           db: db,
@@ -2695,6 +3443,7 @@ class $$DocumentsTableTableManager extends RootTableManager<
             Value<int> chunkCount = const Value.absent(),
             Value<DateTime> addedAt = const Value.absent(),
             Value<int> sizeKb = const Value.absent(),
+            Value<String?> resumen = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               DocumentsCompanion(
@@ -2704,6 +3453,7 @@ class $$DocumentsTableTableManager extends RootTableManager<
             chunkCount: chunkCount,
             addedAt: addedAt,
             sizeKb: sizeKb,
+            resumen: resumen,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -2713,6 +3463,7 @@ class $$DocumentsTableTableManager extends RootTableManager<
             Value<int> chunkCount = const Value.absent(),
             required DateTime addedAt,
             Value<int> sizeKb = const Value.absent(),
+            Value<String?> resumen = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               DocumentsCompanion.insert(
@@ -2722,6 +3473,7 @@ class $$DocumentsTableTableManager extends RootTableManager<
             chunkCount: chunkCount,
             addedAt: addedAt,
             sizeKb: sizeKb,
+            resumen: resumen,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0
@@ -2730,11 +3482,13 @@ class $$DocumentsTableTableManager extends RootTableManager<
                     $$DocumentsTableReferences(db, table, e)
                   ))
               .toList(),
-          prefetchHooksCallback: ({knowledgeChunksRefs = false}) {
+          prefetchHooksCallback: (
+              {knowledgeChunksRefs = false, cuadernoDocumentosRefs = false}) {
             return PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [
-                if (knowledgeChunksRefs) db.knowledgeChunks
+                if (knowledgeChunksRefs) db.knowledgeChunks,
+                if (cuadernoDocumentosRefs) db.cuadernoDocumentos
               ],
               addJoins: null,
               getPrefetchedDataCallback: (items) async {
@@ -2748,6 +3502,19 @@ class $$DocumentsTableTableManager extends RootTableManager<
                         managerFromTypedResult: (p0) =>
                             $$DocumentsTableReferences(db, table, p0)
                                 .knowledgeChunksRefs,
+                        referencedItemsForCurrentItem:
+                            (item, referencedItems) => referencedItems
+                                .where((e) => e.documentId == item.id),
+                        typedResults: items),
+                  if (cuadernoDocumentosRefs)
+                    await $_getPrefetchedData<DocumentEntry, $DocumentsTable,
+                            CuadernoDocumentoEntry>(
+                        currentTable: table,
+                        referencedTable: $$DocumentsTableReferences
+                            ._cuadernoDocumentosRefsTable(db),
+                        managerFromTypedResult: (p0) =>
+                            $$DocumentsTableReferences(db, table, p0)
+                                .cuadernoDocumentosRefs,
                         referencedItemsForCurrentItem:
                             (item, referencedItems) => referencedItems
                                 .where((e) => e.documentId == item.id),
@@ -2770,7 +3537,8 @@ typedef $$DocumentsTableProcessedTableManager = ProcessedTableManager<
     $$DocumentsTableUpdateCompanionBuilder,
     (DocumentEntry, $$DocumentsTableReferences),
     DocumentEntry,
-    PrefetchHooks Function({bool knowledgeChunksRefs})>;
+    PrefetchHooks Function(
+        {bool knowledgeChunksRefs, bool cuadernoDocumentosRefs})>;
 typedef $$KnowledgeChunksTableCreateCompanionBuilder = KnowledgeChunksCompanion
     Function({
   required String id,
@@ -2781,6 +3549,7 @@ typedef $$KnowledgeChunksTableCreateCompanionBuilder = KnowledgeChunksCompanion
   required String embedding,
   Value<String?> categoria,
   Value<String?> metadata,
+  Value<String> searchText,
   Value<int> rowid,
 });
 typedef $$KnowledgeChunksTableUpdateCompanionBuilder = KnowledgeChunksCompanion
@@ -2793,6 +3562,7 @@ typedef $$KnowledgeChunksTableUpdateCompanionBuilder = KnowledgeChunksCompanion
   Value<String> embedding,
   Value<String?> categoria,
   Value<String?> metadata,
+  Value<String> searchText,
   Value<int> rowid,
 });
 
@@ -2847,6 +3617,9 @@ class $$KnowledgeChunksTableFilterComposer
   ColumnFilters<String> get metadata => $composableBuilder(
       column: $table.metadata, builder: (column) => ColumnFilters(column));
 
+  ColumnFilters<String> get searchText => $composableBuilder(
+      column: $table.searchText, builder: (column) => ColumnFilters(column));
+
   $$DocumentsTableFilterComposer get documentId {
     final $$DocumentsTableFilterComposer composer = $composerBuilder(
         composer: this,
@@ -2899,6 +3672,9 @@ class $$KnowledgeChunksTableOrderingComposer
   ColumnOrderings<String> get metadata => $composableBuilder(
       column: $table.metadata, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get searchText => $composableBuilder(
+      column: $table.searchText, builder: (column) => ColumnOrderings(column));
+
   $$DocumentsTableOrderingComposer get documentId {
     final $$DocumentsTableOrderingComposer composer = $composerBuilder(
         composer: this,
@@ -2949,6 +3725,9 @@ class $$KnowledgeChunksTableAnnotationComposer
 
   GeneratedColumn<String> get metadata =>
       $composableBuilder(column: $table.metadata, builder: (column) => column);
+
+  GeneratedColumn<String> get searchText => $composableBuilder(
+      column: $table.searchText, builder: (column) => column);
 
   $$DocumentsTableAnnotationComposer get documentId {
     final $$DocumentsTableAnnotationComposer composer = $composerBuilder(
@@ -3003,6 +3782,7 @@ class $$KnowledgeChunksTableTableManager extends RootTableManager<
             Value<String> embedding = const Value.absent(),
             Value<String?> categoria = const Value.absent(),
             Value<String?> metadata = const Value.absent(),
+            Value<String> searchText = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               KnowledgeChunksCompanion(
@@ -3014,6 +3794,7 @@ class $$KnowledgeChunksTableTableManager extends RootTableManager<
             embedding: embedding,
             categoria: categoria,
             metadata: metadata,
+            searchText: searchText,
             rowid: rowid,
           ),
           createCompanionCallback: ({
@@ -3025,6 +3806,7 @@ class $$KnowledgeChunksTableTableManager extends RootTableManager<
             required String embedding,
             Value<String?> categoria = const Value.absent(),
             Value<String?> metadata = const Value.absent(),
+            Value<String> searchText = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
               KnowledgeChunksCompanion.insert(
@@ -3036,6 +3818,7 @@ class $$KnowledgeChunksTableTableManager extends RootTableManager<
             embedding: embedding,
             categoria: categoria,
             metadata: metadata,
+            searchText: searchText,
             rowid: rowid,
           ),
           withReferenceMapper: (p0) => p0
@@ -3095,6 +3878,576 @@ typedef $$KnowledgeChunksTableProcessedTableManager = ProcessedTableManager<
     (KnowledgeChunkEntry, $$KnowledgeChunksTableReferences),
     KnowledgeChunkEntry,
     PrefetchHooks Function({bool documentId})>;
+typedef $$CuadernosTableCreateCompanionBuilder = CuadernosCompanion Function({
+  required String id,
+  required String nombre,
+  required DateTime creado,
+  required DateTime actualizado,
+  Value<int> rowid,
+});
+typedef $$CuadernosTableUpdateCompanionBuilder = CuadernosCompanion Function({
+  Value<String> id,
+  Value<String> nombre,
+  Value<DateTime> creado,
+  Value<DateTime> actualizado,
+  Value<int> rowid,
+});
+
+final class $$CuadernosTableReferences
+    extends BaseReferences<_$AppDatabase, $CuadernosTable, CuadernoEntry> {
+  $$CuadernosTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$CuadernoDocumentosTable,
+      List<CuadernoDocumentoEntry>> _cuadernoDocumentosRefsTable(
+          _$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(db.cuadernoDocumentos,
+          aliasName: $_aliasNameGenerator(
+              db.cuadernos.id, db.cuadernoDocumentos.cuadernoId));
+
+  $$CuadernoDocumentosTableProcessedTableManager get cuadernoDocumentosRefs {
+    final manager = $$CuadernoDocumentosTableTableManager(
+            $_db, $_db.cuadernoDocumentos)
+        .filter((f) => f.cuadernoId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache =
+        $_typedResult.readTableOrNull(_cuadernoDocumentosRefsTable($_db));
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: cache));
+  }
+}
+
+class $$CuadernosTableFilterComposer
+    extends Composer<_$AppDatabase, $CuadernosTable> {
+  $$CuadernosTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get nombre => $composableBuilder(
+      column: $table.nombre, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get creado => $composableBuilder(
+      column: $table.creado, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get actualizado => $composableBuilder(
+      column: $table.actualizado, builder: (column) => ColumnFilters(column));
+
+  Expression<bool> cuadernoDocumentosRefs(
+      Expression<bool> Function($$CuadernoDocumentosTableFilterComposer f) f) {
+    final $$CuadernoDocumentosTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.cuadernoDocumentos,
+        getReferencedColumn: (t) => t.cuadernoId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$CuadernoDocumentosTableFilterComposer(
+              $db: $db,
+              $table: $db.cuadernoDocumentos,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
+}
+
+class $$CuadernosTableOrderingComposer
+    extends Composer<_$AppDatabase, $CuadernosTable> {
+  $$CuadernosTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get nombre => $composableBuilder(
+      column: $table.nombre, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get creado => $composableBuilder(
+      column: $table.creado, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get actualizado => $composableBuilder(
+      column: $table.actualizado, builder: (column) => ColumnOrderings(column));
+}
+
+class $$CuadernosTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CuadernosTable> {
+  $$CuadernosTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get nombre =>
+      $composableBuilder(column: $table.nombre, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get creado =>
+      $composableBuilder(column: $table.creado, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get actualizado => $composableBuilder(
+      column: $table.actualizado, builder: (column) => column);
+
+  Expression<T> cuadernoDocumentosRefs<T extends Object>(
+      Expression<T> Function($$CuadernoDocumentosTableAnnotationComposer a) f) {
+    final $$CuadernoDocumentosTableAnnotationComposer composer =
+        $composerBuilder(
+            composer: this,
+            getCurrentColumn: (t) => t.id,
+            referencedTable: $db.cuadernoDocumentos,
+            getReferencedColumn: (t) => t.cuadernoId,
+            builder: (joinBuilder,
+                    {$addJoinBuilderToRootComposer,
+                    $removeJoinBuilderFromRootComposer}) =>
+                $$CuadernoDocumentosTableAnnotationComposer(
+                  $db: $db,
+                  $table: $db.cuadernoDocumentos,
+                  $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                  joinBuilder: joinBuilder,
+                  $removeJoinBuilderFromRootComposer:
+                      $removeJoinBuilderFromRootComposer,
+                ));
+    return f(composer);
+  }
+}
+
+class $$CuadernosTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $CuadernosTable,
+    CuadernoEntry,
+    $$CuadernosTableFilterComposer,
+    $$CuadernosTableOrderingComposer,
+    $$CuadernosTableAnnotationComposer,
+    $$CuadernosTableCreateCompanionBuilder,
+    $$CuadernosTableUpdateCompanionBuilder,
+    (CuadernoEntry, $$CuadernosTableReferences),
+    CuadernoEntry,
+    PrefetchHooks Function({bool cuadernoDocumentosRefs})> {
+  $$CuadernosTableTableManager(_$AppDatabase db, $CuadernosTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CuadernosTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CuadernosTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CuadernosTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> nombre = const Value.absent(),
+            Value<DateTime> creado = const Value.absent(),
+            Value<DateTime> actualizado = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              CuadernosCompanion(
+            id: id,
+            nombre: nombre,
+            creado: creado,
+            actualizado: actualizado,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String nombre,
+            required DateTime creado,
+            required DateTime actualizado,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              CuadernosCompanion.insert(
+            id: id,
+            nombre: nombre,
+            creado: creado,
+            actualizado: actualizado,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable(table),
+                    $$CuadernosTableReferences(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: ({cuadernoDocumentosRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [
+                if (cuadernoDocumentosRefs) db.cuadernoDocumentos
+              ],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (cuadernoDocumentosRefs)
+                    await $_getPrefetchedData<CuadernoEntry, $CuadernosTable,
+                            CuadernoDocumentoEntry>(
+                        currentTable: table,
+                        referencedTable: $$CuadernosTableReferences
+                            ._cuadernoDocumentosRefsTable(db),
+                        managerFromTypedResult: (p0) =>
+                            $$CuadernosTableReferences(db, table, p0)
+                                .cuadernoDocumentosRefs,
+                        referencedItemsForCurrentItem:
+                            (item, referencedItems) => referencedItems
+                                .where((e) => e.cuadernoId == item.id),
+                        typedResults: items)
+                ];
+              },
+            );
+          },
+        ));
+}
+
+typedef $$CuadernosTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $CuadernosTable,
+    CuadernoEntry,
+    $$CuadernosTableFilterComposer,
+    $$CuadernosTableOrderingComposer,
+    $$CuadernosTableAnnotationComposer,
+    $$CuadernosTableCreateCompanionBuilder,
+    $$CuadernosTableUpdateCompanionBuilder,
+    (CuadernoEntry, $$CuadernosTableReferences),
+    CuadernoEntry,
+    PrefetchHooks Function({bool cuadernoDocumentosRefs})>;
+typedef $$CuadernoDocumentosTableCreateCompanionBuilder
+    = CuadernoDocumentosCompanion Function({
+  required String cuadernoId,
+  required String documentId,
+  Value<bool> activa,
+  Value<int> rowid,
+});
+typedef $$CuadernoDocumentosTableUpdateCompanionBuilder
+    = CuadernoDocumentosCompanion Function({
+  Value<String> cuadernoId,
+  Value<String> documentId,
+  Value<bool> activa,
+  Value<int> rowid,
+});
+
+final class $$CuadernoDocumentosTableReferences extends BaseReferences<
+    _$AppDatabase, $CuadernoDocumentosTable, CuadernoDocumentoEntry> {
+  $$CuadernoDocumentosTableReferences(
+      super.$_db, super.$_table, super.$_typedResult);
+
+  static $CuadernosTable _cuadernoIdTable(_$AppDatabase db) =>
+      db.cuadernos.createAlias($_aliasNameGenerator(
+          db.cuadernoDocumentos.cuadernoId, db.cuadernos.id));
+
+  $$CuadernosTableProcessedTableManager get cuadernoId {
+    final $_column = $_itemColumn<String>('cuaderno_id')!;
+
+    final manager = $$CuadernosTableTableManager($_db, $_db.cuadernos)
+        .filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_cuadernoIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: [item]));
+  }
+
+  static $DocumentsTable _documentIdTable(_$AppDatabase db) =>
+      db.documents.createAlias($_aliasNameGenerator(
+          db.cuadernoDocumentos.documentId, db.documents.id));
+
+  $$DocumentsTableProcessedTableManager get documentId {
+    final $_column = $_itemColumn<String>('document_id')!;
+
+    final manager = $$DocumentsTableTableManager($_db, $_db.documents)
+        .filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_documentIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: [item]));
+  }
+}
+
+class $$CuadernoDocumentosTableFilterComposer
+    extends Composer<_$AppDatabase, $CuadernoDocumentosTable> {
+  $$CuadernoDocumentosTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<bool> get activa => $composableBuilder(
+      column: $table.activa, builder: (column) => ColumnFilters(column));
+
+  $$CuadernosTableFilterComposer get cuadernoId {
+    final $$CuadernosTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.cuadernoId,
+        referencedTable: $db.cuadernos,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$CuadernosTableFilterComposer(
+              $db: $db,
+              $table: $db.cuadernos,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+
+  $$DocumentsTableFilterComposer get documentId {
+    final $$DocumentsTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.documentId,
+        referencedTable: $db.documents,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$DocumentsTableFilterComposer(
+              $db: $db,
+              $table: $db.documents,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$CuadernoDocumentosTableOrderingComposer
+    extends Composer<_$AppDatabase, $CuadernoDocumentosTable> {
+  $$CuadernoDocumentosTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<bool> get activa => $composableBuilder(
+      column: $table.activa, builder: (column) => ColumnOrderings(column));
+
+  $$CuadernosTableOrderingComposer get cuadernoId {
+    final $$CuadernosTableOrderingComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.cuadernoId,
+        referencedTable: $db.cuadernos,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$CuadernosTableOrderingComposer(
+              $db: $db,
+              $table: $db.cuadernos,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+
+  $$DocumentsTableOrderingComposer get documentId {
+    final $$DocumentsTableOrderingComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.documentId,
+        referencedTable: $db.documents,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$DocumentsTableOrderingComposer(
+              $db: $db,
+              $table: $db.documents,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$CuadernoDocumentosTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CuadernoDocumentosTable> {
+  $$CuadernoDocumentosTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<bool> get activa =>
+      $composableBuilder(column: $table.activa, builder: (column) => column);
+
+  $$CuadernosTableAnnotationComposer get cuadernoId {
+    final $$CuadernosTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.cuadernoId,
+        referencedTable: $db.cuadernos,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$CuadernosTableAnnotationComposer(
+              $db: $db,
+              $table: $db.cuadernos,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+
+  $$DocumentsTableAnnotationComposer get documentId {
+    final $$DocumentsTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.documentId,
+        referencedTable: $db.documents,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$DocumentsTableAnnotationComposer(
+              $db: $db,
+              $table: $db.documents,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$CuadernoDocumentosTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $CuadernoDocumentosTable,
+    CuadernoDocumentoEntry,
+    $$CuadernoDocumentosTableFilterComposer,
+    $$CuadernoDocumentosTableOrderingComposer,
+    $$CuadernoDocumentosTableAnnotationComposer,
+    $$CuadernoDocumentosTableCreateCompanionBuilder,
+    $$CuadernoDocumentosTableUpdateCompanionBuilder,
+    (CuadernoDocumentoEntry, $$CuadernoDocumentosTableReferences),
+    CuadernoDocumentoEntry,
+    PrefetchHooks Function({bool cuadernoId, bool documentId})> {
+  $$CuadernoDocumentosTableTableManager(
+      _$AppDatabase db, $CuadernoDocumentosTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CuadernoDocumentosTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CuadernoDocumentosTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CuadernoDocumentosTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> cuadernoId = const Value.absent(),
+            Value<String> documentId = const Value.absent(),
+            Value<bool> activa = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              CuadernoDocumentosCompanion(
+            cuadernoId: cuadernoId,
+            documentId: documentId,
+            activa: activa,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String cuadernoId,
+            required String documentId,
+            Value<bool> activa = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              CuadernoDocumentosCompanion.insert(
+            cuadernoId: cuadernoId,
+            documentId: documentId,
+            activa: activa,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable(table),
+                    $$CuadernoDocumentosTableReferences(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: ({cuadernoId = false, documentId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins: <
+                  T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic>>(state) {
+                if (cuadernoId) {
+                  state = state.withJoin(
+                    currentTable: table,
+                    currentColumn: table.cuadernoId,
+                    referencedTable: $$CuadernoDocumentosTableReferences
+                        ._cuadernoIdTable(db),
+                    referencedColumn: $$CuadernoDocumentosTableReferences
+                        ._cuadernoIdTable(db)
+                        .id,
+                  ) as T;
+                }
+                if (documentId) {
+                  state = state.withJoin(
+                    currentTable: table,
+                    currentColumn: table.documentId,
+                    referencedTable: $$CuadernoDocumentosTableReferences
+                        ._documentIdTable(db),
+                    referencedColumn: $$CuadernoDocumentosTableReferences
+                        ._documentIdTable(db)
+                        .id,
+                  ) as T;
+                }
+
+                return state;
+              },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ));
+}
+
+typedef $$CuadernoDocumentosTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $CuadernoDocumentosTable,
+    CuadernoDocumentoEntry,
+    $$CuadernoDocumentosTableFilterComposer,
+    $$CuadernoDocumentosTableOrderingComposer,
+    $$CuadernoDocumentosTableAnnotationComposer,
+    $$CuadernoDocumentosTableCreateCompanionBuilder,
+    $$CuadernoDocumentosTableUpdateCompanionBuilder,
+    (CuadernoDocumentoEntry, $$CuadernoDocumentosTableReferences),
+    CuadernoDocumentoEntry,
+    PrefetchHooks Function({bool cuadernoId, bool documentId})>;
 typedef $$AuditLogsTableCreateCompanionBuilder = AuditLogsCompanion Function({
   required String id,
   required String messageId,
@@ -3411,6 +4764,10 @@ class $AppDatabaseManager {
       $$DocumentsTableTableManager(_db, _db.documents);
   $$KnowledgeChunksTableTableManager get knowledgeChunks =>
       $$KnowledgeChunksTableTableManager(_db, _db.knowledgeChunks);
+  $$CuadernosTableTableManager get cuadernos =>
+      $$CuadernosTableTableManager(_db, _db.cuadernos);
+  $$CuadernoDocumentosTableTableManager get cuadernoDocumentos =>
+      $$CuadernoDocumentosTableTableManager(_db, _db.cuadernoDocumentos);
   $$AuditLogsTableTableManager get auditLogs =>
       $$AuditLogsTableTableManager(_db, _db.auditLogs);
 }

@@ -5,11 +5,13 @@
 //
 // Abstracción de la IMPORTACIÓN de documentos (selección + copia + extracción de
 // fragmentos), web-safe. Saca del `AppState` toda la dependencia de `dart:io`,
-// `file_picker` y `pdf_processor` (OCR con google_mlkit, solo-nativo).
+// `file_picker`. La lectura del contenido es de `documentos/`.
 //
 // Implementaciones (seleccionadas por `document_importer_factory.dart`):
-//   - `IoDocumentImporter` (escritorio/móvil): selector + copia a disco + OCR.
-//   - `WebDocumentImporter` (navegador): NO soportado (mlkit no tiene web).
+//   - `IoDocumentImporter` (escritorio/móvil): selector + copia a disco.
+//   - `WebDocumentImporter` (navegador): selector, sin copia en disco.
+
+import 'dart:typed_data';
 
 import 'package:uuid/uuid.dart';
 
@@ -37,16 +39,25 @@ class ImportedDocument {
   });
 }
 
+/// Archivo elegido por la persona, sin leer todavía.
+class ArchivoElegido {
+  final String nombre;
+  final int bytes;
+  final Future<Uint8List> Function() leer;
+  const ArchivoElegido(this.nombre, this.bytes, this.leer);
+}
+
 abstract class DocumentImporter {
   /// ¿Está disponible la importación de documentos en esta plataforma?
   bool get isSupported;
 
-  /// Abre el selector de ficheros, copia el PDF a almacenamiento propio y extrae
-  /// sus fragmentos. Devuelve `null` si el usuario cancela. [onStatus] informa
-  /// las fases para la UI. Lanza [UnsupportedError] donde no esté soportada (web).
-  Future<ImportedDocument?> pickAndExtract({
-    void Function(String status)? onStatus,
-  });
+  /// Abre el selector (varios archivos a la vez, cualquier formato de
+  /// `Formatos.todos`). `null` si se cancela.
+  Future<List<ArchivoElegido>?> elegir();
+
+  /// Guarda una copia propia del original (permite abrir la página citada).
+  /// Devuelve su ruta; en web, una sintética `web://`: no hay disco.
+  Future<String> guardarCopia(String nombre, Uint8List bytes);
 
   /// Borra un fichero almacenado (best-effort). No-op si [path] es `null`.
   Future<void> deleteStored(String? path);
