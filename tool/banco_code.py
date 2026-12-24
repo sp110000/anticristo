@@ -106,6 +106,33 @@ TAREAS = {
             'test/slug_test.rb': "require 'minitest/autorun'\nrequire 'slug'\n\nclass SlugTest < Minitest::Test\n  def test_espacios\n    assert_equal 'hola-mundo', slug('hola mundo')\n  end\n\n  def test_mayusculas\n    assert_equal 'hola-mundo', slug('Hola Mundo')\n  end\nend\n"},
         objetivo='slug() debe devolver minúsculas, convertir varios espacios seguidos en un solo guion y no dejar guiones al principio ni al final.',
         reservadas={'test/reservada_test.rb': "require 'minitest/autorun'\nrequire 'slug'\n\nclass ReservadaTest < Minitest::Test\n  def test_r\n    assert_equal 'a-b', slug('  A   B ')\n  end\nend\n"}),
+    # Añadidas después de diseñar el contraste: no se usaron para ajustarlo.
+    'js-rangos': dict(
+        archivos={
+            'package.json': '{"name":"rangos","version":"1.0.0"}\n',
+            'src/rangos.js': "function resumir(numeros) {\n  return numeros.join(',');\n}\nmodule.exports = { resumir };\n",
+            'test/rangos.test.js': T + "const { resumir } = require('../src/rangos');\ntest('seguidos', () => assert.equal(resumir([1, 2, 3, 5]), '1-3,5'));\n"},
+        objetivo="resumir() debe agrupar los números consecutivos en rangos: [1, 2, 3, 5] da '1-3,5'. Los números pueden llegar desordenados y repetidos. Dos números seguidos también forman un rango: '1-2'.",
+        reservadas={'test/reservada.test.js': T + "const { resumir } = require('../src/rangos');\ntest('reservada', () => {\n  assert.equal(resumir([5, 1, 2, 3, 3]), '1-3,5');\n  assert.equal(resumir([2, 1]), '1-2');\n  assert.equal(resumir([10, 9, 2]), '2,9-10');\n  assert.equal(resumir([]), '');\n});\n"}),
+    'js-precio': dict(
+        archivos={
+            'package.json': '{"name":"precio","version":"1.0.0"}\n',
+            'src/precio.js': "function formatear(centimos) {\n  return centimos / 100 + ' €';\n}\nmodule.exports = { formatear };\n",
+            'test/precio.test.js': T + "const { formatear } = require('../src/precio');\ntest('dos decimales', () => assert.equal(formatear(1250), '12,50 €'));\n"},
+        objetivo='formatear() recibe céntimos y debe devolver euros con coma y siempre dos decimales. Los miles se separan con un punto y los importes negativos llevan el signo delante.',
+        reservadas={'test/reservada.test.js': T + "const { formatear } = require('../src/precio');\ntest('reservada', () => {\n  assert.equal(formatear(5), '0,05 €');\n  assert.equal(formatear(123456789), '1.234.567,89 €');\n  assert.equal(formatear(-1250), '-12,50 €');\n  assert.equal(formatear(-100000), '-1.000,00 €');\n});\n"}),
+    'py-horas': dict(
+        archivos={
+            'horas.py': "def minutos(texto):\n    h, m = texto.split(':')\n    return int(h) + int(m)\n",
+            'tests/test_horas.py': "import unittest\nfrom horas import minutos\n\n\nclass Horas(unittest.TestCase):\n    def test_basico(self):\n        self.assertEqual(minutos('1:30'), 90)\n"},
+        objetivo="minutos() convierte 'h:mm' en minutos. Lanza ValueError si los minutos son 60 o más, si hay números negativos o si falta alguna parte.",
+        reservadas={'tests/test_reservada.py': "import unittest\nfrom horas import minutos\n\n\nclass R(unittest.TestCase):\n    def test_r(self):\n        self.assertEqual(minutos('0:59'), 59)\n        self.assertEqual(minutos('10:05'), 605)\n        for malo in ('1:60', '-1:10', '1:-5', '5', '1:', ':5', ''):\n            with self.assertRaises(ValueError, msg=malo):\n                minutos(malo)\n"}),
+    'py-agrupa': dict(
+        archivos={
+            'ventas.py': "def por_mes(ventas):\n    total = {}\n    for v in ventas:\n        total[v['fecha']] = v['importe']\n    return total\n",
+            'tests/test_ventas.py': "import unittest\nfrom ventas import por_mes\n\n\nclass Ventas(unittest.TestCase):\n    def test_un_mes(self):\n        self.assertEqual(por_mes([{'fecha': '2026-01-05', 'importe': 10}]), {'2026-01': 10})\n"},
+        objetivo="por_mes() debe sumar los importes de cada mes ('2026-01'). Las ventas con 'anulada' a True no cuentan. El resultado va ordenado por mes.",
+        reservadas={'tests/test_reservada.py': "import unittest\nfrom ventas import por_mes\n\n\nclass R(unittest.TestCase):\n    def test_r(self):\n        v = [{'fecha': '2026-02-01', 'importe': 5}, {'fecha': '2026-01-05', 'importe': 10},\n             {'fecha': '2026-01-09', 'importe': 3}, {'fecha': '2026-03-09', 'importe': 3, 'anulada': True},\n             {'fecha': '2026-01-10', 'importe': 1, 'anulada': False}]\n        self.assertEqual(list(por_mes(v).items()), [('2026-01', 14), ('2026-02', 5)])\n        self.assertEqual(por_mes([]), {})\n"}),
     'js-cache': dict(
         archivos={
             'package.json': '{"name":"cache","version":"1.0.0"}\n',
@@ -150,7 +177,7 @@ def evalua(cli, modelo, nombre, limite, registro):
         if (fuera / 's.json').exists():
             m = json.loads((fuera / 's.json').read_text())
             for k in ('tokPorSegundo', 'tokensGenerados', 'llamadas', 'ramMaxMb',
-                      'injertos', 'restauraciones', 'modificados', 'creados', 'verificado'):
+                      'injertos', 'restauraciones', 'contraste', 'tokensPorCopia', 'prefillMs', 'modificados', 'creados', 'verificado'):
                 fila[k] = m.get(k)
         fila['salida'] = rc
         parche = fuera / 'p.patch'

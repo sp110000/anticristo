@@ -192,6 +192,7 @@ Future<void> run(List<String> original) async {
   final model = await LlamaModel.load(path, nCtx: nCtx,
       nThreads: hilos ?? (action == 'parallel' ? 2 : hilosRecomendados()));
   final cargaMs = reloj.elapsedMilliseconds;
+  var reusados = 0, copiados = 0;
   var llamadas = 0, tokens = 0, promptChars = 0, prefillMs = 0, genMs = 0;
   ResultadoTarea? tarea;
   final second = SecondContext();
@@ -228,6 +229,8 @@ Future<void> run(List<String> original) async {
       llamadas++;
       promptChars += prompt.length;
       tokens += model.lastGeneratedTokens;
+      reusados += model.lastReusedTokens;
+      copiados += model.lastAcceptedTokens;
       prefillMs += primero ?? sw.elapsedMilliseconds;
       genMs += sw.elapsedMilliseconds - (primero ?? sw.elapsedMilliseconds);
       if (Platform.environment['ANTICRISTO_TRACE'] case final traza?) {
@@ -296,6 +299,8 @@ Future<void> run(List<String> original) async {
         'cargaMs': cargaMs,
         'llamadas': llamadas,
         'tokensGenerados': tokens,
+        'tokensPorCopia': copiados,
+        'tokensPromptReutilizados': reusados,
         'tokPorSegundo': genMs == 0 ? null : tokens * 1000 / genMs,
         'prefillMs': prefillMs,
         'caracteresPrompt': promptChars,
@@ -303,6 +308,7 @@ Future<void> run(List<String> original) async {
         'modificados': files.modified.toList(),
         'creados': files.created.toList(),
         'evidencia': tarea?.evidencia,
+        'contraste': agente?.casosContraste,
         'injertos': agente?.injertos,
         'restauraciones': agente?.restauraciones,
       }));

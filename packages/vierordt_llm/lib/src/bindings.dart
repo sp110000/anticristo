@@ -8,7 +8,7 @@ import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 
-const int expectedAbiVersion = 3;
+const int expectedAbiVersion = 4;
 
 final class VllmParams extends Struct {
   @Int32()
@@ -80,6 +80,10 @@ class VllmBindings {
                 Pointer<Void>)>('vllm_generate'),
         lastReused = lib.lookupFunction<Int32 Function(Pointer<Void>),
             int Function(Pointer<Void>)>('vllm_last_reused'),
+        lastDrafted = lib.lookupFunction<Int32 Function(Pointer<Void>),
+            int Function(Pointer<Void>)>('vllm_last_drafted'),
+        lastAccepted = lib.lookupFunction<Int32 Function(Pointer<Void>),
+            int Function(Pointer<Void>)>('vllm_last_accepted'),
         stop = lib.lookupFunction<Void Function(Pointer<Void>),
             void Function(Pointer<Void>)>('vllm_stop'),
         free = lib.lookupFunction<Void Function(Pointer<Void>),
@@ -114,6 +118,8 @@ class VllmBindings {
       Pointer<NativeFunction<TokenCbNative>>,
       Pointer<Void>) generate;
   final int Function(Pointer<Void>) lastReused;
+  final int Function(Pointer<Void>) lastDrafted;
+  final int Function(Pointer<Void>) lastAccepted;
   final void Function(Pointer<Void>) stop;
   final void Function(Pointer<Void>) free;
   final Pointer<Void> Function(Pointer<Utf8>, int, Pointer<Utf8>, int)
