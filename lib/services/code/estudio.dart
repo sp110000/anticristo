@@ -634,6 +634,9 @@ class Estudio extends ChangeNotifier {
       final rag = RagService.instance;
       final codificar = rag.isOnnxActive ? rag.encodeCode : null;
       if (paralelo && parallelAvailable && proyecto.canTest && modoReal == ModoCode.programar) {
+        // Dos agentes no saben respetar lo que escribe la persona: aquí espera.
+        tareaEnCurso = false;
+        avisar(false);
         await _enParalelo(objetivo, proyecto);
         terminada = !detenido;
         return;

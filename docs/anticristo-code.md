@@ -28,7 +28,8 @@ nada en el proyecto. Si falla, **Pedir al agente que lo corrija** le lleva el er
 ### Editar junto con el agente
 
 - Puedes escribir mientras trabaja. El archivo que tocas pasa a ser tuyo: el agente no
-  lo cambia ni lo deshace, y al terminar se repiten las pruebas con tus cambios.
+  lo cambia ni lo deshace, y al terminar se repiten las pruebas con tus cambios. Con «Dos
+  agentes en paralelo» no se puede editar hasta que acaben.
 - **Escribir aquí** (Ctrl+Espacio) completa en el cursor. Lo escrito queda
   seleccionado: bórralo o sigue.
 - Las líneas cambiadas llevan el número en rojo. **F12** va a la definición o enseña
