@@ -26,6 +26,7 @@ import 'code_agent.dart';
 import 'context_policy.dart';
 import 'ejecucion.dart';
 import 'lanzador.dart';
+import 'mcp.dart';
 import 'memory_repo.dart';
 import 'parallel_repair.dart';
 import 'parche.dart';
@@ -624,6 +625,7 @@ class Estudio extends ChangeNotifier {
     await guardarSesion();
     avisar(false);
     var terminada = false;
+    var externas = const <SesionMcp>[];
     try {
       if (!modelos.isModelReady(ModelId.general) &&
           modelos.getState(ModelId.general) != ModelState.downloaded) {
@@ -636,9 +638,11 @@ class Estudio extends ChangeNotifier {
         terminada = !detenido;
         return;
       }
+      externas = await _abrirExternas(proyecto);
       final r = await TareaCode(proyecto, ContextPolicy(modelos.contextSize),
               _generar, _registro, () => detenido || _cerrado,
-              indice: _indice, encode: codificar)
+              indice: _indice, encode: codificar, externas: externas,
+              permiso: pedirPermiso == null ? null : (h, a) => pedirPermiso!(h, a))
           .ejecutar(objetivo, modoReal,
               memoria: usarMemoria ? memoria : '', conversacion: hablado);
       if (_cerrado) return;
@@ -689,6 +693,9 @@ class Estudio extends ChangeNotifier {
       parcial = '';
       ocupado = false;
       tareaEnCurso = false;
+      for (final x in externas) {
+        unawaited(x.cerrar());
+      }
       proyecto.files.dePersona.clear();
       _alCambiarVista();
       avisar();
@@ -759,6 +766,43 @@ class Estudio extends ChangeNotifier {
       }
     }
     return t.trim().isEmpty ? '' : t.trimRight() + (despues.isEmpty ? '\n' : '');
+  }
+
+  // ─────────────────────── Herramientas externas (MCP) ────────────────────────
+
+  List<ServidorMcp> servidores = const [];
+
+  /// Pregunta a la persona. Sin pantalla que pregunte, no hay permiso.
+  PermisoMcp? pedirPermiso;
+
+  Future<void> cargarServidores() async {
+    try {
+      servidores = [
+        for (final j in jsonDecode(await almacen.leer('mcp') ?? '[]') as List)
+          if (ServidorMcp.fromJson(j) case final s?) s
+      ];
+    } catch (_) {}
+  }
+
+  Future<void> guardarServidores(List<ServidorMcp> s) async {
+    servidores = s;
+    await almacen.escribir('mcp', s.isEmpty ? null : jsonEncode(s));
+    avisar(false);
+  }
+
+  Future<List<SesionMcp>> _abrirExternas(LocalRepo r) async {
+    final out = <SesionMcp>[];
+    if (!ClienteMcp.disponible || pedirPermiso == null) return out;
+    for (final s in servidores.where((s) => s.activo)) {
+      if (detenido) break;
+      try {
+        out.add(await ClienteMcp.abrir(r, s));
+        anotar(TipoMensaje.paso, 'Herramientas · ${s.nombre}: ${out.last.herramientas.length}');
+      } catch (e) {
+        anotar(TipoMensaje.aviso, _texto(e));
+      }
+    }
+    return out;
   }
 
   // ───────────────────────────── Vista previa ──────────────────────────────

@@ -27,6 +27,7 @@ import '../services/code/repository.dart';
 import '../widgets/code/editor_codigo.dart';
 import '../widgets/code/panel_agente.dart';
 import '../widgets/code/marco_vista.dart';
+import '../widgets/code/dialogo_mcp.dart';
 import '../widgets/code/panel_cambios.dart';
 import '../services/ruta_local.dart';
 import '../widgets/code/panel_proyecto.dart';
@@ -63,6 +64,8 @@ class _CodeScreenState extends State<CodeScreen> {
   void initState() {
     super.initState();
     e.conMarco = MarcoVista.disponible;
+    e.cargarServidores();
+    e.pedirPermiso = (h, a) async => mounted && await permisoMcp(context, h, a);
     _tarea.text = e.borrador;
     if (e.repo == null) {
       e.recuperar().then((ok) {

@@ -12,9 +12,11 @@ import 'package:flutter/material.dart';
 import '../../app_colors.dart';
 import '../../services/code/code_agent.dart';
 import '../../services/code/estudio.dart';
+import '../../services/code/mcp.dart';
 import '../../services/code/second_context_stub.dart'
     if (dart.library.io) '../../services/code/second_context.dart';
 import '../../services/model_manager.dart';
+import 'dialogo_mcp.dart';
 
 class PanelAgente extends StatefulWidget {
   final Estudio estudio;
@@ -186,6 +188,7 @@ class _PanelAgenteState extends State<PanelAgente> {
               onSelected: (v) {
                 if (v == 'paralelo') e.paralelo = !e.paralelo;
                 if (v == 'seguir') e.seguir = !e.seguir;
+                if (v == 'mcp') mostrarMcp(context, e);
                 if (v == 'memoria') {
                   e.cambiarMemoria(!e.usarMemoria);
                 } else if (v == 'olvidar') {
@@ -208,6 +211,8 @@ class _PanelAgenteState extends State<PanelAgente> {
                       value: 'memoria',
                       checked: e.usarMemoria,
                       child: const Text('Recordar tareas aprobadas')),
+                if (ClienteMcp.disponible)
+                  const PopupMenuItem(value: 'mcp', child: Text('Herramientas externas (MCP)…')),
                 if (e.usarMemoria && e.memoria.isNotEmpty)
                   const PopupMenuItem(
                       value: 'olvidar', child: Text('Borrar lo recordado')),
