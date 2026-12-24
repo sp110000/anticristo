@@ -3,6 +3,7 @@
 //
 // «Leer imágenes» en Gestión de modelos: instala el modelo de visión.
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../services/vision/lector_vision.dart';
@@ -63,12 +64,13 @@ class _TarjetaVisionState extends State<TarjetaVision> {
               const SizedBox(height: 8),
               Text(activo
                   ? 'Activo. Lee páginas escaneadas, fotos, tablas y gráficos al '
-                      'importar un documento. Sin tarjeta gráfica puede tardar '
-                      'alrededor de un minuto por página.'
+                      'importar un documento. Tarda alrededor de un minuto por '
+                      'página${kIsWeb ? '; en el navegador, varios' : ''}.'
                   : 'Saca el texto, las tablas y los datos de los gráficos de tus '
                       'escaneados y fotos, sin salir de este equipo. Descarga '
                       '${VisionModel.displayName} (${VisionModel.sizeMb} MB, una '
-                      'sola vez) y usa unos 2 GB de memoria mientras lee.'),
+                      'sola vez) y usa unos 2 GB de memoria mientras lee. '
+                      'Tarda ${kIsWeb ? 'varios minutos' : 'alrededor de un minuto'} por página.'),
               if (_bajando) ...[
                 const SizedBox(height: 12),
                 Text(_progreso == null

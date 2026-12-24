@@ -31,7 +31,7 @@ String limpiarTexto(String s) => s
     .replaceAll(_invisibles, '')
     .replaceAll(_espacios, ' ')
     // Puntos de guía de un índice: «Riego ........ 12».
-    .replaceAll(RegExp(r'(?:\. ?){5,}'), ' … ')
+    .replaceAll(RegExp(r' ?(?:\. ?){5,}'), ' … ')
     .replaceAll(RegExp(r' *\n *'), '\n')
     .replaceAll(RegExp(r'\n{3,}'), '\n\n')
     .trim();

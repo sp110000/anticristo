@@ -66,6 +66,8 @@ Gemma 4 e2b Q4, mediante `AppState` (`test/documentos/fuentes_e2e_test.dart`):
 PaddleOCR-VL 1.8 Q8 en 4 núcleos: 13–18 s por figura y unos 55 s por página. Segundas
 preguntas sobre la misma imagen (tabla, gráfico) reutilizan lo ya visto.
 
-Web: @WEB@
+Web: probado en Chromium con el puente y la CSP de la app (`E2E_VISION=carpeta
+scripts/e2e_web.sh`). Lee bien la tabla de horarios, pero tarda 152 s con 3 hilos, unas
+ocho veces más que en nativo.
 
 **Sin verificar:** Android y Windows (solo Linux x64), Safari y Firefox.
