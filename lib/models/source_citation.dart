@@ -35,6 +35,7 @@ class SourceCitation {
     if (m['tipo'] == 'codigo' && m['ruta'] != null) {
       return '${m['ruta']} · líneas ${m['lineaInicio']}–${m['lineaFin']}';
     }
+    if (m['tipo'] == 'internet') return m['sitio'] as String?;
     if (m['pagina'] != null) return 'pág. ${m['pagina']}';
     return null;
   }

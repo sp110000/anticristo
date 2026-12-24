@@ -15,6 +15,8 @@
 #   connect-src huggingface/hf.co  descarga de modelos del catálogo (Hugging
 #                                  Face redirige a sus CDN *.hf.co)
 #   connect-src historiasclinicas  manifiesto del catálogo (instalaciones viejas)
+#   connect-src wikipedia…        búsquedas que la persona aprueba una a una
+#                                  (lib/services/internet/busqueda_internet.dart)
 # Nada más sale del navegador: el resto de la red queda bloqueada.
 
 import base64
@@ -37,7 +39,8 @@ csp = '; '.join([
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
     "connect-src 'self' data: blob: https://huggingface.co "
-    "https://*.huggingface.co https://*.hf.co https://historiasclinicas.net",
+    "https://*.huggingface.co https://*.hf.co https://historiasclinicas.net "
+    "https://es.wikipedia.org https://api.openalex.org https://api.stackexchange.com",
     "worker-src 'self' blob:",
     "media-src 'self' blob:",
     "object-src 'none'",

@@ -67,10 +67,7 @@ void main() {
     AppState.testMode = true;
   });
 
-  // `ElevatedButton.icon` construye una subclase privada
-  // (`_ElevatedButtonWithIcon`) y `find.byType` compara el tipo EXACTO en
-  // tiempo de ejecución, así que no la encuentra. Se busca por jerarquía.
-  final botonElevado = find.byWidgetPredicate((w) => w is ElevatedButton);
+  final preguntar = find.text('Preguntar');
 
   Future<void> launchApp(WidgetTester tester) async {
     AppState.testMode = true;
@@ -106,8 +103,8 @@ void main() {
   testWidgets('V2 - Crear conversación y navegar', (tester) async {
     await launchApp(tester);
 
-    expect(find.text('Sin conversaciones aún'), findsOneWidget);
-    await tester.tap(botonElevado);
+    expect(find.text('¿Qué quieres hacer?'), findsOneWidget);
+    await tester.tap(preguntar);
     await tester.pumpAndSettle();
 
     expect(find.byType(TextField), findsOneWidget);
@@ -123,7 +120,7 @@ void main() {
       (tester) async {
     await launchApp(tester);
 
-    await tester.tap(botonElevado);
+    await tester.tap(preguntar);
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), '¿Qué es la fotosíntesis?');
@@ -180,7 +177,7 @@ void main() {
       (tester) async {
     await launchApp(tester);
 
-    await tester.tap(botonElevado);
+    await tester.tap(preguntar);
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'Test de contador');

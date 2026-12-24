@@ -6,15 +6,21 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../app_colors.dart';
+import '../widgets/primeros_pasos.dart';
 import '../widgets/vierordt_logo.dart';
 import '../app_state.dart';
 import '../app_version.dart';
 import '../models/conversation.dart';
 
 class ConversationsScreen extends StatefulWidget {
-  final void Function(String) onOpenChat;
+  final void Function(String, {bool buscar}) onOpenChat;
+  final VoidCallback alProgramar, alInvestigar;
 
-  const ConversationsScreen({super.key, required this.onOpenChat});
+  const ConversationsScreen(
+      {super.key,
+      required this.onOpenChat,
+      required this.alProgramar,
+      required this.alInvestigar});
 
   @override
   State<ConversationsScreen> createState() => _ConversationsScreenState();
@@ -62,9 +68,13 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
         ],
       ),
       body: state.conversations.isEmpty
-          ? _buildEmpty(context)
+          ? PrimerosPasos(
+              alProgramar: widget.alProgramar,
+              alPreguntar: () => _newChat(context),
+              alInvestigar: () => _investigar(context))
           : Column(
               children: [
+                const PrepararIA(),
                 _buildSearchField(),
                 Expanded(
                   child: items.isEmpty
@@ -126,48 +136,6 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
             borderSide: BorderSide.none,
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildEmpty(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 80,
-            height: 80,
-            decoration: const BoxDecoration(
-              color: AppColors.surface,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.chat_bubble_outline_rounded,
-                size: 36, color: AppColors.teal),
-          ),
-          const SizedBox(height: 20),
-          const Text('Sin conversaciones aún',
-              style: TextStyle(
-                  color: AppColors.text,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
-          const Text('Empieza una conversación con tu modelo local',
-              style: TextStyle(color: AppColors.textMuted, fontSize: 14)),
-          const SizedBox(height: 28),
-          ElevatedButton.icon(
-            onPressed: () => _newChat(context),
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('Nueva conversación'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.teal,
-              foregroundColor: AppColors.onOrange,
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -279,11 +247,31 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
     ).then((_) => controller.dispose());
   }
 
-  void _newChat(BuildContext context) async {
+  Future<void> _investigar(BuildContext context) async {
+    final internet = await showModalBottomSheet<bool>(
+        context: context,
+        builder: (c) => SafeArea(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                ListTile(
+                    leading: const Icon(Icons.folder_outlined, color: AppColors.teal),
+                    title: const Text('En mis documentos'),
+                    onTap: () => Navigator.pop(c, false)),
+                ListTile(
+                    leading: const Icon(Icons.travel_explore_rounded, color: AppColors.teal),
+                    title: const Text('En internet'),
+                    subtitle: const Text('Apruebas cada búsqueda antes de que salga'),
+                    onTap: () => Navigator.pop(c, true)),
+              ]),
+            ));
+    if (internet == null || !context.mounted) return;
+    internet ? _newChat(context, buscar: true) : widget.alInvestigar();
+  }
+
+  void _newChat(BuildContext context, {bool buscar = false}) async {
     final state = Provider.of<AppState>(context, listen: false);
     final conv = await state.newConversation();
     await state.loadMessages(conv.id);
-    if (context.mounted) widget.onOpenChat(conv.id);
+    if (context.mounted) widget.onOpenChat(conv.id, buscar: buscar);
   }
 }
 

@@ -52,7 +52,7 @@ Guía para Claude Code al trabajar en el repositorio **Vierordt**: IA de propós
 - No hagas cambios fuera de lo pedido. Prefiere ediciones mínimas y localizadas.
 - Antes de "arreglar" algo, comprueba si ya está catalogado en `docs/09-known-issues.md` y respeta su categoría/confianza.
 - La base de datos arranca **vacía**. Ya no se siembra ninguna guía: sin documentos importados, el modelo responde en modo conversacional (comportamiento correcto del producto). No reintroduzcas contenido semilla.
-- No añadas telemetría ni llamadas de red nuevas: el proyecto es offline por diseño; la única red esperada es la descarga de modelos.
+- No añadas telemetría ni llamadas de red nuevas: el proyecto es offline por diseño; la única red esperada es la descarga de modelos y la búsqueda de «Investigar» (`lib/services/internet/`), apagada por defecto y aprobada por la persona en cada consulta.
 - `AuditLogs` guarda la traza de cada generación (pregunta, respuesta, modelo y fragmentos citados) y es lo que alimenta las **citas** de la UI. Contiene datos personales del usuario: no los exfiltres ni los envíes a servicios externos.
 
 ### Código generado (Drift)

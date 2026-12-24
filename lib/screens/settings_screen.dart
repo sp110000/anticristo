@@ -12,6 +12,7 @@ import '../widgets/marca_autor.dart';
 import '../app_state.dart';
 import '../app_version.dart';
 import 'model_management_screen.dart';
+import '../services/internet/busqueda_internet.dart';
 import '../services/gpu/gpu_settings.dart';
 import '../services/server/local_api_server.dart';
 import '../services/diagnostico/diagnostico_navegador.dart';
@@ -59,6 +60,10 @@ class SettingsScreen extends StatelessWidget {
               const _ApiSection(),
               const SizedBox(height: 20),
             ],
+
+            const _SectionHeader(label: 'INTERNET'),
+            const _InternetSection(),
+            const SizedBox(height: 20),
 
             const _SectionHeader(label: 'MEMORIA, LEGAL Y SOPORTE'),
             const _LegalSection(),
@@ -347,6 +352,28 @@ class _SectionHeader extends StatelessWidget {
 }
 
 /// «Usar GPU (experimental)». Se aplica al reiniciar la app (ver GpuSettings).
+class _InternetSection extends StatelessWidget {
+  const _InternetSection();
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: BusquedaInternet.instance,
+        builder: (context, _) => Material(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(12),
+          child: SwitchListTile(
+            title: const Text('Buscar en internet',
+                style: TextStyle(color: AppColors.text)),
+            subtitle: const Text(
+                'Apruebas cada búsqueda antes de que salga. Solo se envía ese texto.',
+                style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+            value: BusquedaInternet.instance.activo,
+            onChanged: BusquedaInternet.instance.cambiar,
+          ),
+        ),
+      );
+}
+
 class _GpuSection extends StatelessWidget {
   const _GpuSection();
 

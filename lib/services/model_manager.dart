@@ -30,6 +30,7 @@ import 'diagnostics.dart';
 import 'token_bus.dart';
 // Selección del motor de inferencia por plataforma (nativo vs. web).
 import 'engine/engine_factory.dart';
+import 'engine/progreso_descarga.dart';
 // Almacenamiento de modelos por plataforma (disco en nativo, IndexedDB/OPFS en
 // web); ver `storage/`. Provee `ModelStore` y los tipos de descarga.
 import 'storage/model_file_ref.dart';
@@ -602,6 +603,10 @@ class ModelManager extends ChangeNotifier {
     if (kIsWeb) {
       if (getState(id) == ModelState.ready) await unloadModel(id, force: true);
       _setState(id, ModelState.loading);
+      alAvanzarDescarga = (p) {
+        _downloadProgress[id] = p;
+        notifyListeners();
+      };
       try {
         await _loadFromLocator(
             id,
@@ -614,6 +619,9 @@ class ModelManager extends ChangeNotifier {
       } catch (e) {
         _setState(id, ModelState.error,
             error: 'No se pudo cargar ${entry.displayName}: $e');
+      } finally {
+        alAvanzarDescarga = null;
+        _downloadProgress.remove(id);
       }
       return;
     }

@@ -10,6 +10,7 @@ import '../app_colors.dart';
 import '../models/message.dart';
 import '../services/voz/voz.dart';
 import 'code_block.dart';
+import 'enlace.dart';
 import 'source_citations.dart';
 import 'streaming_dots.dart';
 import 'vierordt_logo.dart';
@@ -63,6 +64,10 @@ class MessageBubble extends StatelessWidget {
                         MarkdownBody(
                           data: message.content,
                           selectable: false,
+                          // Nunca se pide una imagen a la red: una respuesta
+                          // podría usar su dirección para sacar datos.
+                          sizedImageBuilder: (c) => Text(c.alt ?? ''),
+                          onTapLink: (_, url, __) => mostrarEnlace(context, url),
                           builders: {'pre': CodeBlockBuilder()},
                           styleSheet: MarkdownStyleSheet(
                             // Código en línea con la letra empaquetada: la

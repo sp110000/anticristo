@@ -515,7 +515,11 @@ async function loadNow(locator, nCtx, nThreads) {
     wllama = await descargarYCargar(
       new URL(locator, document.baseURI).href,
       () => crearWllama(),
-      params
+      {
+        ...params,
+        progressCallback: ({ loaded, total }) =>
+          globalThis.vierordt.alDescargar?.(loaded, total),
+      }
     );
   }
 

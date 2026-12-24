@@ -64,7 +64,9 @@ Interfaces seleccionadas por plataforma: motor de inferencia
   burbuja activa, no la pantalla entera.
 - **Anticristo Code**: agente de programación local sobre copias de tu proyecto
   (ver [`docs/anticristo-code.md`](docs/anticristo-code.md)).
-- **100 % offline**: sin telemetría. La única red posible es la descarga de un
+- **Búsqueda en internet opcional**: apagada por defecto y con permiso en cada
+  consulta (Wikipedia, OpenAlex y Stack Overflow).
+- **100 % offline** salvo esa búsqueda: sin telemetría. La única red posible es la descarga de un
   modelo, si el usuario la solicita.
 
 ## Estado

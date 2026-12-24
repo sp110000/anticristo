@@ -17,6 +17,7 @@ import 'app_state.dart';
 import 'app_version.dart';
 import 'widgets/vierordt_logo.dart';
 import 'legal/licencias_terceros.dart';
+import 'services/internet/busqueda_internet.dart';
 import 'services/database_service.dart';
 import 'services/diagnostico/diagnostico_navegador.dart';
 import 'services/diagnostics.dart';
@@ -343,17 +344,21 @@ class _MainScreenState extends State<MainScreen> {
   @override
   Widget build(BuildContext context) {
     // Navega a la pantalla de chat. Esta función se pasa a ConversationsScreen.
-    void openChat(String conversationId) {
+    void openChat(String conversationId, {bool buscar = false}) {
       Navigator.of(context).push(MaterialPageRoute(
         // ChatScreen obtendrá AppState desde Provider, por lo que no es necesario pasarlo.
-        builder: (_) => ChatScreen(conversationId: conversationId),
+        builder: (_) => 
+            ChatScreen(conversationId: conversationId, buscar: buscar),
       ));
     }
 
     // Las pantallas se definen aquí para poder pasarles callbacks.
     // Usamos IndexedStack para preservar el estado de cada pantalla al cambiar de pestaña.
     final List<Widget> widgetOptions = <Widget>[
-      ConversationsScreen(onOpenChat: openChat),
+      ConversationsScreen(
+          onOpenChat: openChat,
+          alProgramar: () => _onItemTapped(1),
+          alInvestigar: () => _onItemTapped(2)),
       CodeScreen(estudio: Estudio.app),
       const KnowledgeScreen(),
       const SettingsScreen(),
@@ -489,15 +494,20 @@ class _SideMenu extends StatelessWidget {
           const MarcaAutor(color: AppColors.onBlackText, fontSize: 12),
           const Spacer(),
           const Divider(color: AppColors.sidebarActive, height: 24),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Row(children: [
-              Icon(Icons.circle, size: 8, color: AppColors.orange),
-              SizedBox(width: 8),
+              const Icon(Icons.circle, size: 8, color: AppColors.orange),
+              const SizedBox(width: 8),
               Expanded(
-                child: Text('Sin conexión · nada sale de este equipo',
-                    style:
-                        TextStyle(color: AppColors.onBlackMuted, fontSize: 12)),
+                child: ListenableBuilder(
+                    listenable: BusquedaInternet.instance,
+                    builder: (_, __) => Text(
+                        BusquedaInternet.instance.activo
+                            ? 'Solo salen las búsquedas que apruebas'
+                            : 'Sin conexión · nada sale de este equipo',
+                        style: const TextStyle(
+                            color: AppColors.onBlackMuted, fontSize: 12))),
               ),
             ]),
           ),
