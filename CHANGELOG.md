@@ -7,6 +7,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.8.0] · 2026-12-24
+
 ### Anticristo Code
 
 - Más rápido con el mismo modelo (Android, Linux y Windows): genera copiando del
@@ -17,6 +19,11 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Estado nuevo «las pruebas pasan, con una duda por revisar»: enseña el caso que
   no se cumple y permite guardar. A menudo el equivocado es el caso.
 - `vierordt_llm` pasa a la ABI 4.
+
+### Corregido
+
+- Linux: el instalador de la 1.7.0 exigía glibc 2.43 y no cargaba modelos en
+  Ubuntu 24.04. Ahora se compila en ese sistema y la release lo comprueba.
 
 ## [1.7.0] · 2026-12-23
 
