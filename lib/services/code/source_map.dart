@@ -12,6 +12,11 @@ class SourceMap {
     r'^\s*(?:(?:abstract|sealed|final|base|export|async|static)\s+)*(?:pub(?:\([^)]*\))?\s+|public\s+|private\s+|protected\s+|default\s+)*(?:class|enum|mixin|typedef|extension|function|def|void|Future<[^>]+>|String|int|bool|double|func(?:\s*\([^)]*\))?|fn|fun|struct|trait|interface|module|type|const|val|var)\s+(\w+)',
     multiLine: true);
 
+  /// `agregar(nombre) {`, `static Pedido crear(int n) {`, `Future<int> x() async =>`.
+  static final _metodo = RegExp(
+      r'^\s*(?!(?:if|for|while|switch|catch|return|else|do|new|await|throw|function)\b)'
+      r'(?:[\w<>?,\[\]*&:]+\s+)*[*&]?(\w+)\s*\([^;{}()]*\)\s*(?:async\*?|const|override|throws [\w, ]+)?\s*(?:\{|=>)');
+
   static final _python = RegExp(
       r'^\s*(?:from\s+([.\w]+)\s+import\b|import\s+([\w.]+))', multiLine: true);
   static final _rust = RegExp(r'^\s*(?:pub\s+)?mod\s+(\w+)\s*;', multiLine: true);
@@ -79,11 +84,36 @@ class SourceMap {
       for (final line in const LineSplitter().convert(entry.value)) {
         i++;
         final match = _decl.firstMatch(line);
-        if (match != null) symbols.add('${match[1]}:$i');
-        if (symbols.length >= 100) break;
+        final nombre = match?[1] ?? _metodo.firstMatch(line)?[1];
+        if (nombre != null) symbols.add('$nombre:$i');
+        if (symbols.length >= 400) break;
       }
       _rows[entry.key] = (entry.value, edges, symbols);
     }
+  }
+
+  /// Dónde se define [nombre]: (archivo, línea).
+  List<(String, int)> definiciones(String nombre) => [
+        for (final e in _rows.entries)
+          for (final s in e.value.$3)
+            if (s.startsWith('$nombre:')) (e.key, int.parse(s.substring(nombre.length + 1)))
+      ];
+
+  /// Líneas que nombran [nombre] como palabra entera, definiciones incluidas.
+  List<(String, int, String)> referencias(String nombre, {int max = 60}) {
+    final re = RegExp('(?<![\\p{L}\\p{N}_\$])${RegExp.escape(nombre)}(?![\\p{L}\\p{N}_])', unicode: true);
+    final out = <(String, int, String)>[];
+    for (final e in _rows.entries) {
+      if (!e.value.$1.contains(nombre)) continue;
+      var n = 0;
+      for (final l in const LineSplitter().convert(e.value.$1)) {
+        n++;
+        if (!re.hasMatch(l)) continue;
+        out.add((e.key, n, l.trim()));
+        if (out.length >= max) return out;
+      }
+    }
+    return out;
   }
 
   /// Archivos que importa [name].
@@ -99,7 +129,7 @@ class SourceMap {
     if (row == null) return 'Archivo no disponible';
     return jsonEncode({
       'file': name,
-      'symbols': row.$3,
+      'symbols': row.$3.take(100).toList(),
       'imports': row.$2.toList(),
       'usedBy': [for (final e in _rows.entries) if (e.value.$2.contains(name)) e.key],
     });

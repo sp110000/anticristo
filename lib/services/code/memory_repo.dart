@@ -76,6 +76,8 @@ class MemoryRepo implements LocalRepo {
 
   @override
   Uint8List? recurso(String name) => recursos[name];
+  @override
+  Iterable<String> get nombresRecursos => recursos.keys;
 
   @override
   bool get puedeComprobar => false;

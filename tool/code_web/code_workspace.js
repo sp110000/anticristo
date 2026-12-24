@@ -109,4 +109,30 @@ const escribir=async (clave,texto)=>{
   await almacen('readwrite',s=>texto==null ? s.delete(clave) : s.put(texto,clave));
   return true;
 };
-globalThis.anticristoWorkspace={leer,escribir,guardar,open,test,download,stop:()=>cancel?.()};
+// Vista previa: ver `vista()` en web/coi_sw.js.
+let turnoVista = 0;
+async function montarVista(marco, html, politica, avisar) {
+  const c = navigator.serviceWorker?.controller;
+  if (!c || !/coi_sw\.js/.test(c.scriptURL)) throw Error('Recarga la página una vez para activar la vista previa.');
+  const url = new URL('vista/' + Date.now() + '-' + ++turnoVista, document.baseURI).href;
+  const cache = await caches.open('anticristo-vista');
+  await cache.put(url, new Response(html, {headers: {
+    'content-type': 'text/html; charset=utf-8', 'content-security-policy': politica}}));
+  if (!marco.oyente) {
+    marco.oyente = e => {
+      if (e.source !== marco.contentWindow || e.data?.anticristo !== 1) return;
+      const {nivel, texto, ir} = e.data;
+      avisar(String(nivel ?? ''), String(texto ?? '').slice(0, 20000), String(ir ?? ''));
+    };
+    addEventListener('message', marco.oyente);
+  }
+  marco.onload = () => cache.delete(url);
+  marco.src = url;
+}
+function cerrarVista(marco) {
+  if (marco.oyente) removeEventListener('message', marco.oyente);
+  marco.oyente = null;
+  marco.src = 'about:blank';
+}
+
+globalThis.anticristoWorkspace={montarVista,cerrarVista,leer,escribir,guardar,open,test,download,stop:()=>cancel?.()};

@@ -119,6 +119,9 @@ class TareaCode {
 
   CodeWorkspace get _files => repo.files;
 
+  /// ¿Puede escribir el agente aquí ahora mismo?
+  bool _puede(String n) => repo.editable(n) && !_files.dePersona.contains(n);
+
   /// Contenido actual de los archivos relevantes, dentro del presupuesto.
   /// Los que no han cambiado van primero: así el motor reutiliza esa parte del
   /// prompt entre pasos y en CPU solo evalúa lo nuevo.
@@ -149,7 +152,9 @@ class TareaCode {
           !_delFallo.contains(ruta);
       final texto = _trozo(
           ruta, relleno ? 1500 : math.max(300, libre * 2 ~/ 3));
-      final marca = _files.created.contains(ruta)
+      final marca = _files.dePersona.contains(ruta)
+          ? 'lo está editando la persona, no editable'
+          : _files.created.contains(ruta)
           ? 'nuevo'
           : !repo.editable(ruta)
               ? 'protegido, no editable'
@@ -323,6 +328,8 @@ class TareaCode {
     if (RegExp(r'^\s*\{\s*"(tool|final)"\s*:').hasMatch(despues)) {
       _motivo = 'el contenido de $ruta sería una acción JSON, no el archivo. '
           'La acción va fuera de los bloques ```';
+    } else if (_files.dePersona.contains(ruta)) {
+      _motivo = 'la persona está editando $ruta ahora mismo: no lo toques';
     } else if (existe && !repo.editable(ruta)) {
       _motivo = '$ruta está protegido: no se puede modificar. Las pruebas '
           'nuevas van en un archivo nuevo, por ejemplo ${rutaPrueba()}.';
@@ -370,6 +377,7 @@ líneas nuevas que las sustituyen
 ```
 
 Ver más código: {"tool":"read","file":"ruta","line":1} o {"tool":"search","query":"texto literal"}
+Dónde se define y se usa algo: {"tool":"refs","query":"nombre"}
 
 Reglas:
 - Puedes devolver varias acciones seguidas. Nada de explicaciones.
@@ -381,7 +389,7 @@ Reglas:
 
   String get _cabecera => 'Archivos del proyecto (${_files.names.length}): '
       '${ProjectTeam.clip((_files.names.toList()..sort()).join(', '), 600)}\n\n'
-      '${contexto()}\n\nTarea: $_objetivo\n';
+      '$_instrucciones${contexto()}\n\n${_conversacion}Tarea: $_objetivo\n';
 
   Future<String> _pedir(String paso, {int? maxTokens, double? temperatura}) async {
     final cabeza = _cabecera;
@@ -436,7 +444,7 @@ Reglas:
         continue;
       }
       final tool = a['tool'], archivo = a['file'];
-      if (!const {'write', 'replace', 'batch', 'read', 'search', 'map', 'list'}
+      if (!const {'write', 'replace', 'batch', 'read', 'search', 'refs', 'map', 'list'}
           .contains(tool)) {
         notas.add('Herramienta no disponible: $tool');
         continue;
@@ -450,7 +458,7 @@ Reglas:
       final que = archivo ?? a['query'] ?? '';
       log(aplicado
           ? 'Archivo · ${_files.created.contains(archivo) ? 'creado' : 'modificado'} $que'
-          : const {'read', 'search', 'map', 'list'}.contains(tool)
+          : const {'read', 'search', 'refs', 'map', 'list'}.contains(tool)
               ? 'Consulta · $tool $que'
               : 'Sin aplicar · $tool $que · ${_motivo.isEmpty ? r : _motivo}');
       if (!aplicado) {
@@ -486,14 +494,14 @@ Reglas:
             if (vistos.add(d)) d
       ];
       out.addAll(cola.where((n) =>
-          repo.editable(n) &&
+          _puede(n) &&
           !Proteccion.esPrueba(n) &&
           !_files.modified.contains(n)));
     }
     if (out.isEmpty) {
       out.addAll(_rutas.where((n) =>
           _files.names.contains(n) &&
-          repo.editable(n) &&
+          _puede(n) &&
           !Proteccion.esPrueba(n) &&
           !_files.modified.contains(n)));
     }
@@ -518,9 +526,14 @@ Reglas:
       r'build failed|IndentationError|could not compile|Parse error',
       caseSensitive: false);
 
+  List<String> get _pruebasDelAgente => [
+        for (final n in _files.created)
+          if (Proteccion.esPrueba(n) && !_files.dePersona.contains(n)) n
+      ];
+
   /// Quita las pruebas que creó el modelo, para que las escriba de nuevo.
   void _tirarPruebas() {
-    for (final n in _files.created.where(Proteccion.esPrueba).toList()) {
+    for (final n in _pruebasDelAgente) {
       _files.discard(n);
       log('Archivo · descartado $n: no se puede ejecutar.');
     }
@@ -722,6 +735,45 @@ Reglas:
     return fallan;
   }
 
+  /// Soluciones distintas que fallan justo los mismos casos.
+  int coincidencias = 0;
+
+  /// Con una duda, otra solución desde cero. Si cumple todo, se queda; si no,
+  /// vuelve la primera.
+  Future<List<({String caso, String salida})>> _otraSolucion(String plan,
+      Map<String, String> inicio, List<({String caso, String salida})> dudas) async {
+    final primera = _copia();
+    final nuevas = {for (final n in _files.created) if (Proteccion.esPrueba(n)) n: _files.contents(n)};
+    String codigo() => [
+          for (final n in _files.modified.toList()..sort())
+            if (!Proteccion.esPrueba(n)) '$n\n${_files.contents(n)}'
+        ].join('\n').replaceAll(RegExp(r'\s+'), ' ');
+    final antes = codigo();
+    log('Queda una duda. Se escribe otra solución desde cero para comparar.');
+    _restaurar(inicio);
+    final r = await _ronda('Plan:\n$plan\n\nPaso actual: aplica el cambio completo que pide '
+        'la tarea con write o replace.', temperatura: .7);
+    if (stopped()) return dudas;
+    if (r.cambios > 0) {
+      nuevas.forEach((n, t) {
+        if (!_files.names.contains(n)) _files.create(n, t);
+      });
+      if (codigo() != antes && (await _probar()).passed && !stopped()) {
+        final d = await _contrastar();
+        if (d.isEmpty) {
+          log('La segunda solución cumple también los casos: se queda.');
+          return d;
+        }
+        if ({for (final x in d) x.caso}.containsAll({for (final x in dudas) x.caso})) {
+          coincidencias++;
+        }
+      }
+    }
+    log('Se conserva la primera solución.');
+    _restaurar(primera);
+    return dudas;
+  }
+
   bool _rompeOriginales(String salida, String falloInicial) =>
       falloInicial.isEmpty &&
       _files.names.any((n) =>
@@ -735,19 +787,52 @@ Reglas:
   void _restaurar(Map<String, String> copia) {
     restauraciones++;
     for (final n in _files.modified.toList()) {
-      if (copia.containsKey(n)) continue;
+      if (copia.containsKey(n) || _files.dePersona.contains(n)) continue;
       _files.created.contains(n)
           ? _files.discard(n)
           : _files.updateCopy(n, repo.original(n), repo.original(n));
     }
-    copia.forEach((n, t) => _files.names.contains(n)
-        ? _files.updateCopy(n, t, repo.original(n))
-        : _files.create(n, t));
+    copia.forEach((n, t) {
+      if (_files.dePersona.contains(n)) return;
+      _files.names.contains(n)
+          ? _files.updateCopy(n, t, repo.original(n))
+          : _files.create(n, t);
+    });
   }
 
+  String _conversacion = '';
+
+  /// Instrucciones que la persona deja en el proyecto para cualquier agente.
+  static const archivosInstrucciones = ['AGENTS.md', 'CLAUDE.md', 'GEMINI.md'];
+  String get _instrucciones {
+    final n = archivosInstrucciones.where(_files.names.contains).firstOrNull;
+    if (n == null) return '';
+    final t = _files.contents(n).trim();
+    if (t.isEmpty) return '';
+    return 'Instrucciones del proyecto ($n):\n'
+        '${ProjectTeam.clip(t, math.min(2400, policy.inputChars ~/ 8))}\n\n';
+  }
+
+  /// Archivos que definen lo que la tarea nombra (`minutos()`, `CarritoVista`).
+  List<String> _definidos(String texto) {
+    final out = <String>{};
+    for (final m in RegExp(r'\b([A-Za-z_]\w{2,})\b(\s*\()?').allMatches(texto)) {
+      final n = m[1]!;
+      if (m[2] == null && !RegExp(r'[a-z][A-Z]|_|^[A-Z]\w*[a-z][A-Z]').hasMatch(n)) continue;
+      final d = _files.graph.definiciones(n);
+      if (d.length <= 3) out.addAll(d.map((x) => x.$1));
+    }
+    return out.take(4).toList();
+  }
+
+  /// [conversacion]: lo hablado antes, para entender «hazlo también en…».
   Future<ResultadoTarea> ejecutar(String objetivo, ModoCode modo,
-      {String memoria = ''}) async {
+      {String memoria = '', String conversacion = ''}) async {
     _objetivo = objetivo.trim();
+    _conversacion = conversacion.isEmpty
+        ? ''
+        : 'Conversación anterior, solo como contexto:\n'
+            '${ProjectTeam.clip(conversacion, math.min(modo == ModoCode.programar ? 700 : 1800, policy.inputChars ~/ 8))}\n\n';
     _casos = null;
     if (_objetivo.length > policy.inputChars ~/ 3) {
       throw const FormatException('Acorta la tarea.');
@@ -763,13 +848,18 @@ Reglas:
     if (perdidas.isNotEmpty) log('No encuentro ${perdidas.join(', ')} en el proyecto.');
     log('Buscando los archivos relacionados…');
     try {
-      _rutas = await indice.rank(_files, objetivo, encode: encode, stopped: stopped);
+      // Una frase corta que sigue a otra no dice de qué archivos habla.
+      final busca = conversacion.isNotEmpty && objetivo.length < 80
+          ? '$objetivo\n${ProjectTeam.clip(conversacion, 300)}'
+          : objetivo;
+      _rutas = await indice.rank(_files, busca, encode: encode, stopped: stopped);
     } catch (_) {
       if (encode == null) rethrow;
       log('Búsqueda por símbolos, sin vectores.');
       _rutas = await indice.rank(_files, objetivo, stopped: stopped);
     }
     if (stopped()) return const ResultadoTarea(false, 'Cancelado');
+    _rutas = {..._definidos(objetivo), ..._rutas}.toList();
     final rutas = {..._refs.map((r) => r.ruta), ..._rutas}.toList();
     log('Contexto · ${rutas.take(8).join(', ')}');
     return modo == ModoCode.programar
@@ -783,15 +873,15 @@ Reglas:
         ? 'No edites nada. Escribe en texto normal un plan breve y numerado: qué '
             'archivos cambiarías, qué cambio harías en cada uno y qué pruebas añadirías.'
         : 'No edites nada. Responde en texto normal, breve y concreto, citando '
-            'archivo y función.';
-    const mas = ' Solo si te falta ver código, responde únicamente con una acción read o search.';
+            'archivo y función, en el mismo idioma que la tarea.';
+    const mas = ' Solo si te falta ver código, responde únicamente con una acción read, search o refs.';
     var notas = '';
     for (var i = 0; i < 5; i++) {
       final r = await _pedir('$notas\n$pide${i < 4 ? mas : ''}', maxTokens: 700);
       if (stopped()) return const ResultadoTarea(false, 'Cancelado');
       final a = AccionModelo.leer(r);
       final consulta = a != null &&
-          const {'read', 'search', 'map', 'list'}.contains(a['tool']);
+          const {'read', 'search', 'refs', 'map', 'list'}.contains(a['tool']);
       if (consulta && i < 4) {
         final obs = await _files.execute(a, (_, x, y) async => false);
         log('Consulta · ${a['tool']} ${a['file'] ?? a['query'] ?? ''}');
@@ -893,7 +983,7 @@ Reglas:
         directo = _orden
             .where((n) =>
                 _files.names.contains(n) &&
-                repo.editable(n) &&
+                _puede(n) &&
                 !Proteccion.esPrueba(n) &&
                 RegExp(r'\.(?!md|txt|json|ya?ml)\w+$').hasMatch(n) &&
                 _files.contents(n).length < 5000)
@@ -933,6 +1023,9 @@ Reglas:
     }
 
     // 3. Probar, interpretar el fallo y corregir.
+    // Un proyecto sin ninguna prueba no «falla»: se comprueba que compila y se
+    // dice que nadie ha comprobado lo que hace.
+    final hayPruebas = prueba && (repo.canTest || _pidePruebas);
     _estancado = 0;
     final mirados = <String>{};
     var reiniciado = false;
@@ -946,7 +1039,7 @@ Reglas:
     var probado = '';
     for (var intento = 1; intento <= 8 && !stopped(); intento++) {
       if (_files.modified.isEmpty && !reiniciado) break;
-      if (!prueba) break;
+      if (!hayPruebas) break;
       // Sin cambios nuevos el resultado sería el mismo.
       final firma = repo.parche();
       final r = ultimo != null && firma == probado ? ultimo : await _probar();
@@ -1039,7 +1132,7 @@ Reglas:
       // El proyecto pasa y solo falla lo que ha escrito el modelo, dos veces: lo
       // más probable es que su valor esperado sea imposible. Escribe otras.
       if (!ok && _soloFallanNuevas(r.output) && ++soloNuevas == 2 && mejor == null) {
-        for (final n in _files.created.where(Proteccion.esPrueba).toList()) {
+        for (final n in _pruebasDelAgente) {
           _files.discard(n);
           log('Archivo · descartado $n: sus valores esperados no cuadran con el código.');
         }
@@ -1100,7 +1193,7 @@ Reglas:
       notas = c.cambios > 0 ? '' : ProjectTeam.clip(c.notas, 1600);
     }
     // Sin pruebas que ejecutar, al menos que compile.
-    if (!prueba) {
+    if (!hayPruebas) {
       for (var i = 0; i < 4 && !stopped(); i++) {
         final c = await _comprobar();
         if (c == null || c.passed || i == 3) break;
@@ -1120,6 +1213,7 @@ Reglas:
     }
     // Lo que se devuelve puede no ser la versión que se contrastó.
     if (ok && (_casos?.isNotEmpty ?? false)) dudas = await _contrastar();
+    if (ok && dudas.isNotEmpty) dudas = await _otraSolucion(plan, inicio, dudas);
 
     var duda = false;
     final evidencia = <String>[];
@@ -1128,11 +1222,14 @@ Reglas:
       return ResultadoTarea(false, 'El modelo no propuso ningún cambio válido.',
           plan: plan, evidencia: evidencia);
     }
-    if (!prueba) {
+    if (!hayPruebas) {
       final c = await _comprobar();
       evidencia.add(switch (c?.passed) {
-        null => 'Este dispositivo no puede ejecutar las pruebas de este '
-            'proyecto: el cambio está sin comprobar.',
+        null => prueba
+            ? 'El proyecto no tiene pruebas: el cambio está sin comprobar. Míralo en la '
+                'vista previa o pide al agente que escriba pruebas.'
+            : 'Este dispositivo no puede ejecutar las pruebas de este '
+                'proyecto: el cambio está sin comprobar.',
         true => 'El cambio no añade errores de compilación, pero no hay pruebas '
             'que ejecutar: falta comprobar que hace lo que pides.',
         false => 'El cambio tiene errores:\n${ProjectTeam.clip(c!.output, 600)}',
@@ -1149,7 +1246,8 @@ Reglas:
         duda = ok;
         ok = false;
         evidencia.add('Atención: un caso escrito a partir del encargo no se cumple. '
-            'Comprueba quién tiene razón:\n${ProjectTeam.clip(dudas.first.caso, 500)}');
+            'Comprueba quién tiene razón:\n${ProjectTeam.clip(dudas.first.caso, 500)}'
+            '${coincidencias > 0 ? '\nOtra solución escrita desde cero falla el mismo caso: puede que el equivocado sea el caso.' : ''}');
       } else if (_casos?.isNotEmpty ?? false) {
         evidencia.add('También pasan ${_casos!.length} casos de contraste, escritos a '
             'partir del encargo sin ver la solución.');

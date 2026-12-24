@@ -59,6 +59,15 @@ abstract class Ejecucion {
     avisar();
   }
 
+  /// Mensaje de la consola de una página.
+  void registrar(String nivel, String texto) {
+    if (nivel == 'error') errores = true;
+    anotar('${const {'error': '✗ ', 'warn': '⚠ '}[nivel] ?? ''}$texto\n');
+  }
+
+  /// La página ha dado algún error.
+  bool errores = false;
+
   void escribir(String texto) {}
 
   /// Manda a la aplicación en marcha los archivos que han cambiado (`null`:
@@ -69,4 +78,33 @@ abstract class Ejecucion {
   void texto(String t) {}
   Future<void> detener();
   void cerrar() => _cambios.close();
+}
+
+/// Página que se pinta dentro de la propia app.
+class PaginaEnMarco extends Ejecucion {
+  final String Function(String ruta) empaquetar;
+  String ruta;
+  String html;
+  PaginaEnMarco(this.ruta, this.empaquetar) : html = empaquetar(ruta);
+
+  void ir(String nueva) {
+    ruta = nueva;
+    _pintar();
+  }
+
+  void _pintar() {
+    errores = false;
+    html = empaquetar(ruta);
+    avisar();
+  }
+
+  @override
+  void actualizar(Map<String, String?> archivos) => _pintar();
+  @override
+  Future<void> detener() async {
+    if (!viva) return;
+    detenida = true;
+    codigo = 0;
+    avisar();
+  }
 }

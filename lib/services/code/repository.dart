@@ -37,6 +37,7 @@ abstract class LocalRepo {
 
   /// Bytes de una imagen u otro archivo del proyecto que no es texto.
   Uint8List? recurso(String name);
+  Iterable<String> get nombresRecursos;
 
   /// Hay analizador o compilador para algún archivo del proyecto.
   bool get puedeComprobar;

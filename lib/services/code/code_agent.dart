@@ -17,6 +17,10 @@ class CodeWorkspace {
 
   /// Ficheros nacidos en esta copia: aún no existen en el proyecto original.
   final Set<String> created = {};
+
+  /// Lo que la persona está editando mientras trabaja el agente. Es suyo: el
+  /// agente no lo escribe, no lo deshace y no lo borra.
+  final Set<String> dePersona = {};
   Iterable<String> get names => _files.keys;
   String contents(String name) => _files[name]!;
 
@@ -170,6 +174,18 @@ class CodeWorkspace {
     if (tool == 'write') return _write(call, review);
     if (tool == 'map' && call['file'] is String) {
       return graph.describe(call['file'] as String);
+    }
+    if (tool == 'refs') {
+      final q = call['query'];
+      if (q is! String || q.trim().isEmpty) return 'Falta query';
+      final n = q.replaceAll(RegExp(r'\(.*'), '').trim();
+      final defs = graph.definiciones(n), usos = graph.referencias(n, max: 20);
+      if (usos.isEmpty) return 'Sin referencias a $n';
+      return [
+        if (defs.isNotEmpty) 'Se define en ${defs.map((d) => '${d.$1}:${d.$2}').join(', ')}',
+        for (final u in usos)
+          '${u.$1}:${u.$2}: ${u.$3.substring(0, math.min(160, u.$3.length))}',
+      ].join('\n');
     }
     if (tool == 'list') return jsonEncode(names.toList());
     if (tool == 'search') {

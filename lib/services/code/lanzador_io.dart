@@ -23,11 +23,24 @@ import 'memory_repo.dart';
 import 'puente_py.dart';
 import 'repository.dart';
 import 'repository_io.dart' show DiskRepo;
+import 'servidor_vista.dart';
 
 typedef _Receta = (String nombre, List<String> exes, List<String> Function(List<String> exe, String archivo) orden);
 
 class Lanzador {
   static bool get disponible => Aislamiento.disponible;
+
+  /// Una página del proyecto, para el navegador del equipo.
+  static Future<Ejecucion> servir(LocalRepo repo, String pagina) =>
+      ServidorVista.iniciar(repo, pagina);
+
+  static Future<void> abrirNavegador(Uri u) async {
+    if (u.host != 'localhost') throw ArgumentError('$u');
+    final r = await Process.run(
+        Platform.isWindows ? 'rundll32' : Platform.isMacOS ? 'open' : 'xdg-open',
+        [if (Platform.isWindows) 'url.dll,FileProtocolHandler', '$u']);
+    if (r.exitCode != 0) throw StateError('No se pudo abrir el navegador. Copia la dirección.');
+  }
 
   static List<String> _directo(List<String> e, String a) => [e[0], a];
   static _Receta _interprete(String nombre, String exe, [List<String> args = const []]) =>

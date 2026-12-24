@@ -185,6 +185,8 @@ class DiskRepo implements LocalRepo {
   String original(String name) => _baseline[name] ?? '';
 
   @override
+  Iterable<String> get nombresRecursos => _auxiliares;
+  @override
   Uint8List? recurso(String name) {
     if (!_auxiliares.contains(name)) return null;
     final f = File(p.join(root, name));

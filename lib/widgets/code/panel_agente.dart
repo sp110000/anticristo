@@ -185,6 +185,7 @@ class _PanelAgenteState extends State<PanelAgente> {
               icon: const Icon(Icons.tune, size: 20),
               onSelected: (v) {
                 if (v == 'paralelo') e.paralelo = !e.paralelo;
+                if (v == 'seguir') e.seguir = !e.seguir;
                 if (v == 'memoria') {
                   e.cambiarMemoria(!e.usarMemoria);
                 } else if (v == 'olvidar') {
@@ -193,6 +194,10 @@ class _PanelAgenteState extends State<PanelAgente> {
                 e.avisar();
               },
               itemBuilder: (_) => [
+                CheckedPopupMenuItem(
+                    value: 'seguir',
+                    checked: e.seguir,
+                    child: const Text('Enseñar cada archivo que cambia')),
                 if (parallelAvailable && e.repo!.canTest)
                   CheckedPopupMenuItem(
                       value: 'paralelo',
