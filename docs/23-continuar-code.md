@@ -132,7 +132,7 @@ Pasan la suite completa y las reservadas. El repositorio original no cambió.
 
 | Plataforma | Comprobado | Sin comprobar |
 |---|---|---|
-| Linux x64 | app, CLI, instalador de CI, actualización 1.6.0 → 1.7.0 y vuelta | GPU real |
+| Linux x64 | 1.8.0 publicada en Ubuntu 24.04: la app arranca y la CLI resuelve una tarea con un GGUF real sin red. Actualización 1.6.0 → 1.7.0 y vuelta | actualización a la 1.8.0; GPU real |
 | Web (Chromium) | arranque y Code sin red, motor (e2e en CI) | una tarea completa de Code con modelo; Safari y Firefox |
 | Windows x64 | instalador y pruebas de proyecto en CI | la app en un equipo |
 | Android | el APK compila e incluye QuickJS | la app en un dispositivo |

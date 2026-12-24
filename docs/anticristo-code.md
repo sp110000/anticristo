@@ -49,11 +49,13 @@ Rust, Dart y Ruby, y juzga el parche con pruebas reservadas:
 python3 tool/banco_code.py anticristo-code medidas.json modelo1.gguf modelo2.gguf
 ```
 
-### Volver a la versión estable
+### Volver a una versión anterior
 
-La estable es la [1.6.0](https://github.com/sp110000/vierordt/releases/tag/v1.6.0).
+La actual es la [1.8.0](https://github.com/sp110000/vierordt/releases/tag/v1.8.0)
+y la anterior a Code 1.7, la [1.6.0](https://github.com/sp110000/vierordt/releases/tag/v1.6.0).
+Evita la 1.7.0 en Linux: exige glibc 2.43 y no carga modelos en Ubuntu 24.04.
 En escritorio ábrela en otra carpeta; los chats y los modelos se conservan. Las
-sesiones de Code de la 1.7 se guardan aparte y la 1.6 no las lee: exporta antes
+sesiones de Code desde la 1.7 se guardan aparte y la 1.6 no las lee: exporta antes
 el parche o el ZIP. En Android no se puede instalar encima una versión anterior
 sin desinstalar, y eso borra los datos: haz antes una copia.
 
