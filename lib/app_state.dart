@@ -853,28 +853,31 @@ class AppState extends ChangeNotifier {
       return (notas, todos);
     }
     if (aFondo && (fuentes == null || fuentes.isNotEmpty)) {
-      final h = await Investigador(
-              FuentesConsulta(
-                  [
-                    for (final d in documents)
-                      if (fuentes?.contains(d.id) ?? true) d.name
-                  ],
-                  (q) => RagService.instance
-                      .retrieve(q, topK: 4, documentos: fuentes),
-                  (c) async => [
-                        for (final x in await db.getDocumentChunks(c.documentId))
-                          if ((x.chunkIndex - c.chunkIndex).abs() <= 2) x
-                      ]),
-              _pedir,
-              letras: letras,
-              alPaso: (p) => streamingText.value = '_${p}_',
-              cancelado: detenido)
-          .investigar(text);
+      final h = await leerAFondo(text, fuentes: fuentes, cancelado: detenido);
       return (h.fragmentos, h.fragmentos);
     }
     final c = await ContextoDocumentos.para(text,
         letras: letras, documentos: fuentes, anterior: anterior);
     return (c, c);
+  }
+
+  /// El modelo busca y abre documentos por pasos (`Investigador`).
+  Future<Hallazgos> leerAFondo(String pregunta,
+      {Set<String>? fuentes, bool Function()? cancelado}) {
+    final db = DatabaseService.instance;
+    return Investigador(
+            FuentesConsulta(
+                (q) => RagService.instance
+                    .retrieve(q, topK: 5, documentos: fuentes),
+                (c) async => [
+                      for (final x in await db.getDocumentChunks(c.documentId))
+                        if ((x.chunkIndex - c.chunkIndex).abs() <= 2) x
+                    ]),
+            _pedir,
+            letras: LLMEngine.letrasDocumentos(pregunta),
+            alPaso: (p) => streamingText.value = '_${p}_',
+            cancelado: cancelado)
+        .investigar(pregunta);
   }
 
   /// Respuesta completa a una petición intermedia. Si la persona detiene la
@@ -883,7 +886,7 @@ class AppState extends ChangeNotifier {
     final fin = _peticion = Completer<void>();
     final b = StringBuffer();
     final stream = await LLMEngine.pedir(peticion);
-    if (_activeAiMsgId == null) return ''; // detenida mientras cargaba
+    if (streamingMessageId != null && _activeAiMsgId == null) return '';
     _currentStreamSubscription = stream.listen(
         b.write,
         onDone: () => fin.isCompleted ? null : fin.complete(),

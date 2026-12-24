@@ -28,8 +28,8 @@ void main() {
   late AppState s;
   late Directory tmp;
 
-  ArchivoElegido archivo(String n, String t) =>
-      ArchivoElegido(n, t.length, () async => Uint8List.fromList(utf8.encode(t)));
+  ArchivoElegido archivo(String n, String t) => ArchivoElegido(
+      n, t.length, () async => Uint8List.fromList(utf8.encode(t)));
 
   setUpAll(() async {
     AppState.testMode = true;

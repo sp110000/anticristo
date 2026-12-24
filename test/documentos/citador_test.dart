@@ -102,7 +102,6 @@ void main() {
       'ana': [c('2', 'Ana Ruiz nació en Lugo.')],
     };
     FuentesConsulta f() => FuentesConsulta(
-        ['a.pdf'],
         (q) async => [
               for (final e in base.entries)
                 if (q.toLowerCase().contains(e.key)) ...e.value
@@ -111,8 +110,7 @@ void main() {
 
     test('encadena búsquedas hasta LISTO', () async {
       final r = [
-        '- autora del faro\n',
-        '<think>falta</think>\nBUSCAR: «Ana Ruiz nacimiento»',
+        '<think>falta</think>\n- «Ana Ruiz nacimiento»\n',
         'ABRIR: 2',
         'LISTO'
       ].iterator;
@@ -126,7 +124,7 @@ void main() {
         n++;
         return n == 1 ? '' : 'BUSCAR: faro';
       }).investigar('faro');
-      expect(n, 2);
+      expect(n, 2); // la pedida y la que no aporta nada
       expect(h.fragmentos.single.id, '1');
     });
   });
