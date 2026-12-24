@@ -27,7 +27,7 @@ class AccionModelo {
   }
 
   static final _consulta = RegExp(
-      r'^\s*\{\s*"tool"\s*:\s*"(?:read|search|map|list|git)"[^{}]*\}',
+      r'^\s*\{\s*"tool"\s*:\s*"(?:read|search|refs|map|list|git)"[^{}]*\}',
       multiLine: true);
   static final _final = RegExp(
       r'^\s*\{\s*"final"\s*:\s*"(?:[^"\\]|\\.)*"\s*\}', multiLine: true);

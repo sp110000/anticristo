@@ -21,12 +21,14 @@ class PanelProyecto extends StatefulWidget {
   final void Function(String ruta, [int? linea]) abrir;
   final VoidCallback alCerrar;
   final VoidCallback alCommit;
+  final VoidCallback alRama;
   const PanelProyecto(
       {super.key,
       required this.estudio,
       required this.abrir,
       required this.alCerrar,
-      required this.alCommit});
+      required this.alCommit,
+      required this.alRama});
 
   @override
   State<PanelProyecto> createState() => _PanelProyectoState();
@@ -310,6 +312,10 @@ class _PanelProyectoState extends State<PanelProyecto> {
               child: OutlinedButton(
                   onPressed: e.bloqueado ? null : () => e.git(c), child: Text(t)),
             ),
+          OutlinedButton(
+              onPressed: e.bloqueado ? null : widget.alRama,
+              child: const Text('Crear una rama')),
+          const SizedBox(height: 6),
           if (e.guardados.isNotEmpty && !e.hayCambios)
             FilledButton(
                 onPressed: e.bloqueado ? null : widget.alCommit,

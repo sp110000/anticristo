@@ -5,7 +5,11 @@ solo el objetivo. Después se aplica SU parche a la copia, se añaden pruebas
 reservadas que el modelo nunca vio y se ejecuta la suite.
 
   python3 tool/banco_code.py <anticristo-code> <salida.json> <modelo.gguf>... \
-      [--tareas a,b] [--segundos 420]
+      [--tareas a,b] [--segundos 420] [--grande 30]
+
+`--grande N` mete la misma tarea en un proyecto con N módulos más que no tienen
+nada que ver: mide si el agente encuentra dónde trabajar. Repetir sin cambiar
+nada no sirve: con temperatura 0 sale lo mismo.
 
 `resuelta` exige: parche del modelo, pruebas originales intactas y pruebas
 reservadas en verde. Se anota por separado la ayuda de algoritmos (injertos y
@@ -177,7 +181,7 @@ def evalua(cli, modelo, nombre, limite, registro):
         if (fuera / 's.json').exists():
             m = json.loads((fuera / 's.json').read_text())
             for k in ('tokPorSegundo', 'tokensGenerados', 'llamadas', 'ramMaxMb',
-                      'injertos', 'restauraciones', 'contraste', 'tokensPorCopia', 'prefillMs', 'modificados', 'creados', 'verificado', 'duda'):
+                      'injertos', 'restauraciones', 'contraste', 'tokensPorCopia', 'prefillMs', 'modificados', 'creados', 'verificado', 'duda', 'coincidencias'):
                 fila[k] = m.get(k)
         fila['salida'] = rc
         parche = fuera / 'p.patch'
@@ -211,6 +215,26 @@ def evalua(cli, modelo, nombre, limite, registro):
         return fila
 
 
+TEMAS = ('usuarios permisos correo informes inventario envios facturacion calendario metricas '
+         'registro ajustes plantillas idiomas colas archivos mapas mensajes catalogo pagos sesiones '
+         'copias alertas etiquetas historial proveedores tareas notas perfiles rutas busquedas '
+         'cupones turnos').split()
+MODULO = {
+    'js': ('src/{t}.js', "const datos = new Map();\n\nfunction crear_{t}(id, valor) {{\n  if (datos.has(id)) throw new Error('{t}: repetido ' + id);\n  datos.set(id, {{ id, valor, creado: datos.size }});\n  return datos.get(id);\n}}\n\nfunction listar_{t}(filtro) {{\n  return [...datos.values()].filter((x) => !filtro || filtro(x));\n}}\n\nfunction total_{t}() {{\n  return listar_{t}().reduce((s, x) => s + Number(x.valor || 0), 0);\n}}\n\nmodule.exports = {{ crear_{t}, listar_{t}, total_{t} }};\n"),
+    'py': ('{t}.py', "_datos = {{}}\n\n\ndef crear_{t}(clave, valor):\n    if clave in _datos:\n        raise KeyError('{t}: repetido')\n    _datos[clave] = {{'clave': clave, 'valor': valor}}\n    return _datos[clave]\n\n\ndef listar_{t}(filtro=None):\n    return [x for x in _datos.values() if filtro is None or filtro(x)]\n\n\ndef total_{t}():\n    return sum(x['valor'] for x in listar_{t}())\n"),
+    'go': ('{t}.go', "package ejemplo\n\ntype Fila{T} struct {{\n\tID    int\n\tValor int\n}}\n\nfunc Total{T}(filas []Fila{T}) int {{\n\ts := 0\n\tfor _, f := range filas {{\n\t\ts += f.Valor\n\t}}\n\treturn s\n}}\n"),
+    'dart': ('lib/{t}.dart', "class Fila{T} {{\n  final int id, valor;\n  const Fila{T}(this.id, this.valor);\n}}\n\nint total{T}(Iterable<Fila{T}> filas) =>\n    filas.fold(0, (s, f) => s + f.valor);\n"),
+    'rb': ('lib/{t}.rb', "def total_{t}(filas)\n  filas.sum {{ |f| f[:valor] }}\nend\n\ndef listar_{t}(filas, minimo = 0)\n  filas.select {{ |f| f[:valor] >= minimo }}\nend\n"),
+    'rust': ('src/{t}.rs', "pub struct Fila{T} {{\n    pub id: u32,\n    pub valor: i64,\n}}\n\npub fn total_{t}(filas: &[Fila{T}]) -> i64 {{\n    filas.iter().map(|f| f.valor).sum()\n}}\n"),
+}
+
+
+def agranda(nombre, archivos, n):
+    ruta, texto = MODULO[nombre.split('-')[0]]
+    nuevos = {ruta.format(t=t): texto.format(t=t, T=t.capitalize()) for t in TEMAS[:n]}
+    return {**{f: s for f, s in nuevos.items() if f not in archivos}, **archivos}
+
+
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
     p.add_argument('cli')
@@ -218,7 +242,11 @@ if __name__ == '__main__':
     p.add_argument('modelos', nargs='+')
     p.add_argument('--tareas', default=','.join(TAREAS))
     p.add_argument('--segundos', type=int, default=420)
+    p.add_argument('--grande', type=int, default=0)
     a = p.parse_args()
+    if a.grande:
+        for n, t in TAREAS.items():
+            t['archivos'] = agranda(n, t['archivos'], a.grande)
     filas = []
     a.salida.parent.mkdir(parents=True, exist_ok=True)
     for m in a.modelos:

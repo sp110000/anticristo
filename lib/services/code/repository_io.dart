@@ -1,18 +1,23 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 import 'package:crypto/crypto.dart';
 
 
+import 'aislamiento.dart';
+import 'aislamiento_windows.dart';
 import 'code_agent.dart';
+import 'comprobador.dart';
 import 'filtro_fuentes.dart';
 import 'herramientas_proyecto.dart';
 import 'js_local.dart';
 import 'repository.dart';
 import 'sdk_workspace.dart';
 import 'git_local.dart';
+import 'zip_proyecto.dart';
 
 bool get supported => Platform.isLinux || Platform.isWindows || Platform.isMacOS;
 
@@ -26,6 +31,10 @@ Future<LocalRepo> open(String root, {Map<String, String>? entorno}) async {
   }
   final repo = DiskRepo(dir);
   if (Platform.isLinux) {
+    if (Aislamiento.instalado && !Aislamiento.disponible) {
+      repo.avisos.add('Tu sistema no deja que Bubblewrap aísle programas: no se '
+          'ejecutará nada del proyecto. En Ubuntu 24.04 suele ser AppArmor.');
+    }
     // Ni el SDK ni Git son imprescindibles para leer y editar copias: si
     // faltan, el proyecto se abre igual y se dice qué no estará disponible.
     try {
@@ -63,10 +72,11 @@ class DiskRepo implements LocalRepo {
 
   /// Bubblewrap y prlimit: sin ellos no se ejecuta código del proyecto fuera
   /// de la VM de JavaScript.
-  static final bool _aislamiento = Platform.isLinux &&
-      File('/usr/bin/bwrap').existsSync() && File('/usr/bin/prlimit').existsSync();
-  bool get _python => _aislamiento && File('/usr/bin/python3').existsSync();
-  bool get _nodeReal => _aislamiento && File('/usr/bin/node').existsSync();
+  static final bool _aislamiento = Aislamiento.disponible;
+  bool get _python => AislamientoWindows.python != null ||
+      _aislamiento && File('/usr/bin/python3').existsSync();
+  bool get _nodeReal => AislamientoWindows.node != null ||
+      _aislamiento && File('/usr/bin/node').existsSync();
 
   /// JavaScript sin Node instalado: VM QuickJS incluida en la app.
   bool get _quickjs => sdk == null && !_nodeReal && JsLocal.disponible;
@@ -130,7 +140,6 @@ class DiskRepo implements LocalRepo {
   bool _cancelled = false;
 
   static final _nodeTest = RegExp(r'\.test\.(js|mjs|cjs)$');
-  static const _source = {'.py', '.js', '.mjs', '.cjs'};
   final _filtro = FiltroFuentes();
 
   /// Archivos que no se indexan pero se copian para las pruebas.
@@ -182,12 +191,22 @@ class DiskRepo implements LocalRepo {
   @override
   String original(String name) => _baseline[name] ?? '';
 
+  @override
+  Iterable<String> get nombresRecursos => _auxiliares;
+  @override
+  Uint8List? recurso(String name) {
+    if (!_auxiliares.contains(name)) return null;
+    final f = File(p.join(root, name));
+    return f.existsSync() && f.resolveSymbolicLinksSync() == f.path &&
+        f.lengthSync() < 50000000 ? f.readAsBytesSync() : null;
+  }
+
   Future<void> scan(Directory dir) async {
     final rutas = <String>[];
     await _recorrer(dir, rutas);
     // Primero el código que se puede probar: si el proyecto no cabe entero, lo
     // que se queda fuera es documentación o datos, nunca una fuente.
-    bool codigo(String n) => _source.contains(p.extension(n)) || n.endsWith('.dart');
+    bool codigo(String n) => !RegExp(r'\.(md|txt|csv|tsv|json|xml|svg|html?|ya?ml)$').hasMatch(n);
     rutas.sort((a, b) => codigo(a) == codigo(b) ? a.compareTo(b) : codigo(a) ? -1 : 1);
     var omitidos = 0;
     var secretos = 0;
@@ -204,19 +223,11 @@ class DiskRepo implements LocalRepo {
         continue;
       }
       final data = await file.readAsBytes();
-      final String text;
-      try {
-        text = utf8.decode(data);
-      } on FormatException {
+      final text = ZipProyecto.decodificar(data);
+      if (text == null) {
         _auxiliares.add(name);
-        omitidos++;
-        continue;
-      }
-      if (utf8.encode(text).length != data.length) {
-        throw StateError('UTF-8 con BOM: $name');
-      }
-      if (text.contains('\x00')) {
-        omitidos++;
+        // Una imagen sin extensión conocida no es una fuente que falte.
+        if (!data.contains(0)) omitidos++;
         continue;
       }
       if (FiltroFuentes.contieneSecreto(text)) {
@@ -293,27 +304,8 @@ class DiskRepo implements LocalRepo {
       return JsLocal.probar(contenidos);
     }
     _cancelled = false;
-    final tmp = await Directory.systemTemp.createTemp('anticristo-');
+    final tmp = await copiar(contenidos);
     try {
-      for (final entry in contenidos.entries) {
-        if (_cancelled) throw StateError('Cancelado');
-        final file = File(p.join(tmp.path, entry.key));
-        await file.parent.create(recursive: true);
-        await file.writeAsString(entry.value);
-      }
-      if (sdk != null) await sdk!.prepare(tmp);
-      var auxiliares = 0;
-      for (final name in _auxiliares) {
-        final origen = File(p.join(root, name));
-        if (contenidos.containsKey(name) || !origen.existsSync()) continue;
-        auxiliares += origen.lengthSync();
-        if (auxiliares > _maxAuxiliares) {
-          throw StateError('El proyecto es demasiado grande para probarlo en una copia.');
-        }
-        final destino = File(p.join(tmp.path, name));
-        await destino.parent.create(recursive: true);
-        await origen.copy(destino.path);
-      }
       final logs = <String>[];
       for (final h in _ejecutores) {
         if (_cancelled) throw StateError('Cancelado');
@@ -326,8 +318,14 @@ class DiskRepo implements LocalRepo {
         // Si pasa, la suite completa decide igualmente.
         if (sdk != null && _foco.isNotEmpty) [...sdk!.command, ..._foco],
         if (sdk != null) sdk!.command,
-        if (sdk == null && conPython) ['/usr/bin/python3', '-B', '-m', 'unittest', 'discover', '-s', 'tests'],
-        if (sdk == null && conNode && _nodeReal) ['/usr/bin/node', '--test',
+        if (sdk == null && conPython) [AislamientoWindows.python ?? '/usr/bin/python3', '-B', '-m', 'unittest', 'discover', '-s', 'tests'],
+        // En un AppContainer Node no puede abrir las tuberías de `--test`.
+        if (sdk == null && conNode && AislamientoWindows.node != null) AislamientoWindows.ordenNode([
+          '--test-reporter=tap', '-e',
+          "(async()=>{for(const f of process.argv.slice(1))await import(require('url').pathToFileURL(f).href)})()"
+              ".catch(e=>{console.error(e);process.exitCode=1})",
+          ...contenidos.keys.where(_nodeTest.hasMatch),
+        ]) else if (sdk == null && conNode && _nodeReal) ['/usr/bin/node', '--test',
           ...contenidos.keys.where(_nodeTest.hasMatch).map((n) => './$n')],
       ]) {
         if (_cancelled) throw StateError('Cancelado');
@@ -357,8 +355,124 @@ class DiskRepo implements LocalRepo {
     }
   }
 
-  Future<TestResult> _run(String dir, List<String> command,
-      [Herramienta? h]) async {
+  /// Copia desechable con [contenidos] y los archivos auxiliares del proyecto.
+  /// [completa]: con lo que hace falta para compilar la app, no solo probarla.
+  Future<Directory> copiar(Map<String, String> contenidos, {bool completa = false}) async {
+    final tmp = await Directory.systemTemp.createTemp('anticristo-');
+    try {
+      for (final entry in contenidos.entries) {
+        if (_cancelled) throw StateError('Cancelado');
+        final file = File(p.join(tmp.path, entry.key));
+        await file.parent.create(recursive: true);
+        await file.writeAsString(entry.value);
+      }
+      if (sdk != null) await sdk!.prepare(tmp, completa: completa);
+      var auxiliares = 0;
+      for (final name in _auxiliares) {
+        final origen = File(p.join(root, name));
+        if (contenidos.containsKey(name) || !origen.existsSync()) continue;
+        auxiliares += origen.lengthSync();
+        if (auxiliares > _maxAuxiliares) {
+          throw StateError('El proyecto es demasiado grande para probarlo en una copia.');
+        }
+        final destino = File(p.join(tmp.path, name));
+        await destino.parent.create(recursive: true);
+        await origen.copy(destino.path);
+      }
+      return tmp;
+    } catch (_) {
+      await tmp.delete(recursive: true);
+      rethrow;
+    }
+  }
+
+  static final _dart = RegExp(r'^\s*error\s+(-|•)', multiLine: true);
+
+  @override
+  bool get puedeComprobar => _aislamiento && !sinSdk && (sdk != null || _comprobaciones(files.names).isNotEmpty);
+
+  HerramientasProyecto get herramientas => _herramientas ??= HerramientasProyecto(root);
+  List<Comprobacion> _comprobaciones(Iterable<String> rutas) =>
+      Comprobador.para(herramientas, rutas, files.names);
+
+  @override
+  Future<TestResult?> comprobar() async {
+    if (!_aislamiento || sinSdk || files.modified.isEmpty) return null;
+    final ahora = {for (final n in files.names) n: files.contents(n)};
+    _cancelled = false;
+    final despues = await _comprobarCon(ahora);
+    if (despues == null || despues.passed) return despues;
+    // Un proyecto puede no compilar aquí por algo ajeno al cambio (falta una
+    // dependencia): solo cuentan los errores que antes no estaban.
+    final antes = await _comprobarCon({
+      for (final n in files.names) if (!files.created.contains(n)) n: original(n)
+    });
+    // Idéntico al de antes: no dice nada del cambio.
+    if (antes?.output == despues.output) return null;
+    final nuevos = Comprobador.nuevos(antes?.output ?? '', despues.output);
+    return nuevos.isEmpty
+        ? (passed: true, output: despues.output)
+        : (passed: false, output: nuevos.take(30).join('\n'));
+  }
+
+  Future<TestResult?> _comprobarCon(Map<String, String> contenidos) async {
+    final cambiados = files.modified.where(contenidos.containsKey).toList();
+    final dart = sdk != null && cambiados.any((n) => n.endsWith('.dart'));
+    final lista = sdk == null ? _comprobaciones(cambiados) : const <Comprobacion>[];
+    if (!dart && lista.isEmpty) return null;
+    final tmp = await copiar(contenidos);
+    final salida = <String>[];
+    var bien = true;
+    try {
+      if (dart) {
+        final r = await _lanzar(tmp.path, [sdk!.dart, 'analyze', '--no-fatal-warnings',
+          ...cambiados.where((n) => n.endsWith('.dart'))], null, 200000);
+        final errores = r.salida.split('\n').where(_dart.hasMatch);
+        if (errores.isNotEmpty) bien = false;
+        salida.addAll(errores);
+      }
+      for (final c in lista) {
+        for (final orden in c.ordenes) {
+          final r = await _lanzar(tmp.path, orden, Herramienta(c.nombre, orden, RegExp(''),
+              montajes: c.entorno.montajes, entorno: c.entorno.variables), 200000);
+          if (r.codigo == 0) continue;
+          bien = false;
+          salida.add(r.salida.trim().isEmpty ? '${c.nombre}: ${orden.last} no es válido' : r.salida.trim());
+        }
+      }
+      return (passed: bien, output: salida.join('\n').replaceAll('/work/', ''));
+    } finally {
+      await tmp.delete(recursive: true);
+    }
+  }
+
+  Future<TestResult> _run(String dir, List<String> command, [Herramienta? h]) async {
+    final (codigo: code, salida: output, diagnostico: diagnostic) =
+        await _lanzar(dir, command, h);
+    final count = RegExp(r'Ran (\d+) tests?').firstMatch(output);
+    final skipped = RegExp(r'skipped=(\d+)').firstMatch(output);
+    final ran = h != null ? h.exito.hasMatch(output)
+        : sdk != null ? sdk!.passed(output) : command.contains('unittest')
+        ? int.parse(count?.group(1) ?? '0') > int.parse(skipped?.group(1) ?? '0')
+        : RegExp(r'# pass [1-9]').hasMatch(output);
+    final passed = code == 0 && ran;
+    return (
+      passed: passed,
+      output: 'exit=$code\n${passed ? output : resumirFallo(output, diagnostic)}'
+    );
+  }
+
+  Future<({int codigo, String salida, String diagnostico})> _lanzar(String dir, List<String> command,
+      [Herramienta? h, int maximo = 6000]) async {
+    if (AislamientoWindows.disponible) {
+      final r = await AislamientoWindows.ejecutar(dir, command, cancelado: () => _cancelled);
+      final s = r.salida;
+      return (
+        codigo: r.codigo,
+        salida: s.length > maximo ? s.substring(s.length - maximo) : s,
+        diagnostico: ''
+      );
+    }
     // bwrap necesita que el punto de montaje exista en la copia.
     for (final d in h?.montajes.values ?? const <String>[]) {
       if (p.isWithin('/work', d)) {
@@ -366,26 +480,21 @@ class DiskRepo implements LocalRepo {
       }
     }
     final compila = sdk != null || h != null;
-    final proc = await Process.start('/usr/bin/prlimit', [
-      if (!compila) ...['--cpu=25', '--nproc=256', '--fsize=8388608', '--as=2147483648']
-      else ...['--cpu=400', '--nproc=768', '--fsize=536870912'],
-      '--', '/usr/bin/bwrap', '--unshare-all', '--die-with-parent',
-      '--new-session', '--cap-drop', 'ALL', '--ro-bind', '/usr', '/usr',
-      // /etc/alternatives: solo enlaces; en Debian, python3 puede ser uno.
-      for (final path in ['/lib', '/lib64', '/bin', '/etc/alternatives'])
-        if (Directory(path).existsSync()) ...['--ro-bind', path, path],
-      '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp',
-      if (sdk != null) ...sdk!.mounts(dir),
-      if (sdk == null) ...[h == null ? '--ro-bind' : '--bind', dir, '/work'],
-      if (h != null) ...[
-        '--bind', _herramientas!.cache().path, '/cache',
-        for (final m in h.montajes.entries) ...['--ro-bind', m.key, m.value],
-      ],
-      '--chdir', '/work', '--', ...command,
-    ], includeParentEnvironment: false, environment: {
-      'PATH': '/usr/bin:/bin', 'HOME': '/tmp', 'LANG': 'C.UTF-8',
-      ...?sdk?.environment, ...?h?.entorno,
-    });
+    final proc = await Process.start('/usr/bin/prlimit', Aislamiento.argumentos(
+        dir, command,
+        limites: compila
+            ? ['--cpu=400', '--nproc=768', '--fsize=536870912']
+            : ['--cpu=25', '--nproc=256', '--fsize=8388608', '--as=2147483648'],
+        escribir: h != null || sdk != null,
+        extra: [
+          if (sdk != null) ...sdk!.mounts(dir),
+          if (h != null) ...[
+            '--bind', herramientas.cache().path, '/cache',
+            for (final m in h.montajes.entries) ...['--ro-bind', m.key, m.value],
+          ],
+        ]),
+        includeParentEnvironment: false,
+        environment: {...Aislamiento.entorno, ...?sdk?.environment, ...?h?.entorno});
     _active = proc;
     if (_cancelled) cancel();
     unawaited(proc.stdin.close());
@@ -400,7 +509,7 @@ class DiskRepo implements LocalRepo {
       } else if (diagnostic.isNotEmpty && diagnostic.length < 9000) {
         diagnostic += chunk;
       }
-      if (output.length > 6000) output = output.substring(output.length - 6000);
+      if (output.length > maximo) output = output.substring(output.length - maximo);
     }
     const decoder = Utf8Decoder(allowMalformed: true);
     final streams = Future.wait([
@@ -419,17 +528,7 @@ class DiskRepo implements LocalRepo {
       if (code == 127 || output.contains('bwrap:') || output.contains('prlimit:')) {
         throw StateError(output);
       }
-      final count = RegExp(r'Ran (\d+) tests?').firstMatch(output);
-      final skipped = RegExp(r'skipped=(\d+)').firstMatch(output);
-      final ran = h != null ? h.exito.hasMatch(output)
-          : sdk != null ? sdk!.passed(output) : command.first.endsWith('python3')
-          ? int.parse(count?.group(1) ?? '0') > int.parse(skipped?.group(1) ?? '0')
-          : RegExp(r'# pass [1-9]').hasMatch(output);
-      final passed = code == 0 && ran;
-      return (
-        passed: passed,
-        output: 'exit=$code\n${passed ? output : resumirFallo(output, diagnostic)}'
-      );
+      return (codigo: code, salida: output, diagnostico: diagnostic);
     } finally {
       timer.cancel();
       _active = null;
@@ -439,8 +538,7 @@ class DiskRepo implements LocalRepo {
   File _check(String name) {
     final file = File(p.join(root, name));
     if (file.resolveSymbolicLinksSync() != file.path ||
-        file.readAsStringSync() != original(name) ||
-        file.lengthSync() != utf8.encode(original(name)).length) {
+        ZipProyecto.decodificar(file.readAsBytesSync()) != original(name)) {
       throw StateError('Conflicto externo en $name. Vuelve a abrir el proyecto.');
     }
     return file;

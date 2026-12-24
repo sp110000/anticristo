@@ -22,12 +22,16 @@ import '../services/code/browser_stub.dart'
 import '../services/code/estudio.dart';
 import '../services/code/filtro_fuentes.dart';
 import '../services/code/memory_repo.dart';
+import '../services/code/parche.dart';
 import '../services/code/repository.dart';
 import '../widgets/code/editor_codigo.dart';
 import '../widgets/code/panel_agente.dart';
+import '../widgets/code/marco_vista.dart';
+import '../widgets/code/dialogo_mcp.dart';
 import '../widgets/code/panel_cambios.dart';
 import '../services/ruta_local.dart';
 import '../widgets/code/panel_proyecto.dart';
+import '../widgets/code/panel_vista.dart';
 import '../widgets/pedir_texto.dart';
 import 'mis_modelos_screen.dart';
 import 'sin_conexion_screen.dart';
@@ -41,7 +45,7 @@ class CodeScreen extends StatefulWidget {
   State<CodeScreen> createState() => _CodeScreenState();
 }
 
-enum _Panel { proyecto, editor, agente, cambios }
+enum _Panel { proyecto, editor, agente, cambios, vista }
 
 class _CodeScreenState extends State<CodeScreen> {
   late final Estudio e = widget.estudio ?? Estudio();
@@ -53,12 +57,15 @@ class _CodeScreenState extends State<CodeScreen> {
   int? _linea;
   int _salto = 0;
 
-  /// Qué enseña la zona central: el editor o los cambios.
-  bool _verCambios = false;
+  /// Qué enseña la zona central: el editor, los cambios o la vista previa.
+  var _centroVe = _Panel.editor;
 
   @override
   void initState() {
     super.initState();
+    e.conMarco = MarcoVista.disponible;
+    e.cargarServidores();
+    e.pedirPermiso = (h, a) async => mounted && await permisoMcp(context, h, a);
     _tarea.text = e.borrador;
     if (e.repo == null) {
       e.recuperar().then((ok) {
@@ -247,22 +254,49 @@ class _CodeScreenState extends State<CodeScreen> {
     try {
       final d = await e.diffGit();
       if (d.isEmpty || !mounted) return;
-      if (await _preguntar('Confirmar commit local', d, 'Crear commit') == true) {
-        await e.commit();
-      }
+      if (await _preguntar('Confirmar commit local', d, 'Continuar') != true || !mounted) return;
+      final m = await pedirTexto(context,
+          titulo: 'Mensaje del commit', pista: 'Qué cambia', boton: 'Crear commit',
+          inicial: e.mensajeCommit);
+      if (m != null) await e.commit(m);
     } catch (err) {
       _decir('Git: $err');
     }
   }
 
+  Future<void> _rama() async {
+    final n = await pedirTexto(context,
+        titulo: 'Rama nueva', pista: 'mejora-busqueda', boton: 'Crear rama');
+    if (n != null) await e.crearRama(n);
+  }
+
   // ───────────────────────────── Navegación ────────────────────────────────
+
+  /// Abre la definición; si hay varias o ninguna, se elige entre los usos.
+  Future<void> _definicion(String nombre) async {
+    final g = e.files!.graph;
+    final defs = g.definiciones(nombre);
+    if (defs.length == 1) return _abrir(defs.single.$1, defs.single.$2);
+    final usos = g.referencias(nombre);
+    if (usos.isEmpty) return;
+    final r = await showDialog<(String, int, String)>(
+        context: context,
+        builder: (ctx) => SimpleDialog(title: Text('Usos de «$nombre»'), children: [
+              for (final u in usos)
+                SimpleDialogOption(
+                    onPressed: () => Navigator.pop(ctx, u),
+                    child: Text('${u.$1}:${u.$2}  ${u.$3}',
+                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontFamily: 'JetBrainsMono', fontSize: 12))),
+            ]));
+    if (r != null && mounted) _abrir(r.$1, r.$2);
+  }
 
   void _abrir(String ruta, [int? linea]) {
     setState(() {
       _linea = linea;
       _salto++;
-      _verCambios = false;
-      _panel = _Panel.editor;
+      _centroVe = _panel = _Panel.editor;
     });
     e.abrirArchivo(ruta);
   }
@@ -271,6 +305,12 @@ class _CodeScreenState extends State<CodeScreen> {
     final ref = '@${e.activo}:$desde${hasta == desde ? '' : '-$hasta'} ';
     _tarea.value = TextEditingValue(
         text: ref, selection: TextSelection.collapsed(offset: ref.length));
+    setState(() => _panel = _Panel.agente);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _foco.requestFocus());
+  }
+
+  void _arreglar(String tarea) {
+    _tarea.text = tarea;
     setState(() => _panel = _Panel.agente);
     WidgetsBinding.instance.addPostFrameCallback((_) => _foco.requestFocus());
   }
@@ -376,12 +416,13 @@ class _CodeScreenState extends State<CodeScreen> {
       SizedBox(
         width: ancho * _corte,
         child: Column(children: [
-          _pestanas(const [_Panel.proyecto, _Panel.editor, _Panel.cambios],
+          _pestanas(const [_Panel.proyecto, _Panel.editor, _Panel.cambios, _Panel.vista],
               _panel == _Panel.agente ? _Panel.editor : _panel),
           Expanded(
             child: switch (_panel) {
               _Panel.proyecto => _proyecto(),
               _Panel.cambios => _cambios(),
+              _Panel.vista => _vista(),
               _ => _editor(),
             },
           ),
@@ -405,6 +446,7 @@ class _CodeScreenState extends State<CodeScreen> {
           _Panel.editor => _editor(),
           _Panel.agente => _agente(conInicio: false),
           _Panel.cambios => _cambios(),
+          _Panel.vista => _vista(),
         },
       ),
     ]);
@@ -436,6 +478,7 @@ class _CodeScreenState extends State<CodeScreen> {
                       _Panel.editor => 'Editor',
                       _Panel.agente => 'Agente',
                       _Panel.cambios => n == 0 ? 'Cambios' : 'Cambios ($n)',
+                      _Panel.vista => 'Vista',
                     },
                     maxLines: 1,
                     style: TextStyle(
@@ -450,10 +493,12 @@ class _CodeScreenState extends State<CodeScreen> {
   }
 
   Widget _proyecto() => PanelProyecto(
-      estudio: e, abrir: _abrir, alCerrar: _cerrar, alCommit: _commit);
+      estudio: e, abrir: _abrir, alCerrar: _cerrar, alCommit: _commit, alRama: _rama);
 
   Widget _cambios() => PanelCambios(
       estudio: e, alGuardar: _guardar, alExportar: _exportar, abrir: _abrir);
+
+  Widget _vista() => PanelVista(estudio: e, alPedir: _arreglar);
 
   Widget _centro() {
     final n = e.files!.modified.length + e.conflictos.length;
@@ -464,18 +509,24 @@ class _CodeScreenState extends State<CodeScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 8),
         child: Row(children: [
           for (final (v, t) in [
-            (false, 'Editor'),
-            (true, n == 0 ? 'Cambios' : 'Cambios ($n)'),
+            (_Panel.editor, 'Editor'),
+            (_Panel.cambios, n == 0 ? 'Cambios' : 'Cambios ($n)'),
+            (_Panel.vista, 'Vista previa'),
           ])
             TextButton(
-                onPressed: () => setState(() => _verCambios = v),
+                onPressed: () => setState(() => _centroVe = v),
                 style: TextButton.styleFrom(
                     foregroundColor:
-                        _verCambios == v ? AppColors.orange : AppColors.textMuted),
+                        _centroVe == v ? AppColors.orange : AppColors.textMuted),
                 child: Text(t)),
         ]),
       ),
-      Expanded(child: _verCambios ? _cambios() : _editor()),
+      Expanded(
+          child: switch (_centroVe) {
+        _Panel.cambios => _cambios(),
+        _Panel.vista => _vista(),
+        _ => _editor(),
+      }),
     ]);
   }
 
@@ -522,8 +573,14 @@ class _CodeScreenState extends State<CodeScreen> {
           key: ValueKey('${identityHashCode(e.repo)}$n'),
           ruta: n,
           texto: f.contents(n),
-          soloLectura: e.bloqueado || !e.repo!.editableAMano(n),
+          soloLectura: !e.puedeEditar || !e.repo!.editableAMano(n),
           alCambiar: (t) => e.editar(n, t),
+          alEscribir: e.bloqueado || !e.repo!.editableAMano(n)
+              ? null
+              : (c) => e.escribirAqui(n, c),
+          alDefinir: _definicion,
+          cambiadas: _cambiadas(n),
+          nota: f.dePersona.contains(n) ? 'tuyo: el agente no lo toca' : null,
           alPedir: _pedir,
           linea: _linea,
           salto: _salto,
@@ -532,14 +589,32 @@ class _CodeScreenState extends State<CodeScreen> {
     ]);
   }
 
+  (String, String, Set<int>)? _difs;
+
+  /// Líneas del archivo abierto que no son como en el proyecto.
+  Set<int> _cambiadas(String n) {
+    final f = e.files!;
+    if (!f.modified.contains(n)) return const {};
+    final t = f.contents(n);
+    if (_difs case (final a, final b, final r)? when a == n && b == t) return r;
+    // Comparar un archivo enorme en cada pulsación no compensa.
+    final r = t.length > 60000 || f.created.contains(n)
+        ? <int>{}
+        : {
+            for (final x in Parche.fragmentos(e.repo!.original(n), t))
+              for (var i = 0; i < x.anadidas.length; i++) x.inicioDespues + i
+          };
+    _difs = (n, t, r);
+    return r;
+  }
+
   Widget _agente({required bool conInicio}) => PanelAgente(
       estudio: e,
       tarea: _tarea,
       foco: _foco,
       alElegirModelo: _modelos,
       alVerCambios: () => setState(() {
-            _verCambios = true;
-            _panel = _Panel.cambios;
+            _centroVe = _panel = _Panel.cambios;
           }),
       vacio: conInicio ? _inicio() : _ayuda());
 

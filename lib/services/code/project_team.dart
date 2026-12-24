@@ -9,10 +9,28 @@ typedef Encoder = Future<List<double>> Function(String text, {required bool quer
 class ProjectIndex {
   final _cache = <String, (String, Set<String>, List<double>)>{};
 
-  static Set<String> terms(String s) => s
-      .replaceAllMapped(RegExp(r'([a-z])([A-Z])'), (m) => '${m[1]} ${m[2]}')
-      .toLowerCase().split(RegExp(r'[^a-z0-9áéíóúñ]+'))
-      .where((t) => t.length > 2).toSet();
+  static final _camello = RegExp(r'(\p{Ll})(\p{Lu})', unicode: true);
+  static final _separa = RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true);
+
+  /// Escrituras sin espacios entre palabras: se comparan por pares de letras.
+  static final _continua = RegExp(
+      r'[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Khmer}\p{Script=Lao}]{2,}',
+      unicode: true);
+
+  /// Palabras de un texto o un código, en cualquier idioma.
+  static Set<String> terms(String s) {
+    final palabras = s
+        .replaceAllMapped(_camello, (m) => '${m[1]} ${m[2]}')
+        .toLowerCase().split(_separa);
+    return {
+      for (final t in palabras)
+        if (t.length > 2) t,
+      for (final m in _continua.allMatches(s))
+        for (final r in [m[0]!.runes.toList()])
+          for (var i = 0; i + 1 < r.length; i++)
+            String.fromCharCodes(r.sublist(i, i + 2)),
+    };
+  }
 
   static double cosine(List<double> a, List<double> b) {
     if (a.length != b.length) return 0;

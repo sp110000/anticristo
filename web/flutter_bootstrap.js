@@ -30,7 +30,11 @@ new MutationObserver(vierordtAjustarViewport).observe(document.head, {
 
 _flutter.loader.load({
   onEntrypointLoaded: async (engineInitializer) => {
-    const appRunner = await engineInitializer.initializeEngine();
+    const appRunner = await engineInitializer.initializeEngine({
+      // Los alfabetos que no trae la fuente de la app los pide Flutter a Google;
+      // la CSP lo impide y salían cuadros. scripts/build_web.sh los deja aquí.
+      fontFallbackBaseUrl: new URL('fuentes/', document.baseURI).href,
+    });
     await appRunner.runApp();
     vierordtAjustarViewport();
   },

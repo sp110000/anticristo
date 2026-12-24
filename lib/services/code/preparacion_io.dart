@@ -5,19 +5,22 @@
 import 'dart:io';
 
 import 'preparacion_tipos.dart';
+import 'aislamiento.dart';
 import 'sdk_workspace.dart';
 
 /// Herramientas instaladas de verdad y espacio en disco.
 Future<List<PuntoPreparacion>> comprobarEquipo(String? raiz) async {
   final out = <PuntoPreparacion>[];
   if (Platform.isLinux) {
-    final aislado = File('/usr/bin/bwrap').existsSync() &&
-        File('/usr/bin/prlimit').existsSync();
+    final aislado = Aislamiento.disponible;
     out.add(PuntoPreparacion(
         'Aislamiento',
         aislado ? EstadoPunto.listo : EstadoPunto.aviso,
         aislado
             ? 'Bubblewrap instalado: las pruebas corren sin red y sin ver tus archivos.'
+            : Aislamiento.instalado
+                ? 'Bubblewrap está instalado, pero tu sistema no le deja aislar programas. '
+                    'Solo se podrán ejecutar pruebas de JavaScript.'
             : 'Falta Bubblewrap (paquete «bubblewrap»). Solo se podrán ejecutar pruebas de JavaScript.'));
     final hay = [
       for (final (n, r) in const [

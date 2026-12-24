@@ -36,9 +36,9 @@ void main() {
     return e;
   }
 
-  testWidgets('teléfono: cuatro pestañas y el teclado deja ver lo escrito', (t) async {
+  testWidgets('teléfono: cinco pestañas y el teclado deja ver lo escrito', (t) async {
     await montar(t, const Size(360, 740));
-    for (final p in ['Proyecto', 'Editor', 'Agente', 'Cambios']) {
+    for (final p in ['Proyecto', 'Editor', 'Agente', 'Cambios', 'Vista']) {
       await t.tap(find.text(p).first);
       await t.pump(const Duration(milliseconds: 300));
       expect(t.takeException(), isNull, reason: p);

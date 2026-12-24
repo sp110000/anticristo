@@ -51,6 +51,18 @@ class EditorCodigo extends StatefulWidget {
   /// Pide un cambio sobre las líneas seleccionadas (desde, hasta).
   final void Function(int desde, int hasta) alPedir;
 
+  /// Pide al modelo que escriba en el cursor. Devuelve lo insertado.
+  final Future<(int, int)?> Function(int cursor)? alEscribir;
+
+  /// Ir a donde se define la palabra del cursor (F12).
+  final void Function(String nombre)? alDefinir;
+
+  /// Líneas (base 0) que difieren del proyecto guardado.
+  final Set<int> cambiadas;
+
+  /// Aviso junto al número de línea, p. ej. que el agente no toca el archivo.
+  final String? nota;
+
   /// Línea (base 1) que hay que mostrar; se atiende una vez por [salto].
   final int? linea;
   final int salto;
@@ -61,6 +73,10 @@ class EditorCodigo extends StatefulWidget {
       required this.soloLectura,
       required this.alCambiar,
       required this.alPedir,
+      this.alEscribir,
+      this.alDefinir,
+      this.cambiadas = const {},
+      this.nota,
       this.linea,
       this.salto = 0});
 
@@ -148,6 +164,30 @@ class _EditorCodigoState extends State<EditorCodigo> {
     _mostrarLinea('\n'.allMatches(_c.text.substring(0, i)).length);
   }
 
+  void _definicion() {
+    final s = _c.selection;
+    if (!s.isValid) return;
+    for (final m in RegExp(r'[\p{L}\p{N}_$]+', unicode: true).allMatches(_c.text)) {
+      if (m.start <= s.extentOffset && m.end >= s.extentOffset) return widget.alDefinir?.call(m[0]!);
+      if (m.start > s.extentOffset) return;
+    }
+  }
+
+  Future<void> _escribirAqui() async {
+    final f = widget.alEscribir;
+    if (f == null) return;
+    final s = _c.selection;
+    final r = await f(s.isValid ? s.extentOffset : _c.text.length);
+    if (r == null || !mounted) return;
+    // Seleccionado: con una tecla se borra y con una flecha se acepta.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || r.$2 > _c.text.length) return;
+      _foco.requestFocus();
+      _c.selection = TextSelection(baseOffset: r.$1, extentOffset: r.$2);
+      _mostrarLinea('\n'.allMatches(_c.text.substring(0, r.$1)).length);
+    });
+  }
+
   void _tabulador() {
     if (widget.soloLectura) return;
     final s = _c.selection;
@@ -155,6 +195,25 @@ class _EditorCodigoState extends State<EditorCodigo> {
     _c.value = TextEditingValue(
         text: _c.text.replaceRange(s.start, s.end, '  '),
         selection: TextSelection.collapsed(offset: s.start + 2));
+  }
+
+  /// Números de línea; los de las líneas cambiadas van resaltados.
+  List<TextSpan> _numeros(int n) {
+    const marca = TextStyle(color: AppColors.orange, fontWeight: FontWeight.w700);
+    final out = <TextSpan>[];
+    final tramo = StringBuffer();
+    var marcado = false;
+    for (var i = 0; i < n; i++) {
+      final m = widget.cambiadas.contains(i);
+      if (m != marcado && tramo.isNotEmpty) {
+        out.add(TextSpan(text: '$tramo', style: marcado ? marca : null));
+        tramo.clear();
+      }
+      marcado = m;
+      tramo.write('${i + 1}${i == n - 1 ? '' : '\n'}');
+    }
+    out.add(TextSpan(text: '$tramo', style: marcado ? marca : null));
+    return out;
   }
 
   @override
@@ -193,6 +252,8 @@ class _EditorCodigoState extends State<EditorCodigo> {
         child: CallbackShortcuts(
           bindings: {
             const SingleActivator(LogicalKeyboardKey.tab): _tabulador,
+            const SingleActivator(LogicalKeyboardKey.space, control: true): _escribirAqui,
+            const SingleActivator(LogicalKeyboardKey.f12): _definicion,
             const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
                 setState(() => _buscando = true),
             const SingleActivator(LogicalKeyboardKey.keyF, meta: true): () =>
@@ -208,8 +269,8 @@ class _EditorCodigoState extends State<EditorCodigo> {
                     width: 24 + lineas.toString().length * 8.0,
                     padding: const EdgeInsets.only(right: 8, top: 8, bottom: 8),
                     child: ExcludeSemantics(
-                      child: Text(
-                        [for (var i = 1; i <= lineas; i++) '$i'].join('\n'),
+                      child: Text.rich(
+                        TextSpan(children: _numeros(lineas)),
                         textAlign: TextAlign.right,
                         strutStyle: StrutStyle.fromTextStyle(estiloCodigo,
                             forceStrutHeight: true),
@@ -271,14 +332,20 @@ class _EditorCodigoState extends State<EditorCodigo> {
               icon: const Icon(Icons.search, size: 18)),
           Expanded(
             child: Text(
-                widget.soloLectura
+                (widget.soloLectura
                     ? 'Solo lectura'
                     : sel.isValid
                         ? 'Línea ${linea(sel.extentOffset.clamp(0, _c.text.length))}'
-                        : '$lineas líneas',
+                        : '$lineas líneas') +
+                    (widget.nota == null ? '' : ' · ${widget.nota}'),
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
           ),
+          if (!hay && widget.alEscribir != null)
+            TextButton.icon(
+                onPressed: _escribirAqui,
+                icon: const Icon(Icons.edit_note, size: 18),
+                label: const Text('Escribir aquí')),
           if (hay)
             TextButton(
                 onPressed: () => widget.alPedir(linea(sel.start), linea(sel.end)),

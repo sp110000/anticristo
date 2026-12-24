@@ -44,8 +44,9 @@ void main() {
     expect(await session.inspect('diff'), contains('lib/a.dart'));
     expect(await session.inspect('log'), contains('base'));
     await expectLater(session.inspect('push'), throwsArgumentError);
-    final hash = await session.commit({'lib/a.dart': 'const n = 2;'});
-    expect(hash, isNot(session.head));
+    final antes = session.head;
+    final hash = await session.commit({'lib/a.dart': 'const n = 2;'}, mensaje: 'Corrige n');
+    expect(hash, isNot(antes));
     expect(await git(['status', '--porcelain']), isEmpty);
   });
 }

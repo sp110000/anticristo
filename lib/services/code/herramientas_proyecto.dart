@@ -28,6 +28,9 @@ class Herramienta {
       {this.montajes = const {}, this.entorno = const {}});
 }
 
+/// Un ejecutable del equipo y lo que hay que montarle y definirle.
+typedef Entorno = ({String exe, Map<String, String> montajes, Map<String, String> variables});
+
 class HerramientasProyecto {
   final String root;
   final Map<String, String> env;
@@ -40,20 +43,20 @@ class HerramientasProyecto {
   /// Lo que falta para probar el proyecto, en frases para la persona.
   final List<String> faltan = [];
 
-  bool _hay(String ruta) =>
+  bool hay(String ruta) =>
       FileSystemEntity.typeSync(p.join(root, ruta)) !=
       FileSystemEntityType.notFound;
 
   /// Carpeta de dependencias real, dentro del proyecto. Un enlace simbólico
   /// podría montar en el aislamiento cualquier carpeta de la persona.
-  bool _carpeta(String ruta) {
+  bool carpeta(String ruta) {
     final d = Directory(p.join(root, ruta));
     return FileSystemEntity.typeSync(d.path, followLinks: false) ==
             FileSystemEntityType.directory &&
         p.isWithin(root, d.resolveSymbolicLinksSync());
   }
 
-  String _lee(String ruta) {
+  String lee(String ruta) {
     final f = File(p.join(root, ruta));
     return f.existsSync() && f.lengthSync() < 500000 ? f.readAsStringSync() : '';
   }
@@ -84,11 +87,11 @@ class HerramientasProyecto {
   void detectar(Iterable<String> archivos) {
     final n = archivos.toSet();
     bool alguno(RegExp r) => n.any(r.hasMatch);
-    if (_hay('package.json')) _node();
+    if (hay('package.json')) _node();
     if (alguno(RegExp(r'\.py$'))) _python(n);
-    if (_hay('go.mod')) _go();
-    if (_hay('Cargo.toml')) _rust();
-    if (_hay('composer.json') || alguno(RegExp(r'\.php$'))) _php();
+    if (hay('go.mod')) _go();
+    if (hay('Cargo.toml')) _rust();
+    if (hay('composer.json') || alguno(RegExp(r'\.php$'))) _php();
     if (alguno(RegExp(r'\.rb$'))) _ruby(n);
     if (lista.isEmpty) _make();
     if (lista.isEmpty) {
@@ -110,7 +113,7 @@ class HerramientasProyecto {
   void _node() {
     final Map deps;
     try {
-      final j = jsonDecode(_lee('package.json')) as Map;
+      final j = jsonDecode(lee('package.json')) as Map;
       deps = {...?j['dependencies'] as Map?, ...?j['devDependencies'] as Map?};
     } catch (_) {
       return;
@@ -126,7 +129,7 @@ class HerramientasProyecto {
       final base = node == null ? null : _instalacion(node);
       if (node == null || base == null) {
         faltan.add('Falta Node para ejecutar $paquete.');
-      } else if (!_carpeta('node_modules') || !_hay('node_modules/$ruta')) {
+      } else if (!carpeta('node_modules') || !hay('node_modules/$ruta')) {
         faltan.add('Faltan las dependencias: ejecuta «npm install» en el '
             'proyecto antes de desconectarte.');
       } else {
@@ -148,10 +151,10 @@ class HerramientasProyecto {
     if (pruebas.isEmpty) return;
     // Un proyecto de unittest en tests/ ya lo lleva DiskRepo.
     final unittest = pruebas.every((x) =>
-        x.startsWith('tests/') && _lee(x).contains('unittest'));
+        x.startsWith('tests/') && lee(x).contains('unittest'));
     if (unittest) return;
     for (final venv in ['.venv', 'venv', '']) {
-      if (venv.isNotEmpty && !_carpeta(venv)) continue;
+      if (venv.isNotEmpty && !carpeta(venv)) continue;
       final exe = venv.isEmpty ? buscar('python3') : p.join(root, venv, 'bin', 'python');
       if (exe == null || !File(exe).existsSync()) continue;
       final real = File(exe).resolveSymbolicLinksSync();
@@ -184,18 +187,74 @@ class HerramientasProyecto {
   }
 
   void _go() {
-    final go = buscar('go');
-    final base = go == null ? null : _instalacion(go);
-    if (go == null || base == null) {
+    final e = entorno('go');
+    if (e == null) {
       faltan.add('Falta Go para compilar y probar.');
       return;
     }
+    lista.add(Herramienta('go test', [e.exe, 'test', './...'],
+        RegExp(r'^ok\s', multiLine: true), montajes: e.montajes, entorno: e.variables));
+  }
+
+  /// Ejecutable del equipo para [nombre] con lo que necesita dentro del
+  /// aislamiento: su instalación y sus cachés en solo lectura.
+  Entorno? entorno(String nombre) => _entornos[nombre] ??= switch (nombre) {
+        'go' => _entornoGo(),
+        'cargo' || 'rustc' => _entornoRust(nombre),
+        'ruby' => _entornoRuby(),
+        'python3' => _entornoPython(),
+        _ => _entornoSimple(nombre),
+      };
+  final _entornos = <String, Entorno?>{};
+
+  Entorno? _entornoSimple(String nombre) {
+    final exe = buscar(nombre);
+    final base = exe == null ? null : _instalacion(exe);
+    if (exe == null || base == null) return null;
+    // Un compilador reparte sus programas en la misma carpeta (gcc, as, ld).
+    // En Debian, la configuración de Java y PHP vive en /etc.
+    final etc = {
+      for (final d in Directory('/etc').listSync(followLinks: false))
+        if (d is Directory &&
+            (nombre.startsWith('java') && p.basename(d.path).startsWith('java') ||
+                nombre == 'php' && p.basename(d.path) == 'php'))
+          d.path: d.path
+    };
+    return (exe: exe, montajes: {...base, ...etc}, variables: {
+      'PATH': '${p.dirname(exe)}:/usr/bin:/bin',
+      // Java no encuentra sus bibliotecas si se le cambia el prefijo.
+      if (p.basename(p.dirname(exe)) == 'bin' &&
+          const {'java', 'javac'}.contains(nombre))
+        'JAVA_HOME': p.dirname(p.dirname(exe)),
+    });
+  }
+
+  /// El Python del entorno virtual del proyecto si lo hay; si no, el del equipo.
+  Entorno? _entornoPython() {
+    for (final venv in ['.venv', 'venv']) {
+      if (!carpeta(venv)) continue;
+      final exe = p.join(root, venv, 'bin', 'python');
+      if (!File(exe).existsSync()) continue;
+      final real = File(exe).resolveSymbolicLinksSync();
+      final base = p.isWithin(root, real) ? null : _instalacion(real);
+      if (base == null) continue;
+      final dir = p.join(root, venv);
+      return (exe: exe, montajes: {...base, dir: dir}, variables: const {'PYTHONPATH': '/work'});
+    }
+    final e = _entornoSimple('python3');
+    return e == null ? null
+        : (exe: e.exe, montajes: e.montajes, variables: const {'PYTHONPATH': '/work'});
+  }
+
+  Entorno? _entornoGo() {
+    final go = buscar('go');
+    final base = go == null ? null : _instalacion(go);
+    if (go == null || base == null) return null;
     final mod = env['GOMODCACHE'] ??
         p.join((env['GOPATH'] ?? '${env['HOME']}/go').split(':').first, 'pkg', 'mod');
-    lista.add(Herramienta('go test', [go, 'test', './...'],
-        RegExp(r'^ok\s', multiLine: true),
+    return (exe: go,
         montajes: {...base, if (Directory(mod).existsSync()) mod: '/gomod'},
-        entorno: {
+        variables: {
           'GOROOT': p.dirname(p.dirname(go)),
           'GOMODCACHE': '/gomod',
           'GOCACHE': '/cache/go',
@@ -205,11 +264,11 @@ class HerramientasProyecto {
           'GOTOOLCHAIN': 'local',
           'GOTELEMETRY': 'off',
           'CGO_ENABLED': '0',
-        }));
+        });
   }
 
-  void _rust() {
-    var cargo = buscar('cargo');
+  Entorno? _entornoRust(String nombre) {
+    var cargo = buscar(nombre);
     if (cargo != null && p.basename(cargo) == 'rustup') {
       final casa = env['RUSTUP_HOME'] ?? '${env['HOME']}/.rustup';
       final f = File('$casa/settings.toml');
@@ -217,41 +276,68 @@ class HerramientasProyecto {
           ? RegExp(r'^default_toolchain\s*=\s*"([\w.\-]+)"', multiLine: true)
               .firstMatch(f.readAsStringSync())
           : null;
-      final real = File('$casa/toolchains/${m?[1]}/bin/cargo');
+      final real = File('$casa/toolchains/${m?[1]}/bin/$nombre');
       cargo = m != null && real.existsSync() ? real.resolveSymbolicLinksSync() : null;
     }
     final base = cargo == null ? null : _instalacion(cargo);
-    if (cargo == null || base == null) {
-      faltan.add('Falta Rust (cargo) para compilar y probar.');
-      return;
-    }
+    if (cargo == null || base == null) return null;
     final registro = p.join(env['CARGO_HOME'] ?? '${env['HOME']}/.cargo', 'registry');
-    lista.add(Herramienta(
-        'cargo test', [cargo, 'test', '--offline', '--color', 'never'],
-        RegExp(r'test result: ok\. [1-9]\d* passed'),
+    return (exe: cargo,
         montajes: {
           ...base,
           if (Directory(registro).existsSync()) registro: '/cargo/registry',
         },
-        entorno: {
+        variables: {
           'PATH': '${p.dirname(cargo)}:/usr/bin:/bin',
           'CARGO_HOME': '/cargo',
           'CARGO_TARGET_DIR': '/cache/target',
-        }));
+        });
+  }
+
+  Entorno? _entornoRuby() {
+    final ruby = buscar('ruby');
+    final base = ruby == null ? null : _instalacion(ruby);
+    if (ruby == null || base == null) return null;
+    // Ruby busca sus bibliotecas en el prefijo con que se compiló, que
+    // puede ser otra carpeta. Es el Ruby del equipo, no el del proyecto.
+    final consulta = Process.runSync(
+        ruby, ['--disable-gems', '-rrbconfig', '-e', "print RbConfig::CONFIG['prefix']"],
+        workingDirectory: '/', environment: const {}, includeParentEnvironment: false);
+    final prefijo = '${consulta.stdout}';
+    return (exe: ruby,
+        montajes: {
+          ...base,
+          if (consulta.exitCode == 0 &&
+              prefijo != root && !p.isWithin(root, prefijo) &&
+              Directory('$prefijo/lib/ruby').existsSync())
+            ...?_instalacion('$prefijo/bin/ruby'),
+        },
+        variables: {'LD_LIBRARY_PATH': p.join(p.dirname(p.dirname(ruby)), 'lib')});
+  }
+
+  void _rust() {
+    final e = entorno('cargo');
+    if (e == null) {
+      faltan.add('Falta Rust (cargo) para compilar y probar.');
+      return;
+    }
+    lista.add(Herramienta(
+        'cargo test', [e.exe, 'test', '--offline', '--color', 'never'],
+        RegExp(r'test result: ok\. [1-9]\d* passed'),
+        montajes: e.montajes, entorno: e.variables));
   }
 
   void _php() {
-    final php = buscar('php');
-    if (php == null) {
+    final e = entorno('php');
+    if (e == null) {
       faltan.add('Falta PHP para ejecutar las pruebas.');
-    } else if (_carpeta('vendor') && _hay('vendor/phpunit/phpunit/phpunit') &&
-        _instalacion(php) != null) {
+    } else if (carpeta('vendor') && hay('vendor/phpunit/phpunit/phpunit')) {
       lista.add(Herramienta(
           'phpunit',
-          [php, 'vendor/phpunit/phpunit/phpunit', '--do-not-cache-result', '--colors=never'],
+          [e.exe, 'vendor/phpunit/phpunit/phpunit', '--do-not-cache-result', '--colors=never'],
           RegExp(r'OK \([1-9]\d* tests?'),
           montajes: {
-            ..._instalacion(php)!,
+            ...e.montajes,
             p.join(root, 'vendor'): '/work/vendor',
           }));
     } else {
@@ -262,36 +348,22 @@ class HerramientasProyecto {
 
   void _ruby(Set<String> n) {
     if (!n.any((x) => RegExp(r'^test/.*(_test|test_[^/]*)\.rb$').hasMatch(x))) return;
-    final ruby = buscar('ruby');
-    final base = ruby == null ? null : _instalacion(ruby);
-    if (ruby == null || base == null) {
+    final e = entorno('ruby');
+    if (e == null) {
       faltan.add('Falta Ruby para ejecutar las pruebas.');
       return;
     }
-    // Ruby busca sus bibliotecas en el prefijo con que se compiló, que
-    // puede ser otra carpeta. Es el Ruby del equipo, no el del proyecto.
-    final consulta = Process.runSync(
-        ruby, ['--disable-gems', '-rrbconfig', '-e', "print RbConfig::CONFIG['prefix']"],
-        workingDirectory: '/', environment: const {}, includeParentEnvironment: false);
-    final prefijo = '${consulta.stdout}';
     lista.add(Herramienta(
         'minitest',
-        [ruby, '-Ilib', '-Itest', '-e',
+        [e.exe, '-Ilib', '-Itest', '-e',
           "Dir['./test/**/{*_test,test_*}.rb'].sort.each { |f| require f }"],
         RegExp(r'[1-9]\d* (runs|tests), .*\b0 failures, 0 errors'),
-        montajes: {
-          ...base,
-          if (consulta.exitCode == 0 &&
-              prefijo != root && !p.isWithin(root, prefijo) &&
-              Directory('$prefijo/lib/ruby').existsSync())
-            ...?_instalacion('$prefijo/bin/ruby'),
-        },
-        entorno: {'LD_LIBRARY_PATH': p.join(p.dirname(p.dirname(ruby)), 'lib')}));
+        montajes: e.montajes, entorno: e.variables));
   }
 
   /// Último recurso: el objetivo `test` de un Makefile del proyecto.
   void _make() {
-    final m = RegExp(r'^(test|check)\s*:', multiLine: true).firstMatch(_lee('Makefile'));
+    final m = RegExp(r'^(test|check)\s*:', multiLine: true).firstMatch(lee('Makefile'));
     if (m == null) return;
     final make = buscar('make');
     if (make == null || _instalacion(make) == null) {

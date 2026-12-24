@@ -26,13 +26,29 @@
 
 const CACHE = 'vierordt-shell-v2';
 
+// Vista previa de Anticristo Code. La página de la app deja aquí el documento
+// con su Content-Security-Policy (`sandbox`, sin red) y un <iframe> lo abre. Es
+// la única forma de dar a ese marco una política propia: `srcdoc` y `blob:`
+// heredan la de la app, y GitHub Pages no admite cabeceras.
+const VISTA = 'anticristo-vista';
+const RUTA_VISTA = new URL('vista/', self.registration.scope).pathname;
+
+async function vista(request) {
+  const r = await (await caches.open(VISTA)).match(request.url);
+  const csp = r && r.headers.get('content-security-policy');
+  if (!csp || !csp.startsWith('sandbox ') || csp.includes('allow-same-origin')) {
+    return isolate(new Response('Vista cerrada', { status: 404 }));
+  }
+  return isolate(r);
+}
+
 self.addEventListener('install', () => self.skipWaiting());
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
       for (const k of await caches.keys()) {
-        if (k !== CACHE) await caches.delete(k);
+        if (k !== CACHE && k !== VISTA) await caches.delete(k);
       }
       await self.clients.claim();
     })()
@@ -76,6 +92,11 @@ self.addEventListener('fetch', (event) => {
   // Android («TypeError: Error in input stream») si el navegador lo detenía a
   // mitad. Son del mismo origen: no necesitan cabeceras CORP.
   if (url.pathname.endsWith('.gguf') || request.headers.has('range')) return;
+
+  if (url.pathname.startsWith(RUTA_VISTA)) {
+    event.respondWith(vista(request));
+    return;
+  }
 
   event.respondWith(
     (async () => {

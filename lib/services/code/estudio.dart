@@ -24,6 +24,9 @@ import 'almacen_sesion.dart';
 import 'browser_project.dart';
 import 'code_agent.dart';
 import 'context_policy.dart';
+import 'ejecucion.dart';
+import 'lanzador.dart';
+import 'mcp.dart';
 import 'memory_repo.dart';
 import 'parallel_repair.dart';
 import 'parche.dart';
@@ -31,6 +34,7 @@ import 'project_team.dart';
 import 'repository.dart';
 import 'second_context_stub.dart' if (dart.library.io) 'second_context.dart';
 import 'tarea_code.dart';
+import 'vista_web.dart';
 
 enum TipoMensaje { persona, agente, plan, paso, prueba, aviso, error }
 
@@ -104,8 +108,19 @@ class Estudio extends ChangeNotifier {
   Timer? _reloj;
   bool _cerrado = false;
 
+  /// Trabaja el agente (y no, por ejemplo, un guardado): la persona puede
+  /// seguir editando.
+  bool tareaEnCurso = false;
+
+  /// El editor enseña cada archivo que cambia el agente.
+  bool seguir = true;
+
+  /// Veces que la persona ha editado; dice si una prueba se ha quedado vieja.
+  int _ediciones = 0;
+
   CodeWorkspace? get files => repo?.files;
   bool get bloqueado => ocupado || abriendo;
+  bool get puedeEditar => !abriendo && (!ocupado || tareaEnCurso);
   bool get enDisco => raiz != null;
   bool get hayCambios => files?.modified.isNotEmpty ?? false;
   bool get puedeDeshacer => _deshacer.isNotEmpty && !bloqueado;
@@ -117,6 +132,8 @@ class Estudio extends ChangeNotifier {
     _cerrado = true;
     detenido = true;
     _reloj?.cancel();
+    _relojVista?.cancel();
+    ejecucion?.detener();
     _segundo.stop();
     repo?.cancel();
     _tokens?.cancel();
@@ -144,6 +161,14 @@ class Estudio extends ChangeNotifier {
       mensajes.add(MensajeCode(TipoMensaje.plan, s.substring(7).trim()));
     } else {
       mensajes.add(MensajeCode(TipoMensaje.paso, s));
+      final m = RegExp(r'^Archivo · (?:creado|modificado) (.+)$').firstMatch(s);
+      if (m != null) {
+        _alCambiarVista();
+        // Sin quitarle el archivo a quien está escribiendo.
+        if (seguir && DateTime.now().difference(_ultimaEdicion).inSeconds > 10) {
+          abrirArchivo(m[1]!);
+        }
+      }
     }
     parcial = '';
     avisar();
@@ -174,6 +199,9 @@ class Estudio extends ChangeNotifier {
       '$e'.replaceFirst(RegExp(r'^(Bad state|FormatException|Invalid argument\(s\)|Unsupported operation|Exception): '), '');
 
   void _poner(LocalRepo? r, String? carpeta) {
+    ejecucion?.detener();
+    ejecucion = null;
+    arranque = null;
     repo = r;
     raiz = carpeta;
     _indice = ProjectIndex();
@@ -220,6 +248,7 @@ class Estudio extends ChangeNotifier {
     _reloj?.cancel();
     await almacen.escribir('sesion', null);
     await almacen.escribir('base', null);
+    await almacen.escribir('recursos', null);
     avisar(false);
   }
 
@@ -302,6 +331,7 @@ class Estudio extends ChangeNotifier {
     verificado = duda = false;
     ultimaPrueba = null;
     evidencia = const [];
+    _alCambiarVista();
     avisar();
   }
 
@@ -310,11 +340,17 @@ class Estudio extends ChangeNotifier {
 
   /// Edición a mano. Las pulsaciones seguidas forman un solo paso de deshacer.
   bool editar(String n, String texto) {
-    if (bloqueado || !repo!.editableAMano(n)) return false;
+    if (!puedeEditar || !repo!.editableAMano(n)) return false;
     if (files!.contents(n) == texto) return true;
     if (texto.length > 200000 || texto.contains('\x00')) return false;
     final ahora = DateTime.now();
-    if (_editando != n || ahora.difference(_ultimaEdicion).inSeconds > 3) {
+    _ediciones++;
+    if (tareaEnCurso) {
+      // Desde ahora este archivo es de la persona: el agente no lo pisa, y
+      // deshacer la tarea tampoco se lleva lo que ella ha escrito.
+      files!.dePersona.add(n);
+      _deshacer.lastOrNull?.cambios[n] = texto;
+    } else if (_editando != n || ahora.difference(_ultimaEdicion).inSeconds > 3) {
       punto('Editar $n');
     }
     _editando = n;
@@ -322,6 +358,12 @@ class Estudio extends ChangeNotifier {
     files!.updateCopy(n, texto, repo!.original(n));
     _tocado();
     return true;
+  }
+
+  /// Devuelve al agente un archivo que la persona estaba editando.
+  void soltar(String n) {
+    files?.dePersona.remove(n);
+    avisar(false);
   }
 
   void restaurar(String n) {
@@ -363,9 +405,16 @@ class Estudio extends ChangeNotifier {
     detenido = false;
     verificado = false;
     avisar(false);
+    final antes = _ediciones;
     try {
-      final r = await repo!.test();
-      if (_cerrado) return;
+      var r = await repo!.test();
+      if (r.passed && repo!.puedeComprobar) {
+        final c = await repo!.comprobar();
+        if (c != null && !c.passed) {
+          r = (passed: false, output: 'Las pruebas pasan, pero el analizador da errores nuevos:\n${c.output}');
+        }
+      }
+      if (_cerrado || antes != _ediciones) return;
       ultimaPrueba = r;
       // Esas pruebas ya pasaban: repetirlas no resuelve la duda.
       duda = duda && r.passed;
@@ -389,13 +438,29 @@ class Estudio extends ChangeNotifier {
     avisar();
   }
 
+  Future<void> crearRama(String nombre) async {
+    try {
+      await repo!.git!.crearRama(nombre);
+      anotar(TipoMensaje.aviso, 'Rama nueva: $nombre. Los próximos commits van en ella.');
+    } catch (e) {
+      anotar(TipoMensaje.error, 'Git: ${_texto(e)}');
+    }
+  }
+
   Future<String> diffGit() => repo!.git!.diff(guardados.keys.toList());
 
-  Future<void> commit() async {
+  /// Mensaje propuesto para el commit: la tarea que lo produjo.
+  String get mensajeCommit {
+    final t = (_objetivo ?? 'Edita ${guardados.keys.join(', ')}')
+        .replaceAll(RegExp(r'\s+'), ' ').trim();
+    return t.length <= 72 ? t : '${t.substring(0, 69)}…';
+  }
+
+  Future<void> commit(String mensaje) async {
     try {
-      final h = await repo!.git!.commit(guardados);
+      final h = await repo!.git!.commit(guardados, mensaje: mensaje);
       guardados.clear();
-      anotar(TipoMensaje.aviso, 'Commit local $h. Cierra el proyecto y vuelve a abrirlo para otro commit.');
+      anotar(TipoMensaje.aviso, 'Commit local ${h.substring(0, 8)}: ${mensaje.split('\n').first}');
     } catch (e) {
       anotar(TipoMensaje.error, 'Git: ${_texto(e)}');
     }
@@ -513,6 +578,20 @@ class Estudio extends ChangeNotifier {
     if (t != null) await enviar(t, reanudar: true);
   }
 
+  /// Las últimas peticiones y lo que se respondió, de más antigua a más nueva.
+  String get _conversacion {
+    final out = <String>[];
+    for (final m in mensajes) {
+      if (m.tipo == TipoMensaje.persona) {
+        out.add('Persona: ${ProjectTeam.clip(m.texto, 300)}');
+      } else if (out.isNotEmpty && out.last.startsWith('Persona') &&
+          (m.tipo == TipoMensaje.agente || m.tipo == TipoMensaje.aviso)) {
+        out.add('Tú: ${ProjectTeam.clip(m.texto, 500)}');
+      }
+    }
+    return (out.length > 4 ? out.sublist(out.length - 4) : out).join('\n');
+  }
+
   Future<void> enviar(String texto, {bool reanudar = false}) async {
     final objetivo = texto.trim();
     if (objetivo.isEmpty || bloqueado) return;
@@ -527,7 +606,11 @@ class Estudio extends ChangeNotifier {
     if (repo != null && modoReal == ModoCode.programar && !reanudar) {
       punto('Tarea: ${ProjectTeam.clip(objetivo, 40)}');
     }
+    final hablado = _conversacion;
+    final edicionesAntes = _ediciones;
     ocupado = true;
+    tareaEnCurso = true;
+    proyecto.files.dePersona.clear();
     detenido = false;
     if (modoReal == ModoCode.programar) {
       verificado = duda = false;
@@ -542,6 +625,7 @@ class Estudio extends ChangeNotifier {
     await guardarSesion();
     avisar(false);
     var terminada = false;
+    var externas = const <SesionMcp>[];
     try {
       if (!modelos.isModelReady(ModelId.general) &&
           modelos.getState(ModelId.general) != ModelState.downloaded) {
@@ -550,14 +634,20 @@ class Estudio extends ChangeNotifier {
       final rag = RagService.instance;
       final codificar = rag.isOnnxActive ? rag.encodeCode : null;
       if (paralelo && parallelAvailable && proyecto.canTest && modoReal == ModoCode.programar) {
+        // Dos agentes no saben respetar lo que escribe la persona: aquí espera.
+        tareaEnCurso = false;
+        avisar(false);
         await _enParalelo(objetivo, proyecto);
         terminada = !detenido;
         return;
       }
+      externas = await _abrirExternas(proyecto);
       final r = await TareaCode(proyecto, ContextPolicy(modelos.contextSize),
               _generar, _registro, () => detenido || _cerrado,
-              indice: _indice, encode: codificar)
-          .ejecutar(objetivo, modoReal, memoria: usarMemoria ? memoria : '');
+              indice: _indice, encode: codificar, externas: externas,
+              permiso: pedirPermiso == null ? null : (h, a) => pedirPermiso!(h, a))
+          .ejecutar(objetivo, modoReal,
+              memoria: usarMemoria ? memoria : '', conversacion: hablado);
       if (_cerrado) return;
       if (detenido) {
         mensajes.add(const MensajeCode(TipoMensaje.aviso,
@@ -569,15 +659,28 @@ class Estudio extends ChangeNotifier {
         verificado = r.verificado;
         duda = r.duda;
         evidencia = r.evidencia;
+        if ((verificado || duda) && _ediciones != edicionesAntes) {
+          // La persona ha escrito mientras tanto: lo probado era otra cosa.
+          final n = _ediciones;
+          final bien = proyecto.canTest && (await proyecto.test()).passed && n == _ediciones;
+          verificado = verificado && bien;
+          duda = duda && bien;
+          evidencia = [
+            ...r.evidencia,
+            bien
+                ? 'Has editado durante la tarea: las pruebas se han repetido con tus cambios y pasan.'
+                : 'Has editado durante la tarea y las pruebas no pasan con tus cambios.',
+          ];
+        }
         if (r.verificado || r.duda) await modelos.anotarNivel(NivelModelo.resuelve);
         final hechos = [
           if (r.respuesta.isNotEmpty) r.respuesta,
           if (proyecto.files.modified.isNotEmpty)
             'Archivos: ${proyecto.files.modified.join(', ')}',
-          ...r.evidencia,
+          ...evidencia,
         ].join('\n');
         mensajes.add(MensajeCode(
-            r.verificado ? TipoMensaje.agente : TipoMensaje.aviso, hechos));
+            verificado ? TipoMensaje.agente : TipoMensaje.aviso, hechos));
       } else {
         mensajes.add(MensajeCode(TipoMensaje.agente, r.respuesta));
       }
@@ -592,8 +695,197 @@ class Estudio extends ChangeNotifier {
       if (repo == null) interrumpida = null;
       parcial = '';
       ocupado = false;
+      tareaEnCurso = false;
+      for (final x in externas) {
+        unawaited(x.cerrar());
+      }
+      proyecto.files.dePersona.clear();
+      _alCambiarVista();
       avisar();
     }
+  }
+
+  static const _sistemaHueco = 'Completas código en el punto marcado con <AQUI>. Responde solo con '
+      'el texto que va en ese punto, en un bloque ```. No repitas lo que ya hay antes ni después, '
+      'y no expliques nada.';
+
+  /// Escribe en el cursor, junto a la persona. Devuelve el tramo insertado para
+  /// que quede seleccionado y se pueda borrar de un toque.
+  Future<(int, int)?> escribirAqui(String ruta, int cursor, {String instruccion = ''}) async {
+    if (bloqueado || !(files?.names.contains(ruta) ?? false)) return null;
+    if (!modelos.uso.ocupar(UsuarioModelo.code)) {
+      anotar(TipoMensaje.error, modelos.uso.impedimento(null)!);
+      return null;
+    }
+    ocupado = true;
+    detenido = false;
+    avisar(false);
+    final texto = files!.contents(ruta);
+    final n = cursor.clamp(0, texto.length);
+    final cabe = ContextPolicy(modelos.contextSize).inputChars;
+    final antes = texto.substring((n - cabe ~/ 2).clamp(0, n), n);
+    final despues = texto.substring(n, (n + cabe ~/ 6).clamp(n, texto.length));
+    var sale = '';
+    try {
+      sale = await _generar(_sistemaHueco,
+          'Archivo $ruta:\n$antes<AQUI>$despues\n\n'
+          '${instruccion.isEmpty ? 'Escribe lo que falta en <AQUI>.' : 'En <AQUI> debe ir: $instruccion'}',
+          maxTokens: 320);
+    } catch (e) {
+      anotar(TipoMensaje.error, 'No se pudo escribir: ${_texto(e)}');
+    } finally {
+      modelos.uso.liberar(UsuarioModelo.code);
+      parcial = '';
+      ocupado = false;
+      avisar(false);
+    }
+    if (detenido || repo == null || files!.contents(ruta) != texto) return null;
+    final nuevo = limpiarHueco(AccionModelo.sinPensar(sale), antes, despues);
+    if (nuevo.isEmpty) return null;
+    _editando = null;
+    return editar(ruta, texto.replaceRange(n, n, nuevo)) ? (n, n + nuevo.length) : null;
+  }
+
+  /// Quita el bloque y lo que el modelo repite de alrededor del hueco.
+  static String limpiarHueco(String sale, String antes, String despues) {
+    var t = AccionModelo.bloque(sale) ?? sale.replaceAll(RegExp(r'```\w*\n?'), '');
+    t = t.replaceAll('<AQUI>', '');
+    // Un modelo pequeño suele empezar por las últimas líneas que ha leído.
+    final previas = antes.split('\n');
+    for (var k = previas.length.clamp(0, 12); k > 0; k--) {
+      final cola = previas.sublist(previas.length - k).join('\n');
+      if (cola.trim().length > 2 && t.trimLeft().startsWith(cola.trimLeft())) {
+        t = t.trimLeft().substring(cola.trimLeft().length);
+        break;
+      }
+    }
+    final siguientes = despues.trimLeft().split('\n');
+    for (var k = siguientes.length.clamp(0, 12); k > 0; k--) {
+      final cabeza = siguientes.take(k).join('\n').trimRight();
+      if (cabeza.length > 2 && t.trimRight().endsWith(cabeza)) {
+        t = t.trimRight();
+        t = t.substring(0, t.length - cabeza.length);
+        break;
+      }
+    }
+    return t.trim().isEmpty ? '' : t.trimRight() + (despues.isEmpty ? '\n' : '');
+  }
+
+  // ─────────────────────── Herramientas externas (MCP) ────────────────────────
+
+  List<ServidorMcp> servidores = const [];
+
+  /// Pregunta a la persona. Sin pantalla que pregunte, no hay permiso.
+  PermisoMcp? pedirPermiso;
+
+  Future<void> cargarServidores() async {
+    try {
+      servidores = [
+        for (final j in jsonDecode(await almacen.leer('mcp') ?? '[]') as List)
+          if (ServidorMcp.fromJson(j) case final s?) s
+      ];
+    } catch (_) {}
+  }
+
+  Future<void> guardarServidores(List<ServidorMcp> s) async {
+    servidores = s;
+    await almacen.escribir('mcp', s.isEmpty ? null : jsonEncode(s));
+    avisar(false);
+  }
+
+  Future<List<SesionMcp>> _abrirExternas(LocalRepo r) async {
+    final out = <SesionMcp>[];
+    if (!ClienteMcp.disponible || pedirPermiso == null) return out;
+    for (final s in servidores.where((s) => s.activo)) {
+      if (detenido) break;
+      try {
+        out.add(await ClienteMcp.abrir(r, s));
+        anotar(TipoMensaje.paso, 'Herramientas · ${s.nombre}: ${out.last.herramientas.length}');
+      } catch (e) {
+        anotar(TipoMensaje.aviso, _texto(e));
+      }
+    }
+    return out;
+  }
+
+  // ───────────────────────────── Vista previa ──────────────────────────────
+
+  /// La app puede pintar páginas dentro (navegador y Android). Lo dice la
+  /// pantalla, que es quien tiene el marco.
+  bool conMarco = false;
+  Ejecucion? ejecucion;
+  Arranque? arranque;
+  Map<String, String> _visto = const {};
+  Timer? _relojVista;
+
+  /// Qué se puede ver de este proyecto aquí, lo más probable primero.
+  List<Arranque> get arranques {
+    final r = repo;
+    if (r == null) return const [];
+    final paginas = VistaWeb.paginas(r, abierto: activo, conJs: !Lanzador.disponible);
+    final programas = Lanzador.programas(r, abierto: activo);
+    // Un servidor o un compilador del propio proyecto sabe mejor que nadie
+    // cómo se ve; la página suelta va antes que un guion cualquiera.
+    final propios = programas.where((a) => a.archivo == null).toList();
+    return [...propios, ...paginas, ...programas.where((a) => a.archivo != null)];
+  }
+
+  List<String> get faltaParaVer =>
+      repo == null ? const [] : Lanzador.faltan(repo!, abierto: activo);
+
+  Future<void> ver(Arranque a) async {
+    final r = repo;
+    if (r == null || abriendo) return;
+    await ejecucion?.detener();
+    if (repo != r || _cerrado) return;
+    arranque = a;
+    ejecucion = null;
+    _visto = {for (final n in r.files.names) n: r.files.contents(n)};
+    avisar(false);
+    try {
+      final e = !a.pagina
+          ? await Lanzador.lanzar(r, a)
+          : conMarco
+              ? PaginaEnMarco(a.archivo!, (x) => r.files.names.contains(x)
+                  ? VistaWeb.empaquetar(r, x, nativo: !kIsWeb)
+                  : '<!doctype html><meta charset="utf-8"><p>No existe $x')
+              : await Lanzador.servir(r, a.archivo!);
+      if (_cerrado || repo != r) {
+        await e.detener();
+        return;
+      }
+      ejecucion = e;
+      avisar(false);
+    } catch (e) {
+      anotar(TipoMensaje.error, 'No se pudo ejecutar: ${_texto(e)}');
+    }
+  }
+
+  /// Los cambios llegan solos a lo que se está viendo, al dejar de escribir.
+  void _alCambiarVista() {
+    if (ejecucion?.viva != true) return;
+    _relojVista?.cancel();
+    _relojVista = Timer(const Duration(milliseconds: 600), () {
+      final e = ejecucion, f = files;
+      if (e == null || !e.viva || f == null) return;
+      final ahora = {for (final n in f.names) n: f.contents(n)};
+      final cambios = <String, String?>{
+        for (final x in ahora.entries)
+          if (_visto[x.key] != x.value) x.key: x.value,
+        for (final n in _visto.keys)
+          if (!ahora.containsKey(n)) n: null
+      };
+      _visto = ahora;
+      if (cambios.isNotEmpty) e.actualizar(cambios);
+    });
+  }
+
+  /// Petición al agente con el error que ha dado la aplicación.
+  String get tareaDelError {
+    final t = ejecucion?.salida.trimRight() ?? '';
+    final cola = t.length > 1200 ? t.substring(t.length - 1200) : t;
+    return 'Al ejecutar ${arranque?.archivo == null ? 'la aplicación' : '@${arranque!.archivo}'} '
+        'sale este error. Corrígelo.\n$cola';
   }
 
   Future<void> _enParalelo(String objetivo, LocalRepo proyecto) async {
@@ -636,8 +928,11 @@ class Estudio extends ChangeNotifier {
     _reloj = Timer(const Duration(milliseconds: 700), guardarSesion);
   }
 
-  Future<void> _guardarBase(MemoryRepo r) =>
-      almacen.escribir('base', jsonEncode(r.base));
+  Future<void> _guardarBase(MemoryRepo r) async {
+    await almacen.escribir('base', jsonEncode(r.base));
+    await almacen.escribir('recursos', r.recursos.isEmpty ? null : jsonEncode(
+        {for (final e in r.recursos.entries) e.key: base64Encode(e.value)}));
+  }
 
   Future<void> guardarSesion() async {
     _reloj?.cancel();
@@ -685,9 +980,13 @@ class Estudio extends ChangeNotifier {
         r = await LocalRepo.open(carpeta);
       } else {
         final base = jsonDecode(await almacen.leer('base') ?? '{}') as Map;
+        final recursos = {
+          for (final e in (jsonDecode(await almacen.leer('recursos') ?? '{}') as Map).entries)
+            '${e.key}': base64Decode('${e.value}')
+        };
         r = kIsWeb
-            ? BrowserProject(base.cast<String, String>(), nombre: '${j['nombre']}')
-            : MemoryRepo(base.cast<String, String>(), nombre: '${j['nombre']}');
+            ? BrowserProject(base.cast<String, String>(), nombre: '${j['nombre']}', recursos: recursos)
+            : MemoryRepo(base.cast<String, String>(), nombre: '${j['nombre']}', recursos: recursos);
       }
       if (repo != null || _cerrado) return false;
       _poner(r, carpeta);
