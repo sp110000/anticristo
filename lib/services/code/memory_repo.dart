@@ -77,6 +77,11 @@ class MemoryRepo implements LocalRepo {
   @override
   Uint8List? recurso(String name) => recursos[name];
 
+  @override
+  bool get puedeComprobar => false;
+  @override
+  Future<TestResult?> comprobar() async => null;
+
   void edit(String name, String text) {
     if (!editable(name) || text.length > 200000 || text.contains('\x00')) {
       throw const FormatException('Revisa el tamaño y el tipo de archivo');

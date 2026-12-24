@@ -582,7 +582,27 @@ Reglas:
     if (_files.modified.isNotEmpty) log('Ejecutando las pruebas…');
     final r = await repo.test();
     log('${r.passed ? 'PRUEBAS OK' : 'PRUEBAS FALLIDAS'}\n${r.output}');
-    return r;
+    if (!r.passed || stopped()) return r;
+    // Las pruebas pasan: falta saber si lo cambiado que ellas no tocan compila.
+    final c = await _comprobar();
+    return c == null || c.passed ? r : c;
+  }
+
+  bool _comprobado = false;
+
+  /// Analizador o compilador del lenguaje. Solo falla por errores que ha
+  /// introducido el cambio.
+  Future<TestResult?> _comprobar() async {
+    if (!repo.puedeComprobar || _files.modified.isEmpty) return null;
+    final c = await repo.comprobar();
+    if (c == null || stopped()) return null;
+    _comprobado = true;
+    if (c.passed) {
+      log('Comprobación · sin errores nuevos.');
+      return c;
+    }
+    log('Comprobación · errores nuevos\n${c.output}');
+    return (passed: false, output: 'El analizador da errores que antes no estaban:\n${c.output}');
   }
 
   String rutaPrueba() => _ejemploPrueba();
@@ -1079,6 +1099,17 @@ Reglas:
           destino: ok ? (_pruebasNuevas.firstOrNull ?? rutaPrueba()) : null);
       notas = c.cambios > 0 ? '' : ProjectTeam.clip(c.notas, 1600);
     }
+    // Sin pruebas que ejecutar, al menos que compile.
+    if (!prueba) {
+      for (var i = 0; i < 4 && !stopped(); i++) {
+        final c = await _comprobar();
+        if (c == null || c.passed || i == 3) break;
+        final r = await _ronda('${ProjectTeam.clip(c.output, 1600)}\n\n${_cambiosHechos()}'
+            '${notas.isEmpty ? '' : 'Resultados:\n$notas\n'}'
+            'Paso actual: corrige esos errores con write o replace, sin quitar lo que pide la tarea.');
+        notas = r.cambios > 0 ? '' : ProjectTeam.clip(r.notas, 1200);
+      }
+    }
     if (stopped()) return ResultadoTarea(false, 'Cancelado', plan: plan);
 
     // Si el último intento empeoró algo que ya funcionaba, vuelve a lo bueno.
@@ -1098,10 +1129,17 @@ Reglas:
           plan: plan, evidencia: evidencia);
     }
     if (!prueba) {
-      evidencia.add('Este dispositivo no puede ejecutar las pruebas de este '
-          'proyecto: el cambio está sin comprobar.');
+      final c = await _comprobar();
+      evidencia.add(switch (c?.passed) {
+        null => 'Este dispositivo no puede ejecutar las pruebas de este '
+            'proyecto: el cambio está sin comprobar.',
+        true => 'El cambio no añade errores de compilación, pero no hay pruebas '
+            'que ejecutar: falta comprobar que hace lo que pides.',
+        false => 'El cambio tiene errores:\n${ProjectTeam.clip(c!.output, 600)}',
+      });
     } else if (ok) {
-      evidencia.add('Todas las pruebas pasan (${repo.suite}).');
+      evidencia.add('Todas las pruebas pasan (${repo.suite})'
+          '${_comprobado ? ' y el analizador no ve errores nuevos' : ''}.');
       final falta = await pendiente();
       if (falta != null) {
         ok = false;

@@ -38,6 +38,13 @@ abstract class LocalRepo {
   /// Bytes de una imagen u otro archivo del proyecto que no es texto.
   Uint8List? recurso(String name);
 
+  /// Hay analizador o compilador para algún archivo del proyecto.
+  bool get puedeComprobar;
+
+  /// Pasa el analizador por los archivos cambiados. Solo cuentan los errores
+  /// que no estaban en el original; `null` si no hay con qué comprobar.
+  Future<TestResult?> comprobar();
+
   /// Prueba la copia actual.
   Future<TestResult> test();
 

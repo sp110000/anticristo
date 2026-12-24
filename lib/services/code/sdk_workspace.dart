@@ -64,7 +64,6 @@ class SdkWorkspace {
       for (final part in ['hosted', 'hosted-hashes', 'git'])
         if (Directory('$cache/$part').existsSync())
           ...['--ro-bind', '$cache/$part', '$cache/$part'],
-    '--bind', dir, '/work',
     if (flutter) ...['--bind', '$dir/.lock', '$sdk/bin/cache/lockfile'],
   ];
 
