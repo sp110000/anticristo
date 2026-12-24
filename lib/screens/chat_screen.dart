@@ -490,20 +490,23 @@ class _ChatScreenState extends State<ChatScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 20),
-          const Row(
+          Row(
             children: [
-              VierordtLogo(size: 50),
-              SizedBox(width: 12),
+              const VierordtLogo(size: 50),
+              const SizedBox(width: 12),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Anticristo',
+                  const Text('Anticristo',
                       style: TextStyle(
                           color: AppColors.text,
                           fontSize: 17,
                           fontWeight: FontWeight.w700)),
-                  Text('IA local · nada sale de tu dispositivo',
-                      style:
+                  Text(
+                      BusquedaInternet.instance.activo
+                          ? 'IA local · solo salen las búsquedas que apruebas'
+                          : 'IA local · nada sale de tu dispositivo',
+                      style: const
                           TextStyle(color: AppColors.textMuted, fontSize: 13)),
                 ],
               ),

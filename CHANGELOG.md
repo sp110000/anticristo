@@ -15,6 +15,12 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - La web ofrece la app de tu sistema (Android, Windows o Linux). En iPhone, iPad y
   Mac explica cómo instalarla desde el navegador.
 
+### Investigar en internet
+- Busca en Wikipedia, artículos científicos (OpenAlex) y Stack Overflow. Apagado por
+  defecto; antes de cada búsqueda ves el texto que sale y a qué servicios.
+- La respuesta lleva los enlaces consultados, que pone la app y no el modelo.
+- Las respuestas ya no cargan imágenes de internet.
+
 ### Anticristo Code
 
 - Vista previa: ejecuta la aplicación del proyecto y recibe los cambios en directo.

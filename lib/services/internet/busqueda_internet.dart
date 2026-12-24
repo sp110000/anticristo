@@ -216,7 +216,7 @@ class BusquedaInternet extends ChangeNotifier {
     final web = chunks.where((c) => c.metadata?['tipo'] == 'internet').toList();
     if (web.isEmpty) return '';
     String limpio(String t) => t.replaceAllMapped(RegExp(r'[\[\]\\*_`<>]'), (m) => '\\${m[0]}');
-    return '\n\n**Consultado en internet**\n\n${[
+    return '\n\n**Consultado en internet** · la IA puede equivocarse: compruébalo aquí\n\n${[
       for (final (i, c) in web.indexed)
         '${i + 1}. [${limpio(c.documentName)}](<${c.metadata!['url']}>)'
     ].join('\n')}';

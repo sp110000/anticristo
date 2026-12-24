@@ -93,6 +93,17 @@ void main() {
     expect(find.byType(DialogoInternet), findsNothing);
   });
 
+  testWidgets('las tres fuentes y el teclado caben en un teléfono pequeño', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(320, 568);
+    t.view.viewInsets = const FakeViewPadding(bottom: 250);
+    addTearDown(t.view.reset);
+    await t.pumpWidget(const MaterialApp(home: Scaffold(body: DialogoInternet(texto: 'x'))));
+    await t.ensureVisible(find.textContaining('Stack Overflow'));
+    expect(find.text('Buscar'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('activar exige decir que sí', (t) async {
     late BuildContext ctx;
     await t.pumpWidget(MaterialApp(home: Builder(builder: (c) {

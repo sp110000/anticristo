@@ -566,6 +566,7 @@ class AppState extends ChangeNotifier {
       );
       activeMessages.add(aiMsg);
       _activeAiMsgId = aiMsgId;
+      _enlaces = BusquedaInternet.enlaces(internet);
       _activeConversation = conv;
       // Marca la burbuja activa para el canal de grano fino (streamingText).
       streamingMessageId = aiMsgId;
@@ -611,7 +612,7 @@ class AppState extends ChangeNotifier {
             final idx = activeMessages.indexWhere((m) => m.id == aiMsgId);
             if (idx != -1) {
               final finalMsg = activeMessages[idx].copyWith(
-                  content: accumulated + BusquedaInternet.enlaces(internet),
+                  content: accumulated + _enlaces,
                   isStreaming: false);
               activeMessages[idx] = finalMsg;
               // F8: sincronizar el contador con la BD.
@@ -743,6 +744,9 @@ class AppState extends ChangeNotifier {
   /// Burbuja del asistente que se está generando y su conversación, para poder
   /// conservar la respuesta parcial si se detiene antes de terminar.
   String? _activeAiMsgId;
+
+  /// Enlaces que se añaden al terminar o parar la respuesta en curso.
+  String _enlaces = '';
   Conversation? _activeConversation;
 
   /// Detiene la generación en curso a petición del usuario (botón ⏹).
@@ -772,7 +776,8 @@ class AppState extends ChangeNotifier {
         if (partial.content.trim().isEmpty) {
           activeMessages.removeAt(idx);
         } else {
-          final saved = partial.copyWith(isStreaming: false);
+          final saved = partial.copyWith(
+              content: partial.content + _enlaces, isStreaming: false);
           activeMessages[idx] = saved;
           try {
             final count = await DatabaseService.instance.saveMessage(saved);
