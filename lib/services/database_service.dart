@@ -9,6 +9,7 @@ import 'package:drift/drift.dart';
 
 import 'database_exports.dart' as drift;
 import '../models/conversation.dart';
+import '../models/cuaderno.dart';
 import '../models/message.dart';
 import '../models/knowledge_chunk.dart';
 import 'platform/file_ops.dart';
@@ -69,14 +70,16 @@ class DatabaseService {
     return entries.map(Conversation.fromDriftEntry).toList();
   }
 
-  Future<Conversation> createConversation(String title) async {
+  Future<Conversation> createConversation(String title,
+      {String? cuadernoId}) async {
     const uuid = Uuid();
     final entry = drift.ConversationEntry(
       id: uuid.v4(),
       title: title,
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
-      messageCount: 0, // Argumento requerido que faltaba
+      messageCount: 0,
+      cuadernoId: cuadernoId,
     );
     await _db.conversationsDao.insertConversation(entry);
     return Conversation.fromDriftEntry(entry);
@@ -91,6 +94,11 @@ class DatabaseService {
       ),
     );
   }
+
+  /// Cambia las fuentes de una conversación (`null` = todas).
+  Future<void> setConversationCuaderno(String id, String? cuaderno) =>
+      _db.conversationsDao.updateConversation(drift.ConversationsCompanion(
+          id: Value(id), cuadernoId: Value(cuaderno)));
 
   Future<void> deleteConversation(String id) async {
     await _db.conversationsDao.deleteConversation(id);
@@ -116,6 +124,9 @@ class DatabaseService {
 
       // 3. Eliminar de la base de datos (los chunks primero por la clave foránea)
       await (_db.delete(_db.knowledgeChunks)
+            ..where((t) => t.documentId.equals(id)))
+          .go();
+      await (_db.delete(_db.cuadernoDocumentos)
             ..where((t) => t.documentId.equals(id)))
           .go();
       await (_db.delete(_db.documents)..where((t) => t.id.equals(id))).go();
@@ -180,13 +191,16 @@ class DatabaseService {
           ..where((t) => t.id.isIn(ids)))
         .get();
 
+    final numeros = {for (final (i, id) in ids.indexed) id: i + 1};
     final byId = {
       for (final r in rows)
         r.id: SourceCitation(
           chunkId: r.id,
+          documentId: r.documentId,
           documentName: r.documentName,
           content: r.content,
           ubicacion: SourceCitation.ubicacionDe(_metadatos(r.metadata)),
+          numero: numeros[r.id],
         )
     };
 
@@ -274,6 +288,66 @@ class DatabaseService {
             'FROM knowledge_chunks GROUP BY document_id')
         .get();
     return {for (final f in r) f.read<String>('d'): f.read<int>('n')};
+  }
+
+  // ─── Cuadernos ─────────────────────────────────────────
+  Future<List<Cuaderno>> getCuadernos() async {
+    final cs = await (_db.select(_db.cuadernos)
+          ..orderBy([
+            (t) =>
+                OrderingTerm(expression: t.actualizado, mode: OrderingMode.desc)
+          ]))
+        .get();
+    final fs = await _db.select(_db.cuadernoDocumentos).get();
+    return [
+      for (final c in cs)
+        Cuaderno(c.id, c.nombre, {
+          for (final f in fs)
+            if (f.cuadernoId == c.id) f.documentId: f.activa
+        })
+    ];
+  }
+
+  Future<String> crearCuaderno(String nombre) async {
+    final id = const Uuid().v4();
+    final ahora = DateTime.now();
+    await _db.into(_db.cuadernos).insert(drift.CuadernoEntry(
+        id: id, nombre: nombre, creado: ahora, actualizado: ahora));
+    return id;
+  }
+
+  Future<void> renombrarCuaderno(String id, String nombre) =>
+      (_db.update(_db.cuadernos)..where((t) => t.id.equals(id))).write(
+          drift.CuadernosCompanion(
+              nombre: Value(nombre), actualizado: Value(DateTime.now())));
+
+  /// Borra el cuaderno; sus documentos y conversaciones se conservan.
+  Future<void> borrarCuaderno(String id) => _db.transaction(() async {
+        await (_db.delete(_db.cuadernoDocumentos)
+              ..where((t) => t.cuadernoId.equals(id)))
+            .go();
+        await (_db.update(_db.conversations)
+              ..where((t) => t.cuadernoId.equals(id)))
+            .write(const drift.ConversationsCompanion(cuadernoId: Value(null)));
+        await (_db.delete(_db.cuadernos)..where((t) => t.id.equals(id))).go();
+      });
+
+  /// Pone [documento] en el cuaderno (consultándose o no) o, con `null`, lo
+  /// quita de él.
+  Future<void> ponerFuente(
+      String cuaderno, String documento, bool? activa) async {
+    if (activa == null) {
+      await (_db.delete(_db.cuadernoDocumentos)
+            ..where((t) =>
+                t.cuadernoId.equals(cuaderno) & t.documentId.equals(documento)))
+          .go();
+    } else {
+      await _db.into(_db.cuadernoDocumentos).insertOnConflictUpdate(
+          drift.CuadernoDocumentoEntry(
+              cuadernoId: cuaderno, documentId: documento, activa: activa));
+    }
+    await (_db.update(_db.cuadernos)..where((t) => t.id.equals(cuaderno)))
+        .write(drift.CuadernosCompanion(actualizado: Value(DateTime.now())));
   }
 
   Future<List<KnowledgeDocument>> getDocuments() async {

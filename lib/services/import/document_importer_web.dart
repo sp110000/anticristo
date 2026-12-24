@@ -7,14 +7,16 @@
 // No hay almacenamiento en disco: el documento se indexa en la DB pero sin
 // fichero físico (ruta sintética `web://`).
 
-import 'dart:typed_data';
-
 import 'dart:convert';
+import 'dart:js_interop';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 
 import '../code/code_chunker.dart';
 import '../documentos/formatos.dart';
+import '../storage/model_source_picker_factory.dart';
+import '../storage/web_glue.dart';
 import 'document_importer.dart';
 
 DocumentImporter createDocumentImporter() => WebDocumentImporter();
@@ -38,6 +40,21 @@ class WebDocumentImporter implements DocumentImporter {
           ArchivoElegido(f.name, f.size, () async => f.bytes!)
     ];
   }
+
+  final _picker = createModelSourcePicker();
+
+  @override
+  Stream<ArchivoElegido> get soltados => !_picker.isSupported
+      ? const Stream.empty()
+      : _picker.dropped(extensions: Formatos.todos.toList()).map((f) =>
+          ArchivoElegido(
+              f.fileName,
+              f.sizeBytes,
+              () async =>
+                  (await requireGlue().leerFichero(f.token).toDart).toDart));
+
+  @override
+  Future<Uint8List?> leerCopia(String path) async => null;
 
   @override
   Future<String> guardarCopia(String nombre, Uint8List bytes) async =>

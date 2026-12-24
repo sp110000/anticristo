@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../app_colors.dart';
 import '../models/message.dart';
 import '../models/source_citation.dart';
+import '../screens/documento_screen.dart';
 import '../services/database_service.dart';
 
 /// Muestra, de forma plegable, las fuentes que respaldan una respuesta del
@@ -143,7 +144,7 @@ class _SourceCitationsState extends State<SourceCitations> {
           iconColor: AppColors.teal,
           collapsedIconColor: AppColors.textMuted,
           title: Text(
-            c.documentName,
+            '${c.numero == null ? '' : '${c.numero}. '}${c.documentName}',
             style: const TextStyle(
                 color: AppColors.text,
                 fontSize: 12,
@@ -162,6 +163,13 @@ class _SourceCitationsState extends State<SourceCitations> {
                     color: AppColors.textMuted, fontSize: 12, height: 1.4),
               ),
             ),
+            if (c.documentId.isNotEmpty)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                    onPressed: () => abrirCita(context, c),
+                    child: const Text('Abrir en el documento')),
+              ),
           ],
         ),
       ),

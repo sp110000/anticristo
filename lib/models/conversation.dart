@@ -12,12 +12,16 @@ class Conversation {
   DateTime updatedAt;
   int messageCount;
 
+  /// Cuaderno en el que se trabaja; `null` = todas las fuentes.
+  String? cuadernoId;
+
   Conversation({
     required this.id,
     required this.title,
     required this.createdAt,
     required this.updatedAt,
     this.messageCount = 0,
+    this.cuadernoId,
   });
 
   factory Conversation.fromDriftEntry(drift.ConversationEntry entry) =>
@@ -27,5 +31,6 @@ class Conversation {
         createdAt: entry.createdAt,
         updatedAt: entry.updatedAt,
         messageCount: entry.messageCount,
+        cuadernoId: entry.cuadernoId,
       );
 }

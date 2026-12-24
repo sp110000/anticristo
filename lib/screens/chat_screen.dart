@@ -2,6 +2,8 @@
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 //
 // lib/screens/chat_screen.dart
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/code/estudio.dart';
@@ -12,10 +14,12 @@ import '../app_state.dart';
 import '../models/knowledge_chunk.dart';
 import '../models/message.dart';
 import '../services/conversation_exporter.dart';
+import '../services/documentos/guias.dart';
 import '../services/internet/busqueda_internet.dart';
 import '../services/model_manager.dart';
 import '../services/uso_modelo.dart';
 import '../widgets/dialogo_internet.dart';
+import '../widgets/elegir_fuentes.dart';
 import '../widgets/message_bubble.dart';
 import '../widgets/vierordt_logo.dart';
 
@@ -25,10 +29,14 @@ class ChatScreen extends StatefulWidget {
   /// Abrir directamente la búsqueda en internet.
   final bool buscar;
 
+  /// Guía de estudio que se crea nada más abrir.
+  final Guia? guia;
+
   const ChatScreen({
     super.key,
     required this.conversationId,
     this.buscar = false,
+    this.guia,
   });
 
   @override
@@ -38,6 +46,7 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> {
   final _controller = TextEditingController();
   final _scroll = ScrollController();
+  bool _aFondo = false;
 
   /// Referencia guardada al iniciar: en `dispose` el contexto ya está
   /// desactivado y buscar el `Provider` ahí falla (assert en debug; en release,
@@ -48,7 +57,13 @@ class _ChatScreenState extends State<ChatScreen> {
   void initState() {
     super.initState();
     final state = _state = Provider.of<AppState>(context, listen: false);
-    state.loadMessages(widget.conversationId);
+    final cargados = state.loadMessages(widget.conversationId);
+    if (widget.guia != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        await cargados;
+        if (mounted) await _enviar(widget.guia!.nombre, guia: widget.guia);
+      });
+    }
     if (widget.buscar) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _buscar());
     }
@@ -111,17 +126,24 @@ class _ChatScreenState extends State<ChatScreen> {
     final text = _controller.text.trim();
     // Bloqueamos si el texto está vacío o si el motor ya está trabajando
     if (text.isEmpty || state.isLoading) return;
+    if (await _enviar(text, internet: internet)) _controller.clear();
+  }
+
+  /// `false` si ahora no se puede: el texto se queda en el cuadro.
+  Future<bool> _enviar(String text,
+      {List<KnowledgeChunk> internet = const [], Guia? guia}) async {
+    final state = _state;
     // Code tiene el modelo: se avisa y el texto se queda en el cuadro.
     final impedimento =
         ModelManager.instance.uso.impedimento(UsuarioModelo.chat);
     if (impedimento != null) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(impedimento)));
-      return;
+      return false;
     }
-    final currentText = text;
-    _controller.clear();
-    await state.sendMessage(currentText, internet: internet);
+    unawaited(state.sendMessage(text,
+        internet: internet, guia: guia, aFondo: _aFondo && internet.isEmpty));
+    return true;
   }
 
   void _showExportSheet() {
@@ -312,6 +334,11 @@ class _ChatScreenState extends State<ChatScreen> {
                     builder: (_, __) => _buildMessages(state),
                   ),
                 ),
+                ElegirFuentes(
+                    state: state,
+                    conversationId: widget.conversationId,
+                    aFondo: _aFondo,
+                    alCambiar: (v) => setState(() => _aFondo = v)),
                 _buildInput(state),
               ],
             ),
@@ -529,8 +556,8 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
               child: const Text(
                 'Escribe lo que quieras: el modelo responde en tu dispositivo, '
-                'sin conexión.\n\nAñade documentos PDF en la pestaña Fuentes '
-                'cuando quieras que los use como contexto.',
+                'sin conexión.\n\nAñade PDF, Word, Excel, imágenes o libros en la '
+                'pestaña Fuentes y responderá con ellos.',
                 style: TextStyle(
                     color: AppColors.textMuted, fontSize: 13, height: 1.5),
               ),

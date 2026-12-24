@@ -79,9 +79,9 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
             ]),
             const SizedBox(height: 8),
             Text(active
-                ? 'Activa. Encuentra en tus PDF los fragmentos relacionados con '
+                ? 'Activa. Encuentra en tus documentos los fragmentos relacionados con '
                     'la pregunta aunque usen otras palabras.'
-                : 'Sin ella, Anticristo solo encuentra en tus PDF los fragmentos '
+                : 'Sin ella, Anticristo solo encuentra en tus documentos los fragmentos '
                     'que comparten palabras con la pregunta. Descarga el modelo '
                     '${EmbeddingModel.displayName} '
                     '(${EmbeddingModel.sizeMb} MB, una sola vez; después '

@@ -55,9 +55,15 @@ abstract class DocumentImporter {
   /// `Formatos.todos`). `null` si se cancela.
   Future<List<ArchivoElegido>?> elegir();
 
+  /// Archivos que se sueltan sobre la ventana (de momento, solo en la web).
+  Stream<ArchivoElegido> get soltados;
+
   /// Guarda una copia propia del original (permite abrir la página citada).
   /// Devuelve su ruta; en web, una sintética `web://`: no hay disco.
   Future<String> guardarCopia(String nombre, Uint8List bytes);
+
+  /// Bytes de la copia guardada, o `null` si no la hay (siempre en web).
+  Future<Uint8List?> leerCopia(String path);
 
   /// Borra un fichero almacenado (best-effort). No-op si [path] es `null`.
   Future<void> deleteStored(String? path);

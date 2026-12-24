@@ -41,6 +41,15 @@ class IoDocumentImporter implements DocumentImporter {
   }
 
   @override
+  Stream<ArchivoElegido> get soltados => const Stream.empty();
+
+  @override
+  Future<Uint8List?> leerCopia(String path) async {
+    final f = File(path);
+    return path.isNotEmpty && await f.exists() ? f.readAsBytes() : null;
+  }
+
+  @override
   Future<String> guardarCopia(String nombre, Uint8List bytes) async {
     final dir = await _documentsStorageDir();
     final f =

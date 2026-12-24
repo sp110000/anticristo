@@ -104,6 +104,15 @@ function registerFile(file) {
   return { token, name: file.name, size: file.size };
 }
 
+/// Contenido de un documento soltado (no de un modelo: esos van a OPFS por
+/// streaming). Libera la referencia.
+async function leerFichero(token) {
+  const file = fileRegistry.get(token);
+  if (!file) throw new Error('Fichero no encontrado');
+  fileRegistry.delete(token);
+  return new Uint8Array(await file.arrayBuffer());
+}
+
 /// Firma de un fichero GGUF: los cuatro primeros bytes son 'GGUF'.
 const GGUF_MAGIC = [0x47, 0x47, 0x55, 0x46];
 
@@ -897,6 +906,7 @@ globalThis.vierordt = {
   // ficheros
   pickFile,
   installDropTarget,
+  leerFichero,
   // almacén OPFS
   importFile,
   listStored,

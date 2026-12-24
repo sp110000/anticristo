@@ -48,6 +48,9 @@ extension type VierordtGlue._(JSObject _) implements JSObject {
   external void installDropTarget(
       JSArray<JSString> extensions, JSFunction onDrop);
 
+  /// Bytes de un DOCUMENTO soltado.
+  external JSPromise<JSUint8Array> leerFichero(String token);
+
   // ── Almacén OPFS ──────────────────────────────────────────────────────────
 
   /// Copia a OPFS el fichero de `token` **por streaming** (sin materializarlo).
