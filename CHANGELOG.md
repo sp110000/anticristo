@@ -7,6 +7,13 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Anticristo Code
+- «Verificado» exige más: Code comprueba con cambios mecánicos del programa que las
+  pruebas notarían el fallo, y dice qué exigencia queda sin demostrar.
+- Reconoce mucho más código correcto con modelos pequeños.
+- Rechazaba soluciones correctas en JavaScript al confundir un `if` con una función
+  perdida, y descartaba los ejemplos sueltos del encargo.
+
 ### Modelos
 - Catálogo v3: DeepSeek V4.1 Flash 1214 Uncensored en sus seis versiones (de 223 a
   304 GB, en 7 partes), solo en Linux y Windows y con 224 GB de memoria o más. Los

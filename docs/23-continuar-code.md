@@ -13,6 +13,7 @@ Estado de la 1.8.0. Uso:
 |---|---|
 | Flujo del agente (plan, edición, pruebas, repaso) | `lib/services/code/tarea_code.dart` |
 | Pruebas de contraste escritas desde el encargo | `lib/services/code/contraste.dart` |
+| Cambios mecánicos para saber qué comprueba cada prueba | `lib/services/code/mutantes.dart` |
 | Leer acciones del modelo y cortar bucles | `lib/services/code/accion_modelo.dart` |
 | Colocar código parcial en su archivo | `lib/services/code/injerto.dart` |
 | Qué pruebas se ejecutan y con qué orden | `lib/services/code/herramientas_proyecto.dart` |
@@ -30,6 +31,27 @@ Estado de la 1.8.0. Uso:
 La suite de JavaScript está en `tool/code_web/suite.js`. Tras tocar
 `tool/code_web/`, ejecuta `bash scripts/vendor_code_web.sh`. Si tocas la vista previa,
 `bash scripts/vista_web_test.sh` comprueba en Chromium que sigue aislada.
+
+## Qué significa «verificado»
+
+Pasan las pruebas del proyecto y, además (`TareaCode._contrastarCodigo` y
+`_conMutantes`):
+
+1. El encargo se parte en exigencias con sus propias palabras. Cada una necesita una
+   prueba que pase con el código nuevo y falle con el de antes o con uno al que le
+   falte esa exigencia. Si el encargo da un valor de ejemplo, la prueba lo usa.
+2. Dos exigencias no pueden apoyarse en los mismos datos, ni en pruebas que ningún
+   cambio del programa distinga.
+3. El código introduce cambios pequeños en el programa (`>=` por `>`, una llamada
+   menos…). Si las pruebas no notan uno, hace falta un dato que lo separe y que el
+   modelo, sin ver el resultado, calcule el mismo valor.
+4. Cada número que recibe una función se prueba con más de un valor.
+5. Si el encargo habla de errores, un cambio que solo altera cuándo se da el error
+   también cuenta.
+
+Lo que no se pueda demostrar, o no dé tiempo, queda como duda y se dice cuál es.
+**No es una demostración matemática:** un modelo que entiende mal el encargo puede
+equivocarse igual en el código y en la prueba.
 
 ## Medidas
 
