@@ -115,7 +115,7 @@ def compila(carpeta, parche):
         if parche:
             orden('git', 'apply', str(Path(parche).resolve()))
             orden('dart', 'analyze', '--fatal-warnings', 'lib/services/code')
-            orden('dart', 'test', *PRUEBAS)
+            orden('flutter', 'test', '--no-pub', '--no-color', *PRUEBAS)
         orden('dart', 'compile', 'exe', 'bin/anticristo_code.dart', '-o', str(cli))
     return cli
 
