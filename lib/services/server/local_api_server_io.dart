@@ -16,20 +16,23 @@
 //     que no sea local (protección frente a «DNS rebinding»);
 //   - no envía nada fuera: responde con el modelo local.
 //
-// Endpoints: GET /v1/models · POST /v1/chat/completions (con y sin `stream`).
-// Los parámetros de muestreo de la petición (temperature, max_tokens…) se
-// ignoran: se usan los del motor de Vierordt.
+// Endpoints: GET /v1/models · POST /v1/chat/completions (con y sin `stream`),
+// con `tools`, temperature, top_p, seed, stop y max_tokens. Las herramientas las
+// ejecuta el programa conectado, nunca este servidor.
 
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 
 import '../catalog/catalog_persistence.dart';
 import '../chat_template.dart';
+import '../generation_coordinator.dart';
 import '../model_manager.dart';
+import 'api_openai.dart';
 
 class LocalApiServer {
   LocalApiServer._();
@@ -140,55 +143,79 @@ class LocalApiServer {
     }
   }
 
-  /// Texto de un mensaje: cadena o lista de partes `{type:text, text}`.
-  static String _texto(Object? content) {
-    if (content is String) return content;
-    if (content is List) {
-      return content
-          .whereType<Map>()
-          .where((p) => p['type'] == 'text')
-          .map((p) => '${p['text'] ?? ''}')
-          .join('\n');
-    }
-    return '';
-  }
+  /// Sustituye al modelo en las pruebas.
+  @visibleForTesting
+  Stream<String> Function(String prompt, GenerationOptions opciones)? generador;
+
+  /// Una generación nueva aborta la anterior, y hay programas que piden dos a la
+  /// vez (la respuesta y el título): aquí esperan su turno.
+  Future<void> _turno = Future.value();
 
   Future<void> _chat(HttpResponse res, Map<String, dynamic> cuerpo) async {
-    final mensajes = (cuerpo['messages'] as List? ?? const [])
-        .whereType<Map>()
-        .map((m) => TemplateTurn(
-              switch (m['role']) {
-                'system' || 'developer' => 'system',
-                'assistant' => 'assistant',
-                _ => 'user',
-              },
-              _texto(m['content']),
-            ))
-        .where((t) => t.content.trim().isNotEmpty)
-        .toList();
+    final mensajes = ApiOpenAi.turnos(cuerpo);
     if (mensajes.isEmpty) {
       return _error(res, 400, 'Faltan mensajes.');
     }
-
-    final manager = ModelManager.instance;
-    final ctx = await manager.getContext(ModelId.general);
-    if (ctx == null) {
-      return _error(res, 503, 'No hay ningún modelo cargado en Anticristo.');
+    final anterior = _turno;
+    final fin = Completer<void>();
+    _turno = fin.future;
+    try {
+      await anterior;
+      await _responder(res, cuerpo, mensajes);
+    } finally {
+      fin.complete();
     }
-    final prompt = formatChat(manager.activeTemplate, mensajes);
-    final stream = manager.generateStream(contextId: ctx, prompt: prompt);
+  }
 
+  Future<void> _responder(HttpResponse res, Map<String, dynamic> cuerpo,
+      List<TemplateTurn> mensajes) async {
+    final manager = ModelManager.instance;
+    final uso = GenerationUsage();
+    final opciones = ApiOpenAi.opciones(cuerpo, uso);
+    final Stream<String> stream;
+    if (generador != null) {
+      stream = generador!(formatChat(ChatTemplate.chatml, mensajes), opciones);
+    } else {
+      if (manager.uso.impedimento(null) case final aviso?) return _error(res, 503, aviso);
+      final ctx = await manager.getContext(ModelId.general);
+      if (ctx == null) {
+        return _error(res, 503, 'No hay ningún modelo cargado en Anticristo.');
+      }
+      stream = manager.generateStream(contextId: ctx,
+          prompt: formatChat(manager.activeTemplate, mensajes), options: opciones);
+    }
+
+    final lector = LectorLlamadas(ApiOpenAi.herramientas(cuerpo));
     final id = 'chatcmpl-${DateTime.now().microsecondsSinceEpoch}';
     final creado = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    List<Map<String, dynamic>> llamadas() => [
+          for (final (i, l) in lector.llamadas.indexed)
+            {
+              'index': i,
+              'id': 'call_${id.substring(9)}_$i',
+              'type': 'function',
+              'function': {'name': l.nombre, 'arguments': l.argumentos},
+            }
+        ];
+    String motivo() => lector.llamadas.isNotEmpty ? 'tool_calls'
+        : uso.truncated ? 'length' : 'stop';
 
     if (cuerpo['stream'] == true) {
       res.statusCode = 200;
       res.headers
         ..contentType = ContentType('text', 'event-stream', charset: 'utf-8')
         ..set(HttpHeaders.cacheControlHeader, 'no-cache');
-      res.bufferOutput = false;
+      // El servidor de Dart calla si la otra parte se va. Con la conexión en la
+      // mano se nota, y salir del bucle detiene la generación.
+      res
+        ..persistentConnection = false
+        ..headers.chunkedTransferEncoding = false;
+      final red = await res.detachSocket();
+      var cerrada = false;
+      red.listen((_) {}, onDone: () => cerrada = true, onError: (_) => cerrada = true);
+      unawaited(red.done.then((_) => cerrada = true, onError: (_) => cerrada = true));
       void enviar(Map<String, dynamic> delta, {String? fin}) {
-        res.write('data: ${jsonEncode({
+        red.write('data: ${jsonEncode({
               'id': id,
               'object': 'chat.completion.chunk',
               'created': creado,
@@ -200,19 +227,36 @@ class LocalApiServer {
       }
 
       enviar({'role': 'assistant'});
-      await for (final trozo in stream) {
-        enviar({'content': trozo});
+      try {
+        await for (final trozo in stream) {
+          final t = lector.leer(trozo);
+          if (t.isNotEmpty) enviar({'content': t});
+          await red.flush();
+          if (cerrada) break;
+        }
+        if (cerrada) return red.destroy();
+        final resto = lector.terminar();
+        if (resto.isNotEmpty) enviar({'content': resto});
+        if (lector.llamadas.isNotEmpty) enviar({'tool_calls': llamadas()});
+        enviar({}, fin: motivo());
+        red.write('data: [DONE]\n\n');
+      } on IOException {
+        return red.destroy();
+      } catch (e) {
+        // Las cabeceras ya se han enviado: el error va dentro del flujo.
+        red.write('data: ${jsonEncode({'error': {'message': '$e', 'type': 'vierordt_error'}})}\n\n');
       }
-      enviar({}, fin: 'stop');
-      res.write('data: [DONE]\n\n');
-      await res.close();
+      await red.flush();
+      await red.close();
       return;
     }
 
     final b = StringBuffer();
     await for (final trozo in stream) {
-      b.write(trozo);
+      b.write(lector.leer(trozo));
     }
+    b.write(lector.terminar());
+    final conLlamadas = lector.llamadas.isNotEmpty;
     return _json(res, 200, {
       'id': id,
       'object': 'chat.completion',
@@ -221,8 +265,13 @@ class LocalApiServer {
       'choices': [
         {
           'index': 0,
-          'message': {'role': 'assistant', 'content': b.toString()},
-          'finish_reason': 'stop',
+          'message': {
+            'role': 'assistant',
+            'content': conLlamadas && b.toString().trim().isEmpty ? null : b.toString(),
+            if (conLlamadas)
+              'tool_calls': [for (final l in llamadas()) l..remove('index')],
+          },
+          'finish_reason': motivo(),
         },
       ],
     });

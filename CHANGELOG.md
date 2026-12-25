@@ -18,6 +18,13 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Rechazaba soluciones correctas en JavaScript al confundir un `if` con una función
   perdida, y descartaba los ejemplos sueltos del encargo.
 
+### API local
+- Admite herramientas (`tools`), así que Cline, Continue u OpenCode pueden trabajar con el
+  modelo de Anticristo. Las ejecuta el programa conectado, no Anticristo.
+- Respeta `temperature`, `top_p`, `seed`, `stop` y `max_tokens`; antes se ignoraban.
+- Dos peticiones a la vez esperan su turno en vez de cortarse, y si el programa se
+  desconecta se deja de generar.
+
 ### Modelos
 - Catálogo v3: DeepSeek V4.1 Flash 1214 Uncensored en sus seis versiones (de 223 a
   304 GB, en 7 partes), solo en Linux y Windows y con 224 GB de memoria o más. Los
