@@ -18,6 +18,7 @@ import 'memory_repo.dart' show Exportar;
 import 'parche.dart';
 import 'mcp.dart';
 import 'project_team.dart';
+import 'mutantes.dart';
 import 'repository.dart';
 
 /// `@ruta`, `@carpeta/` o `@ruta:10-20` dentro de la petición.
@@ -97,6 +98,9 @@ class _Exigencia {
   /// El caso falla cuando se estropea esta exigencia.
   bool distingue = false;
   bool probada = false;
+
+  /// Casos que el código cumple, sirvan o no para demostrarla.
+  final Set<String> cumplidos = {};
 
   /// El programa al que le falta esta exigencia; vacío si no se consiguió.
   String? olvido;
@@ -325,11 +329,14 @@ class TareaCode {
   static final _definicion = RegExp(
       r'^[ \t]*(?:export\s+|default\s+|async\s+|static\s+|abstract\s+|final\s+)*'
       r'(?:(?:class|function|def|enum|mixin|extension)\s+(\w+)|'
-      r'(?!if|for|while|switch|catch|return|else)(?:[\w<>?,\[\] ]+\s)?(\w+)\s*\([^;{}]*\)\s*(?:async\s*)?\{)',
+      r'(?!(?:if|for|while|switch|catch|return|else)\b)(?:[\w<>?,\[\] ]+\s)?(\w+)\s*\([^;{}]*\)\s*(?:async\s*)?\{)',
       multiLine: true);
 
+  // Con sangría, la expresión también casa con un `if (…) {`.
+  static const _noNombre = {'if', 'for', 'while', 'switch', 'catch', 'return', 'else'};
   static Set<String> _definiciones(String t) => {
-        for (final m in _definicion.allMatches(t)) (m[1] ?? m[2])!
+        for (final m in _definicion.allMatches(t))
+          if (!_noNombre.contains(m[1] ?? m[2])) (m[1] ?? m[2])!
       };
 
   static final _doc = RegExp(r'\.(md|txt|rst|adoc)$', caseSensitive: false);
@@ -800,6 +807,7 @@ Reglas:
       if (f != null) fallan.add((caso: Contraste.cuerpo(e.caso!, _rutaCasos), salida: f));
     }
     if (fallan.isEmpty) await _exigirConcretos(base);
+    if (fallan.isEmpty) fallan.addAll(await _conMutantes(base));
     log('Encargo · demostrado $casosContraste de ${_exigencias!.length}');
     return fallan;
   }
@@ -900,6 +908,7 @@ Reglas:
           continue;
         }
       }
+      if (r.passed) e.cumplidos.add(e.caso!);
       final t = await con(olvido, e.caso!);
       if (!r.passed) {
         if (!Contraste.otraForma(t.output)) return r.output;
@@ -953,6 +962,195 @@ Reglas:
         break;
       }
     }
+  }
+
+  /// Los cambios mecánicos enseñan qué comprueba cada caso. Una exigencia queda
+  /// demostrada si su caso falla con el programa de antes y con algún cambio, y
+  /// ninguna otra tiene un caso que mire lo mismo: quien olvida una exigencia
+  /// acaba con un caso que repite el de otra. Medido con 101 programas malos y
+  /// las respuestas de dos modelos: 0 falsos. Lo que falte se busca variando los
+  /// datos, y si no, pidiendo un caso para un cambio que todavía no nota nadie.
+  Future<List<({String caso, String salida})>> _conMutantes(Map<String, String> base) async {
+    final todas = _exigencias!;
+    if (todas.length < 2) return const [];
+    final n = _codigoAntes().keys.first;
+    final original = repo.original(n);
+    final mutantes = Mutantes.de(_files.contents(n), original, n);
+    final notas = <(String, String), int>{};
+    final colgados = <String>{};
+    // 0: pasa; 1: falla; 2: no se puede ejecutar o no acaba.
+    Future<int> nota(_Exigencia e, String codigo, String caso) async {
+      if (colgados.contains(codigo)) return 2;
+      if (notas[(codigo, caso)] case final n?) return n;
+      final reloj = Stopwatch()..start();
+      final r = await _probarCaso(base, e, codigo, caso);
+      if (!r.passed && reloj.elapsed.inSeconds >= 4) {
+        colgados.add(codigo);
+        return 2;
+      }
+      return notas[(codigo, caso)] = r.passed ? 0 : (Contraste.malEscrito(r.output) ? 2 : 1);
+    }
+
+    String? caso(_Exigencia o) => o.probada ? o.caso : o.cumplidos.lastOrNull;
+
+    Future<void> repartir() async {
+      for (final e in todas) {
+        if (e.probada) continue;
+        final otras = [for (final o in todas) if (o != e && caso(o) != null) (o, caso(o)!)];
+        if (otras.isEmpty) continue;
+        buscar:
+        for (final c in e.cumplidos.toList().reversed) {
+          // Lo que ya cumplía el programa de antes no dice nada del cambio.
+          if (await nota(e, original, c) == 0) continue;
+          var delata = false; // algún cambio la hace fallar
+          for (final m in mutantes) {
+            if (stopped() || _sinTiempo) return;
+            if (delata = await nota(e, m, c) == 1) break;
+          }
+          if (!delata) continue;
+          var otra = true;
+          for (final (o, suyo) in otras) {
+            otra = false;
+            for (final m in mutantes) {
+              if (stopped() || _sinTiempo) return;
+              final p = await nota(e, m, c), q = await nota(o, m, suyo);
+              if (otra = p != 2 && q != 2 && p != q) break;
+            }
+            if (!otra) break;
+          }
+          if (!otra) continue;
+          e.caso = c;
+          e.probada = e.distingue = true;
+          break buscar;
+        }
+      }
+    }
+
+    // Datos que nadie probaba: el resultado lo calcula el modelo a ciegas.
+    await repartir();
+    final semillas = <String>{
+      for (final e in todas) ...e.cumplidos,
+      ...Contraste.casos(_files.contents(_suiteCasos), _rutaCasos, _files.contents(_suiteCasos)),
+    };
+    final porVer = [for (final s in semillas) ...Contraste.variantes(s, _rutaCasos)];
+    final hechos = <(String, _Exigencia)>[];
+    for (final m in mutantes) {
+      final e = todas.where((e) => !e.probada).firstOrNull;
+      if (e == null || hechos.length == 4 || stopped() || _sinTiempo) break;
+      var vivo = true;
+      for (final o in todas) {
+        for (final c in o.cumplidos) {
+          if (vivo) vivo = await nota(o, m, c) == 0;
+        }
+      }
+      for (final (c, _) in hechos) {
+        if (vivo) vivo = await nota(e, m, c) == 0;
+      }
+      if (!vivo) continue;
+      for (final v in porVer) {
+        if (stopped() || _sinTiempo) break;
+        final lleno = _llenos[v] ??= await _llenar(e, base, v) ?? '';
+        if (lleno.isEmpty || await nota(e, m, lleno) != 1) continue;
+        if (await nota(e, original, lleno) == 0) continue;
+        final h = Contraste.huecoEsperado(lleno, _rutaCasos)!;
+        final valor = await _calcular(lleno, h);
+        // El modelo no llega a lo mismo que el programa: hay que mirarlo.
+        if (valor == null || !Contraste.mismoValor(valor, h.$2)) return const [];
+        hechos.add((lleno, e));
+        for (final p in todas) {
+          if (p.probada) continue;
+          p.cumplidos.add(lleno);
+          await repartir();
+          if (p.probada) break;
+          p.cumplidos.remove(lleno);
+        }
+        break;
+      }
+    }
+
+    final ensenados = <String>{};
+    for (var vuelta = 0; ; vuelta++) {
+      await repartir();
+      if (vuelta == 3 || todas.every((e) => e.probada)) return const [];
+      for (final e in todas) {
+        if (e.probada) continue;
+        String? libre;
+        for (final m in mutantes) {
+          if (stopped() || _sinTiempo) return const [];
+          if (ensenados.contains(m)) continue;
+          var vivo = true;
+          for (final o in todas) {
+            if (caso(o) case final c? when vivo) vivo = await nota(o, m, c) == 0;
+          }
+          if (!vivo) continue;
+          libre = m;
+          break;
+        }
+        if (libre == null) continue;
+        ensenados.add(libre);
+        final f = await _casoPara(e, base, libre);
+        if (f != null) return [(caso: Contraste.cuerpo(e.caso!, _rutaCasos), salida: f)];
+      }
+    }
+  }
+
+  final _llenos = <String, String>{};
+
+  /// El caso con el resultado que da el código, o `null` si no se puede saber.
+  Future<String?> _llenar(_Exigencia e, Map<String, String> base, String caso) async {
+    final h = Contraste.huecoEsperado(caso, _rutaCasos);
+    if (h == null) return null;
+    final r = await _probarCaso(base, e, '', '${h.$1}"\u00a7"${h.$3}');
+    final v = Contraste.obtenido(r.output);
+    if (r.passed || v == null) return null;
+    final lleno = '${h.$1}$v${h.$3}';
+    return (await _probarCaso(base, e, '', lleno)).passed ? lleno : null;
+  }
+
+  /// Pide para [e] un caso que falle con [programa]. Si el código lo cumple, se
+  /// guarda; si no y el valor esperado es de fiar, devuelve la salida.
+  Future<String?> _casoPara(_Exigencia e, Map<String, String> base, String programa) async {
+    final c = Contraste.casos(
+            await generate(
+                Contraste.sistema,
+                Contraste.peticionCaso(
+                    objetivo: _objetivo,
+                    requisito: e.texto,
+                    rutaSuite: _suiteCasos,
+                    suite: ProjectTeam.clip(_files.contents(_suiteCasos), 2500),
+                    ruta: _codigoAntes().keys.first,
+                    incompleto: ProjectTeam.clip(programa, 3000),
+                    destino: _rutaCasos) +
+                    Contraste.peticionLinea(
+                        Mutantes.linea(_files.contents(_codigoAntes().keys.first), programa),
+                        e.cumplidos.lastOrNull == null
+                            ? null
+                            : Contraste.cuerpo(e.cumplidos.last, _rutaCasos)),
+                maxTokens: 400),
+            _rutaCasos,
+            _files.contents(_suiteCasos))
+        .firstOrNull;
+    if (c == null || stopped() || e.cumplidos.contains(c)) return null;
+    final r = await _probarCaso(base, e, '', c);
+    if (r.passed) {
+      e.cumplidos.add(c);
+      return null;
+    }
+    final h = Contraste.huecoEsperado(c, _rutaCasos);
+    if (Contraste.malEscrito(r.output) || h == null) return null;
+    final v = await _calcular(c, h);
+    if (v == null || stopped()) return null;
+    if (Contraste.mismoValor(v, h.$2)) {
+      if (Contraste.otraForma(r.output)) return null;
+      e.caso = c;
+      return r.output;
+    }
+    final corregido = '${h.$1}$v${h.$3}';
+    if ((await _probarCaso(base, e, '', corregido)).passed) {
+      casosDescartados++;
+      e.cumplidos.add(corregido);
+    }
+    return null;
   }
 
   /// El archivo [n] como quedaría de olvidar la exigencia [e].

@@ -239,6 +239,14 @@ class Contraste {
           [String consejo = 'Escribe otra con datos más sencillos.']) =>
       '\n\nEsta prueba no sirve, porque $motivo:\n```\n$caso\n```\n$consejo';
 
+  /// Dónde falla el programa que se enseña y la prueba que no lo nota: sin esto,
+  /// un modelo pequeño repite la misma (medido).
+  static String peticionLinea(String linea, String? previa) =>
+      '\n\nEl fallo está en esta línea:\n`$linea`\n'
+      '${previa == null ? '' : 'Esta prueba no lo nota:\n```\n$previa\n```\n'}'
+      'Escribe otra distinta, con unos datos que pasen por esa línea y den un '
+      'resultado equivocado.';
+
   /// [salida] es la del programa incompleto: enseña la forma del resultado sin
   /// decir cuál es el bueno.
   static String consejoForma(String salida) {
@@ -296,6 +304,10 @@ class Contraste {
         caso = caso.replaceAllMapped(RegExp(r'\bassert\.(?:strictE|e)qual\('),
             (_) => 'assert.deepEqual(');
       }
+      // Solo el método, sin su clase: se coloca dentro de la de la cabecera.
+      if (lengua == 'py' && RegExp(r'^def \w+\(self\b').hasMatch(caso)) {
+        caso = caso.replaceAll(RegExp(r'^(?=[^\n])', multiLine: true), '    ');
+      }
       out.add('$cabeza$caso${forma.$2}');
     }
     return out.take(6).toList();
@@ -318,6 +330,105 @@ class Contraste {
       ...suyas
     ].join('\n')}\n';
   }
+
+  /// El mismo caso con otros datos: al revés, repetidos, vacíos, con espacios…
+  static List<String> variantes(String archivo, String ruta) {
+    final h = huecoEsperado(archivo, ruta);
+    if (h == null) return const [];
+    final ini = _formas[_lengua(ruta)]!.$1.firstMatch(archivo)?.start ?? 0;
+    // El nombre de la prueba no es un dato.
+    final nombre = _lengua(ruta) == 'js' || _lengua(ruta) == 'dart'
+        ? archivo.indexOf(RegExp(r'''['"`]\s*,'''), ini) + 1
+        : archivo.indexOf('\n', ini);
+    // En Ruby lo esperado va delante, y lo demás detrás.
+    final detras = _lengua(ruta) == 'rb';
+    final t = detras ? h.$3 : h.$1;
+    final desde = detras ? 0 : nombre;
+    if (desde < 0 || desde > t.length) return const [];
+    final out = <String>{};
+    void pon(int a, int b, String x) {
+      if (t.substring(a, b) == x) return;
+      final n = t.replaceRange(a, b, x);
+      out.add(detras ? '${h.$1}${h.$2}$n' : '$n${h.$2}${h.$3}');
+    }
+
+    for (final m in RegExp(r'''(['"])((?:(?!\1)[^\\\n]|\\.)*)\1''').allMatches(t, desde)) {
+      final x = m[2]!, q = m[1]!;
+      // Las claves de un diccionario no se tocan.
+      if (RegExp(r'^\s*(?::|=>|\])').hasMatch(t.substring(m.end))) continue;
+      for (final n in {
+        x.replaceFirst(' ', '   '), '  $x  ', ' $x', if (!x.contains(r'\')) x.toUpperCase(), '-$x', '$x-', '',
+        x.replaceFirst(r'\n', r'\n\n'), x.replaceFirst(r'\n', r'\n   \n'), '$x\\n',
+        x.replaceAll(',', ' , '), x.split(':').first, ':${x.split(':').last}',
+        x.replaceFirstMapped(RegExp(r':(\d+)'), (_) => ':60'),
+        x.replaceFirstMapped(RegExp(r':(\d+)'), (_) => ':-5'),
+        x.replaceFirst(RegExp(r'\s+\S+$'), ''),
+      }) {
+        pon(m.start, m.end, '$q$n$q');
+      }
+    }
+    for (var i = t.indexOf('[', desde); i >= 0; i = t.indexOf('[', i + 1)) {
+      if (i > 0 && RegExp(r'[\w)\]]').hasMatch(t[i - 1])) continue;
+      final (fin, partes) = _elementos(t, i);
+      if (fin < 0 || partes.isEmpty) continue;
+      for (final n in [
+        partes.reversed, [...partes, partes.first], [...partes, ...partes.reversed],
+        partes.skip(1), partes.take(partes.length - 1), const <String>[],
+        [...partes.skip(1), partes.first],
+      ]) {
+        pon(i, fin + 1, '[${n.join(', ')}]');
+      }
+    }
+    for (final m in RegExp(r'(?<![\w.\u0027"-])\d+(?![\w.\u0027"-])').allMatches(t, desde)) {
+      final v = int.tryParse(m[0]!);
+      if (v == null || v > 1 << 40) continue;
+      for (final n in {v + 1, v - 1, 0, 1, -v, v * 10, v * 1000 + 5}) {
+        pon(m.start, m.end, '$n');
+      }
+    }
+    for (final m in RegExp(r'(?<!\w)(?:true|false|True|False)(?!\w)').allMatches(t, desde)) {
+      pon(m.start, m.end,
+          const {'true': 'false', 'false': 'true', 'True': 'False', 'False': 'True'}[m[0]]!);
+    }
+    return out.take(60).toList();
+  }
+
+  /// Dónde acaba la lista que empieza en [i] y sus elementos.
+  static (int, List<String>) _elementos(String t, int i) {
+    final out = <String>[];
+    var nivel = 0, a = i + 1;
+    String? comilla;
+    for (var j = i; j < t.length; j++) {
+      final c = t[j];
+      if (comilla != null) {
+        if (c == r'\') {
+          j++;
+        } else if (c == comilla) {
+          comilla = null;
+        }
+      } else if (c == '"' || c == "'" || c == '`') {
+        comilla = c;
+      } else if ('([{'.contains(c)) {
+        nivel++;
+      } else if (')]}'.contains(c)) {
+        if (--nivel == 0) {
+          if (t.substring(a, j).trim().isNotEmpty) out.add(t.substring(a, j).trim());
+          return (j, out);
+        }
+      } else if (c == ',' && nivel == 1) {
+        out.add(t.substring(a, j).trim());
+        a = j + 1;
+      }
+    }
+    return (-1, const []);
+  }
+
+  /// Lo que devolvió el programa, según la salida de una prueba que falla.
+  static String? obtenido(String salida) =>
+      (RegExp(r'expected .+?, got (.+)').firstMatch(salida)?[1] ??
+              RegExp(r"AssertionError: (.+) != '\u00a7'").firstMatch(salida)?[1] ??
+              RegExp(r'Actual: (.+)').firstMatch(salida)?[1])
+          ?.trim();
 
   static final _forma = RegExp(
       r'SyntaxError|ReferenceError|NameError|LoadError|ImportError|'

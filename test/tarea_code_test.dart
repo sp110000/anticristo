@@ -170,6 +170,18 @@ void main() {
       expect(await con([sinSuma, nada]), isFalse);
     });
 
+    test('un `if` con sangría no es una función que se pierda', () async {
+      final repo = MemoryRepo({
+        'src/c.js': 'class C {\n  poner(v) {\n    this.v = v;\n    if (v > 3) {\n'
+            '      this.v = 3;\n    }\n  }\n}\nmodule.exports = { C };\n',
+        'test/c.test.js': "const test = require('node:test');\nconst a = require('node:assert');\n"
+            "const { C } = require('../src/c');\ntest('tope', () => { const c = new C(); c.poner(9); a.equal(c.v, 5); });\n",
+      });
+      await correr(repo, 'El tope es 5', ['plan',
+        write('src/c.js', 'class C {\n  poner(v) { this.v = Math.min(v, 5); }\n}\nmodule.exports = { C };')]);
+      expect(repo.files.contents('src/c.js'), contains('Math.min'));
+    });
+
     test('con el mismo código no se vuelve a comprobar el encargo', () async {
       final vistas = <String>[];
       final igual = js("const s = require('../src/suma');\ntest('suma', () => a.equal(s(3, 0), 3));");
