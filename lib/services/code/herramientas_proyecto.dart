@@ -253,6 +253,7 @@ class HerramientasProyecto {
     final exe = buscar(nombre);
     final base = exe == null ? null : _instalacion(exe);
     if (exe == null || base == null) return null;
+    if (Platform.isWindows) return (exe: exe, montajes: const {}, variables: const {});
     // Un compilador reparte sus programas en la misma carpeta (gcc, as, ld).
     // En Debian, la configuración de Java y PHP vive en /etc.
     final etc = {
@@ -414,39 +415,20 @@ class HerramientasProyecto {
         _ => false,
       });
 
-  /// El aislamiento no puede leer la carpeta de la persona: los módulos que pide
-  /// `go.sum`, que ya están descargados allí, se copian a la caché del proyecto.
-  Entorno _entornoGoWindows(String go) {
-    final propia = cache().path;
-    final modulos = p.join(
-        env['GOMODCACHE'] ??
-            p.join((env['GOPATH'] ?? '${env['USERPROFILE']}\\go').split(';').first, 'pkg', 'mod'),
-        'cache', 'download');
-    for (final l in lee('go.sum').split('\n')) {
-      final m = RegExp(r'^([\w./~-]+) (v[\w.+-]+?)(/go\.mod)? h1:').firstMatch(l);
-      if (m == null || m[1]!.split('/').contains('..')) continue;
-      String minus(String s) =>
-          s.replaceAllMapped(RegExp('[A-Z]'), (x) => '!${x[0]!.toLowerCase()}');
-      for (final ext in m[3] == null ? ['.zip', '.info'] : ['.mod']) {
-        final r = p.joinAll([...minus(m[1]!).split('/'), '@v', '${minus(m[2]!)}$ext']);
-        final de = File(p.join(modulos, r)), a = File(p.join(propia, 'modulos', r));
-        if (a.existsSync() || !de.existsSync()) continue;
-        a.parent.createSync(recursive: true);
-        de.copySync(a.path);
-      }
-    }
-    return (exe: go, montajes: const {}, variables: {
-      'GOROOT': p.dirname(p.dirname(go)),
-      'GOCACHE': p.join(propia, 'go'),
-      'GOPATH': p.join(propia, 'gopath'),
-      'GOPROXY': '${Uri.directory(p.join(propia, 'modulos'))}',
-      'GOSUMDB': 'off',
-      'GOFLAGS': '-mod=mod',
-      'GOTOOLCHAIN': 'local',
-      'GOTELEMETRY': 'off',
-      'CGO_ENABLED': '0',
-    });
-  }
+  /// En Windows Go compila fuera del aislamiento (`AislamientoWindows.probarGo`): usa los
+  /// módulos que la persona ya tenga descargados y una caché de compilación aparte.
+  Entorno _entornoGoWindows(String go) => (exe: go, montajes: const {}, variables: {
+        for (final v in ['GOPATH', 'GOMODCACHE'])
+          if (env[v] case final x?) v: x,
+        'GOROOT': p.dirname(p.dirname(go)),
+        'GOCACHE': p.join(cache().path, 'go'),
+        'GOPROXY': 'off',
+        'GOWORK': 'off',
+        'GOFLAGS': '-mod=mod',
+        'GOTOOLCHAIN': 'local',
+        'GOTELEMETRY': 'off',
+        'CGO_ENABLED': '0',
+      });
 
   /// Node que entiende TypeScript sin compilar (desde la 22.6).
   Entorno? _nodeConTipos() {

@@ -118,14 +118,67 @@ class AislamientoWindows {
         return '"$b"';
       }).join(' ');
 
-  /// Ejecuta [comando] en la copia [dir]. [cancelado] se consulta a menudo. En [cache],
-  /// de la app, también puede escribir.
+  /// `go test ./...`. Dentro de un AppContainer Go no puede abrir `NUL` y no arranca, así
+  /// que compila fuera: sin cgo ni red, compilar Go no ejecuta nada del proyecto. Las
+  /// pruebas ya compiladas sí van aisladas.
+  static Future<({int codigo, String salida})> probarGo(String dir, Map<String, String> variables,
+      {required bool Function() cancelado}) async {
+    final compiladas = await Directory(p.join(dir, '.tmp-anticristo', 'pruebas')).create(recursive: true);
+    final fin = DateTime.now().add(const Duration(minutes: 7));
+    Future<({int codigo, String salida})> compila(List<String> args) async {
+      final proc = await Process.start(go!, args,
+          workingDirectory: dir,
+          includeParentEnvironment: false,
+          environment: {
+            for (final v in ['SystemRoot', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA'])
+              if (Platform.environment[v] case final x?) v: x,
+            'PATH': p.dirname(go!),
+            'TEMP': compiladas.path,
+            'TMP': compiladas.path,
+            ...variables,
+          });
+      final vigia = Timer.periodic(const Duration(milliseconds: 100), (_) {
+        if (cancelado() || DateTime.now().isAfter(fin)) proc.kill();
+      });
+      try {
+        unawaited(proc.stdin.close());
+        final partes = await Future.wait([proc.stdout, proc.stderr].map((s) =>
+            s.transform(const Utf8Decoder(allowMalformed: true)).join()));
+        final codigo = await proc.exitCode;
+        if (cancelado() || DateTime.now().isAfter(fin)) throw StateError('Cancelado o tiempo agotado');
+        return (codigo: codigo, salida: partes.join().replaceAll('\r\n', '\n'));
+      } finally {
+        vigia.cancel();
+      }
+    }
+
+    final paquetes = await compila(['list', '-f',
+        '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}|{{.Dir}}{{end}}', './...']);
+    if (paquetes.codigo != 0) return paquetes;
+    var codigo = 0;
+    final salida = StringBuffer();
+    for (final (i, l) in LineSplitter.split(paquetes.salida).where((l) => l.contains('|')).indexed) {
+      final [nombre, carpeta] = l.split('|');
+      final exe = p.join(compiladas.path, '$i.exe');
+      var r = await compila(['test', '-c', '-o', exe, nombre]);
+      if (r.codigo == 0) {
+        r = await ejecutar(dir, [exe], cancelado: cancelado, desde: carpeta,
+            maximo: fin.difference(DateTime.now()));
+      }
+      salida.write('${r.salida}\n${r.codigo == 0 ? 'ok' : 'FAIL'}\t$nombre\n');
+      if (r.codigo != 0) codigo = 1;
+    }
+    return (codigo: codigo, salida: '$salida');
+  }
+
+  /// Ejecuta [comando] en la copia [dir], desde su carpeta [desde]. [cancelado] se consulta a
+  /// menudo.
   static Future<({int codigo, String salida})> ejecutar(String dir, List<String> comando,
       {required bool Function() cancelado,
       Duration maximo = const Duration(seconds: 40),
       int memoria = 2 << 30,
       Map<String, String> variables = const {},
-      String? cache}) async {
+      String? desde}) async {
     final registro = await Directory.systemTemp.createTemp('anticristo-salida-');
     final salida = File(p.join(registro.path, 'salida.txt'));
     final m = Arena();
@@ -134,11 +187,8 @@ class AislamientoWindows {
     try {
       final sid = _identidad(m);
       final tmp = await Directory(p.join(dir, '.tmp-anticristo')).create();
-      for (final (carpeta, dentro) in [(dir, true), if (cache != null) (cache, false)]) {
-        final permisos = await Process.run('icacls',
-            [carpeta, '/grant', '*$_sidLegible:(OI)(CI)M', if (dentro) '/T', '/Q']);
-        if (permisos.exitCode != 0) throw StateError('No se pudo preparar la copia: ${permisos.stderr}');
-      }
+      final permisos = await Process.run('icacls', [dir, '/grant', '*$_sidLegible:(OI)(CI)M', '/T', '/Q']);
+      if (permisos.exitCode != 0) throw StateError('No se pudo preparar la copia: ${permisos.stderr}');
 
       // SECURITY_ATTRIBUTES con herencia: solo estos dos ficheros pasan al hijo.
       final sa = m<Uint8>(24);
@@ -227,7 +277,7 @@ class AislamientoWindows {
       // SUSPENDED | UNICODE_ENVIRONMENT | EXTENDED_STARTUPINFO | NO_WINDOW
       if (_crearProceso(comando.first.toNativeUtf16(allocator: m), linea(comando).toNativeUtf16(allocator: m),
               nullptr, nullptr, 1, 0x4 | 0x400 | 0x80000 | 0x08000000, env.cast(),
-              dir.toNativeUtf16(allocator: m), si.cast(), pi.cast()) == 0) {
+              (desde ?? dir).toNativeUtf16(allocator: m), si.cast(), pi.cast()) == 0) {
         throw StateError('No se pudo ejecutar ${p.basename(comando.first)} aislado (${_error()})');
       }
       final proceso = pi.cast<IntPtr>().value, hilo = (pi + 8).cast<IntPtr>().value;

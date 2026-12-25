@@ -493,9 +493,10 @@ class DiskRepo implements LocalRepo {
     if (AislamientoWindows.disponible) {
       final r = h == null
           ? await AislamientoWindows.ejecutar(dir, command, cancelado: () => _cancelled)
-          : await AislamientoWindows.ejecutar(dir, command, cancelado: () => _cancelled,
-              maximo: const Duration(seconds: 420), memoria: 4 << 30,
-              variables: h.entorno, cache: herramientas.cache().path);
+          : command.first == AislamientoWindows.go
+              ? await AislamientoWindows.probarGo(dir, h.entorno, cancelado: () => _cancelled)
+              : await AislamientoWindows.ejecutar(dir, command, cancelado: () => _cancelled,
+                  variables: h.entorno);
       final s = r.salida;
       return (
         codigo: r.codigo,
