@@ -45,4 +45,30 @@ void main() {
         'tests/test_contraste_h.py', suite);
     expect(c.single, contains('\n    def test_b(self):\n        self.assertEqual(m(2), 2)'));
   });
+
+  test('el ejemplo suelto del encargo no se pierde y su prueba debe usarlo', () {
+    final r = Contraste.requisitos(
+        "Agrupa los números en rangos. Dos números seguidos también forman un rango: '1-2'.");
+    expect(r.last, "Dos números seguidos también forman un rango: '1-2'");
+    expect(Contraste.ejemplos(r.last), ['1-2']);
+    // Un formato o una clave no son un dato.
+    expect(Contraste.ejemplos("Convierte 'h:mm' si 'anulada' es falso"), isEmpty);
+  });
+
+  test('dos casos con los mismos datos son el mismo aunque cambie el nombre', () {
+    String d(String nombre, String n) => Contraste.datos(
+        "const { f } = require('../src/f');\ntest('$nombre', () => assert.equal(f($n), 3));",
+        'test/contraste_f.test.js');
+    expect(d('uno', '[1, 2]'), d('otro', '[1,2]'));
+    expect(d('uno', '[1, 2]'), isNot(d('uno', '[1, 3]')));
+  });
+
+  test('las variantes cambian los datos y no lo que se espera', () {
+    final v = Contraste.variantes(
+        "const { f } = require('../src/f');\ntest('uno', () => assert.equal(f([1, 2]), '1-2'));",
+        'test/contraste_f.test.js');
+    expect(v, isNotEmpty);
+    expect(v, everyElement(allOf(contains("'uno'"), contains("'1-2'"))));
+    expect(v.join(), allOf(contains('f([2, 1])'), contains('f([])')));
+  });
 }

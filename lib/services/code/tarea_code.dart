@@ -972,6 +972,17 @@ Reglas:
   /// datos, y si no, pidiendo un caso para un cambio que todavía no nota nadie.
   Future<List<({String caso, String salida})>> _conMutantes(Map<String, String> base) async {
     final todas = _exigencias!;
+    // El ejemplo que da el encargo tiene que estar en su prueba, y unos mismos
+    // datos no demuestran dos exigencias.
+    bool sirve(_Exigencia e, String c) =>
+        Contraste.ejemplos(e.texto).every(Contraste.cuerpo(c, _rutaCasos).contains) &&
+        todas.every((o) =>
+            o == e ||
+            !o.probada ||
+            Contraste.datos(o.caso!, _rutaCasos) != Contraste.datos(c, _rutaCasos));
+    for (final e in todas.reversed) {
+      if (e.probada && !sirve(e, e.caso!)) e.probada = e.distingue = false;
+    }
     if (todas.length < 2) return const [];
     final n = _codigoAntes().keys.first;
     final original = repo.original(n);
@@ -1000,6 +1011,7 @@ Reglas:
         if (otras.isEmpty) continue;
         buscar:
         for (final c in e.cumplidos.toList().reversed) {
+          if (!sirve(e, c)) continue;
           // Lo que ya cumplía el programa de antes no dice nada del cambio.
           if (await nota(e, original, c) == 0) continue;
           var delata = false; // algún cambio la hace fallar

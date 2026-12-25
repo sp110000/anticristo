@@ -88,7 +88,7 @@ class Contraste {
       for (final x in trozos) {
         // Un ejemplo («'ana ruiz' da 'AR'») aclara la exigencia de antes.
         if (x.startsWith('\u0001') && out.isNotEmpty) {
-          if (x.contains(' ')) out.last = '${out.last}: ${entero(x)}';
+          out.last = '${out.last}: ${entero(x)}';
           continue;
         }
         final parte = entero(x), todo = entero(frase);
@@ -104,6 +104,23 @@ class Contraste {
               caseSensitive: false).hasMatch);
     }
     return out.take(8).toList();
+  }
+
+  /// Los valores de ejemplo que da la propia exigencia («forman un rango:
+  /// '1-2'»): su prueba tiene que usarlos. Un texto sin cifras puede ser solo un
+  /// formato ('h:mm') o una clave ('anulada').
+  static List<String> ejemplos(String exigencia) => [
+        for (final m in RegExp(r'''(?<!\w)(['"`])([^'"`\n]*\d[^'"`\n]*)\1''')
+            .allMatches(exigencia.split('» (en «').first))
+          m[2]!
+      ];
+
+  /// Los datos de un caso, sin el nombre ni los espacios: dos casos con los
+  /// mismos datos son el mismo.
+  static String datos(String archivo, String ruta) {
+    final c = cuerpo(archivo, ruta);
+    final i = c.indexOf(RegExp(r'\b(?:assert|expect|equal|deepEqual)'));
+    return (i < 0 ? c : c.substring(i)).replaceAll(RegExp(r'\s+(?:end)?'), '');
   }
 
   static final _incompleto =
