@@ -53,6 +53,18 @@ class Mutantes {
     return [for (var i = 0; i < max; i++) todos[i * todos.length ~/ max]];
   }
 
+  /// Los límites del código nuevo: cada número, el anterior y el siguiente.
+  static Set<int> limites(String codigo, String antes) {
+    final viejas = antes.split('\n').map((l) => l.trim()).toSet();
+    return {
+      for (final l in codigo.split('\n'))
+        if (!viejas.contains(l.trim()))
+          for (final n in _numero.allMatches(_tapado(l)))
+            if (n[0]!.length < 6)
+              for (final d in const [-1, 0, 1]) int.parse(n[0]!) + d
+    };
+  }
+
   /// La línea que cambia entre el código y su mutante.
   static String linea(String codigo, String mutante) {
     final a = codigo.split('\n'), b = mutante.split('\n');
@@ -73,6 +85,7 @@ class Mutantes {
     }
     for (final n in _numero.allMatches(m)) {
       yield con(n.start, n.end, '${int.parse(n[0]!.length > 15 ? '0' : n[0]!) + 1}');
+      if (n[0]!.length < 16) yield con(n.start, n.end, '${int.parse(n[0]!) - 1}');
     }
     // Una llamada menos en una cadena: x.trim().split() → x.split()
     for (final c in _llamada.allMatches(m)) {

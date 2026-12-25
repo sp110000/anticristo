@@ -351,7 +351,8 @@ class Contraste {
   }
 
   /// El mismo caso con otros datos: al revés, repetidos, vacíos, con espacios…
-  static List<String> variantes(String archivo, String ruta) {
+  static List<String> variantes(String archivo, String ruta,
+      {Set<int> limites = const {}}) {
     final h = huecoEsperado(archivo, ruta);
     if (h == null) return const [];
     final ini = _formas[_lengua(ruta)]!.$1.firstMatch(archivo)?.start ?? 0;
@@ -385,6 +386,13 @@ class Contraste {
       }) {
         pon(m.start, m.end, '$q$n$q');
       }
+      // Los números de dentro del texto, en los límites: '1:30' → '0:30', '1:59'
+      for (final d in RegExp(r'\d+').allMatches(x)) {
+        for (final n in limites) {
+          final t = '$n'.padLeft(d[0]!.startsWith('0') || d.start > 0 && n >= 0 ? d[0]!.length : 1, '0');
+          pon(m.start, m.end, '$q${x.replaceRange(d.start, d.end, t)}$q');
+        }
+      }
     }
     for (var i = t.indexOf('[', desde); i >= 0; i = t.indexOf('[', i + 1)) {
       if (i > 0 && RegExp(r'[\w)\]]').hasMatch(t[i - 1])) continue;
@@ -401,7 +409,7 @@ class Contraste {
     for (final m in RegExp(r'(?<![\w.\u0027"-])\d+(?![\w.\u0027"-])').allMatches(t, desde)) {
       final v = int.tryParse(m[0]!);
       if (v == null || v > 1 << 40) continue;
-      for (final n in {v + 1, v - 1, 0, 1, -v, v * 10, v * 1000 + 5}) {
+      for (final n in {...limites, v + 1, v - 1, 0, 1, -v, v * 10, v * 1000 + 5}) {
         pon(m.start, m.end, '$n');
       }
     }
@@ -409,7 +417,7 @@ class Contraste {
       pon(m.start, m.end,
           const {'true': 'false', 'false': 'true', 'True': 'False', 'False': 'True'}[m[0]]!);
     }
-    return out.take(60).toList();
+    return out.take(60 + limites.length * 4).toList();
   }
 
   /// Los números que recibe cada función en un caso: su sitio («pagina#1»), su

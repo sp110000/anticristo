@@ -93,4 +93,15 @@ void main() {
     expect(Contraste.daError(pide, 'IndexError: list index out of range'), isFalse);
     expect(Contraste.daError('Suma dos números', 'ValueError: 5'), isNull);
   });
+
+  test('prueba los límites del programa, también dentro de un texto', () {
+    final l = Mutantes.limites('  if h < 1 or m >= 60:', '');
+    expect(l, {0, 1, 2, 59, 60, 61});
+    final v = Contraste.variantes(
+        'import unittest\nfrom h import f\n\n\nclass H(unittest.TestCase):\n'
+        "    def test_a(self):\n        self.assertEqual(f('1:30'), 90)\n",
+        'tests/test_contraste_h.py', limites: l).join();
+    expect(v, allOf(contains("f('0:30')"), contains("f('1:59')"), contains("f('1:60')")));
+    expect(de('n > 60'), containsAll(['n > 59', 'n > 61']));
+  });
 }

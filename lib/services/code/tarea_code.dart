@@ -1131,7 +1131,10 @@ Reglas:
     }
     // Datos que nadie probaba: el resultado lo calcula el modelo a ciegas.
     final semillas = <String>{for (final e in todas) ...e.cumplidos, ...propias};
-    final porVer = [for (final s in semillas) ...Contraste.variantes(s, _rutaCasos)];
+    final limites = Mutantes.limites(_files.contents(n), original);
+    final porVer = {
+      for (final s in semillas) ...Contraste.variantes(s, _rutaCasos, limites: limites)
+    }.toList();
     final hechos = <String>[], vistos = <String>{};
     var cuentas = 0;
     // Un cambio que ninguna prueba nota puede ser el programa correcto: con
