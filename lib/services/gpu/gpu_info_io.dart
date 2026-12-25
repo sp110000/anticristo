@@ -5,9 +5,12 @@ import 'dart:io';
 
 import 'package:vierordt_llm/vierordt_llm.dart';
 
-/// Donde el motor es `vierordt_llm` (Android, Linux, Windows).
-bool gpuSupported() =>
-    Platform.isAndroid || Platform.isLinux || Platform.isWindows;
+/// Donde el motor es `vierordt_llm` (todo menos iOS).
+bool gpuSupported() => !Platform.isIOS;
+
+/// Metal viene con el sistema y es donde se desarrolla llama.cpp: activada de fábrica.
+/// Vulkan depende del driver de cada equipo.
+bool gpuPorDefecto() => Platform.isMacOS;
 
 void configureGpu({required bool allow}) {
   if (gpuSupported()) llamaConfigure(allowGpu: allow);

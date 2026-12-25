@@ -7,6 +7,11 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### macOS
+- Motor propio con la GPU (Metal), pruebas de JavaScript y lectura de imágenes en los Mac
+  con Apple Silicon. Probado en la CI con un modelo real; falta probarlo en un Mac de una
+  persona.
+
 ### Motor
 - llama.cpp va dentro del repositorio, sin cambios. Anticristo se compila aunque el oficial
   no esté. `scripts/actualizar_llama.sh` trae cada versión nueva.

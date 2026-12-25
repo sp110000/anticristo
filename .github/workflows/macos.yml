@@ -1,0 +1,70 @@
+# macOS (Apple Silicon): compila el motor con Metal y la app, genera con un modelo real y
+# comprueba que la app arranca. No publica nada.
+name: macOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/macos]
+  pull_request:
+    paths:
+      - 'macos/**'
+      - 'packages/vierordt_llm/**'
+      - 'packages/anticristo_js/**'
+      - 'scripts/build_macos.sh'
+      - '.github/workflows/macos.yml'
+permissions:
+  contents: read
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  app:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.38.10 # la de pubspec.lock (ver CLAUDE.md)
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - name: Motor y JavaScript
+        run: bash scripts/build_macos.sh solo-motor
+      - name: Modelo de prueba
+        run: |
+          curl -sfL --retry 3 -o /tmp/m.gguf https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf
+          echo "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db  /tmp/m.gguf" | shasum -a 256 -c
+      - name: Generar con un modelo real
+        env:
+          VIERORDT_LLM_LIB: ${{ github.workspace }}/build/motor/libvierordt_llm.dylib
+          ANTICRISTO_JS_LIB: ${{ github.workspace }}/build/js/libanticristo_js.dylib
+          VIERORDT_TEST_MODEL: /tmp/m.gguf
+        run: |
+          flutter test packages/vierordt_llm/test/llama_e2e_test.dart test/llama_cpp_engine_test.dart \
+            test/device_info_test.dart test/js_local_test.dart
+          VIERORDT_TEST_GPU=1 flutter test packages/vierordt_llm/test/gpu_e2e_test.dart
+      - name: Compilar la app
+        run: bash scripts/build_macos.sh
+      - name: La app arranca y encuentra sus librerías
+        run: |
+          app=$(ls -d build/macos/Build/Products/Release/*.app)
+          ls -la "$app/Contents/Frameworks"
+          otool -L "$app/Contents/Frameworks/libvierordt_llm.dylib"
+          "$app/Contents/MacOS/$(defaults read "$PWD/$app/Contents/Info" CFBundleExecutable)" > /tmp/app.log 2>&1 &
+          p=$!
+          sleep 20
+          kill -0 $p || { cat /tmp/app.log; exit 1; }
+          screencapture -x /tmp/app.png || true
+          vmmap $p | grep -E "libvierordt_llm|libanticristo_js" | head -4 || true
+          kill $p
+          head -60 /tmp/app.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos
+          path: |
+            build/macos/vierordt-macos-arm64.zip
+            /tmp/app.png
+            /tmp/app.log
+          if-no-files-found: ignore

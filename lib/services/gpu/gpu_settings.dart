@@ -3,7 +3,7 @@
 //
 // lib/services/gpu/gpu_settings.dart
 //
-// Ajuste «Usar GPU (experimental)». DESACTIVADO por defecto: la aceleración
+// Ajuste «Usar GPU (experimental)». Salvo en macOS, DESACTIVADO por defecto: la aceleración
 // por Vulkan solo se ha probado con Vulkan por software (Mesa llvmpipe), no
 // en GPUs reales, y un driver defectuoso puede cerrar la app sin excepción
 // que capturar.
@@ -59,7 +59,8 @@ class GpuSettings extends ChangeNotifier {
     if (_loaded) return;
     _loaded = true;
     if (!supported) return;
-    _enabled = await readCatalogFile(_kEnabled) == '1';
+    final elegido = await readCatalogFile(_kEnabled);
+    _enabled = elegido == null ? gpuPorDefecto() : elegido == '1';
     if (await readCatalogFile(_kPending) == '1') {
       _crashedLastTime = _enabled;
       _enabled = false;

@@ -13,11 +13,9 @@ import 'package:vierordt_llm/vierordt_llm.dart';
 import '../model_downloader.dart';
 import 'vision_model.dart';
 
-/// `null` donde no hay motor (iOS y macOS).
+/// `null` donde no hay motor (iOS).
 MotorVision? crearMotorVision() =>
-    Platform.isAndroid || Platform.isLinux || Platform.isWindows
-        ? MotorVisionIo()
-        : null;
+    Platform.isIOS ? null : MotorVisionIo();
 
 class MotorVisionIo implements MotorVision {
   /// [carpeta]: para las pruebas; por defecto, la de datos de la app.

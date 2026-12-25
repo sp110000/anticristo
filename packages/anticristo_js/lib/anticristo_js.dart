@@ -25,14 +25,17 @@ class ResultadoJs {
 
 /// Plataformas con la librería empaquetada.
 bool get motorJsSoportado =>
-    Platform.isAndroid || Platform.isLinux || Platform.isWindows;
+    Platform.isAndroid || Platform.isLinux || Platform.isWindows || Platform.isMacOS;
 
 DynamicLibrary _abrir() {
   // `ANTICRISTO_JS_LIB` lo fija el lanzador de la CLI y los tests.
   final ruta = Platform.environment['ANTICRISTO_JS_LIB'];
   if (ruta != null && ruta.isNotEmpty) return DynamicLibrary.open(ruta);
-  return DynamicLibrary.open(
-      Platform.isWindows ? 'anticristo_js.dll' : 'libanticristo_js.so');
+  return DynamicLibrary.open(Platform.isWindows
+      ? 'anticristo_js.dll'
+      : Platform.isMacOS
+          ? '@rpath/libanticristo_js.dylib'
+          : 'libanticristo_js.so');
 }
 
 /// Versión de QuickJS, o `null` si la librería no se puede cargar.

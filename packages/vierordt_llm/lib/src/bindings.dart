@@ -164,7 +164,10 @@ class VllmBindings {
       lib = DynamicLibrary.open(override);
     } else if (Platform.isWindows) {
       lib = DynamicLibrary.open('vierordt_llm.dll');
-    } else if (Platform.isMacOS || Platform.isIOS) {
+    } else if (Platform.isMacOS) {
+      // En Contents/Frameworks (scripts/build_macos.sh).
+      lib = DynamicLibrary.open('@rpath/libvierordt_llm.dylib');
+    } else if (Platform.isIOS) {
       lib = DynamicLibrary.process();
     } else {
       lib = DynamicLibrary.open('libvierordt_llm.so');
