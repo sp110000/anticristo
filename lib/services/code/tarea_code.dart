@@ -90,6 +90,26 @@ class ResultadoTarea {
 }
 
 /// Una de las cosas que pide el encargo y la prueba que la demuestra.
+/// El proyecto con el contenido de algunos archivos cambiado; sin ninguno, tal como está.
+class _Programa {
+  final Map<String, String> archivos;
+  _Programa(this.archivos);
+  static final actual = _Programa(const {});
+
+  bool get esActual => archivos.isEmpty;
+  String get rutas => archivos.keys.join(', ');
+  String get texto => archivos.length == 1
+      ? archivos.values.first
+      : [for (final e in archivos.entries) '--- ${e.key}\n${e.value}'].join('\n');
+
+  late final String _id =
+      [for (final e in archivos.entries) '${e.key}\u0000${e.value}'].join('\u0000');
+  @override
+  bool operator ==(Object other) => other is _Programa && other._id == _id;
+  @override
+  int get hashCode => _id.hashCode;
+}
+
 class _Exigencia {
   final String texto;
   String? caso;
@@ -109,8 +129,8 @@ class _Exigencia {
   /// Casos que el código cumple, sirvan o no para demostrarla.
   final Set<String> cumplidos = {};
 
-  /// El programa al que le falta esta exigencia; vacío si no se consiguió.
-  String? olvido;
+  /// El programa al que le falta esta exigencia; el actual si no se consiguió.
+  _Programa? olvido;
   _Exigencia(this.texto);
 }
 
@@ -841,6 +861,7 @@ Reglas:
       if (f != null) fallan.add((caso: Contraste.cuerpo(e.caso!, _rutaCasos), salida: f));
     }
     if (fallan.isEmpty) await _exigirConcretos(base);
+    if (fallan.isEmpty) fallan.addAll(await _mirarEntradas(base));
     if (fallan.isEmpty) fallan.addAll(await _conMutantes(base));
     if (fallan.isEmpty) await _oirPegas(base);
     log('Encargo · demostrado $casosContraste de ${_exigencias!.length}');
@@ -852,11 +873,11 @@ Reglas:
   Duration _cuelga = const Duration(seconds: 4);
 
   Future<({bool passed, String output})> _probarCaso(
-      Map<String, String> base, _Exigencia e, String codigo, String caso) async {
+      Map<String, String> base, _Exigencia e, _Programa programa, String caso) async {
     final reloj = Stopwatch()..start();
     final r = await repo.probarCon({
       ...base,
-      if (codigo.isNotEmpty) _codigoAntes().keys.first: codigo,
+      ...programa.archivos,
       _rutaCasos: Contraste.conOrden(caso, _rutaCasos, e.texto)
     });
     if (r.passed && reloj.elapsed * 3 > _cuelga) _cuelga = reloj.elapsed * 3;
@@ -873,9 +894,9 @@ Reglas:
     for (final e in todas) {
       if (!e.probada || e.distingue) continue;
       var concreta = false;
-      for (final otro in {for (final o in todas) if (o != e) o.olvido ?? ''}) {
+      for (final otro in {for (final o in todas) if (o != e) o.olvido ?? _Programa.actual}) {
         if (stopped()) return;
-        if (otro.isEmpty || otro == e.olvido) continue;
+        if (otro.esActual || otro == e.olvido) continue;
         concreta = (await _probarCaso(base, e, otro, e.caso!)).passed;
         if (concreta) break;
       }
@@ -894,12 +915,12 @@ Reglas:
   /// dice si ha quedado demostrada.
   Future<String?> _demostrar(_Exigencia e, Map<String, String> base) async {
     e.probada = e.floja = false;
-    final n = _codigoAntes().keys.first;
-    e.olvido ??= await _olvidar(e, n) ?? '';
+    e.olvido ??= await _olvidar(e) ?? _Programa.actual;
     final olvido = e.olvido!;
-    if (olvido.isEmpty || stopped()) return null;
-    Future<({bool passed, String output})> con(String codigo, String caso) =>
-        _probarCaso(base, e, codigo, caso);
+    if (olvido.esActual || stopped()) return null;
+    final actual = _Programa.actual;
+    Future<({bool passed, String output})> con(_Programa p, String caso) =>
+        _probarCaso(base, e, p, caso);
     // Casos que el código cumple, pero que no notan que falte la exigencia.
     final flojos = <String>[];
     final vistos = <String>{};
@@ -915,8 +936,8 @@ Reglas:
                     requisito: e.texto,
                     rutaSuite: _suiteCasos,
                     suite: ProjectTeam.clip(_files.contents(_suiteCasos), 2500),
-                    ruta: n,
-                    incompleto: ProjectTeam.clip(olvido, 3000),
+                    ruta: olvido.rutas,
+                    incompleto: ProjectTeam.clip(olvido.texto, 3000),
                     destino: _rutaCasos) +
                 pega,
             maxTokens: 400);
@@ -927,7 +948,7 @@ Reglas:
         if (e.caso != null && !vistos.add(e.caso!)) e.caso = null;
         if (e.caso == null) break;
       }
-      var r = await con('', e.caso!);
+      var r = await con(actual, e.caso!);
       final cuerpo = Contraste.cuerpo(e.caso!, _rutaCasos);
       if (!r.passed && Contraste.malEscrito(r.output)) {
         pega = Contraste.peticionOtra(cuerpo, 'no se puede ejecutar');
@@ -940,7 +961,7 @@ Reglas:
         final v = await _calcular(e.caso!, h);
         if (stopped()) return null;
         final corregido = v == null ? null : '${h.$1}$v${h.$3}';
-        if (corregido != null && (await con('', corregido)).passed) {
+        if (corregido != null && (await con(actual, corregido)).passed) {
           casosDescartados++;
           e.caso = corregido;
           r = (passed: true, output: '');
@@ -967,8 +988,9 @@ Reglas:
       }
       // Si la exigencia es crear algo, sin ella el caso ni se puede ejecutar.
       final nota = !t.passed &&
-          (!Contraste.malEscrito(t.output) || olvido == repo.original(n));
+          (!Contraste.malEscrito(t.output) || olvido == _antes(olvido.archivos.keys));
       if (e.distingue || nota) {
+        if (olvido.archivos.length > 1) await _acotar(e, base);
         e.probada = true;
         return null;
       }
@@ -986,16 +1008,46 @@ Reglas:
     return null;
   }
 
+  /// En qué archivo está cada exigencia: el que, al volver a como estaba, hace
+  /// fallar su caso. Así se ve si un caso mira solo lo suyo, sin preguntar al modelo.
+  Future<void> _acotar(_Exigencia e, Map<String, String> base) async {
+    _Programa? uno;
+    for (final n in _tocados) {
+      if (stopped()) return;
+      final p = _antes([n]);
+      if ((await _probarCaso(base, e, p, e.caso!)).passed) continue;
+      uno ??= p;
+      if (_exigencias!.any((o) => o != e && o.olvido == p)) continue;
+      uno = p;
+      break;
+    }
+    e.olvido = uno ?? e.olvido;
+  }
+
+  /// Los archivos de código que ha cambiado el agente y ya existían.
+  List<String> get _tocados => [
+        for (final n in _files.modified)
+          if (!_files.created.contains(n) && !Proteccion.esPrueba(n)) n
+      ];
+
+  /// El proyecto con esos archivos como estaban antes del encargo.
+  _Programa _antes(Iterable<String> rutas) =>
+      _Programa({for (final n in rutas) n: repo.original(n)});
+
+  /// El código tal como está ahora: con otro, lo ya comprobado no vale.
+  _Programa get _ahora => _Programa({for (final n in _tocados) n: _files.contents(n)});
+
   /// El olvido no sirve (el modelo cumple la exigencia aunque no se la pidan, o
   /// lo deja todo mal): se estropea el código a propósito, y solo vale si lo
   /// demás sigue funcionando.
   Future<void> _conDefecto(
       _Exigencia e, Map<String, String> base, List<String> flojos) async {
-    final m = await _estropear(e, _codigoAntes().keys.first);
+    final uno = e.olvido?.archivos.length == 1 ? e.olvido!.rutas : _tocados.first;
+    final m = await _estropear(e, uno);
     if (m == null || stopped()) return;
     for (final o in _exigencias!) {
       if (o == e || o.caso == null) continue;
-      if ((await _probarCaso(base, o, '', o.caso!)).passed &&
+      if ((await _probarCaso(base, o, _Programa.actual, o.caso!)).passed &&
           !(await _probarCaso(base, o, m, o.caso!)).passed) {
         return;
       }
@@ -1024,17 +1076,18 @@ Reglas:
     for (final e in todas) {
       if (!e.floja) continue;
       for (final c in e.discutidos) {
-        if (!(await _probarCaso(base, e, '', c)).passed) {
+        if (!(await _probarCaso(base, e, _Programa.actual, c)).passed) {
           e.probada = e.distingue = false;
           break;
         }
       }
     }
     if (!todas.every((e) => e.probada)) return;
-    final otras = {for (final e in todas) e.olvido ?? ''}..remove('');
+    final otras = {for (final e in todas) e.olvido ?? _Programa.actual}
+      ..removeWhere((p) => p.esActual);
     // El encargo pide un error concreto y el programa acaba en otro, donde otra
     // versión da el pedido: minutos('5') en IndexError en vez de ValueError.
-    final n = _codigoAntes().keys.first, codigo = _files.contents(n);
+    final codigo = _ahora;
     final suite = _files.contents(_suiteCasos);
     if (Contraste.daError(_objetivo, "AssertionError: 1 != '\u00a7'") != null) {
       final vistos = <String>{};
@@ -1046,7 +1099,7 @@ Reglas:
           final h = Contraste.huecoEsperado(v, _rutaCasos)!;
           final c = Contraste.sonda(h, _rutaCasos);
           if (stopped() || !vistos.add(Contraste.datos(c, _rutaCasos))) continue;
-          final o = _errores[(codigo, v)] ??= (await _probarCaso(base, todas.first, '', c)).output;
+          final o = _errores[(codigo, v)] ??= (await _probarCaso(base, todas.first, _Programa.actual, c)).output;
           if (Contraste.obtenido(o) != null || Contraste.daError(_objetivo, o)!) continue;
           for (final p in otras) {
             final suyo = (await _probarCaso(base, todas.first, p, c)).output;
@@ -1059,7 +1112,7 @@ Reglas:
       }
     }
     for (final c in _pegas) {
-      if (stopped() || (await _probarCaso(base, todas.first, '', c)).passed) continue;
+      if (stopped() || (await _probarCaso(base, todas.first, _Programa.actual, c)).passed) continue;
       for (final p in otras) {
         if (!(await _probarCaso(base, todas.first, p, c)).passed) continue;
         log('Encargo · otra versión da un resultado distinto en: '
@@ -1068,6 +1121,47 @@ Reglas:
         return;
       }
     }
+  }
+
+  /// Que el programa no cambie lo que recibe se ve comparando antes y después: no hace
+  /// falta que el modelo calcule nada. Devuelve el caso en el que sí lo cambia.
+  Future<List<({String caso, String salida})>> _mirarEntradas(Map<String, String> base) async {
+    final suite = _files.contents(_suiteCasos);
+    for (final e in _exigencias!) {
+      if (!Contraste.pideNoTocar(e.texto)) continue;
+      final semillas = {
+        for (final o in _exigencias!) ...o.cumplidos,
+        ...Contraste.casos('```\n$suite\n```', _rutaCasos, suite)
+      };
+      final propios = {
+        for (final c in [
+          ...semillas,
+          for (final s in semillas) ...Contraste.variantes(s, _rutaCasos)
+        ])
+          if (Contraste.sinTocar(c, _rutaCasos) case final x?)
+            // De otra función no diría nada del encargo.
+            if (_objetivo.contains(RegExp(
+                '\\b${RegExp(r'(\w+)\((?:\.\.\.|\*)entrada').firstMatch(x)![1]}\\b'))) x
+      };
+      final bien = <String>[];
+      for (final c in propios.take(16)) {
+        if (stopped()) return const [];
+        final r = await _probarCaso(base, e, _Programa.actual, c);
+        if (r.passed) {
+          bien.add(c);
+        } else if (!Contraste.malEscrito(r.output)) {
+          e.caso = c;
+          e.probada = false;
+          return [(caso: Contraste.cuerpo(c, _rutaCasos), salida: r.output)];
+        }
+      }
+      // La exigencia puede pedir algo más: hace falta también un caso suyo.
+      if (bien.length < 4 || e.cumplidos.isEmpty) continue;
+      e.caso = bien.last;
+      e.probada = e.distingue = true;
+      e.cumplidos.addAll(bien.take(4));
+    }
+    return const [];
   }
 
   /// Los cambios mecánicos enseñan qué comprueba cada caso. Una exigencia queda
@@ -1089,13 +1183,17 @@ Reglas:
       if (e.probada && !sirve(e, e.caso!)) e.probada = e.distingue = false;
     }
     if (todas.isEmpty || todas.length < 2 && !todas.first.probada) return const [];
-    final n = _codigoAntes().keys.first;
-    final original = repo.original(n);
-    final mutantes = Mutantes.de(_files.contents(n), original, n);
-    final notas = <(String, String), int>{};
-    final colgados = <String>{};
+    final tocados = _tocados, ahora = _ahora, original = _antes(tocados);
+    final mutantes = [
+      for (final n in tocados)
+        for (final m in Mutantes.de(_files.contents(n), repo.original(n), n,
+            max: math.max(20, 80 ~/ tocados.length)))
+          _Programa({n: m})
+    ];
+    final notas = <(_Programa, String), int>{};
+    final colgados = <_Programa>{};
     // 0: pasa; 1: falla; 2: no se puede ejecutar o no acaba.
-    Future<int> nota(_Exigencia e, String codigo, String caso) async {
+    Future<int> nota(_Exigencia e, _Programa codigo, String caso) async {
       if (colgados.contains(codigo)) return 2;
       if (notas[(codigo, caso)] case final n?) return n;
       final reloj = Stopwatch()..start();
@@ -1160,24 +1258,27 @@ Reglas:
 
     for (final c in propias) {
       if (stopped() || _sinTiempo || todas.every((e) => e.probada)) break;
-      if (await nota(todas.first, original, c) == 1 && await nota(todas.first, '', c) == 0) {
+      if (await nota(todas.first, original, c) == 1 && await nota(todas.first, _Programa.actual, c) == 0) {
         await asignar(c);
       }
     }
     // Datos que nadie probaba: el resultado lo calcula el modelo a ciegas.
     final semillas = <String>{for (final e in todas) ...e.cumplidos, ...propias};
-    final limites = Mutantes.limites(_files.contents(n), original);
+    final limites = {
+      for (final n in tocados) ...Mutantes.limites(_files.contents(n), repo.original(n))
+    };
     final porVer = {
       for (final s in semillas) ...Contraste.variantes(s, _rutaCasos, limites: limites)
     }.toList();
-    final hechos = <String>[], vistos = <String>{};
+    final hechos = <String>[], vistos = <_Programa>{};
     var cuentas = 0;
     // Un cambio que ninguna prueba nota puede ser el programa correcto: con
     // «(n - 1) / t» la página 1 sale bien por casualidad. Hace falta un dato que
     // los separe y que el modelo, sin ver el resultado, llegue al del programa.
-    // Devuelve el primer cambio que no se puede descartar.
+    // Devuelve qué falta por demostrar.
     Future<String?> sobrevive() async {
       for (final m in mutantes) {
+        final duda = 'ninguna prueba distingue el programa de «${_linea(m)}»';
         if (!vistos.add(m)) continue;
         var vivo = true;
         for (final c in {for (final o in todas) ...o.cumplidos, ...propias, ...hechos}) {
@@ -1186,9 +1287,9 @@ Reglas:
         if (!vivo) continue;
         var intentos = 0, acierta = false;
         for (final v in porVer) {
-          if (stopped() || _sinTiempo) return m;
+          if (stopped() || _sinTiempo) return duda;
           if (intentos == 3 || acierta) break;
-          final lleno = _llenos[(_files.contents(n), v)] ??= await _llenar(todas.first, base, v) ?? '';
+          final lleno = _llenos[(ahora, v)] ??= await _llenar(todas.first, base, v) ?? '';
           if (lleno.isEmpty || await nota(todas.first, m, lleno) != 1) continue;
           intentos++;
           cuentas++;
@@ -1202,14 +1303,14 @@ Reglas:
           hechos.add(lleno);
           if (await nota(todas.first, original, lleno) == 1) await asignar(lleno);
         }
-        if (intentos > 0 && !acierta) return m;
+        if (intentos > 0 && !acierta) return duda;
         // Un dato con el que solo uno de los dos da el error que pide el encargo.
         for (final v in intentos > 0 ? const <String>[] : porVer) {
-          if (stopped() || _sinTiempo) return m;
+          if (stopped() || _sinTiempo) return duda;
           final h = Contraste.huecoEsperado(v, _rutaCasos);
           if (h == null) continue;
           final c = Contraste.sonda(h, _rutaCasos);
-          final a = _errores[(_files.contents(n), v)] ??= (await _probarCaso(base, todas.first, '', c)).output;
+          final a = _errores[(ahora, v)] ??= (await _probarCaso(base, todas.first, _Programa.actual, c)).output;
           final suyo = Contraste.daError(_objetivo, a);
           if (suyo == null) break;
           final b = (await _probarCaso(base, todas.first, m, c)).output;
@@ -1218,7 +1319,7 @@ Reglas:
           final todo = _Exigencia(_objetivo);
           await _casoPara(todo, base, m);
           final suya = todo.cumplidos.lastOrNull;
-          if (suya == null || await nota(todo, m, suya) != 1) return m;
+          if (suya == null || await nota(todo, m, suya) != 1) return duda;
           hechos.add(suya);
           break;
         }
@@ -1235,21 +1336,22 @@ Reglas:
       }
       for (final MapEntry(key: sitio, value: valores) in sitios.entries) {
         if (valores.length > 1) continue;
+        final duda = 'falta probar $sitio con otro número';
         final [semilla, ...otros] = valores.values.single;
         final antes = Contraste.huecoEsperado(semilla, _rutaCasos)!.$2;
         // Primero los que cambian el resultado. Si ninguno lo cambia, quizá el
         // programa no hace caso de ese número: también hay que mirarlo.
         final cambian = <String>[], iguales = <String>[];
         for (final v in otros) {
-          if (stopped() || _sinTiempo) return sitio;
-          final lleno = _llenos[(_files.contents(n), v)] ??= await _llenar(todas.first, base, v) ?? '';
+          if (stopped() || _sinTiempo) return duda;
+          final lleno = _llenos[(ahora, v)] ??= await _llenar(todas.first, base, v) ?? '';
           if (lleno.isEmpty) continue;
           final h = Contraste.huecoEsperado(lleno, _rutaCasos)!;
           (Contraste.mismoValor(h.$2, antes) ? iguales : cambian).add(lleno);
         }
         var intentos = 0, acierta = false;
         for (final lleno in cambian.isEmpty ? iguales : cambian) {
-          if (stopped() || _sinTiempo) return sitio;
+          if (stopped() || _sinTiempo) return duda;
           if (intentos == 3 || acierta) break;
           intentos++;
           final h = Contraste.huecoEsperado(lleno, _rutaCasos)!;
@@ -1261,34 +1363,25 @@ Reglas:
           acierta = true;
           hechos.add(lleno);
         }
-        if (intentos > 0 && !acierta) return sitio;
+        if (intentos > 0 && !acierta) return duda;
       }
       return null;
     }
 
-    void dudar(String m) {
-      final linea = Mutantes.linea(_files.contents(n), m);
+    if (await sobrevive() case final duda?) {
       // Sin tiempo, el cambio por el que iba no tiene la culpa.
-      if (!_sinTiempo) {
-        log(m.contains('\n')
-            ? 'Encargo · ninguna prueba distingue el programa de «$linea»'
-            : 'Encargo · falta probar $m con otro número');
-      }
+      if (!_sinTiempo) log('Encargo · $duda');
       todas.last.probada = todas.last.distingue = false;
-    }
-
-    if (await sobrevive() case final m?) {
-      dudar(m);
       return const [];
     }
 
-    final ensenados = <String>{};
+    final ensenados = <_Programa>{};
     for (var vuelta = 0; ; vuelta++) {
       await repartir();
       if (vuelta == 3 || todas.every((e) => e.probada)) return const [];
       for (final e in todas) {
         if (e.probada) continue;
-        String? libre;
+        _Programa? libre;
         for (final m in mutantes) {
           if (stopped() || _sinTiempo) return const [];
           if (ensenados.contains(m)) continue;
@@ -1308,23 +1401,27 @@ Reglas:
     }
   }
 
-  final _llenos = <(String, String), String>{};
-  final _errores = <(String, String), String>{};
+  final _llenos = <(_Programa, String), String>{};
+  final _errores = <(_Programa, String), String>{};
+
+  /// La línea en la que [p], un cambio mecánico, se aparta del código.
+  String _linea(_Programa p) =>
+      Mutantes.linea(_files.contents(p.archivos.keys.first), p.archivos.values.first);
 
   /// El caso con el resultado que da el código, o `null` si no se puede saber.
   Future<String?> _llenar(_Exigencia e, Map<String, String> base, String caso) async {
     final h = Contraste.huecoEsperado(caso, _rutaCasos);
     if (h == null) return null;
-    final r = await _probarCaso(base, e, '', Contraste.sonda(h, _rutaCasos));
+    final r = await _probarCaso(base, e, _Programa.actual, Contraste.sonda(h, _rutaCasos));
     final v = Contraste.obtenido(r.output);
     if (r.passed || v == null) return null;
     final lleno = '${h.$1}$v${h.$3}';
-    return (await _probarCaso(base, e, '', lleno)).passed ? lleno : null;
+    return (await _probarCaso(base, e, _Programa.actual, lleno)).passed ? lleno : null;
   }
 
   /// Pide para [e] un caso que falle con [programa]. Si el código lo cumple, se
   /// guarda; si no y el valor esperado es de fiar, devuelve la salida.
-  Future<String?> _casoPara(_Exigencia e, Map<String, String> base, String programa) async {
+  Future<String?> _casoPara(_Exigencia e, Map<String, String> base, _Programa programa) async {
     final c = Contraste.casos(
             await generate(
                 Contraste.sistema,
@@ -1333,11 +1430,11 @@ Reglas:
                     requisito: e.texto,
                     rutaSuite: _suiteCasos,
                     suite: ProjectTeam.clip(_files.contents(_suiteCasos), 2500),
-                    ruta: _codigoAntes().keys.first,
-                    incompleto: ProjectTeam.clip(programa, 3000),
+                    ruta: programa.rutas,
+                    incompleto: ProjectTeam.clip(programa.texto, 3000),
                     destino: _rutaCasos) +
                     Contraste.peticionLinea(
-                        Mutantes.linea(_files.contents(_codigoAntes().keys.first), programa),
+                        _linea(programa),
                         e.cumplidos.lastOrNull == null
                             ? null
                             : Contraste.cuerpo(e.cumplidos.last, _rutaCasos)),
@@ -1346,7 +1443,7 @@ Reglas:
             _files.contents(_suiteCasos))
         .firstOrNull;
     if (c == null || stopped() || e.cumplidos.contains(c)) return null;
-    final r = await _probarCaso(base, e, '', c);
+    final r = await _probarCaso(base, e, _Programa.actual, c);
     if (r.passed) {
       e.cumplidos.add(c);
       return null;
@@ -1361,27 +1458,28 @@ Reglas:
       return r.output;
     }
     final corregido = '${h.$1}$v${h.$3}';
-    if ((await _probarCaso(base, e, '', corregido)).passed) {
+    if ((await _probarCaso(base, e, _Programa.actual, corregido)).passed) {
       casosDescartados++;
       e.cumplidos.add(corregido);
     }
     return null;
   }
 
-  /// El archivo [n] como quedaría de olvidar la exigencia [e].
-  Future<String?> _olvidar(_Exigencia e, String n) async {
-    final original = repo.original(n);
+  /// Cómo quedaría el código de olvidar la exigencia [e]. Si el cambio toca varios
+  /// archivos, basta el de antes: luego [_acotar] busca cuál es el suyo.
+  Future<_Programa?> _olvidar(_Exigencia e) async {
+    final tocados = _tocados, n = tocados.first, original = repo.original(n);
     final corto = Contraste.sinRequisito(_objetivo, e.texto);
-    if (corto.isEmpty) return original;
+    if (corto.isEmpty || tocados.length > 1) return _antes(tocados);
     if (original.length > 6000 || _sinTiempo) return null;
     final c = Contraste.bloque(await generate(Contraste.sistemaOlvido,
         Contraste.peticionOlvido(objetivo: corto, ruta: n, codigo: original),
         maxTokens: original.length ~/ 2 + 600));
-    return c == null ? null : '$c\n';
+    return c == null ? null : _Programa({n: '$c\n'});
   }
 
   /// El archivo cambiado, estropeando solo la exigencia [e].
-  Future<String?> _estropear(_Exigencia e, String n) async {
+  Future<_Programa?> _estropear(_Exigencia e, String n) async {
     final codigo = _files.contents(n);
     if (codigo.length > 6000 || _sinTiempo) return null;
     final c = Contraste.bloque(await generate(
@@ -1389,7 +1487,7 @@ Reglas:
         Contraste.peticionDefecto(
             objetivo: _objetivo, requisito: e.texto, ruta: n, codigo: codigo),
         maxTokens: codigo.length ~/ 2 + 300));
-    return c == null || Contraste.mismoValor(c, codigo) ? null : '$c\n';
+    return c == null || Contraste.mismoValor(c, codigo) ? null : _Programa({n: '$c\n'});
   }
 
   /// Casos cuyo valor esperado estaba mal calculado.
@@ -1417,9 +1515,7 @@ Reglas:
   }
 
   Map<String, String> _codigoAntes() => {
-        for (final n in _files.modified)
-          if (!_files.created.contains(n) && !Proteccion.esPrueba(n))
-            n: ProjectTeam.clip(repo.original(n), 2500)
+        for (final n in _tocados) n: ProjectTeam.clip(repo.original(n), 2500)
       };
 
   bool _rompeOriginales(String salida, String falloInicial) =>

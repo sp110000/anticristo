@@ -125,7 +125,8 @@ class Contraste {
   /// mismos datos son el mismo.
   static String datos(String archivo, String ruta) {
     final c = cuerpo(archivo, ruta);
-    final i = c.indexOf(RegExp(r'\b(?:assert|expect|equal|deepEqual)'));
+    final i = c.indexOf(_lengua(ruta) == 'go'
+        ? '\n' : RegExp(r'\b(?:assert|expect|equal|deepEqual)'));
     // Los espacios de dentro de un texto sí son datos.
     return (i < 0 ? c : c.substring(i)).replaceAllMapped(
         RegExp(r'''('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")|\s+(?:end\b)?'''), (m) => m[1] ?? '');
@@ -581,6 +582,14 @@ class Contraste {
   /// El [archivo] antes del valor esperado, ese valor y lo que sigue; `null` si el caso
   /// no tiene exactamente una afirmación de igualdad.
   static (String, String, String)? huecoEsperado(String archivo, String ruta) {
+    if (_lengua(ruta) == 'go') {
+      final g = _afirmaGo.allMatches(archivo).toList();
+      if (g.length != 1 || RegExp(r'\bt\.(?:Fatal|Error)').allMatches(archivo).length != 1) {
+        return null;
+      }
+      final b = g.single.end - 3, a = b - g.single[3]!.length;
+      return (archivo.substring(0, a), g.single[3]!, archivo.substring(b));
+    }
     final forma = _afirma[_lengua(ruta)];
     if (forma == null) return null;
     final m = forma.$1.allMatches(archivo).toList();
@@ -627,10 +636,54 @@ class Contraste {
     );
   }
 
+  static final _sinTocar = RegExp(
+      r'\b(?:no|sin|nunca)\s+(?:se\s+)?(?:modifi|muta|alter|cambi)\w*[^.;]*'
+      r'\b(?:recib|entrada|original|argument|par[aá]metro|lista|objeto|array|diccionario)|'
+      r"\b(?:without|not|never|n't)\s+(?:modif|mutat|alter|chang)\w*",
+      caseSensitive: false);
+
+  /// ¿Pide que el programa no cambie lo que recibe?
+  static bool pideNoTocar(String exigencia) => _sinTocar.hasMatch(exigencia);
+
+  /// Un caso que mira solo si la llamada de [archivo] cambia sus argumentos. No hace falta
+  /// saber qué devuelve: se comparan antes y después. `null` si no recibe listas ni objetos.
+  static String? sinTocar(String archivo, String ruta) {
+    final lengua = _lengua(ruta), h = huecoEsperado(archivo, ruta);
+    if (h == null || lengua != 'py' && lengua != 'js') return null;
+    final abre = _afirma[lengua]!.$1.allMatches(h.$1).last;
+    final m = RegExp(r'\s*([\w.]+)\(').matchAsPrefix(h.$1, abre.end);
+    if (m == null) return null;
+    final (fin, partes) = _elementos(h.$1, m.end - 1);
+    if (fin < 0 || !partes.any((x) => x.startsWith('[') || x.startsWith('{'))) return null;
+    if (partes.any((x) => RegExp(r'^(?:\*|\.\.\.|\w+\s*=)').hasMatch(x))) return null;
+    final f = m[1]!, datos = '[${partes.join(', ')}]';
+    // Lo que sigue al valor esperado: el paréntesis de la afirmación y el resto.
+    final resto = h.$3.substring(h.$3.indexOf(')') + 1);
+    final antes = h.$1.substring(0, abre.start);
+    if (lengua == 'js') {
+      return '$antes(() => { const entrada = $datos; const copia = typeof structuredClone === '
+          "'function' ? structuredClone(entrada) : JSON.parse(JSON.stringify(entrada)); "
+          'try { $f(...entrada); } catch {} assert.deepEqual(entrada, copia); })()$resto';
+    }
+    final s = antes.substring(antes.lastIndexOf('\n') + 1);
+    if (s.trim().isNotEmpty) return null;
+    return '${antes}entrada = $datos\n${s}copia = __import__("copy").deepcopy(entrada)\n'
+        '${s}try:\n$s    $f(*entrada)\n${s}except Exception:\n$s    pass\n'
+        '${s}self.assertEqual(entrada, copia)$resto';
+  }
+
+  /// `if d := f(); d != 4 {`: así afirma Go, sin una función para ello.
+  static final _afirmaGo = RegExp(r'\bif (\w+) := ([^\n]+?); \1 != ([^\n]+?) \{\n');
+
   /// El caso con un valor imposible en el [hueco], para leer en la salida qué da el
   /// programa. Rust no compara cosas de tipos distintos: ahí se escribe el valor.
   static String sonda((String, String, String) hueco, String ruta) {
     final (antes, _, despues) = hueco;
+    if (_lengua(ruta) == 'go') {
+      final d = RegExp(r'(\w+) != $').firstMatch(antes)!;
+      return '${antes.substring(0, d.start)}true {\n\t\tt.Fatalf("\\nActual: %#v", ${d[1]})\n'
+          '${despues.replaceFirst(RegExp(r'^ \{\n'), '')}';
+    }
     if (_lengua(ruta) != 'rs') return '$antes"\u00a7"$despues';
     const abre = 'assert_eq!(';
     final i = antes.lastIndexOf(abre);

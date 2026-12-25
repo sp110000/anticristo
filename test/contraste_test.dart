@@ -119,6 +119,33 @@ void main() {
     expect(v, containsAll(['0', '-1']));
   });
 
+  test('no tocar lo que recibe se comprueba sin saber el resultado', () {
+    expect(Contraste.pideNoTocar('una función mediana(valores) que no modifique la lista recibida'), isTrue);
+    expect(Contraste.pideNoTocar('devuelve un objeto nuevo sin modificar los que recibe'), isTrue);
+    expect(Contraste.pideNoTocar('Returns a copy and does not mutate its input'), isTrue);
+    expect(Contraste.pideNoTocar('Cuenta sin distinguir mayúsculas'), isFalse);
+    expect(Contraste.pideNoTocar('El precio no cambia los domingos'), isFalse);
+    final j = Contraste.sinTocar("test('a', () => assert.equal(f([3, 1], 2)[0], 1));\n", 'a.test.js')!;
+    expect(j, startsWith("test('a', () => (() => { const entrada = [[3, 1], 2];"));
+    expect(j, endsWith('assert.deepEqual(entrada, copia); })());\n'));
+    final p = Contraste.sinTocar('class T(unittest.TestCase):\n    def test_a(self):\n'
+        '        self.assertEqual(f([3, 1]), 2)\n', 'tests/test_a.py')!;
+    expect(p, contains('        entrada = [[3, 1]]\n'));
+    expect(p, contains('            f(*entrada)\n'));
+    expect(Contraste.sinTocar("test('a', () => assert.equal(f(3), 1));", 'a.test.js'), isNull);
+    expect(Contraste.sinTocar('        self.assertEqual(f(x=[1]), 2)', 'tests/test_a.py'), isNull);
+  });
+
+  test('Go: el valor esperado va en la condición', () {
+    const c = 'package x\n\nimport "testing"\n\nfunc TestA(t *testing.T) {\n'
+        '\tif d := (I{2, 6}).Dur(); d != 4 {\n\t\tt.Fatalf("da %d", d)\n\t}\n}\n';
+    final h = Contraste.huecoEsperado(c, 'a_test.go')!;
+    expect('${h.$1}|${h.$2}|${h.$3}', contains('d != |4| {\n'));
+    expect(Contraste.sonda(h, 'a_test.go'),
+        contains('if d := (I{2, 6}).Dur(); true {\n\t\tt.Fatalf("\\nActual: %#v", d)\n\t\tt.Fatalf("da %d", d)\n\t}'));
+    expect(Contraste.huecoEsperado(c.replaceFirst('}\n}', '}\n\tt.Error()\n}'), 'a_test.go'), isNull);
+  });
+
   test('el encargo sin una exigencia', () {
     const o = 'Busca sin distinguir mayúsculas ni tildes. El resultado va ordenado.';
     expect([for (final r in Contraste.requisitos(o)) Contraste.sinRequisito(o, r)], [

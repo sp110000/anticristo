@@ -46,6 +46,14 @@ void main() {
           ? RegExp(r'total\((\d+), (\d+)\), ____').firstMatch(x)
           : null;
       if (p != null) return 'VALOR: ${(int.parse(p[1]!) / int.parse(p[2]!)).ceil()}';
+      // Ni que calcular un descuento del 10 % a partir de 100.
+      final d = s == Contraste.sistemaCuenta
+          ? RegExp(r'total\((-?\d+)\), ____').firstMatch(x)
+          : null;
+      if (d != null) {
+        final n = int.parse(d[1]!);
+        return 'VALOR: ${n < 100 ? n : n * 9 % 10 == 0 ? n * 9 ~/ 10 : n * 0.9}';
+      }
       if (papel != null) return '';
       return acciones.isEmpty ? '{"final":"hecho"}' : acciones.removeAt(0);
     }, log.add, () => false)
@@ -292,6 +300,61 @@ void main() {
         final (res, _) = await correr(paginas(), pide, ['plan', write('src/p.js', casual)],
             casos: [otro], mutantes: [sin]);
         expect(res.verificado, isFalse);
+      });
+      group('en varios archivos', () {
+        MemoryRepo pedido() => MemoryRepo({
+              'src/descuento.js': 'exports.descuento = (t) => t > 100 ? t * 0.1 : 0;\n',
+              'src/pedido.js': "const { descuento } = require('./descuento');\n"
+                  'exports.total = (s) => s + descuento(s);\n',
+              'test/p.test.js': "const test = require('node:test');\nconst assert = require('node:assert');\n"
+                  "const { total } = require('../src/pedido');\n"
+                  "test('sin', () => assert.equal(total(20), 20));\n"
+                  "test('con', () => assert.equal(total(200), 180));\n",
+            });
+        const pide = 'El descuento del 10 % se resta del total y se aplica a partir de 100 incluido';
+        const usa = "const { total } = require('../src/pedido');\n";
+        final casos = [
+          js("${usa}test('resta', () => assert.equal(total(300), 270));"),
+          js("${usa}test('justo', () => assert.equal(total(100), 90));"),
+        ];
+        Future<(ResultadoTarea, List<String>)> con(String descuento) async {
+          final vistas = <String>[];
+          final (r, log) = await correr(pedido(), pide, [
+            'plan',
+            '${write('src/pedido.js', "const { descuento } = require('./descuento');\nexports.total = (s) => s - descuento(s);")}'
+                '${write('src/descuento.js', 'exports.descuento = (t) => $descuento;')}',
+          ], casos: casos, vistas: vistas);
+          return (r, [...log, ...r.evidencia, '${vistas.length} preguntas']);
+        }
+
+        test('cada exigencia se demuestra en el suyo, sin pedir programas incompletos', () async {
+          final (r, log) = await con('t >= 100 ? t * 0.1 : 0');
+          expect(r.verificado, isTrue, reason: log.join('\n'));
+        });
+        test('si el segundo queda mal, no se da por bueno', () async {
+          final (r, log) = await con('t > 100 ? t * 0.1 : 0');
+          expect(r.verificado, isFalse, reason: log.join('\n'));
+        });
+      });
+      test('si pide no tocar lo que recibe, se mira', () async {
+        MemoryRepo lista() => MemoryRepo({
+              'src/m.js': 'exports.mayor = (l) => l[0];\n',
+              'test/m.test.js': "const test = require('node:test');\nconst assert = require('node:assert');\n"
+                  "const { mayor } = require('../src/m');\ntest('uno', () => assert.equal(mayor([1, 5]), 5));\n",
+            });
+        const pide = 'mayor(lista) da el número más alto sin modificar la lista recibida';
+        final (mal, _) = await correr(lista(), pide,
+            ['plan', write('src/m.js', 'exports.mayor = (l) => l.sort((a, b) => b - a)[0];')]);
+        expect(mal.verificado, isFalse);
+        expect(mal.evidencia.join(), contains('copia'));
+        final r = lista();
+        final (bien, log) = await correr(r, pide, [
+          'plan',
+          write('src/m.js', 'exports.mayor = (l) => l.sort((a, b) => b - a)[0];'),
+          write('src/m.js', 'exports.mayor = (l) => Math.max(...l);'),
+        ]);
+        expect(r.files.contents('src/m.js'), contains('Math.max'), reason: log.join('\n'));
+        expect(bien.evidencia.join(), isNot(contains('copia')));
       });
       test('un caso que no se puede ejecutar no demuestra nada', () async {
         final (res, _) = await correr(paginas(), pide, ['plan', write('src/p.js', bien)],
