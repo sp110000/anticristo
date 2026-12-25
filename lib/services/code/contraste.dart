@@ -91,12 +91,39 @@ class Contraste {
       ].join('\n')}\n'
       'Escribe el archivo $destino con UNA sola prueba corta, con el mismo estilo y '
       'los mismos import. Comprueba solo esto: «$requisito»\n'
-      'Elige los datos para que un programa que cumple todo lo demás pero olvida '
-      'justo eso dé un resultado distinto. Un solo valor esperado, calculado a mano '
-      'según el encargo. Responde solo con un bloque ```.'
+      'Los datos deben fallar en el código de antes SOLO por eso: en todo lo demás '
+      'usa datos corrientes que ese código ya resuelve bien. Un solo valor esperado, '
+      'el que exige el encargo. Sin comentarios. Responde solo con un bloque ```.'
       '${inutil == null ? '' : '\n\nEsta prueba no sirve, porque ya pasaba con el '
           'código de ANTES del encargo:\n```\n$inutil\n```\nEscribe otra con datos '
           'distintos, con los que el código de antes dé un resultado equivocado.'}';
+
+  static const sistemaMutante =
+      'Introduces fallos a propósito en un programa para comprobar si sus '
+      'pruebas los detectan.';
+
+  /// El mismo programa sin una de las exigencias. Una prueba que no distingue
+  /// los dos no demuestra que esa exigencia se cumpla.
+  static String peticionMutante({
+    required String objetivo,
+    required String requisito,
+    required String ruta,
+    required String codigo,
+  }) =>
+      'Encargo: $objetivo\n\nPrograma ($ruta):\n```\n$codigo\n```\n\n'
+      'Reescribe el archivo completo con UN solo fallo: que ya no cumpla esto: '
+      '«$requisito»\nTodo lo demás debe seguir funcionando igual y el programa debe '
+      'poder ejecutarse. Sin comentarios. Responde solo con un bloque ```.';
+
+  /// Pide otra prueba enseñando el programa defectuoso que la anterior no vio.
+  static String peticionDistinguir(String mutante, String caso) =>
+      '\n\nEsta prueba no sirve:\n```\n$caso\n```\nporque también la pasa este '
+      'programa, que NO cumple «eso»:\n```\n$mutante\n```\nEscribe otra con datos con '
+      'los que ese programa dé un resultado equivocado.';
+
+  /// El primer bloque de código de la respuesta, si está cerrado.
+  static String? bloque(String respuesta) =>
+      RegExp(r'```\w*[ \t]*\n([\s\S]*?)\n```').firstMatch(respuesta)?[1];
 
   /// Archivos de un solo caso, listos para ejecutar.
   static List<String> casos(String respuesta, String ruta, String suite) {
