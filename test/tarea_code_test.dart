@@ -40,7 +40,13 @@ void main() {
             (s, x, {maxTokens, temperatura}) async {
       vistas?.add(x);
       final papel = quedan[s];
-      if (papel != null) return papel.isEmpty ? '' : papel.removeAt(0);
+      if (papel != null && papel.isNotEmpty) return papel.removeAt(0);
+      // Sin guion, el modelo de estas pruebas sabe contar páginas.
+      final p = s == Contraste.sistemaCuenta
+          ? RegExp(r'total\((\d+), (\d+)\), ____').firstMatch(x)
+          : null;
+      if (p != null) return 'VALOR: ${(int.parse(p[1]!) / int.parse(p[2]!)).ceil()}';
+      if (papel != null) return '';
       return acciones.isEmpty ? '{"final":"hecho"}' : acciones.removeAt(0);
     }, log.add, () => false)
         .ejecutar(objetivo, modo);
@@ -267,10 +273,9 @@ void main() {
         expect(res.verificado, isTrue);
         expect(r.files.contents('src/p.js'), contains('ceil'));
         // A ciegas: ni el valor del caso ni el código nuevo.
-        final cuenta = vistas.singleWhere((v) => v.contains('____ cuando'));
-        expect(cuenta, contains('total(7, 2), ____)'));
-        expect(cuenta, isNot(contains('77')));
-        expect(cuenta, isNot(contains('ceil')));
+        final cuentas = vistas.where((v) => v.contains('____ cuando'));
+        expect(cuentas.first, contains('total(7, 2), ____)'));
+        expect(cuentas, everyElement(isNot(anyOf(contains('77'), contains('ceil')))));
       });
       test('dos cuentas que no coinciden no acusan al código', () async {
         final r = paginas();
@@ -280,6 +285,13 @@ void main() {
             mutantes: [sin]);
         expect(res.verificado, isTrue);
         expect(r.files.contents('src/p.js'), contains('ceil'));
+      });
+      test('acertar con un solo número no demuestra la fórmula', () async {
+        // 5 y 7 entre 2 salen bien; entre 3, no.
+        const casual = 'exports.total = (n, t) => Math.floor(n / 2) + 1;';
+        final (res, _) = await correr(paginas(), pide, ['plan', write('src/p.js', casual)],
+            casos: [otro], mutantes: [sin]);
+        expect(res.verificado, isFalse);
       });
       test('un caso que no se puede ejecutar no demuestra nada', () async {
         final (res, _) = await correr(paginas(), pide, ['plan', write('src/p.js', bien)],

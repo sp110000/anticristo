@@ -19,6 +19,12 @@ void main() {
     expect(de('o = [...new Set(n)];'), ['o = [...(n)];']);
   });
 
+  test('separa el principio del final', () {
+    expect(de('t.strip.downcase', '', 'a.rb'), containsAll(['t.lstrip.downcase', 't.rstrip.downcase']));
+    expect(de("x.replace(/^-+|-+\$/g, '')"),
+        containsAll(["x.replace(/^-+/g, '')", "x.replace(/-+\$/g, '')"]));
+  });
+
   test('anula condiciones en JavaScript y en Python', () {
     expect(de('  if (n < 0) throw e;'), contains('  if (false) throw e;'));
     expect(de('    if n < 0:', '', 'a.py'), contains('    if False:'));
@@ -61,6 +67,7 @@ void main() {
         'test/contraste_f.test.js');
     expect(d('uno', '[1, 2]'), d('otro', '[1,2]'));
     expect(d('uno', '[1, 2]'), isNot(d('uno', '[1, 3]')));
+    expect(d('uno', "' a'"), isNot(d('uno', "'a '")));
   });
 
   test('las variantes cambian los datos y no lo que se espera', () {
@@ -70,5 +77,13 @@ void main() {
     expect(v, isNotEmpty);
     expect(v, everyElement(allOf(contains("'uno'"), contains("'1-2'"))));
     expect(v.join(), allOf(contains('f([2, 1])'), contains('f([])')));
+  });
+
+  test('encuentra los números que recibe cada función, no los de las listas', () {
+    final n = Contraste.numeros(
+        "const { f } = require('../src/f');\ntest('p 7', () => assert.deepEqual(f([1, 2], 3, 4), [5]));",
+        'test/contraste_f.test.js');
+    expect([for (final x in n) (x.sitio, x.valor)], [('f#1', '3'), ('f#2', '4')]);
+    expect(n.first.otros.first, contains('f([1, 2], 4, 4), [5]'));
   });
 }

@@ -120,7 +120,9 @@ class Contraste {
   static String datos(String archivo, String ruta) {
     final c = cuerpo(archivo, ruta);
     final i = c.indexOf(RegExp(r'\b(?:assert|expect|equal|deepEqual)'));
-    return (i < 0 ? c : c.substring(i)).replaceAll(RegExp(r'\s+(?:end)?'), '');
+    // Los espacios de dentro de un texto sí son datos.
+    return (i < 0 ? c : c.substring(i)).replaceAllMapped(
+        RegExp(r'''('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")|\s+(?:end\b)?'''), (m) => m[1] ?? '');
   }
 
   static final _incompleto =
@@ -408,6 +410,67 @@ class Contraste {
           const {'true': 'false', 'false': 'true', 'True': 'False', 'False': 'True'}[m[0]]!);
     }
     return out.take(60).toList();
+  }
+
+  /// Los números que recibe cada función en un caso: su sitio («pagina#1»), su
+  /// valor y el mismo caso con otros valores ahí.
+  static List<({String sitio, String valor, List<String> otros})> numeros(
+      String archivo, String ruta) {
+    final h = huecoEsperado(archivo, ruta);
+    if (h == null) return const [];
+    final lengua = _lengua(ruta);
+    final ini = _formas[lengua]!.$1.firstMatch(archivo)?.start ?? 0;
+    final detras = lengua == 'rb';
+    final t = detras ? h.$3 : h.$1;
+    final out = <({String sitio, String valor, List<String> otros})>[];
+    final pila = <({String abre, String nombre})>[];
+    final cuentas = <int>[];
+    String? comilla;
+    final entero = RegExp(r'-?\d+(?![\w.])');
+    for (var i = detras ? 0 : ini; i < t.length; i++) {
+      final c = t[i];
+      if (comilla != null) {
+        if (c == r'\') {
+          i++;
+        } else if (c == comilla) {
+          comilla = null;
+        }
+      } else if (c == '"' || c == "'" || c == '`') {
+        comilla = c;
+      } else if ('([{'.contains(c)) {
+        pila.add((
+          abre: c,
+          nombre: RegExp(r'(\w+[?!]?)$').firstMatch(t.substring(0, i))?[1] ?? ''
+        ));
+        cuentas.add(0);
+      } else if (')]}'.contains(c) && pila.isNotEmpty) {
+        pila.removeLast();
+        cuentas.removeLast();
+      } else if (c == ',' && cuentas.isNotEmpty) {
+        cuentas.last++;
+      } else if (pila.isNotEmpty &&
+          pila.last.abre == '(' &&
+          pila.last.nombre.isNotEmpty &&
+          !RegExp(r'^(?:test|it|expect|assert\w*|\w*[eE]qual\w*)$').hasMatch(pila.last.nombre) &&
+          (i == 0 || !RegExp(r'[\w.]').hasMatch(t[i - 1]))) {
+        final m = entero.matchAsPrefix(t, i);
+        final v = m == null ? null : int.tryParse(m[0]!);
+        if (m == null || v == null || v.abs() > 1 << 40) continue;
+        out.add((
+          sitio: '${pila.last.nombre}#${cuentas.last}',
+          valor: m[0]!,
+          otros: [
+            for (final n in {v + 1, v + 2, v - 1, v * 2, v * 10})
+              if (n != v)
+                detras
+                    ? '${h.$1}${h.$2}${t.replaceRange(m.start, m.end, '$n')}'
+                    : '${t.replaceRange(m.start, m.end, '$n')}${h.$2}${h.$3}'
+          ]
+        ));
+        i = m.end - 1;
+      }
+    }
+    return out;
   }
 
   /// Dónde acaba la lista que empieza en [i] y sus elementos.

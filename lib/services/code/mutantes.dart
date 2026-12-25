@@ -96,6 +96,18 @@ class Mutantes {
         yield '${s[1]}${s[2] ?? ''}if False:${s[4] ?? ''}';
       }
     }
+    // Solo por un lado: strip → lstrip, trim → trimEnd, /^-|-$/ → /^-/
+    for (final t in RegExp(r'\.(strip|trim)(?=\W|$)').allMatches(m)) {
+      for (final x in t[1] == 'strip'
+          ? const ['lstrip', 'rstrip']
+          : const ['trimStart', 'trimEnd']) {
+        yield con(t.start + 1, t.end, x);
+      }
+    }
+    for (final a in RegExp(r'\(?(\^[^\s|/()]+)\|([^\s|/()]+\$)\)?').allMatches(l)) {
+      yield con(a.start, a.end, a[1]!);
+      yield con(a.start, a.end, a[2]!);
+    }
     // «Uno o más» por «uno»: \s+ → \s
     for (final q in RegExp(r'(?<=\\[swd]|\])[+*](?=[^\s\d(])').allMatches(l)) {
       yield con(q.start, q.end, '');

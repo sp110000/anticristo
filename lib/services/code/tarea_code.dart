@@ -983,7 +983,7 @@ Reglas:
     for (final e in todas.reversed) {
       if (e.probada && !sirve(e, e.caso!)) e.probada = e.distingue = false;
     }
-    if (todas.length < 2) return const [];
+    if (todas.isEmpty || todas.length < 2 && !todas.first.probada) return const [];
     final n = _codigoAntes().keys.first;
     final original = repo.original(n);
     final mutantes = Mutantes.de(_files.contents(n), original, n);
@@ -1038,46 +1038,112 @@ Reglas:
       }
     }
 
-    // Datos que nadie probaba: el resultado lo calcula el modelo a ciegas.
     await repartir();
-    final semillas = <String>{
-      for (final e in todas) ...e.cumplidos,
-      ...Contraste.casos(_files.contents(_suiteCasos), _rutaCasos, _files.contents(_suiteCasos)),
-    };
+    // Las pruebas que ya tenía el proyecto son de fiar; si fallaban antes y ahora
+    // pasan, hablan del encargo.
+    final suite = _files.contents(_suiteCasos);
+    final propias = Contraste.casos('```\n$suite\n```', _rutaCasos, suite);
+    Future<void> asignar(String c) async {
+      for (final p in todas) {
+        if (p.probada) continue;
+        final estaba = !p.cumplidos.add(c);
+        await repartir();
+        if (p.probada) return;
+        if (!estaba) p.cumplidos.remove(c);
+      }
+    }
+
+    for (final c in propias) {
+      if (stopped() || _sinTiempo || todas.every((e) => e.probada)) break;
+      if (await nota(todas.first, original, c) == 1 && await nota(todas.first, '', c) == 0) {
+        await asignar(c);
+      }
+    }
+    // Datos que nadie probaba: el resultado lo calcula el modelo a ciegas.
+    final semillas = <String>{for (final e in todas) ...e.cumplidos, ...propias};
     final porVer = [for (final s in semillas) ...Contraste.variantes(s, _rutaCasos)];
-    final hechos = <(String, _Exigencia)>[];
-    for (final m in mutantes) {
-      final e = todas.where((e) => !e.probada).firstOrNull;
-      if (e == null || hechos.length == 4 || stopped() || _sinTiempo) break;
-      var vivo = true;
-      for (final o in todas) {
-        for (final c in o.cumplidos) {
-          if (vivo) vivo = await nota(o, m, c) == 0;
+    final hechos = <String>[], vistos = <String>{};
+    var cuentas = 0;
+    // Un cambio que ninguna prueba nota puede ser el programa correcto: con
+    // «(n - 1) / t» la página 1 sale bien por casualidad. Hace falta un dato que
+    // los separe y que el modelo, sin ver el resultado, llegue al del programa.
+    // Devuelve el primer cambio que no se puede descartar.
+    Future<String?> sobrevive() async {
+      for (final m in mutantes) {
+        if (!vistos.add(m)) continue;
+        var vivo = true;
+        for (final c in {for (final o in todas) ...o.cumplidos, ...propias, ...hechos}) {
+          if (vivo) vivo = await nota(todas.first, m, c) == 0;
+        }
+        if (!vivo) continue;
+        var intentos = 0, acierta = false;
+        for (final v in porVer) {
+          if (stopped() || _sinTiempo) return m;
+          if (intentos == 3 || acierta) break;
+          final lleno = _llenos[v] ??= await _llenar(todas.first, base, v) ?? '';
+          if (lleno.isEmpty || await nota(todas.first, m, lleno) != 1) continue;
+          intentos++;
+          cuentas++;
+          final h = Contraste.huecoEsperado(lleno, _rutaCasos)!;
+          final valor = await _calcular(lleno, h);
+          if (valor == null || !Contraste.mismoValor(valor, h.$2)) continue;
+          acierta = true;
+          hechos.add(lleno);
+          if (await nota(todas.first, original, lleno) == 1) await asignar(lleno);
+        }
+        // Sin datos que los separen, hacen lo mismo.
+        if (intentos > 0 && !acierta) return m;
+        if (cuentas >= 12) break;
+      }
+      // Un solo punto no demuestra una fórmula: cada número que recibe una
+      // función se prueba también con otro que cambie el resultado.
+      final sitios = <String, Map<String, List<String>>>{};
+      for (final c in {...propias, for (final o in todas) ...o.cumplidos, ...hechos}) {
+        for (final x in Contraste.numeros(c, _rutaCasos)) {
+          (sitios[x.sitio] ??= {})[x.valor] ??= [c, ...x.otros];
         }
       }
-      for (final (c, _) in hechos) {
-        if (vivo) vivo = await nota(e, m, c) == 0;
-      }
-      if (!vivo) continue;
-      for (final v in porVer) {
-        if (stopped() || _sinTiempo) break;
-        final lleno = _llenos[v] ??= await _llenar(e, base, v) ?? '';
-        if (lleno.isEmpty || await nota(e, m, lleno) != 1) continue;
-        if (await nota(e, original, lleno) == 0) continue;
-        final h = Contraste.huecoEsperado(lleno, _rutaCasos)!;
-        final valor = await _calcular(lleno, h);
-        // El modelo no llega a lo mismo que el programa: hay que mirarlo.
-        if (valor == null || !Contraste.mismoValor(valor, h.$2)) return const [];
-        hechos.add((lleno, e));
-        for (final p in todas) {
-          if (p.probada) continue;
-          p.cumplidos.add(lleno);
-          await repartir();
-          if (p.probada) break;
-          p.cumplidos.remove(lleno);
+      for (final MapEntry(key: sitio, value: valores) in sitios.entries) {
+        if (valores.length > 1) continue;
+        final [semilla, ...otros] = valores.values.single;
+        final antes = Contraste.huecoEsperado(semilla, _rutaCasos)!.$2;
+        // Primero los que cambian el resultado. Si ninguno lo cambia, quizá el
+        // programa no hace caso de ese número: también hay que mirarlo.
+        final cambian = <String>[], iguales = <String>[];
+        for (final v in otros) {
+          if (stopped() || _sinTiempo) return sitio;
+          final lleno = _llenos[v] ??= await _llenar(todas.first, base, v) ?? '';
+          if (lleno.isEmpty) continue;
+          final h = Contraste.huecoEsperado(lleno, _rutaCasos)!;
+          (Contraste.mismoValor(h.$2, antes) ? iguales : cambian).add(lleno);
         }
-        break;
+        var intentos = 0, acierta = false;
+        for (final lleno in cambian.isEmpty ? iguales : cambian) {
+          if (stopped() || _sinTiempo) return sitio;
+          if (intentos == 3 || acierta) break;
+          intentos++;
+          final h = Contraste.huecoEsperado(lleno, _rutaCasos)!;
+          final valor = await _calcular(lleno, h);
+          if (valor == null || !Contraste.mismoValor(valor, h.$2)) continue;
+          acierta = true;
+          hechos.add(lleno);
+        }
+        if (intentos > 0 && !acierta) return sitio;
       }
+      return null;
+    }
+
+    void dudar(String m) {
+      final linea = Mutantes.linea(_files.contents(n), m);
+      log(m.contains('\n')
+          ? 'Encargo · ninguna prueba distingue el programa de «$linea»'
+          : 'Encargo · falta probar $m con otro número');
+      todas.last.probada = todas.last.distingue = false;
+    }
+
+    if (await sobrevive() case final m?) {
+      dudar(m);
+      return const [];
     }
 
     final ensenados = <String>{};
