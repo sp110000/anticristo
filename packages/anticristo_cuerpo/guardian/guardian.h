@@ -127,6 +127,11 @@ uint32_t guardian_motivos(const guardian *g);
 int32_t guardian_lado(const guardian *g);
 
 int32_t guardian_tamano(void);
+int32_t guardian_tamano_limites(void); /* para comprobar que quien llama usa la misma forma */
+
+/* 1 si de aquí a la base se va en línea recta sin pisar nada prohibido. Vale también retirado:
+ * sirve para elegir entre volver y quedarse. */
+int32_t guardian_vuelta_libre(const guardian *g);
 
 #ifdef __cplusplus
 }

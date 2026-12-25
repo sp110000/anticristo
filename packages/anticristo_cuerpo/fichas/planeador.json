@@ -1,0 +1,9 @@
+{
+  "version": 1, "nombre": "Planeador de ensayo", "tipo": "planeador", "nivel": "simulador",
+  "velocidad_max": 25, "velocidad": 15, "velocidad_vertical": 3,
+  "altura_min": 30, "altura_max": 200,
+  "frenada": 2, "reaccion": 1, "radio_giro": 70, "margen": 30, "cerca": 25,
+  "bateria_min": 0.25, "bateria_por_km": 0.03, "duracion_max": 1500,
+  "zona": [[-900, -900], [900, -900], [900, 900], [-900, 900]],
+  "prohibidas": [[0, 500, 80]]
+}

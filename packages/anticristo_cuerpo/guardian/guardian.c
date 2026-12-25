@@ -104,6 +104,12 @@ static float edad(const guardian *g, uint32_t ahora) {
 static int listo(const guardian *g) { return g != NULL && g->sello == SELLO; }
 
 int32_t guardian_tamano(void) { return (int32_t)sizeof(guardian); }
+int32_t guardian_tamano_limites(void) { return (int32_t)sizeof(guardian_limites); }
+
+int32_t guardian_vuelta_libre(const guardian *g) {
+  if (!listo(g) || g->hay_estado == 0) return 0;
+  return holgura(&g->lim, g->est.x, g->est.y, 0.0f, 0.0f) > 0.0f;
+}
 
 uint32_t guardian_motivos(const guardian *g) {
   return listo(g) ? g->motivos : (uint32_t)GUARDIAN_SIN_INICIAR;

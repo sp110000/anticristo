@@ -1,0 +1,9 @@
+{
+  "version": 1, "nombre": "Robot de ensayo", "tipo": "robot", "nivel": "simulador",
+  "velocidad_max": 1, "velocidad": 0.6,
+  "frenada": 1, "reaccion": 0.4, "margen": 0.3, "cerca": 0.15,
+  "bateria_min": 0.2, "bateria_por_km": 0.2, "duracion_max": 300,
+  "velocidad_sin_sensor": 0.8,
+  "zona": [[-5, -5], [5, -5], [5, 5], [-5, 5]],
+  "prohibidas": [[2, 2, 0.6]]
+}
