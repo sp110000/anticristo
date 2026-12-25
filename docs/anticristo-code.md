@@ -52,6 +52,10 @@ programa tiene que estar en «Archivos de programa» (instalación para todos lo
 Windows no deja que el aislamiento lea los programas de tu carpeta personal. Go compila
 fuera del aislamiento, sin red y sin ejecutar nada del proyecto; las pruebas van dentro.
 
+Para Jest y Mocha, Code hace una copia de `node_modules` que las pruebas pueden leer y no
+cambiar, y la repite después de cada `npm install`. Ocupa lo mismo que la original y se borra
+a los 30 días sin usarla. Una prueba que abra otros programas falla: el aislamiento no la deja.
+
 ## Anticristo Code 1.7
 
 ### Empezar
@@ -69,7 +73,8 @@ fuera del aislamiento, sin red y sin ejecutar nada del proyecto; las pruebas van
 | Proyecto | Linux | Windows | Android | Web |
 |---|---|---|---|---|
 | JavaScript CommonJS | Node o QuickJS | Node o QuickJS | QuickJS | QuickJS |
-| Jest, Vitest, Mocha | Node y `node_modules` | no | no | no |
+| Jest, Mocha | Node y `node_modules` | Node y `node_modules` de npm o yarn | no | no |
+| Vitest | Node y `node_modules` | no | no | no |
 | Python | unittest, pytest | unittest | no | no |
 | Dart, Flutter | SDK en el PATH | no | no | no |
 | Go | la herramienta instalada | Go 1.18 o posterior | no | no |

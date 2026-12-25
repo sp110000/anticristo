@@ -163,7 +163,7 @@ class HerramientasProyecto {
     }
     for (final (paquete, ruta, args, exito) in [
       ('vitest', 'vitest/vitest.mjs', ['run'], RegExp(r'Tests\s+[1-9]\d* passed')),
-      ('jest', 'jest/bin/jest.js', ['--ci', '--runInBand', '--cacheDirectory=/tmp/jest'],
+      ('jest', 'jest/bin/jest.js', ['--ci', '--runInBand', '--watchman=false', '--cacheDirectory=/tmp/jest'],
           RegExp(r'Tests:.*[1-9]\d* passed')),
       ('mocha', 'mocha/bin/mocha.js', <String>[], RegExp(r'[1-9]\d* passing')),
     ]) {

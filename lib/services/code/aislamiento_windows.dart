@@ -51,6 +51,7 @@ class AislamientoWindows {
 
   /// Node resuelve rutas consultando cada carpeta desde `C:\`: donde el aislamiento lo
   /// impide, vale la ruta tal cual. Un archivo que no existe sigue fallando.
+  /// Y al abrir otro programa pide una tubería: el aislamiento la niega y Node reintenta sin fin.
   static const _rutas = '''
 const fs = require('fs'), path = require('path');
 const nativa = fs.realpathSync.native;
@@ -65,6 +66,12 @@ const aviso = (p, o, cb) => {
 fs.realpathSync = Object.assign(real, { native: real });
 fs.realpath = Object.assign(aviso, { native: aviso });
 fs.promises.realpath = async (p) => real(p);
+const cp = require('child_process');
+const niega = () => {
+  throw Object.assign(new Error('En Windows, las pruebas aisladas no pueden abrir otros programas.'), { code: 'EACCES' });
+};
+cp.ChildProcess.prototype.spawn = niega;
+for (const n of ['spawnSync', 'execSync', 'execFileSync']) cp[n] = niega;
 require('module').syncBuiltinESMExports();
 ''';
 
@@ -81,7 +88,10 @@ require('module').syncBuiltinESMExports();
       final f = File(p.join(origen, n));
       if (f.existsSync()) clave += '$n ${f.lengthSync()} ${f.lastModifiedSync().microsecondsSinceEpoch}\n';
     }
-    if (clave.isNotEmpty && marca.existsSync() && marca.readAsStringSync() == clave) return;
+    final rutas = File(p.join(destino, '.anticristo.cjs'));
+    if (clave.isNotEmpty && marca.existsSync() && marca.readAsStringSync() == clave) {
+      return rutas.writeAsStringSync(_rutas);
+    }
     if (marca.existsSync()) marca.deleteSync();
     await Directory(destino).create(recursive: true);
     using(_identidad);
@@ -92,7 +102,7 @@ require('module').syncBuiltinESMExports();
     if (permisos.exitCode != 0 || copia.exitCode >= 8) {
       throw StateError('No se pudo preparar node_modules: ${permisos.stderr}${copia.stdout}');
     }
-    File(p.join(destino, '.anticristo.cjs')).writeAsStringSync(_rutas);
+    rutas.writeAsStringSync(_rutas);
     marca.writeAsStringSync(clave);
   }
 

@@ -102,7 +102,9 @@ s.on('error', (e) => { console.log('red cerrado', e.code); process.exit(3); });
           "it('sin permiso', () => {\n"
           "  const m = path.dirname(require.resolve('$nombre/package.json'));\n"
           "  require('assert').throws(() => fs.writeFileSync(path.join(m, 'x.js'), ''));\n"
-          "  require('assert').throws(() => fs.readFileSync(${_js('${dir.path}\\package.json')}));\n});\n");
+          "  require('assert').throws(() => fs.readFileSync(${_js('${dir.path}\\package.json')}));\n});\n"
+          "it('otro programa', () => {\n"
+          "  require('assert').throws(() => require('child_process').execSync('dir'), /otros programas/);\n});\n");
       final antes = (await Process.run('icacls', ['${dir.path}\\node_modules'])).stdout;
       final r = await LocalRepo.open(dir.path);
       expect(r.suite, nombre, reason: r.avisos.join());

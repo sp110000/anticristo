@@ -16,8 +16,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   también falla si la prueba pasa pero el programa lee fuera de su memoria. En Linux.
 - C# en Linux: ejecuta las pruebas de proyectos .NET y sus programas, sin internet y con los
   paquetes ya descargados.
-- En Windows, también las de Go y TypeScript (Node 22.6 o posterior), instalados para todo
-  el equipo. Antes, solo las de Python y JavaScript.
+- En Windows, también las de Jest, Mocha, Go y TypeScript (Node 22.6 o posterior),
+  instalados para todo el equipo. Antes, solo las de Python y JavaScript sin dependencias.
 - La primera prueba que crea el agente en un proyecto se ejecuta sin volver a abrirlo.
 - Una prueba o compilación larga podía morir al azar y contarse como fallida. Pasaba en
   Linux, al reciclar Dart el hilo que la había lanzado.
