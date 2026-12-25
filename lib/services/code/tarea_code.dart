@@ -765,8 +765,29 @@ Reglas:
   /// mismo código sin la exigencia. Devuelve los casos que el código no cumple.
   /// Nada de esto entra en la copia de trabajo.
   Future<List<({String caso, String salida})>> _contrastar() async {
+    if (!_prepararCasos()) return const [];
+    // Con el mismo código el resultado sería el mismo.
+    final firma = repo.parche();
+    if (_contrastado case (final f, final antes) when f == firma) return antes;
+    _limite ??= Duration(
+        milliseconds: math.max(120000, _reloj.elapsedMilliseconds * 3 ~/ 2));
+    _comprobando.start();
+    final fallan = await _contrastarCodigo();
+    _comprobando.stop();
+    if (_sinTiempo) log('Encargo · se acaba el tiempo de comprobar: lo que falte queda señalado.');
+    if (!stopped()) _contrastado = (firma, fallan);
+    return fallan;
+  }
+
+  /// Comprobar no puede tardar mucho más que programar, sobre todo con un modelo
+  /// grande en un equipo lento. Lo que quede fuera se dice: nunca se da por bueno.
+  final _reloj = Stopwatch(), _comprobando = Stopwatch();
+  Duration? _limite;
+  bool get _sinTiempo => _limite != null && _comprobando.elapsed > _limite!;
+  (String, List<({String caso, String salida})>)? _contrastado;
+
+  Future<List<({String caso, String salida})>> _contrastarCodigo() async {
     final fallan = <({String caso, String salida})>[];
-    if (!_prepararCasos()) return fallan;
     // Solo el caso: las suites del proyecto ya se han ejecutado aparte.
     final base = {
       for (final n in _files.names)
@@ -830,10 +851,11 @@ Reglas:
         _probarCaso(base, e, codigo, caso);
     // Casos que el código cumple, pero que no notan que falte la exigencia.
     final flojos = <String>[];
+    final vistos = <String>{};
     var pega = '';
     while (!stopped()) {
       if (e.caso == null) {
-        if (e.intentos == 3) break;
+        if (e.intentos == 3 || _sinTiempo) break;
         e.intentos++;
         final salida = await generate(
             Contraste.sistema,
@@ -850,6 +872,8 @@ Reglas:
         if (stopped()) return null;
         e.caso = Contraste.casos(salida, _rutaCasos, _files.contents(_suiteCasos)).firstOrNull;
         e.distingue = false;
+        // Si repite un caso ya rechazado, preguntar otra vez daría lo mismo.
+        if (e.caso != null && !vistos.add(e.caso!)) e.caso = null;
         if (e.caso == null) break;
       }
       var r = await con('', e.caso!);
@@ -936,7 +960,7 @@ Reglas:
     final original = repo.original(n);
     final corto = Contraste.sinRequisito(_objetivo, e.texto);
     if (corto.isEmpty) return original;
-    if (original.length > 6000) return null;
+    if (original.length > 6000 || _sinTiempo) return null;
     final c = Contraste.bloque(await generate(Contraste.sistemaOlvido,
         Contraste.peticionOlvido(objetivo: corto, ruta: n, codigo: original),
         maxTokens: original.length ~/ 2 + 600));
@@ -946,7 +970,7 @@ Reglas:
   /// El archivo cambiado, estropeando solo la exigencia [e].
   Future<String?> _estropear(_Exigencia e, String n) async {
     final codigo = _files.contents(n);
-    if (codigo.length > 6000) return null;
+    if (codigo.length > 6000 || _sinTiempo) return null;
     final c = Contraste.bloque(await generate(
         Contraste.sistemaOlvido,
         Contraste.peticionDefecto(
@@ -1047,6 +1071,12 @@ Reglas:
     _exigencias = null;
     _rutaCasos = _suiteCasos = '';
     _calculados.clear();
+    _contrastado = null;
+    _limite = null;
+    _comprobando.reset();
+    _reloj
+      ..reset()
+      ..start();
     if (_objetivo.length > policy.inputChars ~/ 3) {
       throw const FormatException('Acorta la tarea.');
     }
@@ -1342,6 +1372,7 @@ Reglas:
                 })).passed;
                 if (cumple) {
                   e.caso = null;
+                  _contrastado = null;
                   log('Encargo · descartado un caso que contradice las pruebas del proyecto.');
                 }
               }

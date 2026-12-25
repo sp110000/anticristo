@@ -170,6 +170,14 @@ void main() {
       expect(await con([sinSuma, nada]), isFalse);
     });
 
+    test('con el mismo código no se vuelve a comprobar el encargo', () async {
+      final vistas = <String>[];
+      final igual = js("const s = require('../src/suma');\ntest('suma', () => a.equal(s(3, 0), 3));");
+      await correr(proyecto(), 'Corrige la suma', ['plan', write('src/suma.js', bien)],
+          casos: [igual, igual, igual], vistas: vistas);
+      expect(vistas.toSet(), hasLength(vistas.length));
+    });
+
     test('dos exigencias: si solo se demuestra una, dice cuál falta', () async {
       final (res, _) = await correr(proyecto(),
           'La función suma los dos números. Lanza un error si falta alguno.',
