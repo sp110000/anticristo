@@ -6,12 +6,10 @@
 // Variante nativa. La RAM se lee de `/proc/meminfo` (Android y Linux) o del sistema
 // (macOS). En iOS y Windows aún no se mide: devuelve `null` y el
 // catálogo asume un valor conservador.
-import 'dart:ffi';
 import 'dart:io';
 
-import 'package:ffi/ffi.dart';
-
 import '../catalog/model_catalog.dart';
+import 'sysctl_mac.dart';
 
 Future<DeviceProfile> readDeviceProfile() async {
   final platform = Platform.operatingSystem;
@@ -23,7 +21,10 @@ Future<DeviceProfile> readDeviceProfile() async {
       ramMb = null;
     }
   }
-  if (Platform.isMacOS) ramMb = _memoriaMac();
+  if (Platform.isMacOS) {
+    final bytes = sysctlMac('hw.memsize');
+    if (bytes != null) ramMb = bytes ~/ (1024 * 1024);
+  }
   return DeviceProfile(platform: platform, totalRamMb: ramMb);
 }
 
@@ -33,14 +34,3 @@ int? parseMemTotalMb(String meminfo) {
       RegExp(r'^MemTotal:\s+(\d+)\s+kB', multiLine: true).firstMatch(meminfo);
   return m == null ? null : int.parse(m.group(1)!) ~/ 1024;
 }
-
-int? _memoriaMac() => using((a) {
-      final sysctl = DynamicLibrary.process().lookupFunction<
-          Int32 Function(Pointer<Utf8>, Pointer<Uint64>, Pointer<Size>, Pointer<Void>, Size),
-          int Function(Pointer<Utf8>, Pointer<Uint64>, Pointer<Size>, Pointer<Void>,
-              int)>('sysctlbyname');
-      final valor = a<Uint64>(), largo = a<Size>()..value = 8;
-      return sysctl('hw.memsize'.toNativeUtf8(allocator: a), valor, largo, nullptr, 0) == 0
-          ? valor.value ~/ (1024 * 1024)
-          : null;
-    });

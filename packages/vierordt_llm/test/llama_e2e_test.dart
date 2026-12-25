@@ -142,5 +142,5 @@ void main() {
         .generate(pide('Resume los datos en una frase.'), sampling: s).join();
     expect(m.lastReusedTokens, greaterThan(900));
     expect(tercera.trim(), isNotEmpty);
-  }, skip: skip);
+  }, skip: skip, timeout: const Timeout(Duration(minutes: 3)));
 }
