@@ -66,13 +66,26 @@ const aviso = (p, o, cb) => {
 fs.realpathSync = Object.assign(real, { native: real });
 fs.realpath = Object.assign(aviso, { native: aviso });
 fs.promises.realpath = async (p) => real(p);
-// Jest 30 busca los módulos con un programa propio que hace la misma consulta.
+// Jest 30 busca los módulos con un programa propio que hace la misma consulta. Si aun así
+// no encuentra uno, lo busca Node.
 const carga = require('module')._load;
 require('module')._load = function (n, ...r) {
   const m = carga.call(this, n, ...r);
   if (n === 'unrs-resolver' && !m.sinEnlaces) {
     m.sinEnlaces = true;
-    const R = m.ResolverFactory, copia = R.prototype.cloneWithOptions;
+    const R = m.ResolverFactory, copia = R.prototype.cloneWithOptions, busca = R.prototype.sync;
+    R.prototype.sync = function (desde, que) {
+      const r = busca.call(this, desde, que);
+      if (r.path) return r;
+      const node = require('module').createRequire(desde + '/x.js');
+      for (const e of ['', '.ts', '.tsx', '.jsx', '.mjs', '.cjs']) {
+        try {
+          const path = node.resolve(que + e);
+          if (require('path').isAbsolute(path)) return { path };
+        } catch {}
+      }
+      return r;
+    };
     R.prototype.cloneWithOptions = function (o) { return copia.call(this, { ...o, symlinks: false }); };
     m.ResolverFactory = new Proxy(R, { construct: (c, [o]) => new c({ ...o, symlinks: false }) });
   }
