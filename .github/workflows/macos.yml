@@ -42,24 +42,37 @@ jobs:
           ANTICRISTO_JS_LIB: ${{ github.workspace }}/build/js/libanticristo_js.dylib
           VIERORDT_TEST_MODEL: /tmp/m.gguf
         run: |
+          # Los programas de la GPU se buscan en la app o junto al ejecutable.
+          cp build/motor/bin/default.metallib "$(dirname "$(find "$FLUTTER_ROOT" -name flutter_tester -type f | head -1)")/"
           flutter test packages/vierordt_llm/test/llama_e2e_test.dart test/llama_cpp_engine_test.dart \
             test/device_info_test.dart test/js_local_test.dart
           VIERORDT_TEST_GPU=1 flutter test packages/vierordt_llm/test/gpu_e2e_test.dart
       - name: Compilar la app
         run: bash scripts/build_macos.sh
-      - name: La app arranca y encuentra sus librerías
+      - name: La app se ve a los diez segundos
         run: |
           app=$(ls -d build/macos/Build/Products/Release/*.app)
-          ls -la "$app/Contents/Frameworks"
-          otool -L "$app/Contents/Frameworks/libvierordt_llm.dylib"
-          "$app/Contents/MacOS/$(defaults read "$PWD/$app/Contents/Info" CFBundleExecutable)" > /tmp/app.log 2>&1 &
-          p=$!
-          sleep 20
-          kill -0 $p || { cat /tmp/app.log; exit 1; }
-          screencapture -x /tmp/app.png || true
-          vmmap $p | grep -E "libvierordt_llm|libanticristo_js" | head -4 || true
-          kill $p
-          head -60 /tmp/app.log
+          open "$app"; sleep 10; screencapture -x -t bmp /tmp/app.bmp; sleep 15; screencapture -x /tmp/app.png
+          sips -s format png /tmp/app.bmp --out /tmp/app10.png > /dev/null
+          p=$(pgrep -x "$(basename "$app" .app)")
+          vmmap "$p" | grep -E "libvierordt_llm|default.metallib" | head -4
+          log show --last 1m --style compact --predicate "processID == $p" > /tmp/app.log
+          kill "$p"
+          # La pantalla de inicio es blanca. Una ventana negra es que la interfaz está parada.
+          python3 - <<'PY'
+          import struct
+          d = open('/tmp/app.bmp', 'rb').read()
+          ini, = struct.unpack_from('<I', d, 10)
+          ancho, alto = struct.unpack_from('<ii', d, 18)
+          bpp, = struct.unpack_from('<H', d, 28)
+          fila = (ancho * bpp // 8 + 3) // 4 * 4
+          alto = abs(alto)
+          pts = [sum(d[ini + y * fila + x * bpp // 8:][:3]) / 3 for y in range(alto // 4, alto * 3 // 4, 7)
+                 for x in range(ancho // 4, ancho * 3 // 4, 7)]
+          media = sum(pts) / len(pts)
+          print('claridad media en el centro:', round(media))
+          assert media > 150, 'la ventana está negra'
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -67,5 +80,6 @@ jobs:
           path: |
             build/macos/vierordt-macos-arm64.zip
             /tmp/app.png
+            /tmp/app10.png
             /tmp/app.log
           if-no-files-found: ignore

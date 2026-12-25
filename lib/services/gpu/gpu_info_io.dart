@@ -2,6 +2,7 @@
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:vierordt_llm/vierordt_llm.dart';
 
@@ -16,4 +17,5 @@ void configureGpu({required bool allow}) {
   if (gpuSupported()) llamaConfigure(allowGpu: allow);
 }
 
-String gpuDevices() => gpuSupported() ? llamaGpuInfo() : '';
+/// Aparte de la interfaz: el primer contacto con el driver puede tardar segundos.
+Future<String> gpuDevices() async => gpuSupported() ? await Isolate.run(llamaGpuInfo) : '';

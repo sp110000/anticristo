@@ -5,4 +5,4 @@
 bool gpuSupported() => false;
 bool gpuPorDefecto() => false;
 void configureGpu({required bool allow}) {}
-String gpuDevices() => '';
+Future<String> gpuDevices() async => '';

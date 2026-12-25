@@ -71,7 +71,7 @@ class GpuSettings extends ChangeNotifier {
     if (_enabled) {
       await writeCatalogFile(_kPending, '1');
       _activeThisRun = true;
-      _devices = gpuDevices(); // primer contacto con el driver
+      _devices = await gpuDevices(); // primer contacto con el driver
       await writeCatalogFile(_kPending, '0');
     }
     notifyListeners();
