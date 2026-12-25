@@ -164,7 +164,8 @@ Pasan la suite completa y las reservadas. El repositorio original no cambió.
 | Web (Chromium) | arranque y Code sin red, motor (e2e en CI) | una tarea completa de Code con modelo; Safari y Firefox |
 | Windows x64 | instalador y pruebas de proyecto en CI | la app en un equipo |
 | Android | el APK compila e incluye QuickJS | la app en un dispositivo |
-| iOS, macOS | nada en esta rama | todo; macOS no tiene motor |
+| macOS (Apple Silicon) | motor con Metal, JavaScript y arranque de la app en CI | una tarea completa de Code; un Mac de una persona |
+| iOS | nada en esta rama | todo |
 
 ## Reproducir
 

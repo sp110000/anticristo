@@ -7,6 +7,7 @@
 # Las librerías se compilan aparte y se copian en Contents/Frameworks: así no hace falta
 # un podspec. La app queda firmada «ad hoc», sin cuenta de Apple: la primera vez hay que
 # abrirla desde Ajustes del Sistema → Privacidad y seguridad.
+# Pide macOS 13.3 o posterior (Info.plist): es para lo que se compila la GPU.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 opciones=(-DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0)

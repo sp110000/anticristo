@@ -27,7 +27,7 @@ pasó a `llama_process` y los lotes a `llama_batch_ext`). Dart solo conoce
 |---|---|
 | Linux | ✅ Compila dentro de `flutter build linux`, la `.so` va en el bundle, la app arranca; **generación verificada con un GGUF real** (Qwen2.5 0.5B Q4_K_M: respuesta correcta en ~0,5 s en CPU, parada inmediata, memoria conversacional) |
 | Windows | ⏳ Declarado y con CMake; **sin compilar**: necesita Windows + Visual Studio |
-| macOS | ❌ Aún no declarado (requiere integrarlo en el podspec y probar con Xcode; Metal) |
+| macOS | ⏳ Apple Silicon con Metal: `scripts/build_macos.sh` compila la librería y la copia en la app, sin podspec. Genera en la CI con un GGUF real (`macos.yml`); sin probar en el Mac de una persona |
 | Android | ✅ **Verificado en dispositivo** (Samsung S22, Qwen2.5 3B Q4_K_M): genera, parada inmediata, caché KV reutilizada entre turnos. Variantes ARMv8 por CPU (8.0 · 8.2 dotprod · 8.2 dotprod+fp16 · 8.6 +i8mm) elegidas en ejecución por nombre; ARMv9 (SVE/SME) excluidas tras un cierre en el S22 |
 | iOS | Usa `fllama` (vendorizado) hasta integrar este paquete con Xcode |
 
