@@ -15,6 +15,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   sin nada), Kotlin con Gradle, C y C++ (CMake o archivos sueltos). En C y C++ sueltos
   también falla si la prueba pasa pero el programa lee fuera de su memoria. En Linux.
 - La primera prueba que crea el agente en un proyecto se ejecuta sin volver a abrirlo.
+- Una prueba o compilación larga podía morir al azar y contarse como fallida. Pasaba en
+  Linux, al reciclar Dart el hilo que la había lanzado.
 - Rechazaba soluciones correctas en JavaScript al confundir un `if` con una función
   perdida, y descartaba los ejemplos sueltos del encargo.
 
