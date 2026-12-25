@@ -99,6 +99,13 @@ class _Exigencia {
   bool distingue = false;
   bool probada = false;
 
+  /// Casos suyos en los que el modelo no se pone de acuerdo sobre el resultado.
+  final Set<String> discutidos = {};
+
+  /// Su prueba no falla con el programa que la olvida: la sostienen los cambios
+  /// mecánicos.
+  bool floja = false;
+
   /// Casos que el código cumple, sirvan o no para demostrarla.
   final Set<String> cumplidos = {};
 
@@ -851,7 +858,7 @@ Reglas:
   /// La salida del caso que el código no cumple, o `null`. [_Exigencia.probada]
   /// dice si ha quedado demostrada.
   Future<String?> _demostrar(_Exigencia e, Map<String, String> base) async {
-    e.probada = false;
+    e.probada = e.floja = false;
     final n = _codigoAntes().keys.first;
     e.olvido ??= await _olvidar(e, n) ?? '';
     final olvido = e.olvido!;
@@ -905,6 +912,8 @@ Reglas:
         } else if (v == null || !Contraste.mismoValor(v, h.$2)) {
           // Dos cuentas a ciegas que no coinciden: el caso no es de fiar.
           _pegas.add(e.caso!);
+          if (v != null) _pegas.add('${h.$1}$v${h.$3}');
+          e.discutidos.add(e.caso!);
           pega = Contraste.peticionOtra(cuerpo, 'su valor esperado está mal calculado');
           e.caso = null;
           continue;
@@ -975,6 +984,18 @@ Reglas:
   Future<void> _oirPegas(Map<String, String> base) async {
     final todas = _exigencias!;
     if (todas.isEmpty || !todas.every((e) => e.probada)) return;
+    // El dato lo eligió el modelo para esa exigencia: que otra prueba más floja
+    // salga bien no lo resuelve.
+    for (final e in todas) {
+      if (!e.floja) continue;
+      for (final c in e.discutidos) {
+        if (!(await _probarCaso(base, e, '', c)).passed) {
+          e.probada = e.distingue = false;
+          break;
+        }
+      }
+    }
+    if (!todas.every((e) => e.probada)) return;
     final otras = {for (final e in todas) e.olvido ?? ''}..remove('');
     for (final c in _pegas) {
       if (stopped() || (await _probarCaso(base, todas.first, '', c)).passed) continue;
@@ -1055,7 +1076,7 @@ Reglas:
           }
           if (!otra) continue;
           e.caso = c;
-          e.probada = e.distingue = true;
+          e.probada = e.distingue = e.floja = true;
           break buscar;
         }
       }
