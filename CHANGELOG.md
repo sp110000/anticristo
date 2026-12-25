@@ -14,6 +14,11 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Rechazaba soluciones correctas en JavaScript al confundir un `if` con una función
   perdida, y descartaba los ejemplos sueltos del encargo.
 
+### Teléfono
+- Android: una tarea de Code, una respuesta o la descarga de un modelo siguen al salir
+  de la app o apagar la pantalla, con un aviso mientras dura. Antes se soltaba el modelo
+  al salir y el sistema podía cerrar la app. Sin verificar en un teléfono.
+
 ### Modelos
 - Catálogo v3: DeepSeek V4.1 Flash 1214 Uncensored en sus seis versiones (de 223 a
   304 GB, en 7 partes), solo en Linux y Windows y con 224 GB de memoria o más. Los

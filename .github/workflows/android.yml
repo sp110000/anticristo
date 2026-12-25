@@ -1,0 +1,49 @@
+# Compila el APK en las pull requests que tocan Android o el motor nativo. Sin
+# esto, un error de Kotlin o del NDK solo se veía al publicar una versión.
+# El APK de prueba se puede descargar del propio workflow; lleva firma de
+# depuración: para instalarlo hay que desinstalar antes la app publicada.
+name: Android
+
+on:
+  pull_request:
+    paths:
+      - 'android/**'
+      - 'packages/**'
+      - 'pubspec.lock'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: APK de prueba
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17' # AGP 8.2.0 falla con JDK 21
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.38.10 # la de pubspec.lock (ver CLAUDE.md)
+          channel: stable
+          cache: true
+      - name: NDK r28c
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" > /dev/null
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter build apk --release --target-platform android-arm64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-de-prueba
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 7
