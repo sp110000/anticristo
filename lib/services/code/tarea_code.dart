@@ -997,6 +997,32 @@ Reglas:
     }
     if (!todas.every((e) => e.probada)) return;
     final otras = {for (final e in todas) e.olvido ?? ''}..remove('');
+    // El encargo pide un error concreto y el programa acaba en otro, donde otra
+    // versión da el pedido: minutos('5') en IndexError en vez de ValueError.
+    final n = _codigoAntes().keys.first, codigo = _files.contents(n);
+    final suite = _files.contents(_suiteCasos);
+    if (Contraste.daError(_objetivo, "AssertionError: 1 != '\u00a7'") != null) {
+      final vistos = <String>{};
+      for (final s in {
+        for (final e in todas) ...e.cumplidos,
+        ...Contraste.casos('```\n$suite\n```', _rutaCasos, suite)
+      }) {
+        for (final v in Contraste.variantes(s, _rutaCasos)) {
+          final h = Contraste.huecoEsperado(v, _rutaCasos)!;
+          final c = '${h.$1}"\u00a7"${h.$3}';
+          if (stopped() || !vistos.add(Contraste.datos(c, _rutaCasos))) continue;
+          final o = _errores[(codigo, v)] ??= (await _probarCaso(base, todas.first, '', c)).output;
+          if (Contraste.obtenido(o) != null || Contraste.daError(_objetivo, o)!) continue;
+          for (final p in otras) {
+            final suyo = (await _probarCaso(base, todas.first, p, c)).output;
+            if (!Contraste.daError(_objetivo, suyo)!) continue;
+            log('Encargo · no da el error pedido en: ${Contraste.cuerpo(v, _rutaCasos)}');
+            todas.last.probada = todas.last.distingue = false;
+            return;
+          }
+        }
+      }
+    }
     for (final c in _pegas) {
       if (stopped() || (await _probarCaso(base, todas.first, '', c)).passed) continue;
       for (final p in otras) {
