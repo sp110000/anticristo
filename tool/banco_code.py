@@ -276,6 +276,20 @@ def agranda(nombre, archivos, n):
     return {**{f: s for f, s in nuevos.items() if f not in archivos}, **archivos}
 
 
+def pasada(cli, salida, modelos, tareas, segundos):
+    filas = []
+    salida.parent.mkdir(parents=True, exist_ok=True)
+    for m in modelos:
+        for n in tareas:
+            r = evalua(str(Path(cli).resolve()), str(Path(m).resolve()), n, segundos,
+                       salida.with_name(f'{salida.stem}-{Path(m).stem}-{n}.txt'))
+            print(json.dumps(r, ensure_ascii=False), flush=True)
+            filas.append(r)
+            salida.write_text(json.dumps(filas, ensure_ascii=False, indent=1))
+        hechas = [f for f in filas if f['modelo'] == Path(m).name and not f.get('omitida')]
+        print(f"{Path(m).name}: {sum(f['resuelta'] for f in hechas)}/{len(hechas)}", flush=True)
+
+
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
     p.add_argument('cli')
@@ -288,14 +302,4 @@ if __name__ == '__main__':
     if a.grande:
         for n, t in TAREAS.items():
             t['archivos'] = agranda(n, t['archivos'], a.grande)
-    filas = []
-    a.salida.parent.mkdir(parents=True, exist_ok=True)
-    for m in a.modelos:
-        for n in a.tareas.split(','):
-            r = evalua(str(Path(a.cli).resolve()), str(Path(m).resolve()), n, a.segundos,
-                       a.salida.with_name(f'{a.salida.stem}-{Path(m).stem}-{n}.txt'))
-            print(json.dumps(r, ensure_ascii=False), flush=True)
-            filas.append(r)
-            a.salida.write_text(json.dumps(filas, ensure_ascii=False, indent=1))
-        hechas = [f for f in filas if f['modelo'] == Path(m).name and not f.get('omitida')]
-        print(f"{Path(m).name}: {sum(f['resuelta'] for f in hechas)}/{len(hechas)}", flush=True)
+    pasada(a.cli, a.salida, a.modelos, a.tareas.split(','), a.segundos)
