@@ -144,6 +144,47 @@ TAREAS = {
             'test/cache.test.js': T + "const { Cache } = require('../src/cache');\ntest('expulsa la menos usada', () => {\n  const c = new Cache(2);\n  c.guardar('a', 1);\n  c.guardar('b', 2);\n  c.leer('a');\n  c.guardar('c', 3);\n  assert.equal(c.leer('a'), 1);\n  assert.equal(c.leer('b'), undefined);\n});\n"},
         objetivo='La caché debe expulsar la clave usada hace más tiempo. Leer o volver a guardar una clave la convierte en la más reciente.',
         reservadas={'test/reservada.test.js': T + "const { Cache } = require('../src/cache');\ntest('reservada', () => {\n  const c = new Cache(2);\n  c.guardar('a', 1);\n  c.guardar('b', 2);\n  c.guardar('a', 9);\n  c.guardar('c', 3);\n  assert.equal(c.leer('a'), 9);\n  assert.equal(c.leer('b'), undefined);\n  assert.equal(c.leer('x'), undefined);\n  c.guardar('d', 4);\n  assert.equal(c.leer('c'), undefined);\n});\n"}),
+    # Añadidas después de fijar la comprobación por exigencias: no se usaron para ajustarla.
+    'js-duracion': dict(
+        archivos={
+            'package.json': '{"name":"duracion","version":"1.0.0"}\n',
+            'src/duracion.js': "function formatear(segundos) {\n  return Math.floor(segundos / 60) + ':' + (segundos % 60);\n}\nmodule.exports = { formatear };\n",
+            'test/duracion.test.js': T + "const { formatear } = require('../src/duracion');\ntest('minutos', () => assert.equal(formatear(125), '2:05'));\n"},
+        objetivo="formatear() convierte segundos en texto. Los segundos llevan siempre dos cifras. A partir de una hora se añaden las horas y los minutos pasan a dos cifras: 3725 da '1:02:05'.",
+        reservadas={'test/reservada.test.js': T + "const { formatear } = require('../src/duracion');\ntest('reservada', () => {\n  assert.equal(formatear(0), '0:00');\n  assert.equal(formatear(599), '9:59');\n  assert.equal(formatear(3600), '1:00:00');\n  assert.equal(formatear(36610), '10:10:10');\n});\n"}),
+    'js-contactos': dict(
+        archivos={
+            'package.json': '{"name":"contactos","version":"1.0.0"}\n',
+            'src/contactos.js': "function sinRepetir(lista) {\n  return lista.filter((c, i) => lista.indexOf(c) === i);\n}\nmodule.exports = { sinRepetir };\n",
+            'test/contactos.test.js': T + "const { sinRepetir } = require('../src/contactos');\ntest('mismo correo', () => {\n  const l = [{ nombre: 'Ana', correo: 'a@x.es' }, { nombre: 'Ana G.', correo: 'a@x.es' }];\n  assert.deepEqual(sinRepetir(l).map((c) => c.nombre), ['Ana']);\n});\n"},
+        objetivo='sinRepetir() quita los contactos con el mismo correo y conserva el primero. Los correos se comparan sin distinguir mayúsculas ni espacios alrededor. Los contactos sin correo se conservan todos.',
+        reservadas={'test/reservada.test.js': T + "const { sinRepetir } = require('../src/contactos');\ntest('reservada', () => {\n  const l = [{ nombre: '1', correo: 'A@x.es' }, { nombre: '2', correo: ' a@X.es ' }, { nombre: '3' }, { nombre: '4' }, { nombre: '5', correo: 'b@x.es' }];\n  assert.deepEqual(sinRepetir(l).map((c) => c.nombre), ['1', '3', '4', '5']);\n});\n"}),
+    'py-carrito': dict(
+        archivos={
+            'carrito.py': "def total(lineas):\n    return sum(l['precio'] for l in lineas)\n",
+            'tests/test_carrito.py': "import unittest\nfrom carrito import total\n\n\nclass Carrito(unittest.TestCase):\n    def test_uno(self):\n        self.assertEqual(total([{'precio': 10, 'cantidad': 2}]), 20)\n"},
+        objetivo="total() suma precio por cantidad de cada línea. Si falta la cantidad vale 1. Las líneas con 'regalo' a True no suman. Lanza ValueError si alguna cantidad es negativa.",
+        reservadas={'tests/test_reservada.py': "import unittest\nfrom carrito import total\n\n\nclass R(unittest.TestCase):\n    def test_r(self):\n        self.assertEqual(total([{'precio': 5}, {'precio': 3, 'cantidad': 4}, {'precio': 9, 'regalo': True}]), 17)\n        self.assertEqual(total([]), 0)\n        self.assertEqual(total([{'precio': 5, 'cantidad': 0}]), 0)\n        with self.assertRaises(ValueError):\n            total([{'precio': 5, 'cantidad': -1}])\n"}),
+    'py-palabras': dict(
+        archivos={
+            'palabras.py': "def frecuentes(texto):\n    cuenta = {}\n    for p in texto.split(' '):\n        cuenta[p] = cuenta.get(p, 0) + 1\n    return list(cuenta.items())\n",
+            'tests/test_palabras.py': "import unittest\nfrom palabras import frecuentes\n\n\nclass Palabras(unittest.TestCase):\n    def test_cuenta(self):\n        self.assertEqual(frecuentes('sol sol mar'), [('sol', 2), ('mar', 1)])\n"},
+        objetivo='frecuentes() cuenta las palabras sin distinguir mayúsculas. Ignora las comas y los puntos. Ordena de más a menos veces y, si empatan, por orden alfabético.',
+        reservadas={'tests/test_reservada.py': "import unittest\nfrom palabras import frecuentes\n\n\nclass R(unittest.TestCase):\n    def test_r(self):\n        self.assertEqual(frecuentes('Mar, sol. SOL mar  ala'), [('mar', 2), ('sol', 2), ('ala', 1)])\n        self.assertEqual(frecuentes('b a a'), [('a', 2), ('b', 1)])\n        self.assertEqual(frecuentes(''), [])\n"}),
+    'rb-telefono': dict(
+        necesita='ruby',
+        archivos={
+            'lib/telefono.rb': "def normaliza(numero)\n  numero.gsub(' ', '')\nend\n",
+            'test/telefono_test.rb': "require 'minitest/autorun'\nrequire 'telefono'\n\nclass TelefonoTest < Minitest::Test\n  def test_espacios\n    assert_equal '+34600111222', normaliza('+34 600 111 222')\n  end\nend\n"},
+        objetivo="normaliza() quita espacios, guiones y paréntesis. Si el número no empieza por '+', añade '+34' delante. Un '00' al principio equivale a '+'.",
+        reservadas={'test/reservada_test.rb': "require 'minitest/autorun'\nrequire 'telefono'\n\nclass ReservadaTest < Minitest::Test\n  def test_r\n    assert_equal '+34600111222', normaliza('600-111-222')\n    assert_equal '+33612345678', normaliza('0033 (6) 12 34 56 78')\n    assert_equal '+34910000000', normaliza('(91) 000 00 00')\n  end\nend\n"}),
+    'js-config': dict(
+        archivos={
+            'package.json': '{"name":"config","version":"1.0.0"}\n',
+            'src/config.js': "function mezclar(base, cambios) {\n  return Object.assign(base, cambios);\n}\nmodule.exports = { mezclar };\n",
+            'test/config.test.js': T + "const { mezclar } = require('../src/config');\ntest('mezcla', () => assert.deepEqual(mezclar({ a: 1 }, { b: 2 }), { a: 1, b: 2 }));\n"},
+        objetivo='mezclar() devuelve un objeto nuevo sin modificar los que recibe. Los objetos anidados se mezclan también por dentro. Las listas no se mezclan: gana la de cambios. Un valor null en cambios borra esa clave.',
+        reservadas={'test/reservada.test.js': T + "const { mezclar } = require('../src/config');\ntest('reservada', () => {\n  const b = { a: { x: 1, y: 2 }, l: [1, 2], z: 1 };\n  assert.deepEqual(mezclar(b, { a: { y: 3 }, l: [9], z: null }), { a: { x: 1, y: 3 }, l: [9] });\n  assert.deepEqual(b, { a: { x: 1, y: 2 }, l: [1, 2], z: 1 });\n});\n"}),
 }
 
 
