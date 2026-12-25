@@ -156,11 +156,25 @@ void main() {
       expect(await con(bien), isFalse);
     });
 
+    test('un programa que lo hace todo mal no demuestra ninguna exigencia', () async {
+      final otro = js("const s = require('../src/suma');\ntest('suma', () => a.equal(s(5, 1), 6));");
+      final nada = js('module.exports = () => {\n  return null;\n};');
+      Future<bool> con(List<String> olvidos) async => (await correr(proyecto(),
+              'La función suma los dos números. Los vacíos cuentan como cero.',
+              ['plan', write('src/suma.js', bien)],
+              casos: [casoSuma, otro], mutantes: olvidos))
+          .$1
+          .verificado;
+      // Fallan los dos casos, pero por no hacer nada.
+      expect(await con([nada, nada]), isFalse);
+      expect(await con([sinSuma, nada]), isFalse);
+    });
+
     test('dos exigencias: si solo se demuestra una, dice cuál falta', () async {
       final (res, _) = await correr(proyecto(),
           'La función suma los dos números. Lanza un error si falta alguno.',
           ['plan', write('src/suma.js', bien)],
-          casos: [casoSuma], mutantes: [sinSuma]);
+          casos: [casoSuma], mutantes: [sinSuma, js(bien)]);
       expect(res.verificado, isFalse);
       expect(res.evidencia.join(), contains('«Lanza un error si falta alguno»'));
       expect(res.evidencia.join(), isNot(contains('· «La función suma')));

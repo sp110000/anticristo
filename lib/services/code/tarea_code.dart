@@ -778,8 +778,44 @@ Reglas:
       final f = await _demostrar(e, base);
       if (f != null) fallan.add((caso: Contraste.cuerpo(e.caso!, _rutaCasos), salida: f));
     }
+    if (fallan.isEmpty) await _exigirConcretos(base);
     log('Encargo · demostrado $casosContraste de ${_exigencias!.length}');
     return fallan;
+  }
+
+  Future<({bool passed, String output})> _probarCaso(
+          Map<String, String> base, _Exigencia e, String codigo, String caso) =>
+      repo.probarCon({
+        ...base,
+        if (codigo.isNotEmpty) _codigoAntes().keys.first: codigo,
+        _rutaCasos: Contraste.conOrden(caso, _rutaCasos, e.texto)
+      });
+
+  /// Un programa que lo hace todo mal falla cualquier caso, y eso no demuestra
+  /// ninguna exigencia. El caso de cada una tiene que pasar en el programa que
+  /// olvida alguna otra.
+  Future<void> _exigirConcretos(Map<String, String> base) async {
+    final todas = _exigencias!;
+    if (todas.length < 2) return;
+    final vagas = <_Exigencia>[];
+    for (final e in todas) {
+      if (!e.probada || e.distingue) continue;
+      var concreta = false;
+      for (final otro in {for (final o in todas) if (o != e) o.olvido ?? ''}) {
+        if (stopped()) return;
+        if (otro.isEmpty || otro == e.olvido) continue;
+        concreta = (await _probarCaso(base, e, otro, e.caso!)).passed;
+        if (concreta) break;
+      }
+      if (!concreta) vagas.add(e);
+    }
+    for (final e in vagas) {
+      e.probada = false;
+    }
+    for (final e in vagas) {
+      if (stopped()) return;
+      await _conDefecto(e, base, [e.caso!]);
+    }
   }
 
   /// La salida del caso que el código no cumple, o `null`. [_Exigencia.probada]
@@ -791,11 +827,7 @@ Reglas:
     final olvido = e.olvido!;
     if (olvido.isEmpty || stopped()) return null;
     Future<({bool passed, String output})> con(String codigo, String caso) =>
-        repo.probarCon({
-          ...base,
-          if (codigo.isNotEmpty) n: codigo,
-          _rutaCasos: Contraste.conOrden(caso, _rutaCasos, e.texto)
-        });
+        _probarCaso(base, e, codigo, caso);
     // Casos que el código cumple, pero que no notan que falte la exigencia.
     final flojos = <String>[];
     var pega = '';
@@ -871,23 +903,32 @@ Reglas:
       e.caso = null;
     }
     if (flojos.isEmpty || stopped()) return null;
-    // El modelo cumple la exigencia aunque no se la pidan: se estropea a
-    // propósito, y solo vale si lo demás sigue funcionando.
-    final m = await _estropear(e, n);
-    if (m == null || stopped()) return null;
+    await _conDefecto(e, base, flojos);
+    return null;
+  }
+
+  /// El olvido no sirve (el modelo cumple la exigencia aunque no se la pidan, o
+  /// lo deja todo mal): se estropea el código a propósito, y solo vale si lo
+  /// demás sigue funcionando.
+  Future<void> _conDefecto(
+      _Exigencia e, Map<String, String> base, List<String> flojos) async {
+    final m = await _estropear(e, _codigoAntes().keys.first);
+    if (m == null || stopped()) return;
     for (final o in _exigencias!) {
       if (o == e || o.caso == null) continue;
-      if ((await con('', o.caso!)).passed && !(await con(m, o.caso!)).passed) return null;
+      if ((await _probarCaso(base, o, '', o.caso!)).passed &&
+          !(await _probarCaso(base, o, m, o.caso!)).passed) {
+        return;
+      }
     }
     for (final c in flojos.reversed) {
-      final t = await con(m, c);
+      final t = await _probarCaso(base, e, m, c);
       if (!t.passed && !Contraste.malEscrito(t.output)) {
         e.caso = c;
         e.distingue = e.probada = true;
         break;
       }
     }
-    return null;
   }
 
   /// El archivo [n] como quedaría de olvidar la exigencia [e].
