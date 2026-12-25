@@ -312,7 +312,7 @@ Future<void> run(List<String> original) async {
         'contraste': agente?.casosContraste,
         'injertos': agente?.injertos,
         'restauraciones': agente?.restauraciones,
-        'coincidencias': agente?.coincidencias,
+        'casosDescartados': agente?.casosDescartados,
       }));
     }
     if (cancelled) { exitCode = 130; return; }

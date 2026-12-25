@@ -181,7 +181,7 @@ def evalua(cli, modelo, nombre, limite, registro):
         if (fuera / 's.json').exists():
             m = json.loads((fuera / 's.json').read_text())
             for k in ('tokPorSegundo', 'tokensGenerados', 'llamadas', 'ramMaxMb',
-                      'injertos', 'restauraciones', 'contraste', 'tokensPorCopia', 'prefillMs', 'modificados', 'creados', 'verificado', 'duda', 'coincidencias'):
+                      'injertos', 'restauraciones', 'contraste', 'tokensPorCopia', 'prefillMs', 'modificados', 'creados', 'verificado', 'duda', 'casosDescartados'):
                 fila[k] = m.get(k)
         fila['salida'] = rc
         parche = fuera / 'p.patch'

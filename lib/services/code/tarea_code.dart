@@ -768,6 +768,7 @@ Reglas:
         _casos!.remove(c);
       } else if (await _malCalculado(c, base)) {
         _casos!.remove(c);
+        casosDescartados++;
         log('Contraste · descartado un caso con el valor esperado mal calculado.');
       } else {
         fallan.add((caso: Contraste.cuerpo(c, _rutaCasos), salida: r.output));
@@ -776,6 +777,9 @@ Reglas:
     log('Contraste · ${_casos!.length - fallan.length} de ${_casos!.length} casos pasan');
     return fallan;
   }
+
+  /// Casos descartados por tener el valor esperado mal calculado.
+  int casosDescartados = 0;
 
   /// Valor recalculado de cada caso que ha fallado; `null` si no se pudo.
   final _calculados = <String, String?>{};
@@ -808,45 +812,6 @@ Reglas:
           if (!_files.created.contains(n) && !Proteccion.esPrueba(n))
             n: ProjectTeam.clip(repo.original(n), 2500)
       };
-
-  /// Soluciones distintas que fallan justo los mismos casos.
-  int coincidencias = 0;
-
-  /// Con una duda, otra solución desde cero. Si cumple todo, se queda; si no,
-  /// vuelve la primera.
-  Future<List<({String caso, String salida})>> _otraSolucion(String plan,
-      Map<String, String> inicio, List<({String caso, String salida})> dudas) async {
-    final primera = _copia();
-    final nuevas = {for (final n in _files.created) if (Proteccion.esPrueba(n)) n: _files.contents(n)};
-    String codigo() => [
-          for (final n in _files.modified.toList()..sort())
-            if (!Proteccion.esPrueba(n)) '$n\n${_files.contents(n)}'
-        ].join('\n').replaceAll(RegExp(r'\s+'), ' ');
-    final antes = codigo();
-    log('Queda una duda. Se escribe otra solución desde cero para comparar.');
-    _restaurar(inicio);
-    final r = await _ronda('Plan:\n$plan\n\nPaso actual: aplica el cambio completo que pide '
-        'la tarea con write o replace.', temperatura: .7);
-    if (stopped()) return dudas;
-    if (r.cambios > 0) {
-      nuevas.forEach((n, t) {
-        if (!_files.names.contains(n)) _files.create(n, t);
-      });
-      if (codigo() != antes && (await _probar()).passed && !stopped()) {
-        final d = await _contrastar();
-        if (d.isEmpty) {
-          log('La segunda solución cumple también los casos: se queda.');
-          return d;
-        }
-        if ({for (final x in d) x.caso}.containsAll({for (final x in dudas) x.caso})) {
-          coincidencias++;
-        }
-      }
-    }
-    log('Se conserva la primera solución.');
-    _restaurar(primera);
-    return dudas;
-  }
 
   bool _rompeOriginales(String salida, String falloInicial) =>
       falloInicial.isEmpty &&
@@ -1318,7 +1283,6 @@ Reglas:
     }
     // Lo que se devuelve puede no ser la versión que se contrastó.
     if (ok && (_casos?.isNotEmpty ?? false)) dudas = await _contrastar();
-    if (ok && dudas.isNotEmpty) dudas = await _otraSolucion(plan, inicio, dudas);
 
     var duda = false;
     final evidencia = <String>[];
@@ -1351,8 +1315,7 @@ Reglas:
         duda = ok;
         ok = false;
         evidencia.add('Atención: un caso escrito a partir del encargo no se cumple. '
-            'Comprueba quién tiene razón:\n${ProjectTeam.clip(dudas.first.caso, 500)}'
-            '${coincidencias > 0 ? '\nOtra solución escrita desde cero falla el mismo caso: puede que el equivocado sea el caso.' : ''}');
+            'Comprueba quién tiene razón:\n${ProjectTeam.clip(dudas.first.caso, 500)}');
       } else if (_casos?.isNotEmpty ?? false) {
         evidencia.add('También pasan ${_casos!.length} casos de contraste, escritos a '
             'partir del encargo sin ver la solución.');
