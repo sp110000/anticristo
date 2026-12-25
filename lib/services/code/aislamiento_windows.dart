@@ -66,6 +66,18 @@ const aviso = (p, o, cb) => {
 fs.realpathSync = Object.assign(real, { native: real });
 fs.realpath = Object.assign(aviso, { native: aviso });
 fs.promises.realpath = async (p) => real(p);
+// Jest 30 busca los módulos con un programa propio que hace la misma consulta.
+const carga = require('module')._load;
+require('module')._load = function (n, ...r) {
+  const m = carga.call(this, n, ...r);
+  if (n === 'unrs-resolver' && !m.sinEnlaces) {
+    m.sinEnlaces = true;
+    const R = m.ResolverFactory, copia = R.prototype.cloneWithOptions;
+    R.prototype.cloneWithOptions = function (o) { return copia.call(this, { ...o, symlinks: false }); };
+    m.ResolverFactory = new Proxy(R, { construct: (c, [o]) => new c({ ...o, symlinks: false }) });
+  }
+  return m;
+};
 const cp = require('child_process');
 const niega = () => {
   throw Object.assign(new Error('En Windows, las pruebas aisladas no pueden abrir otros programas.'), { code: 'EACCES' });
