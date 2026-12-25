@@ -103,8 +103,9 @@ quedan en el teléfono.
 | La app usa el modelo remoto como uno propio (`enlace_app_test.dart`) | Pasa |
 | Mismo texto con y sin enlace, con un modelo real en un equipo | Pasa |
 | `llama-server` b13602 real, sin https, en el mismo equipo | Pasa |
-| Android 14 emulado contra un PC con Linux | PENDIENTE_ANDROID |
-| Teléfono y wifi reales, Windows como PC | Sin verificar |
+| Android 14 emulado contra un PC con Linux | Pasa en CI con Qwen2.5 0.5B: rechaza un código falso, se empareja, responde en 1,9 s, se detiene a los 5 trozos y vuelve a responder |
+| Windows: pruebas del enlace y app compilada con el interruptor | Pasa en CI |
+| Teléfono y wifi reales, Windows como PC con un teléfono | Sin verificar |
 | Servidor con dominio y Caddy | Sin verificar |
 | vLLM | Sin verificar. No dice el formato ni la ventana: habría que pedirlos en la pantalla (`DestinoRemoto.plantilla` y `.ventana` ya existen) |
 
