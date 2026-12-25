@@ -104,6 +104,15 @@ function registerFile(file) {
   return { token, name: file.name, size: file.size };
 }
 
+/// Contenido de un documento soltado (no de un modelo: esos van a OPFS por
+/// streaming). Libera la referencia.
+async function leerFichero(token) {
+  const file = fileRegistry.get(token);
+  if (!file) throw new Error('Fichero no encontrado');
+  fileRegistry.delete(token);
+  return new Uint8Array(await file.arrayBuffer());
+}
+
 /// Firma de un fichero GGUF: los cuatro primeros bytes son 'GGUF'.
 const GGUF_MAGIC = [0x47, 0x47, 0x55, 0x46];
 
@@ -249,8 +258,8 @@ async function importFile(token, onProgress) {
 /// Modelos válidos ya presentes en OPFS, para la auto-detección al arrancar.
 async function listStored() {
   const { models } = managers();
-  // El modelo de embeddings vive en el mismo OPFS pero no es un modelo de chat.
-  const found = (await models.getModels()).filter((m) => !isEmbedUrl(m.url));
+  // Los de embeddings e imágenes viven en el mismo OPFS pero no son de chat.
+  const found = (await models.getModels()).filter((m) => !esAuxiliar(m.url));
   return found.map((m) => ({
     locator: m.url,
     name: m.url.startsWith(LOCAL_URL_PREFIX)
@@ -603,12 +612,17 @@ async function unload() {
 // (multilingual-e5-small): la búsqueda por significado en los documentos. Va
 // aparte para no tocar el modelo de chat cargado. Se identifica por la URL.
 
-const EMBED_MARK = 'multilingual-e5';
+const EMBED_MARKS = ['multilingual-e5', 'embeddinggemma'];
+/// Modelo que lee imágenes (dos ficheros: GGUF y proyector). Tampoco es de chat.
+const VISION_MARK = 'PaddleOCR-VL-1.8';
 let embedder = null;
 let embedLoading = null;
 
-function isEmbedUrl(url) {
-  return typeof url === 'string' && url.includes(EMBED_MARK);
+function esAuxiliar(url) {
+  return (
+    typeof url === 'string' &&
+    (EMBED_MARKS.some((m) => url.includes(m)) || url.includes(VISION_MARK))
+  );
 }
 
 /// ¿Está el modelo de [url] ya en OPFS? (arranque sin red)
@@ -621,10 +635,10 @@ async function embedCached(url) {
 /// Descarga (o abre desde OPFS) y carga el modelo de embeddings. Resuelve a la
 /// dimensión del vector. `onProgress(recibidos, total)`.
 function embedLoad(url, onProgress) {
-  if (embedder) return Promise.resolve(embedder.dim);
+  const abs = new URL(url, document.baseURI).href;
+  if (embedder?.url === abs) return Promise.resolve(embedder.dim);
   if (embedLoading) return embedLoading;
   embedLoading = (async () => {
-    const abs = new URL(url, document.baseURI).href;
     const w = await descargarYCargar(abs, () => crearWllama(), {
       n_ctx: 512,
       n_batch: 512,
@@ -639,13 +653,23 @@ function embedLoad(url, onProgress) {
       },
     });
     const probe = await embedRaw(w, 'query: hola');
-    embedder = { w, dim: probe.length };
+    await embedFree();
+    embedder = { w, url: abs, dim: probe.length };
     return embedder.dim;
   })();
   embedLoading.catch((e) => anotarError('embeddings ' + url, e)).finally(() => {
     embedLoading = null;
   });
   return embedLoading;
+}
+
+/// Suelta el modelo de embeddings cargado.
+async function embedFree() {
+  const w = embedder?.w;
+  embedder = null;
+  try {
+    await w?.exit();
+  } catch (_) {}
 }
 
 // e5 tiene un contexto de 512 tokens: un texto más largo (una pregunta
@@ -685,6 +709,90 @@ async function embedUno(w, text) {
 async function embed(text) {
   if (!embedder) throw new Error('modelo de embeddings no cargado');
   return embedRaw(embedder.w, text);
+}
+
+// ───────────────────────────── Leer imágenes ────────────────────────────────
+//
+// Otra instancia de wllama con el modelo de visión y su proyector. Ocupa más
+// de 1 GB: se carga para leer y `visionFree` la suelta al acabar.
+
+let vision = null;
+let visionCargando = null;
+
+/// ¿Están en OPFS los dos ficheros?
+async function visionCached(url, mmproj) {
+  const { models } = managers();
+  const hay = (await models.getModels()).map((m) => m.url);
+  return hay.includes(url) && hay.includes(mmproj);
+}
+
+/// Descarga los que falten, sin cargarlos. `onProgress(recibidos, total)` va
+/// fichero a fichero.
+async function visionInstall(url, mmproj, onProgress) {
+  for (const u of [url, mmproj]) {
+    await enCola(async () => {
+      const { models } = managers();
+      if ((await models.getModels()).some((m) => m.url === u)) return;
+      await prepararAlmacen(u);
+      await descargarAOpfs(u, ({ loaded, total }) => onProgress?.(loaded, total));
+    });
+  }
+}
+
+function visionLoad(url, mmproj) {
+  if (vision) return Promise.resolve();
+  if (visionCargando) return visionCargando;
+  visionCargando = (async () => {
+    const { models } = managers();
+    const lista = await models.getModels();
+    const blobs = [];
+    for (const u of [url, mmproj]) {
+      const m = lista.find((x) => x.url === u);
+      if (!m) throw new Error('falta un fichero del modelo que lee imágenes');
+      blobs.push(...(await m.open()));
+    }
+    const w = crearWllama();
+    try {
+      await w.loadModel(blobs, {
+        n_ctx: 4096,
+        n_batch: 512,
+        n_threads: Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 2) - 1)),
+      });
+    } catch (e) {
+      try {
+        await w.exit();
+      } catch (_) {}
+      throw e;
+    }
+    vision = w;
+  })();
+  visionCargando.catch((e) => anotarError('modelo de imágenes', e)).finally(() => {
+    visionCargando = null;
+  });
+  return visionCargando;
+}
+
+/// Lo que dice la imagen [bytes] (PNG o JPEG). [tarea]: «OCR:», «Table
+/// Recognition:»…
+async function visionRead(bytes, tarea, maxTokens) {
+  if (!vision) throw new Error('modelo que lee imágenes no cargado');
+  const data = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  const r = await vision.createChatCompletion({
+    messages: [
+      { role: 'user', content: [{ type: 'image', data }, { type: 'text', text: tarea }] },
+    ],
+    max_tokens: maxTokens,
+    temperature: 0,
+  });
+  return r?.choices?.[0]?.message?.content ?? '';
+}
+
+async function visionFree() {
+  const w = vision;
+  vision = null;
+  try {
+    await w?.exit();
+  } catch (_) {}
 }
 
 // ──────────────────────── Diagnóstico del navegador ─────────────────────────
@@ -894,9 +1002,16 @@ globalThis.vierordt = {
   embedCached,
   embedLoad,
   embed,
+  // leer imágenes
+  visionCached,
+  visionInstall,
+  visionLoad,
+  visionRead,
+  visionFree,
   // ficheros
   pickFile,
   installDropTarget,
+  leerFichero,
   // almacén OPFS
   importFile,
   listStored,

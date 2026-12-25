@@ -9,6 +9,7 @@ import 'package:drift/drift.dart';
 
 import 'database_exports.dart' as drift;
 import '../models/conversation.dart';
+import '../models/cuaderno.dart';
 import '../models/message.dart';
 import '../models/knowledge_chunk.dart';
 import 'platform/file_ops.dart';
@@ -45,10 +46,12 @@ class DatabaseService {
   /// Vierordt eso es incorrecto: sin documentos importados el modelo debe
   /// responder en modo conversacional, y el contexto sale solo de los ficheros
   /// que aporte el usuario.
-  Future<void> initialize() => _initialization ??= _initializeOnce();
+  /// [base] solo la dan las pruebas (base en memoria).
+  Future<void> initialize({drift.AppDatabase? base}) =>
+      _initialization ??= _initializeOnce(base);
 
-  Future<void> _initializeOnce() async {
-    _db = drift.AppDatabase();
+  Future<void> _initializeOnce(drift.AppDatabase? base) async {
+    _db = base ?? drift.AppDatabase();
     // Fuerza la apertura de la base y la ejecución de las migraciones.
     await _db.initialize();
   }
@@ -67,14 +70,16 @@ class DatabaseService {
     return entries.map(Conversation.fromDriftEntry).toList();
   }
 
-  Future<Conversation> createConversation(String title) async {
+  Future<Conversation> createConversation(String title,
+      {String? cuadernoId}) async {
     const uuid = Uuid();
     final entry = drift.ConversationEntry(
       id: uuid.v4(),
       title: title,
       createdAt: DateTime.now(),
       updatedAt: DateTime.now(),
-      messageCount: 0, // Argumento requerido que faltaba
+      messageCount: 0,
+      cuadernoId: cuadernoId,
     );
     await _db.conversationsDao.insertConversation(entry);
     return Conversation.fromDriftEntry(entry);
@@ -89,6 +94,11 @@ class DatabaseService {
       ),
     );
   }
+
+  /// Cambia las fuentes de una conversación (`null` = todas).
+  Future<void> setConversationCuaderno(String id, String? cuaderno) =>
+      _db.conversationsDao.updateConversation(drift.ConversationsCompanion(
+          id: Value(id), cuadernoId: Value(cuaderno)));
 
   Future<void> deleteConversation(String id) async {
     await _db.conversationsDao.deleteConversation(id);
@@ -114,6 +124,9 @@ class DatabaseService {
 
       // 3. Eliminar de la base de datos (los chunks primero por la clave foránea)
       await (_db.delete(_db.knowledgeChunks)
+            ..where((t) => t.documentId.equals(id)))
+          .go();
+      await (_db.delete(_db.cuadernoDocumentos)
             ..where((t) => t.documentId.equals(id)))
           .go();
       await (_db.delete(_db.documents)..where((t) => t.id.equals(id))).go();
@@ -178,13 +191,16 @@ class DatabaseService {
           ..where((t) => t.id.isIn(ids)))
         .get();
 
+    final numeros = {for (final (i, id) in ids.indexed) id: i + 1};
     final byId = {
       for (final r in rows)
         r.id: SourceCitation(
           chunkId: r.id,
+          documentId: r.documentId,
           documentName: r.documentName,
           content: r.content,
           ubicacion: SourceCitation.ubicacionDe(_metadatos(r.metadata)),
+          numero: numeros[r.id],
         )
     };
 
@@ -224,63 +240,114 @@ class DatabaseService {
   /// los chunks y se **preserva ese orden** (SQL `IN` no lo garantiza),
   /// limitando a [topK].
   ///
-  /// NOTA: [category] ya **no filtra** la recuperación y se conserva solo por
-  /// compatibilidad de firma. Filtrar por una categoría inferida descartaba el
-  /// fragmento correcto cuando esa categoría no coincidía con la adivinada para
-  /// la pregunta. La relevancia la decide el ranking (BM25 + reranking
-  /// semántico), no la categoría. El clasificador que la producía se retiró
-  /// junto con el dominio clínico.
+  /// Con [documentos], busca solo en ellos.
   Future<List<KnowledgeChunk>> searchRelevantChunks(String query,
-      {int topK = 3, String? category}) async {
-    final rankedIds = await _db.knowledgeDao.searchFts(query);
-    _log.info(
-        '[PIPE] searchRelevantChunks: BM25 candidatos=${rankedIds.length}');
-    if (rankedIds.isEmpty) return [];
-
-    final topIds = rankedIds.take(topK * 5).toList();
-    final entries = await (_db.select(_db.knowledgeChunks)
-          ..where((t) => t.id.isIn(topIds)))
-        .get();
-    final chunks = entries.map(KnowledgeChunk.fromDriftEntry).toList();
+      {int topK = 3, Set<String>? documentos}) async {
+    final ids = await _db.knowledgeDao
+        .searchFts(query, documentos: documentos, limite: topK * 5);
+    if (ids.isEmpty) return [];
 
     // Umbral de relevancia: BM25 ordena pero no descarta. Un fragmento que solo
     // comparte una palabra suelta con una pregunta larga no es contexto útil
-    // (y hacía que el PDF se citase en preguntas ajenas a él).
+    // (y hacía que el PDF se citase en preguntas ajenas a él). El nombre del
+    // documento y los títulos cuentan como parte del fragmento.
     final terms = informativeTerms(query);
     final need = minTermHits(terms.length);
-
-    // Reordenar por el ranking BM25 de FTS5, filtrar y limitar a topK.
-    final result = orderByIds(chunks, topIds, (c) => c.id)
-        .where((c) => countTermHits(c.content, terms) >= need)
+    final result = (await getChunks(ids))
+        .where(
+            (c) => countTermHits('${c.contexto}\n${c.content}', terms) >= need)
         .take(topK)
         .toList();
-    _log.info(
-        '[PIPE] searchRelevantChunks -> ${result.length} chunk(s) por BM25');
+    _log.info('[PIPE] BM25: ${ids.length} candidatos -> ${result.length}');
     return result;
   }
 
-  /// OPTIMIZACIÓN PARA ONNX: Usa FTS5 para obtener una lista de chunks candidatos.
-  ///
-  /// Este método actúa como un primer filtro rápido y eficiente. En lugar de
-  /// cargar todos los chunks de la base de datos en memoria, solo recupera
-  /// aquellos que tienen una alta probabilidad de ser relevantes según la
-  /// búsqueda de texto completo. El `RagService` luego puede realizar el
-  /// re-ranking semántico (cosine similarity) en esta lista mucho más pequeña.
-  Future<List<KnowledgeChunk>> searchCandidateChunksFTS(String query,
-      {int limit = 25, String? category}) async {
-    // NOTA: searchFts no soporta 'limit'. El filtrado se hace en Dart.
-    var candidateIds = await _db.knowledgeDao.searchFts(query);
-    _log.info('[PIPE] searchCandidateChunksFTS: FTS candidatos='
-        '${candidateIds.length}');
-    candidateIds = candidateIds.take(limit).toList();
-    if (candidateIds.isEmpty) return [];
-
-    // Sin filtro de categoría: la relevancia la decide el reranking semántico
-    // (ver nota en searchRelevantChunks).
-    final entries = await (_db.select(_db.knowledgeChunks)
-          ..where((t) => t.id.isIn(candidateIds)))
+  /// Fragmentos por id, en el orden de [ids]. Los que ya no existen se omiten.
+  Future<List<KnowledgeChunk>> getChunks(List<String> ids) async {
+    if (ids.isEmpty) return [];
+    final r = await (_db.select(_db.knowledgeChunks)
+          ..where((t) => t.id.isIn(ids)))
         .get();
-    return entries.map(KnowledgeChunk.fromDriftEntry).toList();
+    return orderByIds(
+        r.map(KnowledgeChunk.fromDriftEntry).toList(), ids, (c) => c.id);
+  }
+
+  /// Todos los fragmentos de un documento, en orden de lectura.
+  Future<List<KnowledgeChunk>> getDocumentChunks(String documentId) async {
+    final r = await (_db.select(_db.knowledgeChunks)
+          ..where((t) => t.documentId.equals(documentId))
+          ..orderBy([(t) => OrderingTerm(expression: t.chunkIndex)]))
+        .get();
+    return r.map(KnowledgeChunk.fromDriftEntry).toList();
+  }
+
+  /// Letras de cada documento (para saber si cabe entero).
+  Future<Map<String, int>> letrasPorDocumento() async {
+    final r = await _db
+        .customSelect('SELECT document_id AS d, SUM(LENGTH(content)) AS n '
+            'FROM knowledge_chunks GROUP BY document_id')
+        .get();
+    return {for (final f in r) f.read<String>('d'): f.read<int>('n')};
+  }
+
+  // ─── Cuadernos ─────────────────────────────────────────
+  Future<List<Cuaderno>> getCuadernos() async {
+    final cs = await (_db.select(_db.cuadernos)
+          ..orderBy([
+            (t) =>
+                OrderingTerm(expression: t.actualizado, mode: OrderingMode.desc)
+          ]))
+        .get();
+    final fs = await _db.select(_db.cuadernoDocumentos).get();
+    return [
+      for (final c in cs)
+        Cuaderno(c.id, c.nombre, {
+          for (final f in fs)
+            if (f.cuadernoId == c.id) f.documentId: f.activa
+        })
+    ];
+  }
+
+  Future<String> crearCuaderno(String nombre) async {
+    final id = const Uuid().v4();
+    final ahora = DateTime.now();
+    await _db.into(_db.cuadernos).insert(drift.CuadernoEntry(
+        id: id, nombre: nombre, creado: ahora, actualizado: ahora));
+    return id;
+  }
+
+  Future<void> renombrarCuaderno(String id, String nombre) =>
+      (_db.update(_db.cuadernos)..where((t) => t.id.equals(id))).write(
+          drift.CuadernosCompanion(
+              nombre: Value(nombre), actualizado: Value(DateTime.now())));
+
+  /// Borra el cuaderno; sus documentos y conversaciones se conservan.
+  Future<void> borrarCuaderno(String id) => _db.transaction(() async {
+        await (_db.delete(_db.cuadernoDocumentos)
+              ..where((t) => t.cuadernoId.equals(id)))
+            .go();
+        await (_db.update(_db.conversations)
+              ..where((t) => t.cuadernoId.equals(id)))
+            .write(const drift.ConversationsCompanion(cuadernoId: Value(null)));
+        await (_db.delete(_db.cuadernos)..where((t) => t.id.equals(id))).go();
+      });
+
+  /// Pone [documento] en el cuaderno (consultándose o no) o, con `null`, lo
+  /// quita de él.
+  Future<void> ponerFuente(
+      String cuaderno, String documento, bool? activa) async {
+    if (activa == null) {
+      await (_db.delete(_db.cuadernoDocumentos)
+            ..where((t) =>
+                t.cuadernoId.equals(cuaderno) & t.documentId.equals(documento)))
+          .go();
+    } else {
+      await _db.into(_db.cuadernoDocumentos).insertOnConflictUpdate(
+          drift.CuadernoDocumentoEntry(
+              cuadernoId: cuaderno, documentId: documento, activa: activa));
+    }
+    await (_db.update(_db.cuadernos)..where((t) => t.id.equals(cuaderno)))
+        .write(drift.CuadernosCompanion(actualizado: Value(DateTime.now())));
   }
 
   Future<List<KnowledgeDocument>> getDocuments() async {
@@ -329,8 +396,8 @@ class DatabaseService {
   // ── NUEVOS MÉTODOS PARA ONNX ──────────────────────────────
 
   /// Obtiene todos los chunks de conocimiento (útil para re-embedding)
-  Future<List<KnowledgeChunk>> getAllChunks({String? category}) async {
-    final entries = await _db.knowledgeDao.getAllChunks(category: category);
+  Future<List<KnowledgeChunk>> getAllChunks() async {
+    final entries = await _db.knowledgeDao.getAllChunks();
     return entries.map(KnowledgeChunk.fromDriftEntry).toList();
   }
 

@@ -48,6 +48,9 @@ extension type VierordtGlue._(JSObject _) implements JSObject {
   external void installDropTarget(
       JSArray<JSString> extensions, JSFunction onDrop);
 
+  /// Bytes de un DOCUMENTO soltado.
+  external JSPromise<JSUint8Array> leerFichero(String token);
+
   // ── Almacén OPFS ──────────────────────────────────────────────────────────
 
   /// Copia a OPFS el fichero de `token` **por streaming** (sin materializarlo).
@@ -99,6 +102,16 @@ extension type VierordtGlue._(JSObject _) implements JSObject {
 
   /// Vector normalizado L2 de `text`.
   external JSPromise<JSArray<JSNumber>> embed(String text);
+
+  // ── Leer imágenes ─────────────────────────────────────────────────────────
+
+  external JSPromise<JSBoolean> visionCached(String url, String mmproj);
+  external JSPromise<JSAny?> visionInstall(
+      String url, String mmproj, JSFunction onProgress);
+  external JSPromise<JSAny?> visionLoad(String url, String mmproj);
+  external JSPromise<JSString> visionRead(
+      JSUint8Array imagen, String tarea, int maxTokens);
+  external JSPromise<JSAny?> visionFree();
 
   /// Plantilla de chat Jinja del GGUF cargado, o `null` si no la trae.
   external String? chatTemplate();

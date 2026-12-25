@@ -1,166 +1,103 @@
-# 04 · Pipeline RAG
+# 04 · Documentos y búsqueda (RAG)
 
-> Fuente: `lib/services/rag_service.dart`, `onnx_embedder.dart`, `onnx_tokenizer.dart`, `database_service.dart`, `llm_engine.dart`.
+> Fuente: `lib/services/documentos/`, `lib/services/rag_service.dart`,
+> `lib/services/embedding/`, `lib/services/vision/`. Medidas: `docs/21-evaluacion-rag.md`.
 
-## Visión general
-
-El RAG combina **dos motores de recuperación** y los fusiona con **Reciprocal Rank Fusion (RRF)**:
-
-1. **Semántico** — embeddings ONNX (MiniLM, 384-dim) + similitud coseno.
-2. **Léxico** — **FTS5 con ranking BM25** (`ORDER BY rank`), sin vocabulario codificado.
-
-Si ONNX no está disponible, el sistema cae de forma transparente a la ruta
-**léxica BM25** (`rag_service.dart`), que **funciona con cualquier término** que
-aparezca en los documentos importados (BM25 pondera cada palabra por su rareza en
-el corpus / IDF). La consulta se expande con `OR` entre términos y BM25 decide la
-relevancia.
-
-> **Histórico:** hasta la fase RAG-1 la rama léxica usaba un embedding **TF-IDF de
-> vocabulario fijo (46 términos médicos)**; cualquier consulta fuera de esa lista
-> (VIH, diabetes, tuberculosis, lupus…) producía un vector todo-ceros → coseno 0 →
-> recuperación vacía → alucinación y sin citas. Se **eliminó** por completo y se
-> sustituyó por BM25. Ver `CHANGELOG.md` y `docs/09-known-issues.md`.
-
-## Componentes
-
-| Componente | Rol | Archivo |
-|-----------|-----|---------|
-| `RagService` | Orquesta recuperación híbrida, RRF, encode, migración | `rag_service.dart` |
-| `OnnxEmbedder` | Texto → vector 384-dim (mean pooling + L2) | `onnx_embedder.dart` |
-| `OnnxTokenizer` | Carga el asset y delega en el tokenizer | `onnx_tokenizer.dart` |
-| `UnigramTokenizer` | Tokenización **SentencePiece/Unigram** en Dart (Viterbi + NFKC) | `unigram_tokenizer.dart` |
-| `DatabaseService` | Recuperación léxica **BM25** (FTS5) + coseno semántico | `database_service.dart` |
-| `VectorMath` | Similitud de coseno (rama semántica) | `vector_math.dart` |
-| `orderByIds` | Preserva el orden BM25 al cargar los chunks | `ranking_util.dart` |
-
-## Embeddings
-
-### ONNX (semántico)
-- Modelo: `assets/models/minilm.onnx`; salida `last_hidden_state` `(1, seqLen, 384)`.
-- Proceso (`onnx_embedder.dart:68-148`):
-  1. Tokenizar (`OnnxTokenizer.encode`).
-  2. Construir tensores `input_ids`, `attention_mask`, `token_type_ids` (`Int64List`, batch 1).
-  3. Inferencia `OrtSession.run`.
-  4. **Mean pooling** sobre tokens con `attention_mask == 1`.
-  5. **Normalización L2**.
-- Dimensión: `384` (`_embeddingDim`).
-- **Inferencia en worker isolate (Fase 4E):** `OrtSession.run` es síncrona y
-  bloqueaba el hilo de UI (crítico al indexar PDFs, un `encode` por fragmento).
-  Ahora `run()` se descarga a un **isolate dedicado** (`OrtRunIsolate` en
-  `embedding_isolate.dart`). Diseño seguro tomado del propio paquete
-  (`OrtIsolateSession`): la sesión se crea **en el isolate principal** (camino
-  probado) y al worker se le pasa su **dirección nativa**; el worker la
-  reconstruye con `OrtSession.fromAddress` y ejecuta `run` vía FFI (el runtime es
-  FFI puro, sin `MethodChannel`). Si el worker no arranca, `run` corre en el
-  principal sobre la misma sesión (sin regresión). Pendiente: validar rendimiento
-  en dispositivo.
-
-### TF-IDF (léxico / fallback)
-- `DatabaseService.generateEmbedding` (`database_service.dart:94-112`): cuenta apariciones de **46 términos médicos** y normaliza L2.
-- Dimensión: `46`.
-
-El tokenizer es **SentencePiece/Unigram** (correcto para XLM-RoBERTa): normaliza
-NFKC, añade el prefijo `▁` y segmenta por **Viterbi** maximizando la suma de
-*scores* (log-probs) de las piezas del modelo. Los datos provienen de
-`assets/models/tokenizer_spm.json` (pieza → id HF → score), generado desde
-`sentencepiece.bpe.model`. Verificado **idéntico** a `sp.EncodeAsPieces`
-(ver `test/unigram_tokenizer_test.dart`). Antes se usaba WordPiece BERT (`##`),
-incompatible con el vocab; corregido en **F6** (ver `docs/09-known-issues.md`).
-
-## Recuperación híbrida
-
-`RagService.retrieve(query, topK = 3, category)` (`rag_service.dart:68-111`):
+## Recorrido
 
 ```mermaid
-flowchart TD
-    Q[Query] --> CHK{ONNX listo?}
-    CHK -->|No| KW[searchRelevantChunks · TF-IDF + FTS]
-    CHK -->|Sí| SEM[_retrieveOnnx · semántico]
-    CHK -->|Sí| KW2[searchRelevantChunks · léxico]
-    SEM --> RRF[Reciprocal Rank Fusion]
-    KW2 --> RRF
-    RRF --> TOPK[take topK]
-    KW --> OUT[Chunks]
-    TOPK --> OUT
+flowchart LR
+    A[Archivo] --> B[Lector por formato]
+    B --> C[Bloques: título, párrafo, tabla…]
+    I[Imágenes y escaneados] --> V[Modelo de visión u OCR] --> C
+    C --> D[Troceador] --> E[Claves de búsqueda + vector] --> F[(SQLite)]
+    P[Pregunta] --> G{¿Caben enteras las fuentes?}
+    G -->|Sí| M[Modelo]
+    G -->|No| H[Palabras + significado, RRF] --> M
+    M --> K[Citador: comprueba cada frase]
 ```
 
-### Ruta semántica (`_retrieveOnnx`, `rag_service.dart:116-163`)
-1. `OnnxEmbedder.encode(query)` → vector 384-dim.
-2. `searchCandidateChunksFTS(query, limit: 25, category)` → candidatos vía FTS5 (primer filtro rápido).
-3. `cosineSimilarity(queryEmb, chunk.embedding)` sobre los candidatos.
-4. `take(topK)` y filtro por **umbral `> 0.25`**.
+## 1. Leer el archivo
 
-### Ruta léxica (`searchRelevantChunks`, `database_service.dart:220-248`)
-1. `searchFts(query)` → IDs candidatos (se toman `topK * 5`).
-2. Carga de chunks candidatos (con filtro por `categoria` si no es `general`).
-3. Coseno con embedding TF-IDF y filtro por **umbral `> 0.15`**.
+`ProcesadorDocumentos.extraer` elige el lector según la extensión (`formatos.dart`):
 
-## Reciprocal Rank Fusion (RRF)
+| Formatos | Lector |
+|---|---|
+| PDF | `pdf_maquetacion.dart`: columnas, títulos, tablas; quita cabeceras repetidas |
+| Word, Excel, PowerPoint, OpenDocument, EPUB | `lector_office.dart` |
+| HTML | `lector_html.dart` |
+| Texto, Markdown, CSV, JSON, RTF, correo, subtítulos, cuadernos Jupyter, código | `lector_texto.dart` |
+| PNG, JPEG, WebP, BMP, GIF | lector de imágenes |
 
-Definido en `retrieve` (`rag_service.dart:83-108`):
+Todos devuelven bloques (`bloque.dart`) con su página o lugar. `pdf_imagenes.dart`
+saca las imágenes de un PDF sin rasterizarlo.
 
-- Constante de suavizado `k = 60`.
-- Para cada lista (semántica y léxica), a cada chunk en la posición `rank` (1-indexado) se le suma `1 / (k + rank)`.
-- Se ordenan los IDs por puntuación RRF acumulada y se toman los `topK` primeros.
+### Imágenes y páginas escaneadas
 
-```
-score(chunk) = Σ_listas  1 / (k + rank_en_lista)
-```
+`ProcesadorDocumentos.lectorImagenes` decide quién las lee:
 
-## Filtrado por categoría / intención
+- **Con «Leer imágenes» instalado** (Gestión de modelos): PaddleOCR-VL 1.8 en GGUF
+  (`vision_model.dart`). En nativo lo ejecuta mtmd de llama.cpp (`vllm_vision_*`, ABI
+  5); en web, otra instancia de wllama.
+- **Sin él:** ML Kit en Android e iOS, tesseract.js en web. En Linux y Windows se
+  avisa de que falta.
 
-- La intención se calcula en `AppState._classifyIntent` (`app_state.dart:154-168`) y se pasa como `category` a `retrieve`.
-- En las consultas SQL, si `category != 'general'` se filtra `KnowledgeChunks.categoria == category` (`database_service.dart:232-234`, `264-266`).
+`LectorVision.leer` pide primero el texto. Si parecen celdas sueltas pide la tabla, y
+si es una figura con cifras pide los datos del gráfico. **Solo acepta una tabla si al
+menos el 90 % de sus palabras y cifras salen también en el texto leído.** El modelo
+ocupa más de 1 GB y se libera a los 45 s sin usarlo.
 
-## Prompt final
+## 2. Trocear
 
-Construcción del mensaje enviado al LLM (`llm_engine.dart`):
+`troceador.dart`: hasta 1000 letras con solape de 150 (450/60 en chino, japonés y
+coreano), sin partir frases y con la ruta de títulos en los metadatos.
 
-1. `_buildFullMessage(userMessage, ragContext)` (`llm_engine.dart:93-107`) antepone un bloque:
-   ```
-   CONTEXTO MÉDICO DE APOYO:
-   Fragmento 1: ...
-   Fragmento 2: ...
-   FIN DEL CONTEXTO.
-   Instrucción: Basado en el contexto anterior (si es relevante) ...
-   Consulta médica: <userMessage>
-   ```
-2. Se envuelve con el *system prompt* y marcadores de rol (`llm_engine.dart:74`):
-   ```
-   <|system|>
-   <SYSTEM_PROMPT>
-   <|user|>
-   <fullMessage>
-   <|assistant|>
-   ```
+## 3. Buscar
 
-> Nota: `RagService.buildContext` (`rag_service.dart:209-220`) existe con un formato alternativo pero **no es la ruta usada** por `LLMEngine`, que arma el contexto en `_buildFullMessage`.
+`RagService.retrieve(pregunta, documentos:)` une dos listas de 20 con RRF (`k = 60`):
 
-## Flujo Mermaid completo
+- **Palabras** (`fts_query.dart`, FTS5/BM25 sobre `search_text`). Las claves
+  (`claves.dart`) pliegan acentos y mayúsculas, reducen terminaciones en español,
+  portugués, francés e inglés, y usan pares de letras en chino, japonés, coreano y
+  tailandés. En ruso, griego y árabe se busca por prefijo.
+- **Significado** (`indice_vectores.dart`): compara la pregunta con todos los
+  fragmentos. Es opcional y tiene dos modelos (`embedding_model.dart`):
 
-```mermaid
-sequenceDiagram
-    participant AS as AppState
-    participant RAG as RagService
-    participant OE as OnnxEmbedder
-    participant DB as DatabaseService
-    participant LLM as LLMEngine
+| Modelo | Descarga | Umbral | Para qué |
+|---|---|---|---|
+| multilingual-e5-small | 92 MB | 0,78 | cualquier equipo |
+| EmbeddingGemma 300M (licencia Gemma) | 334 MB | 0,26 | más precisión; importa unas cuatro veces más lento |
 
-    AS->>RAG: retrieve(text, topK=3, category)
-    alt ONNX activo
-        RAG->>OE: encode(query) -> 384-dim
-        RAG->>DB: searchCandidateChunksFTS(limit=25)
-        RAG->>RAG: coseno + umbral 0.25 (semántico)
-        RAG->>DB: searchRelevantChunks (léxico)
-        RAG->>RAG: RRF (k=60) -> topK
-    else ONNX inactivo
-        RAG->>DB: searchRelevantChunks (TF-IDF + FTS)
-    end
-    RAG-->>AS: List<KnowledgeChunk>
-    AS->>LLM: chat(history, text, ragContext, intent)
-    LLM->>LLM: _buildFullMessage + system prompt
-```
+El vector se calcula sobre documento + títulos + texto. El fichero `embedding_index`
+guarda el SHA-256 del modelo y la versión de ese formato (`:c2`): si cambia
+cualquiera de los dos, se re-indexa.
 
-## Migración de embeddings
+## 4. Elegir qué lee el modelo
 
-`RagService.migrateEmbeddings` (`rag_service.dart:181-204`) re-indexa los chunks con dimensión distinta de 384 usando ONNX. **No se invoca desde ningún punto de `lib/`** (ver defecto **F14** en `docs/09-known-issues.md`).
+`ContextoDocumentos.para` (`contexto_documentos.dart`):
+
+- las fuentes del cuaderno, **enteras** si caben (hasta 12 000 letras);
+- «resume», «de qué trata»: una muestra repartida por todo el documento;
+- lo demás: la búsqueda.
+
+**Leer a fondo** (`investigador.dart`): el modelo busca, abre lo contiguo y vuelve a
+buscar con los nombres que encuentra, hasta 4 pasos. **Guías** (`guias.dart`): resumen,
+preguntas frecuentes, cronología… por partes si no cabe.
+
+**Anticristo Code** consulta los documentos si se activa «Consultar mis documentos»
+(apagado por defecto): recibe los fragmentos de la tarea y, al preguntar o planificar,
+puede pedir más con la acción `document`.
+
+## 5. Citar
+
+`citador.dart` busca, para cada frase, el fragmento que la respalda. Exige que las
+cifras coincidan. Las frases sin respaldo se marcan. La cita abre el documento por su
+página (`documento_screen.dart`).
+
+## Límites conocidos
+
+- Una página escaneada que mezcla texto y tabla se lee como texto: se pierden las
+  columnas de la tabla.
+- PDF con imágenes CCITT, JBIG2 o JPEG 2000: solo se leen donde hay rasterizador (no
+  en Linux).
+- `.doc`, `.xls` y `.ppt` antiguos: se pide guardarlos en el formato nuevo.

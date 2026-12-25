@@ -3,35 +3,83 @@
 //
 // lib/services/embedding/embedding_model.dart
 //
-// Modelo de EMBEDDINGS de la búsqueda por significado: multilingual-e5-small
-// (intfloat, MIT) en GGUF, lo ejecuta el mismo llama.cpp que el chat. Lo genera
-// `.github/workflows/modelos.yml` (los GGUF de terceros traían el tokenizador
-// mal) y se descarga bajo demanda desde Gestión de modelos.
+// Modelos de EMBEDDINGS de la búsqueda por significado. Los ejecuta el mismo
+// llama.cpp que el chat y se descargan bajo demanda desde Gestión de modelos.
+// Comparados en `docs/21-evaluacion-rag.md`: e5 es el ligero (va bien en
+// cualquier equipo) y EmbeddingGemma, el preciso.
 
-/// Datos fijos del modelo de embeddings.
-abstract final class EmbeddingModel {
-  static const String displayName = 'multilingual-e5-small';
-  static const String fileName = 'multilingual-e5-small-q5_0.gguf';
-  static const String sha256 =
-      '028f03b46cf774e55ba41cf355f4bc44455c657a27e08716a928f8cd67ecfa52';
-  static const int sizeMb = 92;
-  static const int dimension = 384;
+/// Datos fijos de cada modelo de embeddings.
+enum EmbeddingModel {
+  /// multilingual-e5-small (intfloat, MIT). El GGUF lo genera
+  /// `.github/workflows/modelos.yml`: los de terceros traían el tokenizador mal.
+  e5(
+    displayName: 'multilingual-e5-small',
+    fileName: 'multilingual-e5-small-q5_0.gguf',
+    sha256: '028f03b46cf774e55ba41cf355f4bc44455c657a27e08716a928f8cd67ecfa52',
+    sizeMb: 92,
+    dimension: 384,
+    nativeUrl: 'https://github.com/sp110000/anticristo/releases/download/'
+        'modelos/multilingual-e5-small-q5_0.gguf',
+    // Servido junto a la app (las descargas de GitHub no llevan CORS). Lo copia
+    // ahí `.github/workflows/pages.yml`.
+    webUrl: 'embed/multilingual-e5-small-q5_0.gguf',
+    // Se entrenó con prefijos; sin ellos la similitud empeora.
+    prefijoPregunta: 'query: ',
+    prefijoTexto: 'passage: ',
+    // Da valores altos incluso a textos ajenos (~0,72); los relevantes, ≥ ~0,80
+    // (medido con `packages/vierordt_llm/test/embed_e2e_test.dart`).
+    minSimilarity: 0.78,
+  ),
 
-  /// Escritorio/móvil: release `modelos` del repositorio de Vierordt.
-  static const String nativeUrl =
-      'https://github.com/sp110000/anticristo/releases/download/modelos/$fileName';
+  /// EmbeddingGemma 300M (Google, licencia Gemma), Q8_0 de ggml-org.
+  gemma(
+    displayName: 'EmbeddingGemma 300M',
+    fileName: 'embeddinggemma-300M-Q8_0.gguf',
+    sha256: 'b5ce9d77a3fc4b3b39ccb5643c36777911cc4eb46a66962eadfa3f5f60490d63',
+    sizeMb: 334,
+    dimension: 768,
+    nativeUrl: _urlGemma,
+    webUrl: _urlGemma,
+    prefijoPregunta: 'task: search result | query: ',
+    prefijoTexto: 'title: none | text: ',
+    // Medido (tool/rag_eval): el 98 % de los fragmentos buenos pasa de 0,26 y
+    // lo ajeno queda por debajo; separa mucho mejor que e5.
+    minSimilarity: 0.26,
+  );
 
-  /// Web: servido junto a la app (mismo origen; las descargas de GitHub no
-  /// llevan CORS). Lo copia ahí `.github/workflows/pages.yml`.
-  static const String webUrl = 'embed/$fileName';
+  const EmbeddingModel({
+    required this.displayName,
+    required this.fileName,
+    required this.sha256,
+    required this.sizeMb,
+    required this.dimension,
+    required this.nativeUrl,
+    required this.webUrl,
+    required this.prefijoPregunta,
+    required this.prefijoTexto,
+    required this.minSimilarity,
+  });
 
-  /// e5 se entrenó con prefijos: «query: » para la pregunta y «passage: »
-  /// para el texto indexado. Sin ellos la similitud empeora.
-  static String query(String text) => 'query: $text';
-  static String passage(String text) => 'passage: $text';
+  // Revisión fija: el contenido no puede cambiar sin que cambie el SHA-256.
+  static const _urlGemma =
+      'https://huggingface.co/ggml-org/embeddinggemma-300M-GGUF/resolve/'
+      '0f741b5a6585bd53aeb15cd1372c56f2a0f65e12/embeddinggemma-300M-Q8_0.gguf';
 
-  /// Similitud coseno mínima para considerar relevante un fragmento. e5 da
-  /// valores altos incluso a textos ajenos (~0,72); los relevantes, ≥ ~0,80
-  /// (medido con `packages/vierordt_llm/test/embed_e2e_test.dart`).
-  static const double minSimilarity = 0.78;
+  final String displayName;
+  final String fileName;
+  final String sha256;
+  final int sizeMb;
+  final int dimension;
+
+  /// Escritorio y móvil.
+  final String nativeUrl;
+  final String webUrl;
+  final String prefijoPregunta;
+  final String prefijoTexto;
+
+  /// Similitud coseno mínima para considerar relevante un fragmento.
+  final double minSimilarity;
+
+  String query(String text) => '$prefijoPregunta$text';
+  String passage(String text) => '$prefijoTexto$text';
 }

@@ -12,6 +12,7 @@ import '../models/knowledge_chunk.dart';
 import '../models/source_citation.dart';
 import 'memoria/memoria.dart';
 import 'tools/herramientas.dart';
+import 'generation_coordinator.dart';
 import 'generation_trace.dart';
 import 'model_manager.dart';
 import 'code/context_policy.dart';
@@ -61,6 +62,7 @@ class LLMEngine {
     required String userMessage,
     required List<KnowledgeChunk> ragContext,
     GenerationTrace? trace,
+    bool soloFuentes = false,
   }) async {
     final gtrace = trace ?? GenerationTrace.disabled();
     final manager = ModelManager.instance;
@@ -98,7 +100,7 @@ class LLMEngine {
       final policy = ContextPolicy(manager.contextSize);
       final available = policy.remaining(system, userMessage);
       final fullMessage = _buildFullMessage(
-          userMessage, ragContext, policy.documents(available));
+          userMessage, ragContext, policy.documents(available), soloFuentes);
       final builder = PromptBuilder(
           historyBudgetChars: policy.remaining(system, fullMessage));
       final prompt = builder.build(
@@ -145,6 +147,31 @@ class LLMEngine {
     return _noModelStream(ragContext);
   }
 
+  /// Letras de documentos que caben junto a [pregunta] en el modelo cargado.
+  static int letrasDocumentos(String pregunta) {
+    final p = ContextPolicy(ModelManager.instance.contextSize);
+    return p.documents(p.remaining(
+        systemPrompt + Memoria.instance.bloque(), pregunta));
+  }
+
+  /// Petición suelta (sin historial ni instrucciones de chat), para los pasos
+  /// intermedios: resumir una parte, decidir qué buscar.
+  static Future<Stream<String>> pedir(String peticion,
+      {int maxTokens = 400}) async {
+    final m = ModelManager.instance;
+    final ctx = await m.getContext(ModelId.general);
+    m.markUsed(ModelId.general);
+    return m.generateStream(
+        usuario: UsuarioModelo.chat,
+        contextId: ctx,
+        prompt: const PromptBuilder().build(
+            systemPrompt: 'Eres un ayudante preciso. Haz solo lo que se pide.',
+            history: const [],
+            userMessage: peticion,
+            template: m.activeTemplate),
+        options: GenerationOptions(maxTokens: maxTokens, temperature: 0.2));
+  }
+
   /// Construye el mensaje completo para el LLM, incluyendo el contexto RAG.
   ///
   /// El contexto se **acota** a [maxContextChars] respetando el orden de
@@ -152,11 +179,18 @@ class LLMEngine {
   /// presupuesto y, si un chunk cruza el límite, se trunca. Así el *prefill* no
   /// crece sin control con documentos densos (p. ej. Harrison) en gama baja.
   static String _buildFullMessage(
-      String userMessage, List<KnowledgeChunk> ragContext, int maxContextChars) {
+      String userMessage, List<KnowledgeChunk> ragContext,
+      int maxContextChars, bool soloFuentes) {
     // Herramientas deterministas (cálculos, unidades, fecha): resultados
     // exactos que el modelo solo tiene que usar.
     final herramientas =
         Herramientas.bloque(Herramientas.ejecutar(userMessage));
+    if (soloFuentes && ragContext.isEmpty) {
+      return '$herramientas\nEn las fuentes elegidas no se ha encontrado nada '
+              'sobre esto. Si es una pregunta sobre un tema, di que no aparece '
+              'en ellas; no la respondas de memoria.\nPregunta: $userMessage'
+          .trimLeft();
+    }
     if (ragContext.isEmpty || maxContextChars == 0) {
       return herramientas.isEmpty
           ? userMessage
@@ -201,8 +235,10 @@ class LLMEngine {
           'comentario con su ruta, por ejemplo: // archivo: lib/main.dart');
     }
     buffer.writeln();
-    buffer.writeln(
-        'Usa el contexto anterior solo si es pertinente para la pregunta. '
+    buffer.writeln('${soloFuentes ? 'Responde solo con lo que dice el contexto '
+            'anterior, con sus datos y cifras exactos; si falta algo, di que no '
+            'aparece en las fuentes. ' : 'Usa el contexto anterior solo si es '
+            'pertinente para la pregunta. '}'
         'Responde directamente, sin repetir la pregunta ni comentar sobre el '
         'idioma.');
     if (web) {

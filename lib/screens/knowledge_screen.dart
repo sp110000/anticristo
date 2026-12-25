@@ -6,9 +6,13 @@ import 'package:provider/provider.dart';
 import '../app_state.dart';
 import '../app_colors.dart';
 import '../models/knowledge_chunk.dart';
+import '../widgets/icono_documento.dart';
+import '../widgets/pedir_texto.dart';
+import 'cuaderno_screen.dart';
+import 'documento_screen.dart';
 
 /// Pantalla de gestión de las fuentes documentales.
-/// Permite visualizar, buscar, añadir y eliminar los PDFs importados.
+/// Permite agrupar, buscar, abrir, añadir y eliminar documentos.
 class KnowledgeScreen extends StatefulWidget {
   const KnowledgeScreen({super.key});
 
@@ -70,11 +74,12 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
     );
   }
 
-  /// PDF, ficheros de código o (escritorio) una carpeta de código.
+  /// Documentos, ficheros de código o (escritorio) una carpeta de código.
   Future<void> _elegirImportacion(AppState state) async {
     void error(String msg) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(msg), duration: const Duration(seconds: 8)));
     }
 
     final opcion = await showModalBottomSheet<String>(
@@ -85,10 +90,11 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.picture_as_pdf_rounded),
-              title: const Text('Documento PDF'),
-              subtitle: const Text('Guías, libros, apuntes… (con OCR en web)'),
-              onTap: () => Navigator.pop(ctx, 'pdf'),
+              leading: const Icon(Icons.upload_file_rounded),
+              title: const Text('Documentos'),
+              subtitle: const Text('PDF, Word, Excel, PowerPoint, libros, '
+                  'páginas web, correos, imágenes… Puedes elegir varios'),
+              onTap: () => Navigator.pop(ctx, 'documentos'),
             ),
             ListTile(
               leading: const Icon(Icons.code_rounded),
@@ -110,7 +116,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
       ),
     );
     switch (opcion) {
-      case 'pdf':
+      case 'documentos':
         await state.pickAndProcessDocument(onError: error);
       case 'codigo':
         await state.pickAndProcessCode(onError: error);
@@ -125,13 +131,17 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
           child: CircularProgressIndicator(color: AppColors.teal));
     }
 
-    if (state.documents.isEmpty) {
+    if (state.documents.isEmpty && state.cuadernos.isEmpty) {
       return const Center(
-        child: Text(
-          'Aún no has añadido documentos.\nImporta un PDF o tu código para que '
-          'el modelo lo use como contexto.',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: AppColors.textMuted),
+        child: Padding(
+          padding: EdgeInsets.all(32),
+          child: Text(
+            'Añade PDF, Word, Excel, presentaciones, libros, imágenes, texto o '
+            'tu código, y pregunta sobre ellos.\nTodo se queda en tu '
+            'dispositivo.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.textMuted, height: 1.5),
+          ),
         ),
       );
     }
@@ -145,6 +155,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
 
     return Column(
       children: [
+        _buildCuadernos(state),
         _buildSearchField(),
         Expanded(
           child: docs.isEmpty
@@ -160,6 +171,43 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
         ),
       ],
     );
+  }
+
+  /// Fila de cuadernos, con el botón de crear uno.
+  Widget _buildCuadernos(AppState state) => SizedBox(
+        height: 56,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+          children: [
+            ActionChip(
+                avatar: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Nuevo cuaderno'),
+                onPressed: () => _nuevoCuaderno(state)),
+            for (final c in state.cuadernos)
+              Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: ActionChip(
+                    avatar: const Icon(Icons.auto_stories_outlined, size: 18),
+                    label: Text('${c.nombre} · ${c.fuentes.length}'),
+                    onPressed: () => _abrirCuaderno(c.id)),
+              ),
+          ],
+        ),
+      );
+
+  void _abrirCuaderno(String id) => Navigator.push(
+      context,
+      MaterialPageRoute<void>(builder: (_) => CuadernoScreen(id: id)));
+
+  Future<void> _nuevoCuaderno(AppState state) async {
+    final n = await pedirTexto(context,
+        titulo: 'Nuevo cuaderno',
+        pista: 'Tema: historia, contabilidad…',
+        boton: 'Crear');
+    if (n == null) return;
+    final c = await state.crearCuaderno(n);
+    if (mounted) _abrirCuaderno(c.id);
   }
 
   Widget _buildSearchField() {
@@ -209,8 +257,11 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: ListTile(
-        leading:
-            const Icon(Icons.picture_as_pdf_rounded, color: AppColors.teal),
+        onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+                builder: (_) => DocumentoScreen(documentId: doc.id))),
+        leading: Icon(iconoDocumento(doc.name), color: AppColors.teal),
         title: Text(
           doc.name,
           style: const TextStyle(
@@ -247,10 +298,10 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.cloud_upload_rounded,
+                const Icon(Icons.library_add_rounded,
                     color: AppColors.teal, size: 40),
                 const SizedBox(height: 14),
-                const Text('Subiendo documento',
+                const Text('Añadiendo a tus fuentes',
                     style: TextStyle(
                         color: AppColors.text,
                         fontSize: 16,

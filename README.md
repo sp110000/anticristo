@@ -51,7 +51,8 @@ Conversa con el modelo. Las conversaciones se guardan en tu dispositivo.
 
 ### Investigar
 
-- **En tus documentos:** importa archivos y la respuesta cita de dónde sale.
+- **En tus documentos:** importa PDF, Office, libros, páginas web o fotos. La respuesta
+  cita de dónde sale y la cita abre esa página.
 - **En internet:** Wikipedia, artículos científicos (OpenAlex) y Stack Overflow. Está
   apagado por defecto y apruebas cada búsqueda viendo el texto exacto que sale.
 

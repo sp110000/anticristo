@@ -1,0 +1,7 @@
+1
+00:00:01,000 --> 00:00:04,000
+Bienvenidos al taller de encuadernación.
+
+2
+00:01:10,500 --> 00:01:15,000
+La cola de almidón tarda doce horas en secar.

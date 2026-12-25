@@ -12,6 +12,9 @@ class SourceCitation {
   /// Identificador (UUID) del fragmento de conocimiento citado.
   final String chunkId;
 
+  /// Documento al que pertenece.
+  final String documentId;
+
   /// Nombre del documento del que procede el fragmento.
   final String documentName;
 
@@ -22,11 +25,16 @@ class SourceCitation {
   /// 10–42»), o `null` si no se sabe (fragmentos indexados antes).
   final String? ubicacion;
 
+  /// Número de la marca en la respuesta (`[1]`), si se conoce.
+  final int? numero;
+
   const SourceCitation({
     required this.chunkId,
+    this.documentId = '',
     required this.documentName,
     required this.content,
     this.ubicacion,
+    this.numero,
   });
 
   /// Ubicación legible a partir de los metadatos de un fragmento.
@@ -36,8 +44,13 @@ class SourceCitation {
       return '${m['ruta']} · líneas ${m['lineaInicio']}–${m['lineaFin']}';
     }
     if (m['tipo'] == 'internet') return m['sitio'] as String?;
-    if (m['pagina'] != null) return 'pág. ${m['pagina']}';
-    return null;
+    final ruta = m['ruta_titulos'] as String?;
+    final sitio = m['pagina'] != null
+        ? 'pág. ${m['pagina']}'
+        : m['lugar'] as String? ?? '';
+    if (ruta == null || ruta.isEmpty) return sitio.isEmpty ? null : sitio;
+    final titulo = ruta.split(' › ').last;
+    return sitio.isEmpty ? titulo : '$sitio · $titulo';
   }
 
   @override

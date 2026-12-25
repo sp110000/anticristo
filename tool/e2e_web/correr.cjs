@@ -5,7 +5,11 @@ const { chromium } = require('playwright');
 (async () => {
   const url = process.argv[2];
   const limite = Number(process.argv[3] || 900) * 1000;
-  const navegador = await chromium.launch();
+  // E2E_PERFIL: carpeta de perfil. En una ventana privada el navegador deja muy
+  // poco sitio y un modelo de 1 GB no cabe.
+  const navegador = process.env.E2E_PERFIL
+    ? await chromium.launchPersistentContext(process.env.E2E_PERFIL)
+    : await chromium.launch();
   const pagina = await navegador.newPage();
   pagina.on('console', (m) => { if (m.text().startsWith('[e2e]')) console.log(m.text()); });
   pagina.on('pageerror', (e) => console.log('[pageerror] ' + e.message));

@@ -335,6 +335,35 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> {
   int _selectedIndex = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    // Lo que otra app comparte o se suelta sobre la ventana va a Fuentes.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      void aviso(String m) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(m), duration: const Duration(seconds: 8)));
+      }
+
+      // Con un chat abierto no se sale de él: se avisa y se importa detrás.
+      var dentro = false;
+      context.read<AppState>().escucharArchivos(
+          alEmpezar: () {
+            if (!mounted) return;
+            dentro = Navigator.of(context).canPop();
+            dentro
+                ? aviso('Añadiendo a tus fuentes…')
+                : _onItemTapped(2);
+          },
+          alTerminar: () {
+            if (dentro) aviso('Tus fuentes están al día.');
+          },
+          onError: aviso);
+    });
+  }
+
   void _onItemTapped(int index) {
     setState(() {
       _selectedIndex = index;

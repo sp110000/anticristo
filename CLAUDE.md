@@ -31,6 +31,7 @@ Guía para Claude Code al trabajar en el repositorio **Anticristo** (`sp110000/a
   - `docs/16-motor-web-wllama.md` · motor web (wllama/WASM): contrato, memoria y lo que no está verificado
   - `docs/18-despliegue-web.md` · build web, assets obligatorios, COOP/COEP, Cloudflare/GitHub Pages
   - `docs/19-vision.md` · **visión del proyecto**: Anticristo como sustrato de la inteligencia electrónica (léela antes de decisiones de arquitectura)
+  - `docs/21-evaluacion-rag.md` · medidas de la búsqueda en documentos y cómo repetirlas
   - `docs/anticristo-code.md` y `docs/23-continuar-code.md` · **Anticristo Code**: uso, mapa de archivos, medidas y pendientes
   - `docs/17-plan-dropgguf.md` · **léelo primero**: análisis de acoplamiento, defectos verificados de la ruta web, diseño de interfaces y plan por fases de la transición a dropGGUF
 
@@ -77,7 +78,7 @@ Guía para Claude Code al trabajar en el repositorio **Anticristo** (`sp110000/a
     es el código: es la resolución de dependencias. Ejecuta
     `flutter pub get` (con el lock versionado se corrige solo) y, si hace falta,
     `dart run build_runner build --delete-conflicting-outputs`.
-- Cualquier cambio de esquema exige incrementar `schemaVersion` y añadir un bloque `onUpgrade` (esquema actual: **v2**; ya existen `onCreate` + `onUpgrade` en `database.dart`).
+- Cualquier cambio de esquema exige incrementar `schemaVersion` y añadir un bloque `onUpgrade` (esquema actual: **v3**; prueba la migración con una base real, como `test/migracion_v3_test.dart`).
 
 ### Convenciones (ver `docs/11-development-rules.md`)
 - Comentarios y UI en **español**; `Logger` por clase (no `print`).
@@ -126,7 +127,9 @@ Claves para leer la traza (detalle y árbol de decisión en `docs/14` §6.2):
 - **Versión de Flutter: 3.38.10** (es con la que se resolvió `pubspec.lock`; la usan los workflows de Windows y de historiasclinicas.net). Con un Flutter más nuevo, `--enforce-lockfile` falla.
 - **GPU (Vulkan, experimental):** `GpuSettings` (`lib/services/gpu/`), desactivada por defecto; se decide al arrancar con `llamaConfigure` ANTES de cargar nada (solo cuenta la primera inicialización del proceso). Marca `gpu_pending` contra cierres del driver. El módulo `ggml-vulkan` se compila con `VLLM_VULKAN=1` en el entorno (workflows de release y Windows) y **no se abre** si la GPU no está permitida. Solo verificado con Mesa llvmpipe: no lo presentes como probado en GPUs reales. Test: `packages/vierordt_llm/test/gpu_e2e_test.dart` (`GGML_VK_VISIBLE_DEVICES=0` para llvmpipe).
 - **Variantes de CPU x86 (Windows y Linux):** módulos `ggml-cpu-*` que `vierordt_llm.cpp` puntúa y carga desde la carpeta de la propia librería. En Linux se quitan las versiones del nombre (`libllama.so`) y el RUNPATH es `$ORIGIN`: Flutter copia los ficheros sin los enlaces de versión.
-- **Embeddings (búsqueda por significado):** multilingual-e5-small en GGUF (ABI 3 de `vierordt_llm`: `vllm_embed_*`; en web, segunda instancia de wllama). Opcional, se descarga desde Gestión de modelos. ONNX/MiniLM se retiró. Usa los prefijos `query: `/`passage: ` y umbral de coseno 0,78 (`EmbeddingModel`). Los vectores se marcan con el SHA del modelo: al cambiarlo se re-indexan. ⚠️ Los GGUF de e5 de Hugging Face traen el tokenizador mal: conviértelo con `modelos.yml`.
+- **Documentos (RAG):** `lib/services/documentos/` lee, trocea, busca y cita; léelo en `docs/04-rag-pipeline.md`. Si tocas algo de ahí, mide antes y después con `test/rag_eval/rag_eval_test.dart` (`docs/21-evaluacion-rag.md`): solo se queda lo que suba la cifra.
+- **Embeddings (búsqueda por significado):** dos modelos en `EmbeddingModel`: e5 (92 MB, por defecto) y EmbeddingGemma (334 MB, más preciso). Cada uno con sus prefijos y su umbral. En web, segunda instancia de wllama. Los vectores se marcan con el SHA del modelo y la versión del formato (`:c2`): al cambiar uno u otro se re-indexan. ⚠️ Los GGUF de e5 de Hugging Face traen el tokenizador mal: conviértelo con `modelos.yml`.
+- **Leer imágenes:** PaddleOCR-VL 1.8 (`lib/services/vision/`), opcional. Nativo: mtmd (`vllm_vision_*`, ABI 5 de `vierordt_llm`; `libmtmd` va en el paquete). Web: otra instancia de wllama. iOS y macOS no lo tienen. Prueba con modelo real: `test/documentos/vision_test.dart` con `VIERORDT_VISION_DIR`.
 - **T5 resuelto:** memoria conversacional. `PromptBuilder` (`lib/services/prompt_builder.dart`) mete el historial en el prompt ChatML, recortado por presupuesto (2400 chars, los turnos más antiguos salen primero); tests en `test/prompt_builder_test.dart`.
 - Identidad: el prompt de sistema (`LLMEngine.systemPrompt`) presenta al asistente como **Vierordt**.
 - **Multi-familia:** no asumas ChatML. El formato lo decide `ModelManager.activeTemplate` (detectado al cargar: Jinja del GGUF → nombre → ChatML) y lo aplica `formatChat` en `lib/services/chat_template.dart`. Para una familia nueva: añade el valor a `ChatTemplate`, su rama en `formatChat`, su detección y sus fines de turno en `allStopSequences`, con tests.

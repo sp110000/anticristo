@@ -14,6 +14,7 @@ import 'package:syncfusion_flutter_pdf/pdf.dart';
 
 import '../models/conversation.dart';
 import '../models/message.dart';
+import 'documentos/citador.dart';
 
 /// Nombre de fichero seguro a partir del título + marca temporal.
 String exportFileStem(Conversation conv) {
@@ -34,7 +35,7 @@ String buildConversationText(Conversation conv, List<ChatMessage> messages) {
   for (final m in messages.where((m) => m.role != MessageRole.system)) {
     final who = m.role == MessageRole.user ? 'Usuario' : 'Asistente';
     b.writeln('$who:');
-    b.writeln(m.content.trim());
+    b.writeln(sinMarcas(m.content.trim()));
     if (m.sources != null && m.sources!.isNotEmpty) {
       b.writeln('Fuentes: ${m.sources!.join(', ')}');
     }

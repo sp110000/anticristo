@@ -8,13 +8,27 @@ import 'dart:typed_data';
 
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 
-List<String> extraerConSyncfusion(Uint8List bytes) {
+import '../documentos/pdf_maquetacion.dart';
+
+List<PaginaPdf> extraerConSyncfusion(Uint8List bytes) {
   final document = PdfDocument(inputBytes: bytes);
   try {
     final extractor = PdfTextExtractor(document);
     return [
       for (int i = 0; i < document.pages.count; i++)
-        extractor.extractText(startPageIndex: i, endPageIndex: i),
+        PaginaPdf(document.pages[i].size.width, document.pages[i].size.height, [
+          for (final l
+              in extractor.extractTextLines(startPageIndex: i, endPageIndex: i))
+            for (final w in l.wordCollection)
+              PalabraPdf(
+                  w.text,
+                  w.bounds.left,
+                  w.bounds.top,
+                  w.bounds.width,
+                  w.bounds.height,
+                  w.fontSize,
+                  w.fontStyle.contains(PdfFontStyle.bold))
+        ]),
     ];
   } finally {
     document.dispose();

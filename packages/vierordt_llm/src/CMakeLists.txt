@@ -115,6 +115,9 @@ set(LLAMA_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
 set(LLAMA_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(LLAMA_BUILD_SERVER OFF CACHE BOOL "" FORCE)
 set(LLAMA_CURL OFF CACHE BOOL "" FORCE)
+# mtmd: lectura de imágenes (vllm_vision_*). Sin vídeo: lanzaría ffmpeg.
+set(LLAMA_BUILD_MTMD ON CACHE BOOL "" FORCE)
+set(MTMD_VIDEO OFF CACHE BOOL "" FORCE)
 # Binario portable: sin optimizar para la CPU de la máquina de compilación.
 set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
 # Aceleración por GPU: Metal se activa solo en Apple. En Linux/Windows,
@@ -134,7 +137,7 @@ if (VLLM_CPU_VARIANTS_DIR AND NOT WIN32)
   # que piden las demás, y conserva un RUNPATH absoluto de la máquina de
   # compilación. Sin versión en el nombre y con RUNPATH=$ORIGIN, todas se
   # encuentran entre sí en cualquier equipo.
-  set(_vllm_libs llama ggml ggml-base)
+  set(_vllm_libs llama mtmd ggml ggml-base)
   if (GGML_VULKAN)
     list(APPEND _vllm_libs ggml-vulkan)
   endif()
@@ -159,7 +162,7 @@ if (NOT VLLM_LLAMA_TAG)
 endif()
 
 add_library(vierordt_llm SHARED "vierordt_llm.cpp")
-target_link_libraries(vierordt_llm PRIVATE llama)
+target_link_libraries(vierordt_llm PRIVATE llama mtmd)
 if (VLLM_CPU_VARIANTS)
   target_compile_definitions(vierordt_llm PRIVATE VLLM_CPU_VARIANTS=1)
   target_link_libraries(vierordt_llm PRIVATE ggml dl)

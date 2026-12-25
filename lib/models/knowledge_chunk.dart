@@ -5,6 +5,7 @@
 import 'dart:convert';
 import 'package:drift/drift.dart';
 import '../services/database_exports.dart' as drift;
+import '../services/documentos/claves.dart';
 
 class KnowledgeChunk {
   final String id;
@@ -26,6 +27,10 @@ class KnowledgeChunk {
     this.categoria,
     this.metadata,
   });
+
+  /// Documento y títulos por encima del fragmento, en una línea.
+  String get contexto =>
+      contextoDe(documentName, metadata == null ? null : jsonEncode(metadata));
 
   KnowledgeChunk copyWith({
     String? id,
@@ -71,6 +76,8 @@ class KnowledgeChunk {
         embedding: Value(jsonEncode(embedding)),
         categoria: Value(categoria),
         metadata: Value(metadata == null ? null : jsonEncode(metadata)),
+        searchText: Value(textoDeBusqueda(documentName, content,
+            metadata == null ? null : jsonEncode(metadata))),
       );
 }
 

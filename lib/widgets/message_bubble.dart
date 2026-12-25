@@ -8,6 +8,9 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:intl/intl.dart';
 import '../app_colors.dart';
 import '../models/message.dart';
+import '../screens/documento_screen.dart';
+import '../services/database_service.dart';
+import '../services/documentos/citador.dart';
 import '../services/voz/voz.dart';
 import 'code_block.dart';
 import 'enlace.dart';
@@ -67,7 +70,10 @@ class MessageBubble extends StatelessWidget {
                           // Nunca se pide una imagen a la red: una respuesta
                           // podría usar su dirección para sacar datos.
                           sizedImageBuilder: (c) => Text(c.alt ?? ''),
-                          onTapLink: (_, url, __) => mostrarEnlace(context, url),
+                          onTapLink: (_, url, __) =>
+                              url != null && url.startsWith('fuente:')
+                                  ? _abrirFuente(context, url)
+                                  : mostrarEnlace(context, url),
                           builders: {'pre': CodeBlockBuilder()},
                           styleSheet: MarkdownStyleSheet(
                             // Código en línea con la letra empaquetada: la
@@ -129,7 +135,7 @@ class MessageBubble extends StatelessWidget {
                         ValueListenableBuilder<String?>(
                           valueListenable: textoLeyendo,
                           builder: (context, leyendo, _) {
-                            final esta = leyendo == message.content;
+                            final esta = leyendo == sinMarcas(message.content);
                             return IconButton(
                               tooltip: esta
                                   ? 'Detener la lectura'
@@ -143,7 +149,7 @@ class MessageBubble extends StatelessWidget {
                                   : Icons.volume_up_outlined),
                               onPressed: () => esta
                                   ? detenerVoz()
-                                  : leerEnVozAlta(message.content),
+                                  : leerEnVozAlta(sinMarcas(message.content)),
                             );
                           },
                         ),
@@ -158,7 +164,7 @@ class MessageBubble extends StatelessWidget {
                         icon: const Icon(Icons.copy_rounded),
                         onPressed: () {
                           Clipboard.setData(
-                              ClipboardData(text: message.content));
+                              ClipboardData(text: sinMarcas(message.content)));
                           ScaffoldMessenger.maybeOf(context)?.showSnackBar(
                             const SnackBar(
                               content: Text('Respuesta copiada'),
@@ -177,6 +183,21 @@ class MessageBubble extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// Marca `[n]`: abre el documento por el fragmento que respalda la frase.
+  Future<void> _abrirFuente(BuildContext context, String url) async {
+    final n = int.tryParse(url.substring('fuente:'.length));
+    final citas =
+        await DatabaseService.instance.getMessageCitations(message.id);
+    if (!context.mounted) return;
+    final c = citas.where((c) => c.numero == n).firstOrNull;
+    if (c == null) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(
+          content: Text('Ese documento ya no está en tus fuentes.')));
+    } else {
+      await abrirCita(context, c);
+    }
   }
 
   Widget _avatar() => const VierordtLogo(size: 30);

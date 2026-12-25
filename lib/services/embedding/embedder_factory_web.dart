@@ -7,7 +7,8 @@
 // cuando `dart:js_interop` está disponible (Flutter web). No importa `onnxruntime`.
 
 import 'embedder.dart';
+import 'embedding_model.dart';
 import 'web_embedder.dart';
 
-/// Motor de embeddings web: multilingual-e5-small (GGUF) en wllama.
-Embedder createEmbedder() => WebEmbedder();
+/// Motor de embeddings web: el GGUF de `m` en wllama.
+Embedder createEmbedder(EmbeddingModel m) => WebEmbedder(m);

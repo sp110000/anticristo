@@ -17,12 +17,14 @@
 // (`_indexMarker`); al cambiar de modelo se re-indexan (`migrateEmbeddings`).
 
 import '../models/knowledge_chunk.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:logging/logging.dart';
 import '../services/database_service.dart';
 import 'embedding/embedder.dart';
 import 'embedding/embedder_factory.dart';
 import 'embedding/embedding_model.dart';
 import 'catalog/catalog_persistence.dart';
+import 'documentos/indice_vectores.dart';
 
 /// Servicio encargado de la Recuperación Aumentada por Generación (RAG).
 ///
@@ -38,7 +40,18 @@ class RagService {
   /// Motor de embeddings **seleccionado por plataforma** (`embedding/`):
   /// `GgufEmbedder` (llama.cpp) en escritorio/móvil, `WebEmbedder` (wllama)
   /// en web. Toda la generación de vectores pasa por esta interfaz.
-  final Embedder _embedder = createEmbedder();
+  Embedder _embedder = createEmbedder(EmbeddingModel.e5);
+
+  /// Modelo de búsqueda por significado elegido.
+  EmbeddingModel get modeloEmbeddings => _embedder.modelo;
+
+  /// Solo para las pruebas: usa otro motor de embeddings.
+  @visibleForTesting
+  void usarEmbedder(Embedder e) {
+    _embedder = e;
+    _onnxReady = e.isAvailable;
+    _indice = null;
+  }
 
   /// Indica si el motor de embeddings semántico está cargado y listo.
   bool _onnxReady = false;
@@ -49,6 +62,11 @@ class RagService {
   /// Carga el modelo de embeddings si ya está descargado (sin red).
   Future<void> init() async {
     try {
+      final elegido = await readCatalogFile(_kModelo);
+      if (elegido == EmbeddingModel.gemma.name) {
+        final e = createEmbedder(EmbeddingModel.gemma);
+        if (await e.isInstalled()) _embedder = e;
+      }
       await _embedder.init();
       _onnxReady = _embedder.isAvailable;
       _log.info(_onnxReady
@@ -67,98 +85,96 @@ class RagService {
   /// ¿Está descargado el modelo de embeddings?
   Future<bool> isSemanticInstalled() => _embedder.isInstalled();
 
-  /// Descarga y activa la búsqueda por significado; después re-indexa los
-  /// documentos ya importados. `onProgress(fase, 0..1)`.
+  /// Descarga y activa la búsqueda por significado con [modelo]; después
+  /// re-indexa los documentos ya importados. `onProgress(fase, 0..1)`. Mientras
+  /// se descarga (y si falla) sigue el que hubiera.
   Future<void> installSemantic(
-      {void Function(String phase, double progress)? onProgress}) async {
-    await _embedder.install(
+      {EmbeddingModel? modelo,
+      void Function(String phase, double progress)? onProgress}) async {
+    final antes = _embedder;
+    final nuevo = modelo == null || modelo == antes.modelo
+        ? antes
+        : createEmbedder(modelo);
+    await nuevo.install(
         onProgress: (p) => onProgress?.call('Descargando modelo', p));
-    _onnxReady = _embedder.isAvailable;
+    _embedder = nuevo;
+    _onnxReady = nuevo.isAvailable;
+    if (!identical(nuevo, antes)) {
+      olvidarIndice();
+      antes.dispose();
+    }
+    await writeCatalogFile(_kModelo, nuevo.modelo.name);
     await migrateEmbeddings(
         onProgress: (d, t) =>
             onProgress?.call('Indexando documentos', t == 0 ? 1 : d / t));
   }
 
+  static const _kModelo = 'embedding_model';
   static const _indexMarker = 'embedding_index';
+
+  /// Cambia si cambia lo que se le da al modelo de embeddings: obliga a
+  /// recalcular los vectores. `c2`: con el documento y los títulos delante.
+  String get _formato => '${_embedder.modelo.sha256}:c2';
+
+  IndiceVectores? _indice;
+
+  /// Hay que llamarlo al añadir o quitar fragmentos.
+  void olvidarIndice([String? documento]) {
+    if (documento == null) {
+      _indice = null;
+    } else {
+      _indice?.quitarDocumento(documento);
+    }
+  }
+
+  Future<IndiceVectores> _cargarIndice() async {
+    final ya = _indice;
+    if (ya != null) return ya;
+    final nuevo = IndiceVectores(_embedder.dimension);
+    for (final c in await DatabaseService.instance.getAllChunks()) {
+      nuevo.poner(c.id, c.documentId, c.embedding);
+    }
+    return _indice = nuevo;
+  }
 
   // ─── Retrieve ───────────────────────────────────────────────
 
-  /// Recupera los chunks más relevantes para una consulta.
+  /// Los [topK] fragmentos más útiles para [query], en orden de relevancia.
   ///
-  /// Implementa búsqueda híbrida:
-  /// 1. Similitud semántica (embeddings e5).
-  /// 2. Coincidencia de palabras clave (FTS5/BM25).
-  /// Retorna una lista de [KnowledgeChunk] limitada por [topK].
+  /// Une dos búsquedas: por palabras (FTS5/BM25) y, si el modelo está
+  /// instalado, por significado (embeddings). Con [documentos], solo en ellos.
   Future<List<KnowledgeChunk>> retrieve(
     String query, {
     int topK = 3,
-    String? category,
+    Set<String>? documentos,
   }) async {
-    _log.info('[PIPE] retrieve query="$query" onnxReady=$_onnxReady '
-        'topK=$topK category=$category');
-
-    if (!_onnxReady) {
-      // El método legacy de DB también debe ser actualizado para soportar categorías.
-      // Por ahora, lo llamamos sin categoría.
-      final r = await DatabaseService.instance
-          .searchRelevantChunks(query, topK: topK, category: category);
-      _log.info('[PIPE] retrieve (solo BM25 léxico, sin embeddings) -> '
-          '${r.length} chunks: ${_shortIds(r)}');
-      return r;
-    }
-
-    // Búsqueda Híbrida: Combinamos semántica y palabras clave
+    final palabras = await DatabaseService.instance
+        .searchRelevantChunks(query, topK: _candidatos, documentos: documentos);
     // Si el embedding de la pregunta falla (visto en Firefox Android:
     // «wllama: embedding vacío»), la respuesta sigue solo con BM25 en vez de
     // abortar el envío del mensaje.
-    var semanticResults = <KnowledgeChunk>[];
-    try {
-      semanticResults =
-          await _retrieveOnnx(query, topK: topK * 2, category: category);
-    } catch (e, st) {
-      _log.warning(
-          '[PIPE] búsqueda semántica fallida; se sigue solo con BM25', e, st);
+    var significado = const <String>[];
+    if (_onnxReady) {
+      try {
+        significado = await _porSignificado(query, documentos);
+      } catch (e, st) {
+        _log.warning(
+            '[PIPE] búsqueda semántica fallida; se sigue con BM25', e, st);
+      }
     }
-    final keywordResults = await DatabaseService.instance
-        .searchRelevantChunks(query, topK: topK * 2, category: category);
-    _log.info('[PIPE] retrieve hibrido: semantico=${semanticResults.length} '
-        'keyword=${keywordResults.length}');
-
-    // --- INICIO DE LA MEJORA: Reciprocal Rank Fusion (RRF) ---
-    final Map<String, double> rrfScores = {};
-    const k = 60; // Constante de suavizado, valor común en la literatura.
-
-    // Procesar resultados semánticos
-    for (int i = 0; i < semanticResults.length; i++) {
-      final chunkId = semanticResults[i].id;
-      final rank = i + 1;
-      rrfScores[chunkId] = (rrfScores[chunkId] ?? 0.0) + 1.0 / (k + rank);
-    }
-
-    // Procesar resultados de palabras clave
-    for (int i = 0; i < keywordResults.length; i++) {
-      final chunkId = keywordResults[i].id;
-      final rank = i + 1;
-      rrfScores[chunkId] = (rrfScores[chunkId] ?? 0.0) + 1.0 / (k + rank);
-    }
-
-    // Ordenar los chunks por su puntuación RRF combinada
-    final sortedIds = rrfScores.keys.toList()
-      ..sort((a, b) => rrfScores[b]!.compareTo(rrfScores[a]!));
-
-    // Mapear los IDs ordenados de vuelta a los objetos KnowledgeChunk
-    final allChunks = {
-      ...{for (var v in semanticResults) v.id: v},
-      ...{for (var v in keywordResults) v.id: v}
-    };
-    final finalResults = sortedIds.map((id) => allChunks[id]!).toList();
-    // --- FIN DE LA MEJORA ---
-
-    final out = finalResults.take(topK).toList();
-    _log.info(
-        '[PIPE] retrieve final -> ${out.length} chunks: ${_shortIds(out)}');
+    final ids = fusionar([
+      [for (final c in palabras) c.id],
+      significado,
+    ]);
+    final out =
+        await DatabaseService.instance.getChunks(ids.take(topK).toList());
+    _log.info('[PIPE] retrieve palabras=${palabras.length} '
+        'significado=${significado.length} -> ${out.length}: ${_shortIds(out)}');
     return out;
   }
+
+  /// Candidatos que aporta cada búsqueda antes de unirlas.
+  static const _candidatos = 20;
 
   /// IDs cortos para trazas (`[PIPE]`).
   static String _shortIds(List<KnowledgeChunk> chunks) => chunks
@@ -166,67 +182,36 @@ class RagService {
       .toList()
       .toString();
 
-  /// Búsqueda semántica: coseno de la pregunta contra todos los fragmentos.
-  ///
-  /// Calcula la similitud de coseno contra todos los fragmentos en la BD.
-  Future<List<KnowledgeChunk>> _retrieveOnnx(
-    String query, {
-    int topK = 3,
-    String? category,
-  }) async {
-    final queryEmb = await _embedder.encode(query, query: true);
-    // Todos los fragmentos: la rama semántica existe precisamente para
-    // encontrar los que NO comparten palabras con la pregunta (sinónimos,
-    // paráfrasis). Filtrarlos antes por FTS la anulaba. El coste es lineal
-    // (384 multiplicaciones por fragmento): miles de fragmentos en
-    // milisegundos.
-    final chunks =
-        await DatabaseService.instance.getAllChunks(category: category);
-    final scored = chunks
-        .where((c) => c.embedding.length == queryEmb.length)
-        .map((c) => MapEntry(
-            c, DatabaseService.cosineSimilarity(queryEmb, c.embedding)))
-        .toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-
-    for (final e in scored.take(3)) {
-      _log.fine(
-          '[PIPE] semántico id=${e.key.id.length >= 8 ? e.key.id.substring(0, 8) : e.key.id} '
-          'score=${e.value.toStringAsFixed(3)}');
-    }
-    final results = scored
-        .where((e) => e.value >= EmbeddingModel.minSimilarity)
-        .take(topK)
-        .map((e) => e.key)
-        .toList();
-    _log.info('[PIPE] semántico: ${results.length}/${chunks.length} '
-        'superan ${EmbeddingModel.minSimilarity}');
-    return results;
+  /// Compara la pregunta con TODOS los fragmentos: esta rama existe para
+  /// encontrar los que no comparten palabras con ella.
+  Future<List<String>> _porSignificado(
+      String query, Set<String>? documentos) async {
+    final q = await _embedder.encode(query, query: true);
+    final r =
+        (await _cargarIndice()).buscar(q, _candidatos, documentos: documentos);
+    return [
+      for (final (id, s) in r)
+        if (s >= _embedder.modelo.minSimilarity) id
+    ];
   }
 
   // ─── Encode público ──────────────────────────────────────────
-  /// Genera embedding para un texto usando el motor activo.
-  /// Usado por pdf_processor.dart al insertar nuevos chunks.
   Future<List<double>> encodeCode(String text, {required bool query}) async {
     if (!_onnxReady) return const [];
     return _embedder.encode(text, query: query);
   }
 
-  Future<List<double>> encodeText(String text) async {
-    if (_onnxReady) {
-      return _embedder.encode(text);
-    }
-    // Sin modelo de embeddings no hay vector. Se almacena vacío: la recuperación
-    // léxica (FTS5/BM25) ya cubre estos chunks, y `migrateEmbeddings` rellena el
-    // vector 384-dim cuando el motor semántico se active. (Se elimina el antiguo
-    // TF-IDF de vocabulario fijo, que devolvía ceros para términos no listados.)
-    return const <double>[];
-  }
+  /// Vector de un fragmento que se va a guardar; vacío sin modelo (la búsqueda
+  /// por palabras ya lo cubre y `migrateEmbeddings` lo rellena al instalarlo).
+  Future<List<double>> encodeChunk(KnowledgeChunk c) async =>
+      _onnxReady ? await _embedder.encode(_paraVector(c)) : const [];
+
+  static String _paraVector(KnowledgeChunk c) => '${c.contexto}\n${c.content}';
 
   // ─── Migración ───────────────────────────────────────────────
   /// Re-indexa los fragmentos con el modelo de embeddings actual.
   /// Se llama al instalarlo y al arrancar (idempotente: solo re-indexa si
-  /// los vectores son de otro modelo).
+  /// los vectores son de otro modelo o de otro formato).
   ///
   /// Progreso: callback opcional con (processado, total).
   Future<void> migrateEmbeddings({
@@ -235,24 +220,21 @@ class RagService {
     if (!_onnxReady) {
       throw StateError('Búsqueda por significado no instalada.');
     }
-    // Los vectores de MiniLM (ONNX) también tenían 384 dimensiones: la
-    // dimensión no basta para saber con qué modelo se generaron.
-    final indexed = await readCatalogFile(_indexMarker);
-    final all = indexed != EmbeddingModel.sha256;
-
+    final all = await readCatalogFile(_indexMarker) != _formato;
     final allChunks = await DatabaseService.instance.getAllChunks();
     final total = allChunks.length;
     for (int i = 0; i < total; i++) {
       final chunk = allChunks[i];
       if (all || chunk.embedding.length != _embedder.dimension) {
-        final newEmb = await _embedder.encode(chunk.content);
-        await DatabaseService.instance.updateChunkEmbedding(chunk.id, newEmb);
+        await DatabaseService.instance
+            .updateChunkEmbedding(chunk.id, await encodeChunk(chunk));
       }
       onProgress?.call(i + 1, total);
     }
-    await writeCatalogFile(_indexMarker, EmbeddingModel.sha256);
+    await writeCatalogFile(_indexMarker, _formato);
+    olvidarIndice();
     _log.info(
-        'Re-indexados $total fragmentos con ${EmbeddingModel.displayName}');
+        'Re-indexados $total fragmentos con ${_embedder.modelo.displayName}');
   }
 
   /// Extrae los nombres de documentos fuente de los chunks recuperados.

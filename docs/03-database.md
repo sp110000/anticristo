@@ -8,7 +8,7 @@
 - **Backend:** SQLite nativo (`NativeDatabase`, `sqlite3_flutter_libs`).
 - **Búsqueda de texto completo:** FTS5.
 - **Fichero:** `vierordt_v2.db` en `getApplicationDocumentsDirectory()` (`database.dart:79-85`).
-- **Versión de esquema:** `schemaVersion = 2` (`onCreate` + `onUpgrade`).
+- **Versión de esquema:** `schemaVersion = 3` (`onCreate` + `onUpgrade`).
 
 ## Tablas
 
@@ -22,6 +22,7 @@ Definidas en `tables.dart`. Todas usan `id` de tipo `TEXT` como clave primaria (
 | createdAt | DateTime | |
 | updatedAt | DateTime | |
 | messageCount | INTEGER | default 0 |
+| cuadernoId | TEXT? | FK → Cuadernos.id (v3) |
 
 ### `Messages` (`MessageEntry`)
 | Columna | Tipo | Notas |
@@ -49,11 +50,17 @@ Definidas en `tables.dart`. Todas usan `id` de tipo `TEXT` como clave primaria (
 | id | TEXT | PK |
 | documentId | TEXT | FK → Documents.id |
 | documentName | TEXT | desnormalizado |
-| content | TEXT | texto del fragmento |
+| content | TEXT | texto del fragmento, tal como se leyó |
+| searchText | TEXT | claves de búsqueda en cualquier alfabeto (v3, `documentos/claves.dart`) |
 | chunkIndex | INTEGER | |
 | embedding | TEXT | **vector serializado como JSON** |
 | categoria | TEXT? | `tratamiento` / `diagnostico` / `protocolo` / `general` |
 | metadata | TEXT? | JSON (p. ej. `{"section": ...}`) |
+
+### `Cuadernos` y `CuadernoDocumentos` (v3)
+Un cuaderno agrupa documentos y conversaciones. `CuadernoDocumentos` une los dos
+y guarda en `activa` si esa fuente cuenta al preguntar. Un documento puede estar
+en varios cuadernos; borrar un cuaderno no borra sus documentos.
 
 ### `AuditLogs` (`AuditLogEntry`)
 | Columna | Tipo | Notas |
@@ -84,9 +91,9 @@ erDiagram
 
 Definidos en `database.dart` (`_createKnowledgeFts`, invocado desde `onCreate` y `onUpgrade`):
 
-- Tabla virtual `knowledge_chunks_fts` con `content` y `tokenize="porter unicode61"`.
+- Tabla virtual `knowledge_chunks_fts` sobre `search_text`, con `tokenize="unicode61 remove_diacritics 2"`.
 - **Triggers de sincronización** (usan el `rowid` **entero** de `knowledge_chunks`):
-  - `knowledge_chunks_ai` (AFTER INSERT) → `INSERT ... VALUES (new.rowid, new.content)`.
+  - `knowledge_chunks_ai` (AFTER INSERT) → `INSERT ... VALUES (new.rowid, new.search_text)`.
   - `knowledge_chunks_ad` (AFTER DELETE) → `DELETE FROM ... WHERE rowid = old.rowid`.
   - `knowledge_chunks_au` (AFTER UPDATE) → `DELETE` + `INSERT` por `rowid`.
 
@@ -102,31 +109,29 @@ FROM knowledge_chunks_fts
 JOIN knowledge_chunks kc ON kc.rowid = knowledge_chunks_fts.rowid
 WHERE knowledge_chunks_fts MATCH ? ORDER BY knowledge_chunks_fts.rank
 ```
-El query se sanitiza con `buildFtsMatchQuery` (`services/database/fts_query.dart`):
-cada palabra se entrecomilla como frase FTS5 (escapando comillas internas) y se
-unen con `AND`. Esto evita que la puntuación u operadores de FTS5 (`?`, `:`, `*`,
-`AND/OR/NOT`…) rompan la sintaxis del `MATCH` (ver **F18** en
-`docs/09-known-issues.md`). Además `searchFts` degrada a lista vacía ante
-cualquier fallo del motor FTS5 en vez de propagar la excepción.
+`buildFtsMatchQuery` (`services/database/fts_query.dart`) convierte la pregunta en
+claves con las mismas reglas que el texto y las une con `OR`; decide el orden de
+BM25. Cada clave va entrecomillada, así que la puntuación y los operadores de FTS5
+no rompen el `MATCH` (**F18**). Si FTS5 falla, `searchFts` devuelve una lista vacía.
 
 ## Embeddings y similitud
 
-- Los embeddings se guardan como **JSON string** en `KnowledgeChunks.embedding` (`tables.dart:48`).
-- `DatabaseService.generateEmbedding` produce un vector **TF-IDF de 46 dimensiones** sobre términos médicos (`database_service.dart:94-112`).
-- `DatabaseService.cosineSimilarity` calcula similitud coseno y **retorna 0 si las longitudes difieren** (`database_service.dart:114-124`).
+Los vectores se guardan como JSON en `KnowledgeChunks.embedding` y se cargan en
+memoria (`documentos/indice_vectores.dart`) para compararlos con la pregunta. Ver
+`docs/04-rag-pipeline.md`.
 
 ## Migraciones
 
-- `schemaVersion = 2`. `MigrationStrategy` define `onCreate` (crea tablas + FTS) y
-  `onUpgrade` (v1→v2: recrea el índice FTS con el `rowid` entero y lo reconstruye
-  desde `knowledge_chunks`).
-- El fichero de base de datos es `vierordt_v2.db`.
+**v2 → v3** (`database.dart`): solo añade columnas y tablas, calcula `search_text`
+de los fragmentos que ya había y rehace el índice FTS5 con `unicode61`. Probada con
+una base creada por la 1.9.0 (`test/migracion_v3_test.dart`): se conservan
+conversaciones, documentos, fragmentos y vectores.
+
+- El fichero de base de datos es `vierordt_v2.db` (el nombre no cambia con el esquema).
 - Cualquier cambio de esquema futuro exige incrementar `schemaVersion` y añadir el
   bloque `onUpgrade` correspondiente.
 
-## Semilla de conocimiento
-
-En el primer arranque, si no hay documentos, se cargan **15 fragmentos médicos** y un documento `Guía de Atención Primaria Rural` con `path: internal://seed` (`database_service.dart:35-91`). La categoría de cada fragmento se infiere por palabras clave (`inferCategory`, `database_service.dart:68-74`).
+La base arranca vacía: no hay contenido de ejemplo.
 
 ## Flujo de persistencia
 

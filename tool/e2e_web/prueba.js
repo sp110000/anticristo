@@ -58,11 +58,34 @@ async function embeddings(v) {
   exigir(s1 > s2, 'dos frases parecidas se parecen más que dos distintas');
 }
 
+async function imagenes(v) {
+  const u = (n) => new URL(n, location.href).href;
+  const modelo = u('PaddleOCR-VL-1.8.Q8_0.gguf');
+  const mmproj = u('PaddleOCR-VL-1.8.mmproj-q8_0.gguf');
+  exigir(!(await v.visionCached(modelo, mmproj)), 'el modelo de imágenes empieza sin instalar');
+  await v.visionInstall(modelo, mmproj, () => {});
+  exigir(await v.visionCached(modelo, mmproj), 'queda instalado');
+  exigir((await v.listStored()).every((m) => !m.locator.includes('PaddleOCR')),
+    'no aparece entre los modelos de chat');
+  const t = performance.now();
+  await v.visionLoad(modelo, mmproj);
+  nota(`modelo de imágenes cargado en ${Math.round(performance.now() - t)} ms`);
+  const png = new Uint8Array(await (await fetch('horario_trenes.png')).arrayBuffer());
+  const r = await v.visionRead(png, 'OCR:', 300);
+  nota(`leído en ${Math.round(performance.now() - t)} ms: ${JSON.stringify(r)}`);
+  for (const x of ['Villarreal', '08:15', '11:25', '18:48']) {
+    exigir(r.includes(x), `lee «${x}» en la imagen`);
+  }
+  await v.visionFree();
+}
+
 (async () => {
   try {
     while (!globalThis.vierordt) await new Promise((r) => setTimeout(r, 50));
-    await chat(globalThis.vierordt);
-    if (new URLSearchParams(location.search).has('sin-embed')) nota('embeddings omitidos');
+    const q = new URLSearchParams(location.search);
+    if (q.has('vision')) await imagenes(globalThis.vierordt);
+    if (!q.has('solo-vision')) await chat(globalThis.vierordt);
+    if (q.has('sin-embed') || q.has('solo-vision')) nota('embeddings omitidos');
     else await embeddings(globalThis.vierordt);
   } catch (e) {
     fallos.push('excepción: ' + (e?.stack ?? e));

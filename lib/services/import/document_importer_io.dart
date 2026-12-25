@@ -4,11 +4,10 @@
 // lib/services/import/document_importer_io.dart
 //
 // Variante NATIVA del importador (escritorio/móvil). Única pieza que arrastra
-// `dart:io`, `file_picker` y `pdf_processor` (OCR con google_mlkit). Lógica
-// movida verbatim desde `AppState.pickAndProcessDocument`. La selecciona
-// `document_importer_factory.dart`.
+// `dart:io` y `file_picker`. La selecciona `document_importer_factory.dart`.
 
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
@@ -17,7 +16,7 @@ import 'package:uuid/uuid.dart';
 
 import '../code/code_chunker.dart';
 import '../code/proyectos.dart';
-import '../pdf_processor.dart';
+import '../documentos/formatos.dart';
 import 'document_importer.dart';
 
 DocumentImporter createDocumentImporter() => IoDocumentImporter();
@@ -27,41 +26,36 @@ class IoDocumentImporter implements DocumentImporter {
   bool get isSupported => true;
 
   @override
-  Future<ImportedDocument?> pickAndExtract({
-    void Function(String status)? onStatus,
-  }) async {
-    final result = await FilePicker.pickFiles(
+  Future<List<ArchivoElegido>?> elegir() async {
+    final r = await FilePicker.pickFiles(
       type: FileType.custom,
-      allowedExtensions: ['pdf'],
+      allowedExtensions: Formatos.todos.toList(),
+      allowMultiple: true,
     );
-    if (result == null || result.files.single.path == null) {
-      return null; // cancelado por el usuario
-    }
+    if (r == null) return null;
+    return [
+      for (final f in r.files)
+        if (f.path != null)
+          ArchivoElegido(f.name, f.size, File(f.path!).readAsBytes)
+    ];
+  }
 
-    onStatus?.call('Guardando documento…');
-    final picked = File(result.files.single.path!);
-    final fileName = result.files.single.name;
+  @override
+  Stream<ArchivoElegido> get soltados => const Stream.empty();
 
-    // Copiar el PDF a almacenamiento propio de la app (persistente):
-    // file_picker entrega un fichero en caché que puede desaparecer.
+  @override
+  Future<Uint8List?> leerCopia(String path) async {
+    final f = File(path);
+    return path.isNotEmpty && await f.exists() ? f.readAsBytes() : null;
+  }
+
+  @override
+  Future<String> guardarCopia(String nombre, Uint8List bytes) async {
     final dir = await _documentsStorageDir();
-    final storedFile =
-        await picked.copy(p.join(dir, '${const Uuid().v4()}.pdf'));
-    final sizeKb = (await storedFile.length() / 1024).round();
-
-    onStatus?.call('Extrayendo texto del documento…');
-    final processing = await PDFProcessor.processBytes(
-        await storedFile.readAsBytes(), fileName,
-        onStatus: onStatus);
-
-    return ImportedDocument(
-      fileName: fileName,
-      storagePath: storedFile.path,
-      sizeKb: sizeKb,
-      chunks: processing.chunks,
-      hasError: processing.hasError,
-      errorMessage: processing.errorMessage,
-    );
+    final f =
+        File(p.join(dir, '${const Uuid().v4()}.${Formatos.extension(nombre)}'));
+    await f.writeAsBytes(bytes);
+    return f.path;
   }
 
   @override
@@ -129,7 +123,7 @@ class IoDocumentImporter implements DocumentImporter {
     return codeDocumentFrom(p.basename(carpeta), ficheros, onStatus: onStatus);
   }
 
-  /// Directorio propio de la app para los PDFs importados (crea si no existe).
+  /// Directorio propio de la app para los documentos importados (crea si no existe).
   Future<String> _documentsStorageDir() async {
     final base = await getApplicationDocumentsDirectory();
     final dir = Directory(p.join(base.path, 'VierordtDocs'));

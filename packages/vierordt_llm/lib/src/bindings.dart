@@ -8,7 +8,7 @@ import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 
-const int expectedAbiVersion = 4;
+const int expectedAbiVersion = 5;
 
 final class VllmParams extends Struct {
   @Int32()
@@ -50,8 +50,9 @@ class VllmBindings {
             Pointer<Utf8> Function()>('vllm_llama_build'),
         gpuInfo = lib.lookupFunction<Pointer<Utf8> Function(),
             Pointer<Utf8> Function()>('vllm_gpu_info'),
-        configure = lib.lookupFunction<Void Function(Int32),
-            void Function(int)>('vllm_configure'),
+        configure =
+            lib.lookupFunction<Void Function(Int32), void Function(int)>(
+                'vllm_configure'),
         load = lib.lookupFunction<
             Pointer<Void> Function(
                 Pointer<Utf8>, VllmParams, Pointer<Utf8>, Int32),
@@ -96,10 +97,30 @@ class VllmBindings {
             int Function(Pointer<Void>)>('vllm_embed_dim'),
         embed = lib.lookupFunction<
             Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Float>, Int32),
-            int Function(
-                Pointer<Void>, Pointer<Utf8>, Pointer<Float>, int)>('vllm_embed'),
+            int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Float>,
+                int)>('vllm_embed'),
         embedFree = lib.lookupFunction<Void Function(Pointer<Void>),
-            void Function(Pointer<Void>)>('vllm_embed_free');
+            void Function(Pointer<Void>)>('vllm_embed_free'),
+        visionLoad = lib.lookupFunction<
+            Pointer<Void> Function(
+                Pointer<Utf8>, Pointer<Utf8>, Int32, Pointer<Utf8>, Int32),
+            Pointer<Void> Function(Pointer<Utf8>, Pointer<Utf8>, int,
+                Pointer<Utf8>, int)>('vllm_vision_load'),
+        visionRead = lib.lookupFunction<
+            Int32 Function(Pointer<Void>, Pointer<Uint8>, Int32, Pointer<Utf8>,
+                Int32, Pointer<NativeFunction<TokenCbNative>>, Pointer<Void>),
+            int Function(
+                Pointer<Void>,
+                Pointer<Uint8>,
+                int,
+                Pointer<Utf8>,
+                int,
+                Pointer<NativeFunction<TokenCbNative>>,
+                Pointer<Void>)>('vllm_vision_read'),
+        visionStop = lib.lookupFunction<Void Function(Pointer<Void>),
+            void Function(Pointer<Void>)>('vllm_vision_stop'),
+        visionFree = lib.lookupFunction<Void Function(Pointer<Void>),
+            void Function(Pointer<Void>)>('vllm_vision_free');
 
   final int Function() abiVersion;
   final Pointer<Utf8> Function() llamaBuild;
@@ -127,6 +148,12 @@ class VllmBindings {
   final int Function(Pointer<Void>) embedDim;
   final int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Float>, int) embed;
   final void Function(Pointer<Void>) embedFree;
+  final Pointer<Void> Function(
+      Pointer<Utf8>, Pointer<Utf8>, int, Pointer<Utf8>, int) visionLoad;
+  final int Function(Pointer<Void>, Pointer<Uint8>, int, Pointer<Utf8>, int,
+      Pointer<NativeFunction<TokenCbNative>>, Pointer<Void>) visionRead;
+  final void Function(Pointer<Void>) visionStop;
+  final void Function(Pointer<Void>) visionFree;
 
   /// Abre la librería nativa. `VIERORDT_LLM_LIB` permite apuntar a un binario
   /// concreto (tests fuera de Flutter).

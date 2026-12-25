@@ -80,22 +80,45 @@ async function pdfRenderPng(id, index) {
   return new Uint8Array(await blob.arrayBuffer());
 }
 
-/// Texto embebido de la página [index] (desde 0), con saltos de línea donde
-/// pdf.js los marca. Lo usa la importación en web: pdf.js trabaja en su
-/// worker, así que la interfaz no se congela con PDFs grandes.
-async function pdfPageText(id, index) {
+/// Palabras de la página [index] (desde 0) con su posición, en JSON. Lo usa la
+/// importación en web (la maquetación la hace `pdf_maquetacion.dart`, igual que
+/// en nativo): pdf.js trabaja en su worker, así que la interfaz no se congela.
+async function pdfPageWords(id, index) {
   const doc = docs.get(id);
   if (!doc) throw new Error(`PDF ${id} no abierto`);
   const page = await doc.getPage(index + 1);
+  const vista = page.getViewport({ scale: 1 });
   const content = await page.getTextContent();
-  page.cleanup();
-  let texto = '';
-  for (const item of content.items) {
-    if (typeof item.str !== 'string') continue;
-    texto += item.str;
-    texto += item.hasEOL ? '\n' : (item.str.endsWith(' ') ? '' : ' ');
+  const negritas = new Map();
+  const negrita = (f) => {
+    if (!negritas.has(f)) {
+      let n = '';
+      try {
+        n = page.commonObjs.has(f) ? page.commonObjs.get(f)?.name ?? '' : '';
+      } catch (_) { /* fuente sin cargar */ }
+      negritas.set(f, /bold|black|heavy|semib|demi/i.test(n) ? 1 : 0);
+    }
+    return negritas.get(f);
+  };
+  // Los nombres de las fuentes solo se conocen tras leer los operadores.
+  try { await page.getOperatorList(); } catch (_) { /* sin negritas */ }
+  const p = [];
+  for (const it of content.items) {
+    if (typeof it.str !== 'string' || !it.str.trim()) continue;
+    const m = globalThis.pdfjsLib.Util.transform(vista.transform, it.transform);
+    const cuerpo = Math.hypot(m[2], m[3]) || it.height || 10;
+    const n = negrita(it.fontName);
+    // Un item es un trozo de línea: se reparte su ancho entre sus palabras.
+    const total = it.str.length;
+    for (const w of it.str.matchAll(/\S+/g)) {
+      p.push([
+        w[0], m[4] + it.width * w.index / total, m[5] - cuerpo * 0.8,
+        it.width * w[0].length / total, cuerpo, cuerpo, n,
+      ]);
+    }
   }
-  return texto;
+  page.cleanup();
+  return JSON.stringify({ w: vista.width, h: vista.height, p });
 }
 
 async function pdfClose(id) {
@@ -112,4 +135,4 @@ async function recognize(pngBytes) {
   return data?.text ?? '';
 }
 
-globalThis.vierordtOcr = { pdfOpen, pdfRenderPng, pdfPageText, pdfClose, recognize };
+globalThis.vierordtOcr = { pdfOpen, pdfRenderPng, pdfPageWords, pdfClose, recognize };
