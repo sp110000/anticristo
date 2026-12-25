@@ -957,8 +957,9 @@ class ModelManager extends ChangeNotifier {
       // Punto más probable de un fallo nativo si el fichero está corrupto o no
       // hay memoria suficiente (aunque un OOM real mata el proceso sin llegar aquí).
       const errorMessage =
-          'Fallo al cargar el modelo. El archivo puede estar corrupto o incompleto. '
-          'Por favor, elimínelo y descárguelo de nuevo.';
+          'No se pudo cargar el modelo. Lo más frecuente es que falte memoria: '
+          'cierre otras aplicaciones o elija uno más pequeño. Bórrelo y '
+          'descárguelo de nuevo solo si la descarga se interrumpió.';
       _log.severe(
           '[MODEL][CRASH] Error al cargar ${id.name}: $errorMessage '
           '| rss=${currentRssMb()}MB',
