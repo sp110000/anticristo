@@ -106,7 +106,7 @@ class HerramientasProyecto {
     bool alguno(RegExp r) => n.any(r.hasMatch);
     if (Platform.isWindows) {
       if (hay('go.mod')) _go();
-      _ts(n);
+      if (!hay('package.json') || !_node()) _ts(n);
       for (final (r, q) in [
         (RegExp(r'(^|/)Cargo\.toml$'), 'Rust'),
         (RegExp(r'\.php$'), 'PHP'),
@@ -151,14 +151,14 @@ class HerramientasProyecto {
   }
 
   /// Jest, Vitest y Mocha instalados en el proyecto. `node --test` y QuickJS
-  /// los lleva [DiskRepo].
-  void _node() {
+  /// los lleva [DiskRepo]. Devuelve si el proyecto usa alguno de los tres.
+  bool _node() {
     final Map deps;
     try {
       final j = jsonDecode(lee('package.json')) as Map;
       deps = {...?j['dependencies'] as Map?, ...?j['devDependencies'] as Map?};
     } catch (_) {
-      return;
+      return false;
     }
     for (final (paquete, ruta, args, exito) in [
       ('vitest', 'vitest/vitest.mjs', ['run'], RegExp(r'Tests\s+[1-9]\d* passed')),
@@ -169,22 +169,33 @@ class HerramientasProyecto {
       if (!deps.containsKey(paquete)) continue;
       final node = buscar('node');
       final base = node == null ? null : _instalacion(node);
-      if (node == null || base == null) {
+      if (Platform.isWindows && paquete == 'vitest') {
+        // Vite habla con esbuild por una tubería, y el aislamiento no deja abrirlas.
+        faltan.add('Las pruebas de Vitest no se ejecutan en Windows: puedes editar y exportar.');
+      } else if (Platform.isWindows && carpeta('node_modules/.pnpm')) {
+        faltan.add('Las pruebas con pnpm no se ejecutan en Windows: puedes editar y exportar.');
+      } else if (node == null || base == null) {
         faltan.add('Falta Node para ejecutar $paquete.');
       } else if (!carpeta('node_modules') || !hay('node_modules/$ruta')) {
         faltan.add('Faltan las dependencias: ejecuta «npm install» en el '
             'proyecto antes de desconectarte.');
       } else {
         lista.add(Herramienta(
-            paquete, [node, 'node_modules/$ruta', ...args], exito,
+            paquete,
+            Platform.isWindows
+                ? AislamientoWindows.ordenModulo(p.join(cache().path, 'node_modules'), ruta,
+                    [for (final a in args) a.replaceFirst('/tmp/', '.tmp-anticristo/')])
+                : [node, 'node_modules/$ruta', ...args],
+            exito,
             montajes: {
               ...base,
               p.join(root, 'node_modules'): '/work/node_modules',
             },
             entorno: {'CI': 'true', 'NO_COLOR': '1', 'FORCE_COLOR': '0'}));
       }
-      return;
+      return true;
     }
+    return false;
   }
 
   void _python(Set<String> n) {

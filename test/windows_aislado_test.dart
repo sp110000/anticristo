@@ -88,6 +88,38 @@ s.on('error', (e) => { console.log('red cerrado', e.code); process.exit(3); });
     expect(t.passed, isTrue, reason: t.output);
   }, skip: python == null ? 'requiere Python en Archivos de programa' : false);
 
+  for (final (nombre, version) in [('jest', '29'), ('jest', '30'), ('mocha', '11')]) {
+    test('$nombre $version, sin tocar node_modules', () async {
+      void escribe(String n, String t) => (File('${dir.path}\\$n')..parent.createSync(recursive: true)).writeAsStringSync(t);
+      escribe('package.json', '{"name":"ejemplo","version":"1.0.0"}');
+      final baja = await Process.run('npm.cmd', ['install', '--no-audit', '--no-fund', '-D', '$nombre@$version'],
+          workingDirectory: dir.path, runInShell: true);
+      expect(baja.exitCode, 0, reason: '${baja.stderr}');
+      escribe('suma.js', 'module.exports = (a, b) => a - b;\n');
+      escribe('test/suma.test.js', "const suma = require('../suma');\nconst fs = require('fs'), path = require('path');\n"
+          "it('suma', () => { require('assert').equal(suma(1, 2), 3); });\n"
+          // La copia no se puede cambiar, ni la de la persona leer.
+          "it('sin permiso', () => {\n"
+          "  const m = path.dirname(require.resolve('$nombre/package.json'));\n"
+          "  require('assert').throws(() => fs.writeFileSync(path.join(m, 'x.js'), ''));\n"
+          "  require('assert').throws(() => fs.readFileSync(${_js('${dir.path}\\package.json')}));\n});\n");
+      final antes = (await Process.run('icacls', ['${dir.path}\\node_modules'])).stdout;
+      final r = await LocalRepo.open(dir.path);
+      expect(r.suite, nombre, reason: r.avisos.join());
+      final mal = await r.test();
+      expect(mal.passed, isFalse);
+      expect(mal.output, contains('suma'));
+      expect(mal.output, matches(RegExp('1 fail(ed|ing)')), reason: mal.output);
+      r.files.updateCopy('suma.js', r.original('suma.js').replaceFirst('a - b', 'a + b'), r.original('suma.js'));
+      final reloj = Stopwatch()..start();
+      final bien = await r.test();
+      expect(bien.passed, isTrue, reason: bien.output);
+      printOnFailure('${reloj.elapsed}');
+      expect((await Process.run('icacls', ['${dir.path}\\node_modules'])).stdout, antes);
+    }, skip: node == null ? 'requiere Node en Archivos de programa' : false,
+        timeout: const Timeout(Duration(minutes: 5)));
+  }
+
   test('Go, con una dependencia ya descargada', () async {
     void escribe(String n, String t) => File('${dir.path}\\$n').writeAsStringSync(t);
     escribe('suma.go', 'package suma\n\nimport "github.com/google/go-cmp/cmp"\n\n'

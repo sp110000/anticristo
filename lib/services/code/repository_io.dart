@@ -381,10 +381,20 @@ class DiskRepo implements LocalRepo {
     }
   }
 
+  /// `node_modules` del proyecto si en Windows hay que copiarla para Jest o Mocha.
+  String? get _modulosWindows => !Platform.isWindows ? null : _ejecutores
+      .expand((h) => h.montajes.entries)
+      .where((m) => m.value == '/work/node_modules')
+      .firstOrNull?.key;
+
   /// Copia desechable con [contenidos] y los archivos auxiliares del proyecto.
   /// [completa]: con lo que hace falta para compilar la app, no solo probarla.
   Future<Directory> copiar(Map<String, String> contenidos, {bool completa = false}) async {
-    final tmp = await Directory.systemTemp.createTemp('anticristo-');
+    // En Windows, junto a la copia de node_modules: Node la encuentra al subir de carpeta.
+    final base = _modulosWindows == null
+        ? Directory.systemTemp
+        : await Directory(p.join(herramientas.cache().path, 'copia')).create(recursive: true);
+    final tmp = await base.createTemp('anticristo-');
     try {
       for (final entry in contenidos.entries) {
         if (_cancelled) throw StateError('Cancelado');
@@ -491,12 +501,16 @@ class DiskRepo implements LocalRepo {
   Future<({int codigo, String salida, String diagnostico})> _lanzar(String dir, List<String> command,
       [Herramienta? h, int maximo = 6000]) async {
     if (AislamientoWindows.disponible) {
+      final modulos = h == null ? null : _modulosWindows;
+      if (modulos != null) {
+        await AislamientoWindows.copiarModulos(modulos, p.join(herramientas.cache().path, 'node_modules'));
+      }
       final r = h == null
           ? await AislamientoWindows.ejecutar(dir, command, cancelado: () => _cancelled)
           : command.first == AislamientoWindows.go
               ? await AislamientoWindows.probarGo(dir, h.entorno, cancelado: () => _cancelled)
               : await AislamientoWindows.ejecutar(dir, command, cancelado: () => _cancelled,
-                  variables: h.entorno);
+                  maximo: Duration(seconds: modulos == null ? 40 : 420), variables: h.entorno);
       final s = r.salida;
       return (
         codigo: r.codigo,

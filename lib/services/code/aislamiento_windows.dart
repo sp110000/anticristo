@@ -49,6 +49,53 @@ class AislamientoWindows {
         ...archivos,
       ];
 
+  /// Node resuelve rutas consultando cada carpeta desde `C:\`: donde el aislamiento lo
+  /// impide, vale la ruta tal cual. Un archivo que no existe sigue fallando.
+  static const _rutas = '''
+const fs = require('fs'), path = require('path');
+const nativa = fs.realpathSync.native;
+const real = (p, o) => {
+  try { return nativa(p, o); } catch (e) { fs.statSync(p); return path.resolve(String(p)); }
+};
+const aviso = (p, o, cb) => {
+  let v, e = null;
+  try { v = real(p); } catch (x) { e = x; }
+  process.nextTick(cb ?? o, e, v);
+};
+fs.realpathSync = Object.assign(real, { native: real });
+fs.realpath = Object.assign(aviso, { native: aviso });
+fs.promises.realpath = async (p) => real(p);
+require('module').syncBuiltinESMExports();
+''';
+
+  /// Orden para un programa de [modulos], la copia que hizo [copiarModulos].
+  static List<String> ordenModulo(String modulos, String programa, List<String> args) =>
+      ordenNode(['-r', p.join(modulos, '.anticristo.cjs'), p.joinAll([modulos, ...programa.split('/')]), ...args]);
+
+  /// Deja en [destino] una copia de `node_modules` que las pruebas pueden leer y no cambiar.
+  /// La de la persona conserva sus permisos. Solo se repite tras otro `npm install`.
+  static Future<void> copiarModulos(String origen, String destino) async {
+    final marca = File('$destino.copiada');
+    var clave = '';
+    for (final n in ['.package-lock.json', '.yarn-integrity']) {
+      final f = File(p.join(origen, n));
+      if (f.existsSync()) clave += '$n ${f.lengthSync()} ${f.lastModifiedSync().microsecondsSinceEpoch}\n';
+    }
+    if (clave.isNotEmpty && marca.existsSync() && marca.readAsStringSync() == clave) return;
+    if (marca.existsSync()) marca.deleteSync();
+    await Directory(destino).create(recursive: true);
+    using(_identidad);
+    final permisos = await Process.run('icacls', [destino, '/grant', '*$_sidLegible:(OI)(CI)RX', '/Q']);
+    // /XJ: sin seguir enlaces a otras carpetas de la persona.
+    final copia = await Process.run('robocopy', [origen, destino, '/MIR', '/XJ', '/MT:8', '/R:1', '/W:1',
+        '/NFL', '/NDL', '/NJH', '/NJS', '/NP']);
+    if (permisos.exitCode != 0 || copia.exitCode >= 8) {
+      throw StateError('No se pudo preparar node_modules: ${permisos.stderr}${copia.stdout}');
+    }
+    File(p.join(destino, '.anticristo.cjs')).writeAsStringSync(_rutas);
+    marca.writeAsStringSync(clave);
+  }
+
   static final String? go = _buscar([r'Go\bin\go.exe']);
 
   static final String? python = _buscar([
