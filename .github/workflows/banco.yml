@@ -43,6 +43,9 @@ jobs:
           cmake --build /tmp/native -j 4 > /dev/null
           mkdir -p banco/lib
           find /tmp/native -name '*.so' -exec cp -L {} banco/lib/ \;
+          cmake -S packages/anticristo_js/src -B /tmp/js -DCMAKE_BUILD_TYPE=Release > /dev/null
+          cmake --build /tmp/js -j 4 > /dev/null
+          cp "$(find /tmp/js -name 'libanticristo_js.so' | head -1)" banco/lib/
           ls banco/lib
       - name: El programa, y el de la versión con la que se compara
         run: |
@@ -101,6 +104,8 @@ jobs:
           NOMBRE: ${{ matrix.nombre }}
           URL: ${{ matrix.url }}
           SHA: ${{ matrix.sha256 }}
+      - name: Los lenguajes del banco funcionan aquí
+        run: node --version; python3 --version; go version; ruby --version; cargo --version; dart --version
       - name: Medir, sin red
         run: |
           chmod +x "banco/$VERSION"
@@ -110,6 +115,7 @@ jobs:
           sudo unshare -n -- runuser -u "$(id -un)" -- env HOME="$HOME" PATH="$DART_SDK/bin:$PATH" \
             LD_LIBRARY_PATH="$LD_LIBRARY_PATH" VIERORDT_LLM_LIB="$VIERORDT_LLM_LIB" \
             DART_SDK="$DART_SDK" ANTICRISTO_TRACE="$ANTICRISTO_TRACE" \
+            ANTICRISTO_JS_LIB="$PWD/banco/lib/libanticristo_js.so" \
             python3 banco/banco_code.py "banco/$VERSION" "res/p$PARTE.json" "$NOMBRE.gguf" \
             --tareas "$TAREAS" --segundos "$SEGUNDOS"
         env:
