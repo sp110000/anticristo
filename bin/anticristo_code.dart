@@ -25,7 +25,8 @@ Anticristo Code $kAppVersion · Linux
 anticristo-code test
 anticristo-code probe <modelo.gguf>
 anticristo-code parallel <modelo.gguf> <objetivo>
-ANTICRISTO_TEMPLATE admite chatml, llama3, gemma, mistral, qwen4, phi3, deepseek, zephyr, falcon y plain.
+ANTICRISTO_TEMPLATE admite chatml, llama3, gemma, mistral, qwen4, phi3, deepseek, deepseek4,
+zephyr, falcon y plain.
 anticristo-code map <ruta>
 anticristo-code search <texto>
 anticristo-code git <status|log|diff>

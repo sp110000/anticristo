@@ -53,19 +53,24 @@ void main() {
     }
   });
 
-  test('DeepSeek V4.1: repartido, solo escritorio y sin recomendarse solo', () {
-    final e = cat.entries.firstWhere((e) => e.id.startsWith('deepseek-v4.1'));
-    expect(e.partes, hasLength(7));
-    expect(e.fileName, endsWith('-00001-of-00007.gguf'));
-    expect(e.isValid, isTrue);
-    for (final p in ['web', 'android', 'ios', 'macos']) {
-      expect(cat.forPlatform(p), isNot(contains(e)));
+  test('DeepSeek V4.1: las seis versiones, solo escritorio y sin recomendarse', () {
+    final todos =
+        cat.entries.where((e) => e.id.startsWith('deepseek-v4.1')).toList();
+    expect(todos, hasLength(6));
+    expect({for (final e in todos) e.url}, hasLength(6));
+    for (final e in todos) {
+      expect(e.partes, hasLength(7));
+      expect(e.fileName, endsWith('-00001-of-00007.gguf'));
+      expect(e.minRamMb, greaterThan(e.sizeMb));
+      for (final p in ['web', 'android', 'ios', 'macos']) {
+        expect(cat.forPlatform(p), isNot(contains(e)));
+      }
+      // Sin `sha256`, las versiones que no bajan partes descartan la entrada.
+      expect(e.toJson(), isNot(contains('sha256')));
     }
     expect(rec('linux', 512000), 'qwen4-35b-a3b-q4_k_m');
-    // Sin `sha256`, las versiones que no bajan partes descartan la entrada.
-    expect(e.toJson(), isNot(contains('sha256')));
     // Una huella de menos no se acepta.
-    final j = jsonDecode(jsonEncode(e.toJson())) as Map<String, dynamic>;
+    final j = jsonDecode(jsonEncode(todos.first.toJson())) as Map<String, dynamic>;
     (j['partes'] as List).removeLast();
     expect(CatalogEntry.fromJson(j).isValid, isFalse);
   });

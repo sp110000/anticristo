@@ -345,16 +345,117 @@ class ModelCatalog {
       url: 'https://huggingface.co/lmstudio-community/Qwen4-35B-A3B-GGUF/resolve/main/Qwen4-35B-A3B-Q4_K_M.gguf',
       sha256: 'f471cd0986419792f35f7f8459f710490375c91eec7960a3a72bbde8fd50b88b',
     ),
-    // Verificado contra Hugging Face el 2026-12-25. La calidad va por debajo de
-    // Qwen4 a propósito: se ofrece, pero no se recomienda solo. Su ficha solo
-    // prueba la generación en otra cuantización, y con repeticiones.
+    // DeepSeek V4.1 Flash 1214 Uncensored, las seis versiones de AtomicChat.
+    // Verificadas contra Hugging Face el 2026-12-25. La calidad va por debajo de
+    // Qwen4 a propósito: se ofrecen, pero no se recomiendan solas. Su ficha solo
+    // prueba la generación en IQ2_XXS, y con repeticiones.
     CatalogEntry(
-      id: 'deepseek-v4.1-flash-1214-uncensored-iq2_xxs-q3_k',
-      displayName: 'DeepSeek V4.1 Flash 1214 Uncensored · IQ2_XXS',
-      sizeMb: 212553,
-      minRamMb: 229376,
+      id: 'deepseek-v4.1-flash-1214-uncensored-q2_k-fast',
+      displayName: 'DeepSeek V4.1 Flash 1214 Uncensored · Q2_K-Fast',
+      sizeMb: 289635,
+      minRamMb: 306176,
       template: ChatTemplate.deepseek4,
       quality: 79,
+      excludedPlatforms: {'web', 'android', 'ios', 'macos'},
+      url: 'https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF/'
+          'resolve/main/DeepSeek-V4.1-Flash-1214-GSQ-RCO-Q2_K-Fast-00001-of-00007.gguf',
+      partes: [
+        'ae90552d2c00f310c0488c5fb4dc6819c1773b27c51b0fe40c9bf9ccec58b41c',
+        '88b0e2a33ccf45dc836aeeba101f00b66af255c675dcece7e72c59fad96d0c84',
+        'b3540b5769fe93263ecaad4d231cfc66cc68bc777b9f333193ba228578530b93',
+        '215d0a7dae6c7b23c65f34e57a9a931a40621eb466936c13bf5ad5df1a6b4c6f',
+        '27741c24e91591ed201affdede433ed9183a9cd0f62c0afd8e7c99acce370f8f',
+        '700221b44746a0ab7c95b4d3f8c8f7b0e5a1b40fe4bdfa434a40bbe39d25feb0',
+        'fc1c5a98e17d045da8035c3be72424f8dce8d22fc9d205f1ace8f23170e67654',
+      ],
+    ),
+    CatalogEntry(
+      id: 'deepseek-v4.1-flash-1214-uncensored-iq2_xs',
+      displayName: 'DeepSeek V4.1 Flash 1214 Uncensored · IQ2_XS',
+      sizeMb: 278632,
+      minRamMb: 295936,
+      template: ChatTemplate.deepseek4,
+      quality: 78,
+      excludedPlatforms: {'web', 'android', 'ios', 'macos'},
+      url: 'https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF/'
+          'resolve/main/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XS-00001-of-00007.gguf',
+      partes: [
+        '5ef51ba8a14107cb4d9f331f2cc2aa6135c35804747b59e8c71d39bf2e4182fa',
+        '88b0e2a33ccf45dc836aeeba101f00b66af255c675dcece7e72c59fad96d0c84',
+        'b3540b5769fe93263ecaad4d231cfc66cc68bc777b9f333193ba228578530b93',
+        '5ed8039e0d981727731e417130c085fda9417e2a9b532cf5196f514b101af30d',
+        '9bad3325918997991598b67483e225a7f2d2fedf3dde526aaad1505c7372b805',
+        '2f6c5fcc35608e2f1589746d87f60aa27820a12433beeb08e46ad3f70ea709cc',
+        '0ed2ca84572b5dfa27ae46d089b3c70d6ec94ac556963da5f58fd04ccc3df8d8',
+      ],
+    ),
+    CatalogEntry(
+      id: 'deepseek-v4.1-flash-1214-uncensored-iq2_xxs',
+      displayName: 'DeepSeek V4.1 Flash 1214 Uncensored · IQ2_XXS',
+      sizeMb: 237457,
+      minRamMb: 253952,
+      template: ChatTemplate.deepseek4,
+      quality: 77,
+      excludedPlatforms: {'web', 'android', 'ios', 'macos'},
+      url: 'https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF/'
+          'resolve/main/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-00001-of-00007.gguf',
+      partes: [
+        '6dc8ea53ac8d2a3db43aee954b80b13f6e43c3cc2ed6f33d0bdf8fad1c7f8fff',
+        '88b0e2a33ccf45dc836aeeba101f00b66af255c675dcece7e72c59fad96d0c84',
+        'b3540b5769fe93263ecaad4d231cfc66cc68bc777b9f333193ba228578530b93',
+        '39ce17dfcb4b96aa4d7cc4d46fd5f8d42545f154943b234008bb1589006746c2',
+        '4ea768091908ab3cd2109fb72da2a551401ad1560dd4bfce8b5ed41beaef1346',
+        'c1d54cb8c09d764cd831525adc0e3511c79c3cc2f0e181a1ad2cb1849cfcd6fa',
+        '36fc2ac30d44eee1025c250cd19218ffeaf12418dd17d5704fe05ff27bf70acd',
+      ],
+    ),
+    CatalogEntry(
+      id: 'deepseek-v4.1-flash-1214-uncensored-iq2_xs-engram-q2_k',
+      displayName: 'DeepSeek V4.1 Flash 1214 Uncensored · IQ2_XS · Engram Q2_K',
+      sizeMb: 234686,
+      minRamMb: 251904,
+      template: ChatTemplate.deepseek4,
+      quality: 76,
+      excludedPlatforms: {'web', 'android', 'ios', 'macos'},
+      url: 'https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF/'
+          'resolve/main/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XS-Engram-Q2_K-00001-of-00007.gguf',
+      partes: [
+        '5ef51ba8a14107cb4d9f331f2cc2aa6135c35804747b59e8c71d39bf2e4182fa',
+        '88b0e2a33ccf45dc836aeeba101f00b66af255c675dcece7e72c59fad96d0c84',
+        '0599dc28a946c4a733a3cf137dd0fd8fbd6bc3dd90bde35131cf19261f65141f',
+        '5ed8039e0d981727731e417130c085fda9417e2a9b532cf5196f514b101af30d',
+        '9bad3325918997991598b67483e225a7f2d2fedf3dde526aaad1505c7372b805',
+        '2f6c5fcc35608e2f1589746d87f60aa27820a12433beeb08e46ad3f70ea709cc',
+        '0ed2ca84572b5dfa27ae46d089b3c70d6ec94ac556963da5f58fd04ccc3df8d8',
+      ],
+    ),
+    CatalogEntry(
+      id: 'deepseek-v4.1-flash-1214-uncensored-iq1_m',
+      displayName: 'DeepSeek V4.1 Flash 1214 Uncensored · IQ1_M',
+      sizeMb: 220751,
+      minRamMb: 237568,
+      template: ChatTemplate.deepseek4,
+      quality: 75,
+      excludedPlatforms: {'web', 'android', 'ios', 'macos'},
+      url: 'https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF/'
+          'resolve/main/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_M-00001-of-00007.gguf',
+      partes: [
+        '30c77997638e5dcff515f7653ea112e469901ee284594a60ca10a05bc6335e5c',
+        '88b0e2a33ccf45dc836aeeba101f00b66af255c675dcece7e72c59fad96d0c84',
+        'b3540b5769fe93263ecaad4d231cfc66cc68bc777b9f333193ba228578530b93',
+        'faf348fcb2dda1b101a780c2278fb1297585b3439a881180a0870598a3204b06',
+        'eb027d6e37d6fd3a5b3e519f4dc8e2de710e69e04b1017f5503a963df105f953',
+        '0843c487f980fb6c8a5e8ddb983c652ad231a5ea4791d198a847292b065eaef1',
+        '0f7983dccf0135fa46d888d04777cd3a1b4739da66f5de981eafa60370eecf5e',
+      ],
+    ),
+    CatalogEntry(
+      id: 'deepseek-v4.1-flash-1214-uncensored-iq2_xxs-engram-q3_k',
+      displayName: 'DeepSeek V4.1 Flash 1214 Uncensored · IQ2_XXS · Engram Q3_K',
+      sizeMb: 212554,
+      minRamMb: 229376,
+      template: ChatTemplate.deepseek4,
+      quality: 74,
       excludedPlatforms: {'web', 'android', 'ios', 'macos'},
       url: 'https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF/'
           'resolve/main/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00001-of-00007.gguf',
