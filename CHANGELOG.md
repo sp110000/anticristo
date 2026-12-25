@@ -11,6 +11,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - «Verificado» exige más: Code comprueba con cambios mecánicos del programa que las
   pruebas notarían el fallo, y dice qué exigencia queda sin demostrar.
 - Reconoce mucho más código correcto con modelos pequeños.
+- Una prueba o compilación larga podía morir al azar y contarse como fallida. Pasaba en
+  Linux, al reciclar Dart el hilo que la había lanzado.
 - Rechazaba soluciones correctas en JavaScript al confundir un `if` con una función
   perdida, y descartaba los ejemplos sueltos del encargo.
 
