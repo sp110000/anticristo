@@ -345,6 +345,37 @@ class ModelCatalog {
       url: 'https://huggingface.co/lmstudio-community/Qwen4-35B-A3B-GGUF/resolve/main/Qwen4-35B-A3B-Q4_K_M.gguf',
       sha256: 'f471cd0986419792f35f7f8459f710490375c91eec7960a3a72bbde8fd50b88b',
     ),
+    // DeepSeek para equipos pequeños y medianos: son Qwen3.5 entrenados con
+    // respuestas de DeepSeek (no existe un V4 original de este tamaño).
+    // Verificados contra Hugging Face el 2026-12-25. Fuera de iOS (`fllama` no
+    // conoce `qwen35`) y de la web (pesan más de 2 GB). La calidad queda justo
+    // por debajo del recomendado de su tamaño: se ofrecen, no se imponen.
+    CatalogEntry(
+      id: 'deepseek-v4-pro-qwen3.5-4b-q4_k_m',
+      displayName: 'DeepSeek V4 Pro · Qwen3.5 4B',
+      sizeMb: 2655,
+      minRamMb: 7168,
+      template: ChatTemplate.qwen3,
+      quality: 41,
+      excludedPlatforms: {'web', 'ios'},
+      url: 'https://huggingface.co/Jackrong/DeepSeek-V4-Pro-Qwen3.5-4B-MTP-GGUF/resolve/main/'
+          'DeepSeek-V4-Pro-Qwen3.5-4B-MTP-Q4_K_M.gguf',
+      sha256:
+          '6249ca4e1ad979539b19756fcdd2e697782ff6c859594f2020d46ec18246e531',
+    ),
+    CatalogEntry(
+      id: 'deepseek-v4.1-flash-1017-qwen-9b-q4_k_m',
+      displayName: 'DeepSeek V4.1 Flash · Qwen3.5 9B',
+      sizeMb: 5513,
+      minRamMb: 12288,
+      template: ChatTemplate.qwen3,
+      quality: 64,
+      excludedPlatforms: {'web', 'ios'},
+      url: 'https://huggingface.co/Jackrong/DeepSeek-V4.1-Flash-1017-Distill-Qwen-9B-GGUF/resolve/main/'
+          'DeepSeek-V4.1-Flash-1017-Distill-Qwen-9B-Q4_K_M.gguf',
+      sha256:
+          'e03e985b82f5954daa27d8c5aff5293f649e1af4c571497028a82b40a3ec914b',
+    ),
     // DeepSeek V4.1 Flash 1214 Uncensored, las seis versiones de AtomicChat.
     // Verificadas contra Hugging Face el 2026-12-25. La calidad va por debajo de
     // Qwen4 a propósito: se ofrecen, pero no se recomiendan solas. Su ficha solo

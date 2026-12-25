@@ -43,7 +43,7 @@ void main() {
     // supported template. Dropping any existing family still fails this test.
     final bundled = cat.entries.map((e) => e.template).toSet();
     const imported = {ChatTemplate.deepseek, ChatTemplate.zephyr,
-      ChatTemplate.falcon, ChatTemplate.plain, ChatTemplate.qwen3,
+      ChatTemplate.falcon, ChatTemplate.plain,
       ChatTemplate.gemma4, ChatTemplate.propia};
     expect(bundled.intersection(imported), isEmpty);
     expect(bundled.union(imported), ChatTemplate.values.toSet());
@@ -53,9 +53,27 @@ void main() {
     }
   });
 
+  test('DeepSeek pequeño y mediano: se ofrecen sin cambiar la recomendación', () {
+    for (final id in [
+      'deepseek-v4-pro-qwen3.5-4b-q4_k_m',
+      'deepseek-v4.1-flash-1017-qwen-9b-q4_k_m',
+    ]) {
+      final e = cat.entries.singleWhere((e) => e.id == id);
+      expect(e.isValid, isTrue);
+      // El nombre del archivo tampoco lo confunde con un DeepSeek V4 original.
+      expect(resolveTemplate(name: e.fileName), ChatTemplate.qwen3);
+      expect(cat.forPlatform('android'), contains(e));
+      expect(cat.forPlatform('windows'), contains(e));
+      expect(cat.forPlatform('ios'), isNot(contains(e)));
+      expect(cat.forPlatform('web'), isNot(contains(e)));
+    }
+    expect(rec('android', 7400), 'qwen2.5-3b-instruct-q4_k_m');
+    expect(rec('windows', 16000), 'qwen2.5-7b-instruct-q4_k_m');
+  });
+
   test('DeepSeek V4.1: las seis versiones, solo escritorio y sin recomendarse', () {
     final todos =
-        cat.entries.where((e) => e.id.startsWith('deepseek-v4.1')).toList();
+        cat.entries.where((e) => e.id.startsWith('deepseek-v4.1-flash-1214')).toList();
     expect(todos, hasLength(6));
     expect({for (final e in todos) e.url}, hasLength(6));
     for (final e in todos) {

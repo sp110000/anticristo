@@ -11,6 +11,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Catálogo v3: DeepSeek V4.1 Flash 1214 Uncensored en sus seis versiones (de 223 a
   304 GB, en 7 partes), solo en Linux y Windows y con 224 GB de memoria o más. Los
   pesos reales no se han podido cargar aquí.
+- DeepSeek para equipos normales: V4 Pro · Qwen3.5 4B (2,6 GB, unos 8 GB de memoria) y
+  V4.1 Flash · Qwen3.5 9B (5,4 GB, 12 GB de memoria). En Android, Windows y Linux.
 - DeepSeek V4 y V4.1 cerraban la app en procesadores con AMX.
 - El catálogo descarga modelos repartidos en varios archivos, reanudando y verificando
   cada parte.

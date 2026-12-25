@@ -133,6 +133,34 @@
       ]
     },
     {
+      "id": "deepseek-v4-pro-qwen3.5-4b-q4_k_m",
+      "displayName": "DeepSeek V4 Pro · Qwen3.5 4B",
+      "sizeMb": 2655,
+      "minRamMb": 7168,
+      "url": "https://huggingface.co/Jackrong/DeepSeek-V4-Pro-Qwen3.5-4B-MTP-GGUF/resolve/main/DeepSeek-V4-Pro-Qwen3.5-4B-MTP-Q4_K_M.gguf",
+      "sha256": "6249ca4e1ad979539b19756fcdd2e697782ff6c859594f2020d46ec18246e531",
+      "template": "qwen3",
+      "quality": 41,
+      "excludedPlatforms": [
+        "ios",
+        "web"
+      ]
+    },
+    {
+      "id": "deepseek-v4.1-flash-1017-qwen-9b-q4_k_m",
+      "displayName": "DeepSeek V4.1 Flash · Qwen3.5 9B",
+      "sizeMb": 5513,
+      "minRamMb": 12288,
+      "url": "https://huggingface.co/Jackrong/DeepSeek-V4.1-Flash-1017-Distill-Qwen-9B-GGUF/resolve/main/DeepSeek-V4.1-Flash-1017-Distill-Qwen-9B-Q4_K_M.gguf",
+      "sha256": "e03e985b82f5954daa27d8c5aff5293f649e1af4c571497028a82b40a3ec914b",
+      "template": "qwen3",
+      "quality": 64,
+      "excludedPlatforms": [
+        "ios",
+        "web"
+      ]
+    },
+    {
       "id": "deepseek-v4.1-flash-1214-uncensored-q2_k-fast",
       "displayName": "DeepSeek V4.1 Flash 1214 Uncensored · Q2_K-Fast",
       "sizeMb": 289635,
