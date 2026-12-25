@@ -17,9 +17,8 @@ class Ros extends Vehiculo {
 
   /// [semiancho]: medio ancho del robot, en metros, para saber si cabe por donde va.
   static Future<Ros> conecta(Ficha f, Uri u, {double semiancho = 0.2}) async {
-    if (nivelMaximo == Nivel.simulador && !(InternetAddress.tryParse(u.host)?.isLoopback ?? false)) {
-      throw FalloVehiculo('Esta versión solo habla con un simulador de este mismo equipo.');
-    }
+    // rosbridge no firma nada: con esto, por ROS solo hay simulador.
+    if (f.prohibeConectar(u.host, firmado: false) case final no?) throw FalloVehiculo(no);
     if (f.tipo.vuela) throw FalloVehiculo('Por ROS solo se llevan robots y autos.');
     final WebSocket s;
     try {
@@ -112,7 +111,9 @@ class Ros extends Vehiculo {
             if (d is num && d.isFinite && d < max_)
               (desde + i * paso, d < min ? 0.0 : d.toDouble())
         ];
-        _arcos = [(desde, desde + (r.length - 1) * paso)];
+        final hasta = desde + (r.length - 1) * paso;
+        // Si da la vuelta entera, entre el último rayo y el primero no hay ningún hueco.
+        _arcos = [hasta - desde + 1.5 * paso >= 2 * pi ? (-2 * pi, 2 * pi) : (desde, hasta)];
         _alcance = max_;
         _laserEn = ahora;
       case '/odom':
@@ -162,13 +163,13 @@ class Ros extends Vehiculo {
   @override
   Future<void> prepara() async {
     final hasta = ahora + 15000;
-    while (_estado == null || ahora - _vigiaEn > 1000 || (nivelMaximo == Nivel.simulador && !_simulado)) {
+    while (_estado == null || ahora - _vigiaEn > 1000 || (f.nivel == Nivel.simulador && !_simulado)) {
       if (ahora > hasta) {
         throw FalloVehiculo(_estado == null
             ? 'no llega su posición (/odom)'
             : ahora - _vigiaEn > 1000
                 ? 'no está en marcha ros/vigia.py, que lo para si esto se calla'
-                : 'no es un simulador (/clock), y esta versión no maneja otra cosa');
+                : 'no es un simulador (/clock), y esta ficha es solo para simulador');
       }
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }

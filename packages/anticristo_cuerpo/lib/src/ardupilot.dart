@@ -16,13 +16,9 @@ import 'vehiculo.dart';
 class Ardupilot extends Vehiculo {
   Ardupilot._(this.f, this._s, this._mav, this.ritmo);
 
-  /// Con [nivelMaximo] en `simulador` solo se conecta a este equipo.
-  ///
   /// [ritmo]: cuántas veces más deprisa que el reloj corre el simulador.
   static Future<Ardupilot> conecta(Ficha f, String equipo, int puerto, {Firma? firma, int ritmo = 1}) async {
-    if (nivelMaximo == Nivel.simulador && !(InternetAddress.tryParse(equipo)?.isLoopback ?? false)) {
-      throw FalloVehiculo('Esta versión solo habla con un simulador de este mismo equipo.');
-    }
+    if (f.prohibeConectar(equipo, firmado: firma != null) case final no?) throw FalloVehiculo(no);
     final Socket s;
     try {
       s = await Socket.connect(equipo, puerto, timeout: const Duration(seconds: 5));
@@ -229,9 +225,9 @@ class Ardupilot extends Vehiculo {
     for (final (id, us) in const [(33, 100000), (1, 500000), (193, 500000), (164, 1000000), (132, 100000)]) {
       await _comando(511, {'p1': id, 'p2': us});
     }
-    if (nivelMaximo == Nivel.simulador && !_simulado) {
+    if (f.nivel == Nivel.simulador && !_simulado) {
       await _espera('SIMSTATE', (_) => true, const Duration(seconds: 5));
-      if (!_simulado) throw FalloVehiculo('Lo conectado no es un simulador, y esta versión no maneja otra cosa.');
+      if (!_simulado) throw FalloVehiculo('Lo conectado no es un simulador, y esta ficha es solo para simulador.');
     }
 
     // Que se proteja solo: si esto se calla, y con su propia valla por fuera de la zona.

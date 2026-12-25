@@ -78,7 +78,8 @@ void main() {
   setUp(() async => (p = Puente()).abre());
   tearDown(() => p.cierra());
 
-  Future<Resultado> corre(List<Map<String, Object?>> pasos, {void Function(Ejecutor)? luego}) async {
+  Future<Resultado> corre(List<Map<String, Object?>> pasos, {void Function(Ejecutor)? luego, Ficha? de}) async {
+    final f = de ?? ficha('robot');
     final d = Directory.systemTemp.createTempSync('ros');
     addTearDown(() => d.deleteSync(recursive: true));
     final m = Mision.lee(jsonEncode({'pasos': pasos}), f).$1!;
@@ -96,6 +97,14 @@ void main() {
     expect(r.fin, Final.completada, reason: r.motivo);
     expect(sqrt(pow(p.x + 0.6, 2) + pow(p.y - 0.6, 2)), lessThan(0.2));
     expect(p.v.abs(), lessThan(0.01));
+  });
+  test('entre el último rayo y el primero también ve', () async {
+    final avisos = <String>[];
+    // Un pelo a la derecha: cae justo en la rendija de un láser que da la vuelta entera.
+    final r = await corre([{'accion': 'ir', 'x': 0.6, 'y': -0.008}, {'accion': 'parar'}],
+        luego: (e) => e.dice.listen(avisos.add), de: ficha('turtlebot3'));
+    expect(r.fin, Final.completada, reason: r.motivo);
+    expect(avisos.where((a) => a.startsWith('Frena')), isEmpty);
   });
   test('ve una columna a su espalda, gira hacia ella y para antes', () async {
     p.columna = (-1.5, 0.05, 0.2);

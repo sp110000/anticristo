@@ -111,9 +111,7 @@ class Ejecutor {
   /// [aprobada]: la huella que vio la persona. Si no es la de esta misión, no arranca.
   Future<Resultado> ejecuta(Mision m, {required String aprobada}) async {
     final f = m.ficha;
-    if (f.nivel.index > nivelMaximo.index) {
-      return _acaba(Final.retirada, 'El nivel «${f.nivel.name}» no está habilitado en esta versión.', 0);
-    }
+    if (f.prohibeMover() case final no?) return _acaba(Final.retirada, no, 0);
     if (aprobada != m.huella) {
       return _acaba(Final.retirada, 'La misión aprobada no es esta (${m.huella}).', 0);
     }

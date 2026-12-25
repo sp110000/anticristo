@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 import 'dart:convert';
+import 'dart:io';
 
 /// Qué clase de máquina es. Decide qué pasos admite una misión.
 enum Tipo {
@@ -54,6 +55,26 @@ class Ficha {
   final List<(double, double, double)> prohibidas;
 
   String get nombre => _m['nombre'] as String;
+
+  /// Por qué no se puede mover esta máquina, o null. Junto con [prohibeConectar], el único sitio
+  /// que mira el nivel: cuanto menos sepa de quién hay al otro lado, más se niega.
+  String? prohibeMover({Nivel maximo = nivelMaximo}) {
+    if (nivel.index > maximo.index) return 'El nivel «${nivel.name}» no está habilitado en esta versión.';
+    if (nivel == Nivel.sombra) return 'En «sombra» no se envía nada a la máquina.';
+    return null;
+  }
+
+  /// Lo mismo antes de conectarse a [equipo]. Un simulador, solo en este equipo; una máquina de
+  /// verdad, solo con las órdenes firmadas.
+  String? prohibeConectar(String equipo, {required bool firmado, Nivel maximo = nivelMaximo}) {
+    if (prohibeMover(maximo: maximo) case final no?) return no;
+    if (nivel == Nivel.simulador) {
+      return InternetAddress.tryParse(equipo)?.isLoopback ?? false
+          ? null
+          : 'Con esta ficha solo se habla con un simulador de este mismo equipo.';
+    }
+    return firmado ? null : 'Fuera del simulador, las órdenes tienen que ir firmadas.';
+  }
 
   /// Todo lo que decide qué se permite, en un orden fijo.
   Map<String, Object?> get json => {

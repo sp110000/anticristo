@@ -53,6 +53,8 @@ esac
 bien=$?
 if [ $bien = 0 ] && [ $sj = 0 ]; then echo "ENSAYO robot $caso: bien"; else
   echo "ENSAYO robot $caso: MAL (salida $se, juez $sj)"
+  timeout 6 ros2 topic hz /scan 2>/dev/null | grep -m2 average
   tail -n 15 "$d/gz" "$d/pon" "$d/puente" "$d/vigia"
+  cut -c34-260 "$d/caja.log" | head -n 40
   exit 1
 fi

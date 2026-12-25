@@ -26,6 +26,25 @@ void main() {
     }
   });
 
+  test('el nivel decide a quién se habla, también si un día se sube', () {
+    String? con(String nivel, String equipo, bool firmado, Nivel maximo) =>
+        ficha('dron', {'nivel': nivel}).prohibeConectar(equipo, firmado: firmado, maximo: maximo);
+    expect(nivelMaximo, Nivel.simulador, reason: 'lo publicado no mueve máquinas de verdad');
+    expect(con('simulador', '127.0.0.1', false, Nivel.simulador), isNull);
+    for (final e in ['192.168.1.5', 'localhost.ejemplo.com', '0.0.0.0', '']) {
+      expect(con('simulador', e, true, Nivel.real), contains('simulador'), reason: e);
+    }
+    for (final n in ['sombra', 'banco', 'real']) {
+      expect(con(n, '127.0.0.1', true, Nivel.simulador), contains('no está habilitado'));
+    }
+    expect(con('real', '127.0.0.1', true, Nivel.banco), contains('no está habilitado'));
+    expect(con('banco', '192.168.1.5', false, Nivel.real), contains('firmadas'));
+    expect(con('banco', '192.168.1.5', true, Nivel.banco), isNull);
+    // En sombra no se manda nada, esté como esté lo demás.
+    expect(con('sombra', '127.0.0.1', true, Nivel.real), contains('no se envía nada'));
+    expect(ficha('dron', {'nivel': 'sombra'}).prohibeMover(maximo: Nivel.real), contains('no se envía nada'));
+  });
+
   test('una ficha con algo raro no se usa', () {
     for (final c in <Map<String, Object?>>[
       {'nivel': 'loquesea'},
