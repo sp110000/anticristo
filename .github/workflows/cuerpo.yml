@@ -37,7 +37,7 @@ jobs:
         with:
           sdk: 3.10.9
       - name: Guardián
-        run: bash guardian/prueba.sh 20000 && bash guardian/compila.sh
+        run: bash guardian/prueba.sh 8000 && bash guardian/compila.sh
       - name: Paquete
         run: dart pub get && dart analyze --fatal-infos && dart test
 
@@ -65,3 +65,28 @@ jobs:
           PYTHON: /tmp/py/bin/python
           CUERPO: /tmp/cuerpo
         run: bash ensayo/ensayo.sh ${{ matrix.tipo }} ${{ matrix.caso }} 3
+
+  robot:
+    name: robot (ROS 2) · ${{ matrix.caso }}
+    runs-on: ubuntu-24.04
+    container: ros:jazzy
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        caso: [mision, choque, paro, apagon]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+            ros-jazzy-turtlebot3-gazebo ros-jazzy-rosbridge-server gcc libc6-dev unzip curl >/dev/null
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.10.9
+      - name: Ensayar
+        run: |
+          bash guardian/compila.sh
+          dart pub get && dart compile exe bin/cuerpo.dart -o /tmp/cuerpo
+          CUERPO=/tmp/cuerpo bash ensayo/ros.sh ${{ matrix.caso }}

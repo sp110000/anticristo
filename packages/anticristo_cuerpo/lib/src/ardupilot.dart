@@ -13,7 +13,7 @@ import 'vehiculo.dart';
 /// ArduPilot es un programa aparte (GPLv3) que va en su propia placa: se le habla por su
 /// protocolo, no se enlaza ni se copia. Él estabiliza, navega y se protege; aquí solo se le
 /// dice adónde ir.
-class Ardupilot implements Vehiculo {
+class Ardupilot extends Vehiculo {
   Ardupilot._(this.f, this._s, this._mav, this.ritmo);
 
   /// Con [nivelMaximo] en `simulador` solo se conecta a este equipo.

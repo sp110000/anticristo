@@ -59,6 +59,9 @@ abstract class Vehiculo {
   /// true: se lleva con velocidades desde el ejecutor. false: se le dan puntos y va sola.
   bool get porVelocidad;
 
+  /// Hacia dónde se la va a mover, para que mire si hay algo.
+  void apunta(double dx, double dy) {}
+
   /// Comprueba que está lista y que se protege sola si se corta la comunicación.
   Future<void> prepara();
   Future<void> despega(double altura);

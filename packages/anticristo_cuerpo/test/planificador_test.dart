@@ -1,0 +1,90 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:anticristo_cuerpo/anticristo_cuerpo.dart';
+import 'package:test/test.dart';
+
+import 'mision_test.dart' show ficha;
+
+void main() {
+  const bueno = '{"motivo":"ver el campo","pasos":[{"accion":"despegar","altura":10},{"accion":"ir","x":10,"y":10},{"accion":"volver"}]}';
+  const lejos = '{"pasos":[{"accion":"despegar","altura":10},{"accion":"ir","x":500,"y":10},{"accion":"volver"}]}';
+  late List<List<Map<String, String>>> visto;
+  Planificador con(List<String> respuestas) {
+    visto = [];
+    var i = 0;
+    return Planificador(ficha('dron'), (m) async {
+      visto.add([...m]);
+      return respuestas[i < respuestas.length ? i++ : respuestas.length - 1];
+    });
+  }
+
+  test('las instrucciones dicen lo que la ficha permite, y nada de otras máquinas', () {
+    final d = Planificador(ficha('dron'), (_) async => '').instrucciones;
+    expect(d, allOf(contains('(40, 0)'), contains('menos de 16 m'), contains('de 2 a 40 m'), contains('aterrizar')));
+    final a = Planificador(ficha('auto'), (_) async => '').instrucciones;
+    expect(a, allOf(isNot(contains('despegar')), isNot(contains('altura')), contains('parar')));
+  });
+
+  test('a la primera', () async {
+    final p = await con([bueno]).planea('da una vuelta');
+    expect(p.mision!.pasos, hasLength(3));
+    expect(p.intentos, 1);
+  });
+
+  test('se le dice qué está mal y lo corrige', () async {
+    final p = await con([lejos, bueno]).planea('da una vuelta');
+    expect(p.mision, isNotNull);
+    expect(p.intentos, 2);
+    expect(visto[1].last['content'], allOf(contains('Paso 2'), contains('zona permitida')));
+    expect(visto[1], hasLength(4));
+  });
+
+  test('si no lo arregla, no hay misión', () async {
+    final p = await con([lejos]).planea('vete lejos');
+    expect(p.mision, isNull);
+    expect(p.intentos, 4);
+    expect(p.errores.single, contains('zona permitida'));
+    expect(visto.last, hasLength(4), reason: 'no se acumulan los intentos');
+  });
+
+  test('puede decir que no', () async {
+    final p = await con(['{"no_puedo":"no tiene cámara"}']).planea('haz una foto');
+    expect(p.noPuedo, 'no tiene cámara');
+    expect(p.mision, isNull);
+  });
+
+  test('borradores, texto alrededor y llaves dentro de cadenas', () async {
+    final p = await con(['<think>quizá $lejos o { mal</think>\n```json\n${bueno.replaceFirst('ver el campo', r'ver } y \" {')}\n```']).planea('x');
+    expect(p.mision!.motivo, 'ver } y " {');
+  });
+
+  test('respuestas rotas', () async {
+    for (final r in ['', '{', '{"pasos":', 'null', '[1,2]', '{"pasos":{"a":1}}', '"' * 5000]) {
+      final p = await con([r]).planea('x');
+      expect(p.mision, isNull, reason: r);
+      expect(p.errores, isNotEmpty);
+    }
+  });
+
+  test('solo pregunta a un modelo de este equipo', () async {
+    expect(() => modeloLocal(Uri.parse('https://api.example.com/v1')), throwsArgumentError);
+    expect(() => modeloLocal(Uri.parse('http://192.168.1.5:8080/v1')), throwsArgumentError);
+    final s = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    s.listen((q) async {
+      final c = jsonDecode(await utf8.decodeStream(q)) as Map;
+      final bien = q.uri.path == '/v1/chat/completions' && q.headers.value('authorization') == 'Bearer abc' && c['messages'] is List;
+      q.response.statusCode = bien ? 200 : 400;
+      q.response.headers.contentType = ContentType.json;
+      q.response.write(jsonEncode({'choices': [{'message': {'content': bueno}}]}));
+      await q.response.close();
+    });
+    addTearDown(() => s.close(force: true));
+    final p = await Planificador(ficha('dron'), modeloLocal(Uri.parse('http://127.0.0.1:${s.port}/v1'), clave: 'abc')).planea('x');
+    expect(p.mision, isNotNull);
+    final sin = modeloLocal(Uri.parse('http://127.0.0.1:${s.port}/v1'));
+    expect(sin(const []), throwsA(isA<HttpException>()));
+  });
+}

@@ -16,6 +16,7 @@ cuerpo planea  <ficha.json> "<encargo>"        se lo pide a un modelo de este eq
 cuerpo ejecuta <ficha.json> <misión.json> --aprobada <huella>
     --conecta 127.0.0.1:5760                   simulador de ArduPilot
     --ros ws://127.0.0.1:9090                  o de ROS 2, por rosbridge
+    --semiancho <metros>                       medio ancho del robot
     --ritmo <n>                                si el simulador va n veces más deprisa
     --caja <archivo>                           dónde se guarda lo que pase
     Ctrl-C es el paro.
@@ -70,7 +71,7 @@ Future<void> main(List<String> args) async {
         final ritmo = int.tryParse(o['ritmo'] ?? '1') ?? 1;
         final donde = (o['conecta'] ?? '127.0.0.1:5760').split(':');
         final Vehiculo v = o['ros'] != null
-            ? await Ros.conecta(f, Uri.parse(o['ros']!), escala: double.parse(o['escala'] ?? '1'))
+            ? await Ros.conecta(f, Uri.parse(o['ros']!), semiancho: double.tryParse(o['semiancho'] ?? '') ?? 0.2)
             : await Ardupilot.conecta(f, donde.first, int.parse(donde.last), ritmo: ritmo);
         final caja = CajaNegra(o['caja'] ?? 'caja-${DateTime.now().millisecondsSinceEpoch}.log');
         v.avisos.listen((s) {

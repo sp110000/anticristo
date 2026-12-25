@@ -9,7 +9,7 @@ import 'vehiculo.dart';
 /// Una máquina de mentira, con su propio reloj, para probar el ejecutor en segundos y con
 /// averías que no se pueden provocar a voluntad en una de verdad. No imita la física de ningún
 /// aparato: para eso está el ensayo con ArduPilot.
-class Simulado implements Vehiculo {
+class Simulado extends Vehiculo {
   Simulado(this.f, {this.porVelocidad = false});
 
   final Ficha f;

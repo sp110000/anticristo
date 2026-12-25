@@ -217,6 +217,7 @@ class Ejecutor {
           }
           if (v.porVelocidad) {
             final q = min(velocidad, max(0.05, d * 0.8));
+            v.apunta(x - e.x, y - e.y);
             final (b, vx, vy, vz) = _g.velocidad((x - e.x) / d * q, (y - e.y) / d * q, 0, v.ahora, v.ahora);
             if (b == Accion.retira) return '$_porque.';
             if (b == Accion.frena) {
