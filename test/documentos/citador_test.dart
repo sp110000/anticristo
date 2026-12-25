@@ -55,6 +55,17 @@ void main() {
           citar('El faro mide 38 metros. El faro es de piedra de la isla.', fs);
       expect('fuente:1'.allMatches(r.texto), hasLength(1));
     });
+    test('la inicial de un nombre no parte la frase', () {
+      const f = 'Energía | 2.950 € | C. Olmedo es responsable de energía';
+      final r = citar('El responsable de la energía es C. Olmedo.', [f]);
+      expect(
+          r.texto, 'El responsable de la energía es C. Olmedo. [1](fuente:1)');
+      expect(
+          citar(
+              'La Dra. Ruiz dirige energía. C. Olmedo es responsable de energía.',
+              [f]).texto,
+          contains('C. Olmedo es responsable de energía. [1](fuente:1)'));
+    });
     test('números con separador de miles', () {
       expect(cifrasDe('1.250,50 y 1250 y 3.000.000'),
           {'1250.50', '1250', '3000000'});

@@ -35,8 +35,10 @@ final _delModelo = RegExp(
     caseSensitive: false,
     unicode: true);
 
+/// El punto de una inicial o un tratamiento («C. Olmedo», «Dra. Ruiz») no acaba
+/// la frase.
 final _finFrase = RegExp(
-    r'(?<=[.!?…][)»"*]*)\s+(?=[\p{Lu}\d¿¡«"*(])|(?<=[。！？])',
+    r'(?<=[.!?…][)»"*]*)(?<!(?:^|[^\p{L}\d])(?:\p{Lu}|Sr|Sra|Dr|Dra|D|Dña|Prof|Mr|Mrs|Ms|St|art|pág|núm|vs)\.)\s+(?=[\p{Lu}\d¿¡«"*(])|(?<=[。！？])',
     unicode: true);
 
 class _Fragmento {
