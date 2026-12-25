@@ -118,11 +118,14 @@ void main() {
 
   test('reconoce un valor esperado de otra forma', () {
     expect(Contraste.otraForma('expected ["Ana"], got [{"nombre":"Ana"}]'), isTrue);
+    expect(Contraste.otraForma("AssertionError: Lists differ: [{'a': '1'}] != ['1']"), isTrue);
     for (final s in [
       'expected ["a"], got ["a","b"]',
       'expected 3, got 2',
       'expected ["a"], got []',
       "AssertionError: {'2026': 1} != {'2027': 3, '2028': 1}",
+      "AssertionError: Lists differ: [{'a': '1 '}] != [{'a': '1'}]",
+      "AssertionError: Tuples differ: (1, 2) != (1, 3)",
       'sin nada que comparar',
     ]) {
       expect(Contraste.otraForma(s), isFalse, reason: s);

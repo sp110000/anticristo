@@ -199,7 +199,7 @@ class Contraste {
   /// textos donde da objetos? [salida] es la de un programa que falla.
   static bool otraForma(String salida) {
     final m = RegExp(r'expected (.+), got (.+)').firstMatch(salida) ??
-        RegExp(r'AssertionError: (.+) != (.+)').firstMatch(salida) ??
+        RegExp(r'AssertionError: (?:[A-Z]\w+ differ: )?(.+) != (.+)').firstMatch(salida) ??
         RegExp(r'Expected: (.+)\n\s*Actual: (.+)').firstMatch(salida);
     if (m == null) return false;
     String forma(String v) {
@@ -219,7 +219,9 @@ class Contraste {
     bool compuesto(String x) => x.startsWith('[') || x.startsWith('{');
     // Una lista vacía o cortada no dice qué contiene.
     if (!compuesto(a) || !compuesto(b)) return compuesto(a) != compuesto(b);
-    if (a.length < 3 || b.length < 3 || '$a$b'.contains('…')) return false;
+    if (a.length < 3 || b.length < 3 || '$a$b'.contains(RegExp('…|chars\\]'))) {
+      return false;
+    }
     return a.substring(0, 2) != b.substring(0, 2);
   }
 
