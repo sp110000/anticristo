@@ -808,6 +808,7 @@ Reglas:
     }
     if (fallan.isEmpty) await _exigirConcretos(base);
     if (fallan.isEmpty) fallan.addAll(await _conMutantes(base));
+    if (fallan.isEmpty) await _oirPegas(base);
     log('Encargo · demostrado $casosContraste de ${_exigencias!.length}');
     return fallan;
   }
@@ -903,6 +904,7 @@ Reglas:
           r = (passed: true, output: '');
         } else if (v == null || !Contraste.mismoValor(v, h.$2)) {
           // Dos cuentas a ciegas que no coinciden: el caso no es de fiar.
+          _pegas.add(e.caso!);
           pega = Contraste.peticionOtra(cuerpo, 'su valor esperado está mal calculado');
           e.caso = null;
           continue;
@@ -964,11 +966,32 @@ Reglas:
     }
   }
 
+  /// Resultados del modelo que contradicen al programa y se tomaron por errores
+  /// de cuenta.
+  final _pegas = <String>{};
+
+  /// Si otra versión del programa escrita por el modelo da justo el resultado que
+  /// contradice a esta, ya son dos los que le llevan la contraria.
+  Future<void> _oirPegas(Map<String, String> base) async {
+    final todas = _exigencias!;
+    if (todas.isEmpty || !todas.every((e) => e.probada)) return;
+    final otras = {for (final e in todas) e.olvido ?? ''}..remove('');
+    for (final c in _pegas) {
+      if (stopped() || (await _probarCaso(base, todas.first, '', c)).passed) continue;
+      for (final p in otras) {
+        if (!(await _probarCaso(base, todas.first, p, c)).passed) continue;
+        log('Encargo · otra versión da un resultado distinto en: '
+            '${Contraste.cuerpo(c, _rutaCasos)}');
+        todas.last.probada = todas.last.distingue = false;
+        return;
+      }
+    }
+  }
+
   /// Los cambios mecánicos enseñan qué comprueba cada caso. Una exigencia queda
   /// demostrada si su caso falla con el programa de antes y con algún cambio, y
   /// ninguna otra tiene un caso que mire lo mismo: quien olvida una exigencia
-  /// acaba con un caso que repite el de otra. Medido con 101 programas malos y
-  /// las respuestas de dos modelos: 0 falsos. Lo que falte se busca variando los
+  /// acaba con un caso que repite el de otra. Lo que falte se busca variando los
   /// datos, y si no, pidiendo un caso para un cambio que todavía no nota nadie.
   Future<List<({String caso, String salida})>> _conMutantes(Map<String, String> base) async {
     final todas = _exigencias!;
@@ -1086,7 +1109,10 @@ Reglas:
           cuentas++;
           final h = Contraste.huecoEsperado(lleno, _rutaCasos)!;
           final valor = await _calcular(lleno, h);
-          if (valor == null || !Contraste.mismoValor(valor, h.$2)) continue;
+          if (valor == null || !Contraste.mismoValor(valor, h.$2)) {
+            if (valor != null) _pegas.add('${h.$1}$valor${h.$3}');
+            continue;
+          }
           acierta = true;
           hechos.add(lleno);
           if (await nota(todas.first, original, lleno) == 1) await asignar(lleno);
@@ -1143,7 +1169,10 @@ Reglas:
           intentos++;
           final h = Contraste.huecoEsperado(lleno, _rutaCasos)!;
           final valor = await _calcular(lleno, h);
-          if (valor == null || !Contraste.mismoValor(valor, h.$2)) continue;
+          if (valor == null || !Contraste.mismoValor(valor, h.$2)) {
+            if (valor != null) _pegas.add('${h.$1}$valor${h.$3}');
+            continue;
+          }
           acierta = true;
           hechos.add(lleno);
         }
