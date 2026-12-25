@@ -157,6 +157,10 @@ void main() {
       expect(r['message']['content'], 'Voy.\n');
       final l = r['message']['tool_calls'][0] as Map;
       expect(l['function']['name'], 'leer');
+      // Sin tope pedido no se corta un archivo largo, y el resultado de la
+      // herramienta no se lo inventa el modelo.
+      expect(opciones!.maxTokens, greaterThan(4096));
+      expect(opciones!.stop, ['<tool_response>']);
       expect(jsonDecode(l['function']['arguments'] as String), {'ruta': 'a.txt'});
 
       trozos = ['Pone hola.'];

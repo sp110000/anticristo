@@ -33,6 +33,7 @@ Guía para Claude Code al trabajar en el repositorio **Anticristo** (`sp110000/a
   - `docs/19-vision.md` · **visión del proyecto**: Anticristo como sustrato de la inteligencia electrónica (léela antes de decisiones de arquitectura)
   - `docs/21-evaluacion-rag.md` · medidas de la búsqueda en documentos y cómo repetirlas
   - `docs/anticristo-code.md` y `docs/23-continuar-code.md` · **Anticristo Code**: uso, mapa de archivos, medidas y pendientes
+  - `docs/24-api-local.md` · API local compatible con OpenAI y `anticristo-code serve`
   - `docs/17-plan-dropgguf.md` · **léelo primero**: análisis de acoplamiento, defectos verificados de la ruta web, diseño de interfaces y plan por fases de la transición a dropGGUF
 
 ## Pruebas

@@ -111,13 +111,17 @@ class ApiOpenAi {
     double? n(String k) => (cuerpo[k] as num?)?.toDouble();
     final parada = cuerpo['stop'];
     return GenerationOptions(
-      maxTokens: ((cuerpo['max_completion_tokens'] ?? cuerpo['max_tokens']) as num?)?.toInt(),
+      // Sin tope pedido, hasta que el modelo acabe (el motor lo ajusta a la
+      // ventana): con el tope del chat, un archivo largo quedaría a medias.
+      maxTokens: ((cuerpo['max_completion_tokens'] ?? cuerpo['max_tokens']) as num?)?.toInt() ?? 8192,
       temperature: n('temperature'),
       topP: n('top_p'),
       seed: (cuerpo['seed'] as num?)?.toInt(),
       // Repetir es normal en código y en los argumentos de una herramienta.
       repeatPenalty: herramientas(cuerpo).isEmpty ? null : 1.0,
       stop: [
+        // El resultado lo pone el programa conectado, no el modelo.
+        if (herramientas(cuerpo).isNotEmpty) '<tool_response>',
         if (parada is String && parada.isNotEmpty) parada,
         if (parada is List) ...parada.whereType<String>().where((s) => s.isNotEmpty),
       ],

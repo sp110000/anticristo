@@ -24,6 +24,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Admite herramientas (`tools`), así que Cline, Continue u OpenCode pueden trabajar con el
   modelo de Anticristo. Las ejecuta el programa conectado, no Anticristo.
 - Respeta `temperature`, `top_p`, `seed`, `stop` y `max_tokens`; antes se ignoraban.
+- Sin `max_tokens`, la respuesta ya no se corta a los 512 tokens.
+- `anticristo-code serve <modelo>` la abre desde la terminal, sin la app.
 - Dos peticiones a la vez esperan su turno en vez de cortarse, y si el programa se
   desconecta se deja de generar.
 
