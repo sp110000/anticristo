@@ -255,7 +255,9 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
 
   Widget _buildCatalogTile(CatalogEntry e, int? ram, bool busy) {
     final mm = _modelManager;
-    final installed = mm.installedCatalogId == e.id;
+    final installed = mm.installedCatalogId == e.id &&
+        !const {ModelState.notDownloaded, ModelState.downloading, ModelState.error}
+            .contains(mm.getState(ModelId.general));
     final recommended = mm.recommendedModel?.id == e.id;
     final tooBig = e.minRamMb > (ram ?? DeviceProfile.assumedRamMb);
     final size = e.sizeMb >= 1024

@@ -620,8 +620,8 @@ class ModelManager extends ChangeNotifier {
         getState(ModelId.general) != ModelState.notDownloaded) {
       return;
     }
+    // Sin guardarlo como elegido: nadie lo ha descargado todavía.
     _configureFrom(rec);
-    if (!kIsWeb) await _persistSelection(rec.id);
   }
 
   /// Descarga [entry], lo añade a la biblioteca y lo carga. Los modelos que ya
@@ -734,7 +734,6 @@ class ModelManager extends ChangeNotifier {
 
     // Lógica de inicialización del modelo general refactorizada para mayor robustez.
     const generalModelId = ModelId.general;
-    final generalConfig = models[generalModelId]!;
 
     if (kIsWeb) {
       // En web no hay descarga gestionada a disco. Se intenta reutilizar un
@@ -746,16 +745,9 @@ class ModelManager extends ChangeNotifier {
       try {
         if (getState(generalModelId) == ModelState.downloaded) {
           await loadModel(generalModelId);
-        } else if (getState(generalModelId) == ModelState.notDownloaded &&
-            generalConfig.isRequired) {
-          _log.info(
-              'Motor general no encontrado. Iniciando descarga automática.');
-          await downloadModel(generalModelId);
-          // Solo intentar cargar si la descarga fue exitosa.
-          if (getState(generalModelId) == ModelState.downloaded) {
-            await loadModel(generalModelId);
-          }
         }
+        // Si no hay modelo no se descarga nada: son gigas, quizá con datos móviles.
+        // Lo decide la persona con «Descargar IA» (PrepararIA).
       } catch (e, stackTrace) {
         _log.severe(
             'Fallo crítico durante la inicialización del modelo general.',

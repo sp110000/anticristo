@@ -121,6 +121,7 @@ jobs:
           dotnet restore
       - run: >
           flutter test test/local_repo_test.dart test/sdk_repo_test.dart
+          test/aislamiento_test.dart test/git_local_test.dart
           test/herramientas_proyecto_test.dart test/js_local_test.dart
           test/tarea_code_test.dart test/estudio_test.dart test/lanzador_test.dart
           test/comprobador_test.dart test/mcp_test.dart test/panel_vista_test.dart --timeout 6m

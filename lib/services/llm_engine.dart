@@ -260,9 +260,9 @@ class LLMEngine {
       ..writeln('**No hay ningún modelo cargado.**')
       ..writeln()
       ..writeln(
-          'Arrastra un archivo `.gguf` sobre el chat o selecciónalo con el '
-          'botón de carga para empezar a conversar. Todo se procesa en tu '
-          'dispositivo: el modelo no se sube a ningún servidor.');
+          'Vuelve al inicio y pulsa **Descargar IA**, o usa tu propio archivo '
+          '`.gguf` desde **Mis modelos**. Todo se procesa en tu dispositivo: '
+          'el modelo no se sube a ningún servidor.');
 
     if (context.isNotEmpty) {
       b

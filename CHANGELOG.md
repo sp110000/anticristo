@@ -10,7 +10,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ### Anticristo Code
 - «Verificado» exige más: Code comprueba con cambios mecánicos del programa que las
   pruebas notarían el fallo, y dice qué exigencia queda sin demostrar.
-- Reconoce mucho más código correcto con modelos pequeños.
+- A cambio confirma menos. Con modelos pequeños lo habitual es «las pruebas pasan, con esta
+  duda», aunque el código esté bien. Medidas en `docs/23-continuar-code.md`.
 - Ejecuta las pruebas de TypeScript (sin Jest ni Vitest), Java (Maven, Gradle, JUnit o
   sin nada), Kotlin con Gradle, C y C++ (CMake o archivos sueltos). En C y C++ sueltos
   también falla si la prueba pasa pero el programa lee fuera de su memoria. En Linux.
@@ -40,6 +41,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   desconecta se deja de generar.
 
 ### Modelos
+- La app ya no descarga un modelo por su cuenta al abrirla en Android, Windows y Linux
+  (unos 2 GB): espera a que pulses «Descargar IA».
 - Catálogo v3: DeepSeek V4.1 Flash 1214 Uncensored en sus seis versiones (de 223 a
   304 GB, en 7 partes), solo en Linux y Windows y con 224 GB de memoria o más. Los
   pesos reales no se han podido cargar aquí.
