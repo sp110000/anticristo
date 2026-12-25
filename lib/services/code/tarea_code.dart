@@ -791,7 +791,11 @@ Reglas:
     final olvido = e.olvido!;
     if (olvido.isEmpty || stopped()) return null;
     Future<({bool passed, String output})> con(String codigo, String caso) =>
-        repo.probarCon({...base, if (codigo.isNotEmpty) n: codigo, _rutaCasos: caso});
+        repo.probarCon({
+          ...base,
+          if (codigo.isNotEmpty) n: codigo,
+          _rutaCasos: Contraste.conOrden(caso, _rutaCasos, e.texto)
+        });
     // Casos que el código cumple, pero que no notan que falte la exigencia.
     final flojos = <String>[];
     var pega = '';

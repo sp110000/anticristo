@@ -136,6 +136,30 @@ class Contraste {
       'esperado, el que exige el encargo. Sin comentarios. Responde solo con un '
       'bloque ```.';
 
+  /// Dos diccionarios con las claves en otro orden son iguales para las pruebas:
+  /// si la exigencia habla del orden, se comparan como listas de pares.
+  static String conOrden(String archivo, String ruta, String requisito) {
+    if (!RegExp(r'\borden|\bsort', caseSensitive: false).hasMatch(requisito)) return archivo;
+    final h = huecoEsperado(archivo, ruta);
+    final (abre, nueva, cierra) = switch (_lengua(ruta)) {
+      'py' => (
+          'self.assertEqual(',
+          'self.assertEqual(*[list(v.items()) if isinstance(v, dict) else v for v in (',
+          ')]'
+        ),
+      'js' => (
+          RegExp(r'assert\.\w+\(').allMatches(h?.$1 ?? '').lastOrNull?[0] ?? '\u0000',
+          'assert.deepEqual(...[',
+          '].map((v) => v instanceof Map ? [...v] : v && typeof v === "object" && '
+              '!Array.isArray(v) ? Object.entries(v) : v)'
+        ),
+      _ => ('\u0000', '', ''),
+    };
+    final i = h?.$1.lastIndexOf(abre) ?? -1;
+    if (h == null || i < 0) return archivo;
+    return '${h.$1.replaceRange(i, i + abre.length, nueva)}${h.$2}$cierra${h.$3}';
+  }
+
   static const sistemaOlvido =
       'Eres un programador que hace exactamente lo que se le pide y nada más.';
 

@@ -128,4 +128,15 @@ void main() {
       expect(Contraste.otraForma(s), isFalse, reason: s);
     }
   });
+
+  test('si se pide un orden, la prueba lo ve aunque compare diccionarios', () {
+    const py = "class A(unittest.TestCase):\n    def test_a(self):\n"
+        "        self.assertEqual(f([1, 2]), {'a': 1})\n";
+    expect(Contraste.conOrden(py, 'test_a.py', 'Va ordenado por mes'),
+        contains("for v in (f([1, 2]), {'a': 1})])\n"));
+    expect(Contraste.conOrden(py, 'test_a.py', 'Suma los importes'), py);
+    const js = "test('a', () => assert.deepEqual(f(1), { a: 1 }));\n";
+    expect(Contraste.conOrden(js, 'a.test.js', 'ordena por clave'),
+        startsWith("test('a', () => assert.deepEqual(...[f(1), { a: 1 }].map("));
+  });
 }
