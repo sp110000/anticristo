@@ -7,6 +7,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.11.0] · 2026-12-25
+
 ### Anticristo Code
 - «Verificado» exige más: Code comprueba con cambios mecánicos del programa que las
   pruebas notarían el fallo, y dice qué exigencia queda sin demostrar.
