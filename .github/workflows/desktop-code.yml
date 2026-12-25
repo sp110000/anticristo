@@ -1,12 +1,16 @@
 name: Desktop project tests
 on:
   workflow_dispatch:
+  push:
+    branches: [claude/gpu-y-modelos]
+    paths: ['lib/services/platform/device_info_io.dart', '.github/workflows/desktop-code.yml']
   pull_request:
     paths:
       - 'test/project_storage_test.dart'
       - 'lib/services/code/repository_io.dart'
       - 'lib/services/code/aislamiento_windows.dart'
       - 'test/windows_aislado_test.dart'
+      - 'lib/services/platform/device_info_io.dart'
 permissions:
   contents: read
 jobs:
@@ -30,4 +34,4 @@ jobs:
         run: |
           $v = python -c "import sys; print(f'{sys.version_info.major}{sys.version_info.minor}')"
           Copy-Item -Recurse (python -c "import sys; print(sys.base_prefix)") "$env:ProgramFiles\Python$v"
-      - run: flutter test test/project_storage_test.dart test/code_v4_test.dart test/windows_aislado_test.dart
+      - run: flutter test test/project_storage_test.dart test/code_v4_test.dart test/windows_aislado_test.dart test/device_info_test.dart
