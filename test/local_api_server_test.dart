@@ -227,7 +227,9 @@ void main() {
       expect(maximo, 1);
     });
 
-    test('si el programa se va, se deja de generar', () async {
+    // Varias veces: la conexión puede morir en cualquier punto de la escritura.
+    for (var vez = 0; vez < 12; vez++) {
+    test('si el programa se va, se deja de generar ($vez)', () async {
       var dados = 0;
       final parado = Completer<void>();
       api.generador = (p, o) async* {
@@ -250,5 +252,6 @@ void main() {
       await parado.future.timeout(const Duration(seconds: 6));
       expect(dados, lessThan(5000));
     });
+    }
   });
 }

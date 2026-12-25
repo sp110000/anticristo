@@ -211,9 +211,12 @@ class LocalApiServer {
         ..persistentConnection = false
         ..headers.chunkedTransferEncoding = false;
       final red = await res.detachSocket();
-      var cerrada = false;
-      red.listen((_) {}, onDone: () => cerrada = true, onError: (_) => cerrada = true);
-      unawaited(red.done.then((_) => cerrada = true, onError: (_) => cerrada = true));
+      final roto = Completer<void>();
+      void seFue([Object? _]) => roto.isCompleted ? null : roto.complete();
+      red.listen((_) {}, onDone: seFue, onError: seFue);
+      unawaited(red.done.then(seFue, onError: seFue));
+      // `flush` no vuelve nunca si la conexión muere mientras espera.
+      Future<void> vaciar() => Future.any([red.flush(), roto.future]);
       void enviar(Map<String, dynamic> delta, {String? fin}) {
         red.write('data: ${jsonEncode({
               'id': id,
@@ -231,10 +234,10 @@ class LocalApiServer {
         await for (final trozo in stream) {
           final t = lector.leer(trozo);
           if (t.isNotEmpty) enviar({'content': t});
-          await red.flush();
-          if (cerrada) break;
+          await vaciar();
+          if (roto.isCompleted) break;
         }
-        if (cerrada) return red.destroy();
+        if (roto.isCompleted) return red.destroy();
         final resto = lector.terminar();
         if (resto.isNotEmpty) enviar({'content': resto});
         if (lector.llamadas.isNotEmpty) enviar({'tool_calls': llamadas()});
@@ -246,9 +249,9 @@ class LocalApiServer {
         // Las cabeceras ya se han enviado: el error va dentro del flujo.
         red.write('data: ${jsonEncode({'error': {'message': '$e', 'type': 'vierordt_error'}})}\n\n');
       }
-      await red.flush();
-      await red.close();
-      return;
+      await vaciar();
+      await Future.any([red.close(), roto.future]);
+      return red.destroy();
     }
 
     final b = StringBuffer();
