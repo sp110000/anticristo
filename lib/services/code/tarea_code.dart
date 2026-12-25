@@ -270,15 +270,42 @@ class TareaCode {
         'php': 'tests/NuevaTest.php',
         'dart': 'test/nueva_test.dart',
         'ts': 'test/nueva.test.ts',
+        'java': 'test/NuevaTest.java',
+        'kt': 'src/test/kotlin/NuevaTest.kt',
+        'c': 'tests/test_nueva.c',
+        'cpp': 'tests/test_nueva.cpp',
         'js': 'test/nueva.test.js',
       };
-      return donde[donde.keys.fold<String>(
+      final ruta = donde[donde.keys.fold<String>(
           'js', (m, k) => (cuenta[k] ?? 0) > (cuenta[m] ?? 0) ? k : m)]!;
+      return ruta.endsWith('.java') && _conJunit ? 'src/$ruta'.replaceFirst('test/', 'test/java/') : ruta;
     }
     final corte = previa.lastIndexOf('/') + 1;
     final base = previa.substring(corte);
     return previa.substring(0, corte) +
-        (base.startsWith('test_') ? 'test_nueva_$base'.replaceFirst('_test_', '_') : 'nueva_$base');
+        (base.startsWith('test_') ? 'test_nueva_$base'.replaceFirst('_test_', '_')
+            // En estos lenguajes la clase se llama como el archivo.
+            : RegExp(r'\.(java|kt|cs|swift|php)$').hasMatch(base) ? 'Nueva$base' : 'nueva_$base');
+  }
+
+  bool get _conJunit => _files.names.any(
+      RegExp(r'^(pom\.xml|build\.gradle(\.kts)?)$').hasMatch);
+
+  /// Sin una suite que imitar, el modelo tiene que saber qué se ejecuta aquí.
+  String _comoProbar(String ruta) {
+    if (_files.names.any((n) => Proteccion.esSuite(n) && !_files.created.contains(n))) return '';
+    return switch (ruta.split('.').last) {
+      'java' when !_conJunit => 'Es una clase con un método main que comprueba con '
+          'assert, sin JUnit ni otras bibliotecas. ',
+      'java' => 'Usa JUnit 5 (org.junit.jupiter.api). ',
+      'c' => 'Es un programa con main que comprueba con assert de <assert.h> e '
+          'incluye los .h del proyecto. Sin bibliotecas de pruebas. ',
+      'cpp' => 'Es un programa con main que comprueba con assert de <cassert> e '
+          'incluye las cabeceras del proyecto. Sin bibliotecas de pruebas. ',
+      'ts' => 'Usa node:test y node:assert/strict, e importa los archivos con su '
+          'extensión .ts. ',
+      _ => '',
+    };
   }
 
   /// Condiciones que la tarea aún no cumple. Las decide el código.
@@ -1649,7 +1676,7 @@ Reglas:
         final r = await _ronda('El código ya está cambiado (arriba tienes la versión actual).\n'
             '$notas\nPaso actual: escribe SOLO el archivo de pruebas nuevo $ruta, completo, '
             'con el mismo estilo y los mismos require/import que las pruebas existentes. '
-            'Entre 2 y 4 pruebas cortas, cada una con un caso distinto. Los datos de cada prueba '
+            '${_comoProbar(ruta)}Entre 2 y 4 pruebas cortas, cada una con un caso distinto. Los datos de cada prueba '
             'tienen que contener de verdad lo que dice su nombre. '
             'Cubre cada detalle que pide la tarea con un caso que antes fallaría.',
             destino: ruta);

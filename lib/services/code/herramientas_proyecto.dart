@@ -14,6 +14,8 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
+import 'guiones_prueba.dart';
+
 class Herramienta {
   final String nombre;
   final List<String> comando;
@@ -34,7 +36,11 @@ typedef Entorno = ({String exe, Map<String, String> montajes, Map<String, String
 class HerramientasProyecto {
   final String root;
   final Map<String, String> env;
-  HerramientasProyecto(String root, [Map<String, String>? env])
+
+  /// Texto de la copia de trabajo: lo que el agente ha creado aún no está en
+  /// el disco.
+  final String? Function(String ruta)? copia;
+  HerramientasProyecto(String root, [Map<String, String>? env, this.copia])
       : root = Directory(root).resolveSymbolicLinksSync(),
         env = env ?? Platform.environment;
 
@@ -44,6 +50,7 @@ class HerramientasProyecto {
   final List<String> faltan = [];
 
   bool hay(String ruta) =>
+      copia?.call(ruta) != null ||
       FileSystemEntity.typeSync(p.join(root, ruta)) !=
       FileSystemEntityType.notFound;
 
@@ -57,6 +64,7 @@ class HerramientasProyecto {
   }
 
   String lee(String ruta) {
+    if (copia?.call(ruta) case final t?) return t;
     final f = File(p.join(root, ruta));
     return f.existsSync() && f.lengthSync() < 500000 ? f.readAsStringSync() : '';
   }
@@ -93,10 +101,17 @@ class HerramientasProyecto {
     if (hay('Cargo.toml')) _rust();
     if (hay('composer.json') || alguno(RegExp(r'\.php$'))) _php();
     if (alguno(RegExp(r'\.rb$'))) _ruby(n);
+    if (lista.every((h) => !const {'jest', 'vitest', 'mocha'}.contains(h.nombre))) _ts(n);
+    if (hay('pom.xml') || alguno(RegExp(r'^build\.gradle(\.kts)?$'))) {
+      _jvm();
+    } else if (alguno(RegExp(r'\.java$'))) {
+      _java(n);
+    }
     if (lista.isEmpty) _make();
+    if (lista.isEmpty && alguno(RegExp(r'\.(c|cc|cpp|cxx)$'))) _c(n);
     if (lista.isEmpty) {
       for (final (r, q) in [
-        (RegExp(r'\.(java|kt)$'), 'Java o Kotlin'),
+        (RegExp(r'\.kt$'), 'Kotlin sin Gradle ni Maven'),
         (RegExp(r'\.swift$'), 'Swift'),
         (RegExp(r'\.cs$'), 'C#'),
       ]) {
@@ -359,6 +374,187 @@ class HerramientasProyecto {
           "Dir['./test/**/{*_test,test_*}.rb'].sort.each { |f| require f }"],
         RegExp(r'[1-9]\d* (runs|tests), .*\b0 failures, 0 errors'),
         montajes: e.montajes, entorno: e.variables));
+  }
+
+  /// ¿Se podrían ejecutar pruebas de estos archivos cuando las haya?
+  bool admitePruebas(Iterable<String> archivos) => archivos.any((n) =>
+      switch (p.posix.extension(n)) {
+        '.ts' || '.mts' => _nodeConTipos() != null,
+        '.java' => entorno('java') != null && entorno('javac') != null,
+        '.c' => entorno('gcc') != null,
+        '.cc' || '.cpp' || '.cxx' => entorno('g++') != null,
+        _ => false,
+      });
+
+  /// Node que entiende TypeScript sin compilar (desde la 22.6).
+  Entorno? _nodeConTipos() {
+    final e = entorno('node');
+    if (e == null) return null;
+    _versionNode ??= () {
+      final r = Process.runSync(e.exe, ['--version'],
+          workingDirectory: '/', environment: const {}, includeParentEnvironment: false);
+      final v = RegExp(r'^v(\d+)\.(\d+)').firstMatch('${r.stdout}');
+      return v == null ? 0 : int.parse(v[1]!) * 100 + int.parse(v[2]!);
+    }();
+    return _versionNode! >= 2206 ? e : null;
+  }
+  int? _versionNode;
+
+  /// TypeScript con `node --test`, sin Jest ni Vitest.
+  void _ts(Set<String> n) {
+    final pruebas = n.where(RegExp(r'\.(test|spec)\.m?ts$').hasMatch).toList()..sort();
+    if (pruebas.isEmpty) return;
+    final conTsx = carpeta('node_modules') && hay('node_modules/tsx/package.json');
+    final e = conTsx ? entorno('node') : _nodeConTipos();
+    if (e == null) {
+      faltan.add('Falta Node 22.6 o posterior para probar TypeScript sin Jest ni Vitest.');
+      return;
+    }
+    lista.add(Herramienta('node --test (TypeScript)', [
+      e.exe,
+      if (conTsx) ...['--import', 'tsx'] else '--experimental-strip-types',
+      '--no-warnings', '--test', '--test-reporter=tap',
+      ...pruebas.map((x) => './$x'),
+    ], RegExp(r'# pass [1-9]'), montajes: {
+      ...e.montajes,
+      if (carpeta('node_modules')) p.join(root, 'node_modules'): '/work/node_modules',
+    }, entorno: {...e.variables, 'NO_COLOR': '1'}));
+  }
+
+  Map<String, String> get _jdk => {
+        ...entorno('javac')?.variables ?? entorno('java')?.variables ?? const {},
+      };
+
+  /// Maven y Gradle sin red, con las dependencias que ya estén en el equipo.
+  /// Nunca se usa el `mvnw` o `gradlew` del proyecto.
+  void _jvm() {
+    final java = entorno('java');
+    if (java == null) {
+      faltan.add('Falta Java (JDK) para compilar y probar.');
+      return;
+    }
+    final maven = hay('pom.xml');
+    final e = entorno(maven ? 'mvn' : 'gradle') ?? (maven ? null : _gradleDescargado());
+    if (e == null) {
+      faltan.add('Falta ${maven ? 'Maven' : 'Gradle'} para compilar y probar.');
+      return;
+    }
+    final casa = env['HOME'] ?? '';
+    final deps = maven
+        ? p.join(casa, '.m2', 'repository')
+        : p.join(env['GRADLE_USER_HOME'] ?? p.join(casa, '.gradle'), 'caches', 'modules-2');
+    if (!Directory(deps).existsSync()) {
+      faltan.add('Faltan las dependencias: ejecuta «${maven ? 'mvn' : 'gradle'} test» una vez '
+          'con conexión.');
+      return;
+    }
+    lista.add(Herramienta(maven ? 'mvn test' : 'gradle test',
+        maven
+            ? [e.exe, '-o', '-B', '-ntp', '-Dstyle.color=never',
+                '-Dmaven.repo.local=/cache/m2', '-Dmaven.repo.local.tail=/deps',
+                '-Dmaven.repo.local.tail.ignoreAvailability=true', 'test']
+            : [e.exe, '--offline', '--no-daemon', '--console=plain', 'test'],
+        maven
+            ? RegExp(r'Tests run: [1-9]\d*, Failures: 0, Errors: 0')
+            : RegExp(r'^> Task (:[\w\-]+)*:test( UP-TO-DATE| FROM-CACHE)?$', multiLine: true),
+        montajes: {
+          ...java.montajes,
+          ...e.montajes,
+          deps: maven ? '/deps' : '/deps/modules-2',
+        },
+        entorno: {
+          ..._jdk,
+          'PATH': '${p.dirname(java.exe)}:/usr/bin:/bin',
+          if (maven) 'MAVEN_OPTS': '-Duser.home=/tmp'
+          else ...{'GRADLE_USER_HOME': '/cache/gradle', 'GRADLE_RO_DEP_CACHE': '/deps'},
+        }));
+  }
+
+  /// El Gradle que ya descargó un `gradlew` en este equipo.
+  Entorno? _gradleDescargado() {
+    final d = Directory(p.join(env['GRADLE_USER_HOME'] ?? '${env['HOME']}/.gradle', 'wrapper', 'dists'));
+    if (!d.existsSync()) return null;
+    final todos = [
+      for (final v in d.listSync(followLinks: false).whereType<Directory>())
+        for (final h in v.listSync(followLinks: false).whereType<Directory>())
+          for (final g in h.listSync(followLinks: false).whereType<Directory>())
+            if (File(p.join(g.path, 'bin', 'gradle')).existsSync()) g.path
+    ]..sort();
+    return todos.isEmpty ? null
+        : (exe: p.join(todos.last, 'bin', 'gradle'), montajes: {todos.last: todos.last}, variables: const {});
+  }
+
+  void _java(Set<String> n) {
+    final pruebas = n.where((x) =>
+        RegExp(r'(^|/)(Test\w+|\w+Tests?)\.java$').hasMatch(x)).toList()..sort();
+    if (pruebas.isEmpty) return;
+    final java = entorno('java'), javac = entorno('javac');
+    if (java == null || javac == null) {
+      faltan.add('Falta Java (JDK) para compilar y probar.');
+      return;
+    }
+    final conJunit = pruebas.any((x) => lee(x).contains('org.junit'));
+    final consola = conJunit ? _consolaJunit() : null;
+    if (conJunit && consola == null) {
+      faltan.add('Las pruebas usan JUnit: hace falta Maven o Gradle, o la consola de JUnit en ~/.m2.');
+      return;
+    }
+    final clases = [
+      for (final x in pruebas)
+        if (lee(x) case final t when RegExp(r'\bstatic\s+void\s+main\s*\(').hasMatch(t))
+          [
+            if (RegExp(r'^\s*package\s+([\w.]+)\s*;', multiLine: true).firstMatch(t) case final m?) m[1]!,
+            p.posix.basenameWithoutExtension(x),
+          ].join('.')
+    ];
+    if (consola == null && clases.isEmpty) return;
+    lista.add(Herramienta(consola == null ? 'java' : 'junit',
+        ['/bin/sh', '-c', consola == null ? GuionesPrueba.java : GuionesPrueba.junit, 'sh',
+          java.exe, javac.exe, if (consola != null) '/deps/junit.jar' else ...clases],
+        consola == null
+            ? RegExp(r'^[1-9]\d* pruebas de Java pasan$', multiLine: true)
+            : RegExp(r'\[ +[1-9]\d* tests successful'),
+        montajes: {...java.montajes, ...javac.montajes, if (consola != null) consola: '/deps/junit.jar'},
+        entorno: javac.variables));
+  }
+
+  String? _consolaJunit() {
+    final d = Directory(p.join(env['HOME'] ?? '', '.m2', 'repository', 'org', 'junit',
+        'platform', 'junit-platform-console-standalone'));
+    if (!d.existsSync()) return null;
+    final jars = d.listSync(recursive: true, followLinks: false)
+        .map((f) => f.path).where((f) => f.endsWith('.jar')).toList()..sort();
+    return jars.lastOrNull;
+  }
+
+  /// CMake con CTest o, sin él, un programa por archivo de prueba.
+  void _c(Set<String> n) {
+    final compilador = entorno('gcc') ?? entorno('g++');
+    if (compilador == null) {
+      faltan.add('Falta un compilador de C (gcc) para compilar y probar.');
+      return;
+    }
+    final variables = {'PATH': compilador.variables['PATH']!,
+      // Dentro del aislamiento no se puede mirar otro proceso.
+      'ASAN_OPTIONS': 'detect_leaks=0'};
+    if (RegExp(r'^\s*(enable_testing|include\s*\(\s*CTest)', multiLine: true, caseSensitive: false)
+        .hasMatch(lee('CMakeLists.txt'))) {
+      if (entorno('cmake') case final e?) {
+        lista.add(Herramienta('ctest', ['/bin/sh', '-c', GuionesPrueba.cmake],
+            RegExp(r'100% tests passed, 0 tests failed out of [1-9]'),
+            montajes: {...compilador.montajes, ...e.montajes},
+            entorno: {...variables, 'PATH': '${p.dirname(e.exe)}:${variables['PATH']}'}));
+      } else {
+        faltan.add('Falta CMake para compilar y probar.');
+      }
+      return;
+    }
+    final pruebas = n.where((x) =>
+        RegExp(r'(^|/)(test_[^/]*|[^/]*_test)\.(c|cc|cpp|cxx)$').hasMatch(x)).toList()..sort();
+    if (pruebas.isEmpty) return;
+    lista.add(Herramienta('gcc', ['/bin/sh', '-c', GuionesPrueba.c, 'sh', ...pruebas.map((x) => './$x')],
+        RegExp(r'^[1-9]\d* pruebas de C pasan$', multiLine: true),
+        montajes: compilador.montajes, entorno: variables));
   }
 
   /// Último recurso: el objetivo `test` de un Makefile del proyecto.

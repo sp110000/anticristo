@@ -11,6 +11,10 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - «Verificado» exige más: Code comprueba con cambios mecánicos del programa que las
   pruebas notarían el fallo, y dice qué exigencia queda sin demostrar.
 - Reconoce mucho más código correcto con modelos pequeños.
+- Ejecuta las pruebas de TypeScript (sin Jest ni Vitest), Java (Maven, Gradle, JUnit o
+  sin nada), Kotlin con Gradle, C y C++ (CMake o archivos sueltos). En C y C++ sueltos
+  también falla si la prueba pasa pero el programa lee fuera de su memoria. En Linux.
+- La primera prueba que crea el agente en un proyecto se ejecuta sin volver a abrirlo.
 - Rechazaba soluciones correctas en JavaScript al confundir un `if` con una función
   perdida, y descartaba los ejemplos sueltos del encargo.
 

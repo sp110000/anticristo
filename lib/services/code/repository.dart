@@ -87,7 +87,7 @@ class Proteccion {
   static bool esPrueba(String ruta) => _prueba.hasMatch(ruta);
   /// Archivo que el ejecutor de pruebas recoge (no un ayudante).
   static final _suite = RegExp(
-      r'[._](test|spec)\.[a-z]+$|(^|/)test_[^/]*\.(py|rb)$|'
+      r'[._](test|spec)\.[a-z]+$|(^|/)test_[^/]*\.(py|rb|c|cc|cpp|cxx)$|'
       r'(^|/)test/run\.dart$|Tests?\.(php|java|kt|cs|swift)$|^tests/[^/]+\.rs$');
   static bool esSuite(String ruta) => _suite.hasMatch(ruta);
 

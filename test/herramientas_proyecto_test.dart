@@ -68,6 +68,104 @@ void main() {
     'Makefile': 'test:\n\tgrep -q tres dato.txt\n',
   });
 
+  lenguaje('node --test (TypeScript)', 'suma.ts', 'a + b', 'a - b', {
+    'suma.ts': 'export function suma(a: number, b: number): number { return a + b; }\n',
+    'test/suma.test.ts': "import { test } from 'node:test';\nimport assert from 'node:assert/strict';\n"
+        "import { suma } from '../suma.ts';\ntest('suma', () => assert.equal(suma(1, 2), 3));\n",
+  });
+  lenguaje('java', 'src/ej/Suma.java', 'a + b', 'a - b', {
+    'src/ej/Suma.java': 'package ej;\npublic class Suma { public static int suma(int a, int b) { return a + b; } }\n',
+    'test/ej/SumaTest.java': 'package ej;\npublic class SumaTest {\n'
+        '  public static void main(String[] args) { assert Suma.suma(1, 2) == 3 : "mal"; }\n}\n',
+  });
+  lenguaje('gcc', 'suma.c', 'a + b', 'a - b', {
+    'suma.h': 'int suma(int a, int b);\n',
+    'suma.c': '#include "suma.h"\nint suma(int a, int b) { return a + b; }\n',
+    'main.c': '#include "suma.h"\nint main(void) { return suma(0, 0); }\n',
+    'tests/test_suma.c': '#include <assert.h>\n#include "suma.h"\n'
+        'int main(void) { assert(suma(1, 2) == 3); return 0; }\n',
+  });
+  // Pasa la prueba, pero lee fuera del vector: el vigilante de memoria lo ve.
+  lenguaje('gcc', 'lib/total.cpp', 'i < n', 'i <= n', {
+    'lib/total.hpp': 'int total(const int *v, int n);\n',
+    'lib/total.cpp': '#include "total.hpp"\nint total(const int *v, int n) {\n'
+        '  int t = 0;\n  for (int i = 0; i < n; i++) if (v[i] > 0) t++;\n  return t > 2 ? 2 : t;\n}\n',
+    'total_test.cpp': '#include <cassert>\n#include <vector>\n#include "lib/total.hpp"\n'
+        'int main() { std::vector<int> v{1, 1, 1}; assert(total(v.data(), 3) == 2); }\n',
+  });
+  lenguaje('ctest', 'suma.c', 'a + b', 'a - b', {
+    'CMakeLists.txt': 'cmake_minimum_required(VERSION 3.16)\nproject(ej C)\nenable_testing()\n'
+        'add_executable(prueba suma.c prueba.c)\nadd_test(NAME suma COMMAND prueba)\n',
+    'suma.c': 'int suma(int a, int b) { return a + b; }\n',
+    'prueba.c': 'int suma(int, int);\nint main(void) { return suma(1, 2) == 3 ? 0 : 1; }\n',
+  });
+
+  // Con las dependencias ya descargadas en el equipo (`mvn test`, `gradle test`).
+  lenguaje('mvn test', 'src/main/java/ej/Suma.java', 'a + b', 'a - b', {
+    'pom.xml': r'''
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>ej</groupId><artifactId>ej</artifactId><version>1</version>
+  <properties>
+    <maven.compiler.release>17</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+  </properties>
+  <dependencies><dependency>
+    <groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>5.11.4</version><scope>test</scope>
+  </dependency></dependencies>
+  <build><plugins><plugin><artifactId>maven-surefire-plugin</artifactId><version>3.5.2</version></plugin></plugins></build>
+</project>
+''',
+    'src/main/java/ej/Suma.java': r'''
+package ej; public class Suma { public static int suma(int a, int b) { return a + b; } }
+''',
+    'src/test/java/ej/SumaTest.java': r'''
+package ej;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import org.junit.jupiter.api.Test;
+class SumaTest { @Test void suma() { assertEquals(3, Suma.suma(1, 2)); } }
+''',
+  });
+  lenguaje('gradle test', 'src/main/kotlin/Suma.kt', 'a + b', 'a - b', {
+    'build.gradle.kts': r'''
+plugins { kotlin("jvm") version "2.1.20" }
+repositories { mavenCentral() }
+dependencies { testImplementation(kotlin("test")) }
+tasks.test { useJUnitPlatform() }
+''',
+    'settings.gradle.kts': r'''
+rootProject.name = "ej"
+''',
+    'src/main/kotlin/Suma.kt': r'''
+fun suma(a: Int, b: Int) = a + b
+''',
+    'src/test/kotlin/SumaTest.kt': r'''
+import kotlin.test.Test
+import kotlin.test.assertEquals
+class SumaTest { @Test fun suma() = assertEquals(3, suma(1, 2)) }
+''',
+  });
+
+  test('la primera prueba que crea el agente ya se ejecuta', () async {
+    escribe({'suma.c': 'int suma(int a, int b) { return a - b; }\n'});
+    final r = await repo.open(dir.path);
+    expect(r.canTest, isFalse);
+    expect(r.puedeProbar, isTrue);
+    expect((await r.test()).passed, isFalse);
+    const prueba = 'int suma(int, int);\nint main(void) { return suma(1, 2) == 3 ? 0 : 1; }\n';
+    // Una prueba que solo está en la copia también cuenta.
+    final suelta = await r.probarCon({'suma.c': r.files.contents('suma.c'), 'test_x.c': prueba});
+    expect(suelta.passed, isFalse);
+    expect(suelta.output, contains('test_x.c: código 1'));
+    r.files.create('test_suma.c', prueba);
+    expect(r.canTest, isTrue);
+    expect((await r.test()).passed, isFalse);
+    r.files.updateCopy('suma.c', 'int suma(int a, int b) { return a + b; }\n', r.original('suma.c'));
+    final ok = await r.test();
+    expect(ok.passed, isTrue, reason: ok.output);
+    expect(File(p.join(dir.path, 'test_suma.c')).existsSync(), isFalse);
+  }, skip: aislado ? false : 'define ANTICRISTO_BWRAP_TEST=1');
+
   test('no ejecuta el Python del proyecto ni monta enlaces', () {
     final testigo = p.join(dir.path, 'ejecutado');
     escribe({

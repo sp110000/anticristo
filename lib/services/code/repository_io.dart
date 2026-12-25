@@ -96,7 +96,8 @@ class DiskRepo implements LocalRepo {
   @override
   bool get puedeProbar => canTest || (!sinSdk && sdk == null && files.names.any((n) =>
       (n.endsWith('.py') && _python) ||
-      (RegExp(r'\.c?js$').hasMatch(n) && (_nodeReal || _quickjs))));
+      (RegExp(r'\.c?js$').hasMatch(n) && (_nodeReal || _quickjs))) ||
+      _aislamiento && herramientas.admitePruebas(files.names));
 
   Future<File> _memory() async {
     final home = Platform.environment['HOME'];
@@ -167,7 +168,34 @@ class DiskRepo implements LocalRepo {
   static const _maxAuxiliares = 200 * 1024 * 1024;
   HerramientasProyecto? _herramientas;
   List<Herramienta> get _ejecutores =>
-      _aislamiento && sdk == null ? _herramientas?.lista ?? const [] : const [];
+      _aislamiento && sdk == null ? _alDia()?.lista ?? const [] : const [];
+
+  /// El agente puede crear el `go.mod` o la primera prueba: entonces hay que
+  /// volver a mirar con qué se prueba.
+  HerramientasProyecto? _alDia() {
+    final ahora = files.created.join('\n');
+    if (_herramientas != null && ahora != _creados) {
+      _creados = ahora;
+      _herramientas = _detectar();
+    }
+    return _herramientas;
+  }
+
+  String _creados = '';
+  HerramientasProyecto _detectar() => HerramientasProyecto(
+      root, null, (n) => files.names.contains(n) ? files.contents(n) : null)
+    ..detectar(files.names);
+
+  /// Con qué se prueban exactamente estos archivos, que pueden no ser los del
+  /// proyecto (una prueba más, o el código de antes). En C, Java y TypeScript la
+  /// orden lleva los nombres de las pruebas.
+  List<Herramienta> _ejecutoresDe(Map<String, String> contenidos) {
+    if (!_aislamiento || sdk != null) return const [];
+    final n = files.names;
+    if (contenidos.length == n.length && n.every(contenidos.containsKey)) return _ejecutores;
+    return (HerramientasProyecto(root, null, (x) => contenidos[x])
+          ..detectar(contenidos.keys)).lista;
+  }
 
   @override
   String get suite => !canTest ? 'Copias locales' : [
@@ -239,7 +267,7 @@ class DiskRepo implements LocalRepo {
       _baseline[name] = text;
     }
     if (sdk == null && _aislamiento) {
-      final h = _herramientas = HerramientasProyecto(root)..detectar(files.names);
+      final h = _herramientas = _detectar();
       if (!python && !node || h.lista.isNotEmpty) avisos.addAll(h.faltan);
     }
     if (omitidos > 0) avisos.add('$omitidos archivo(s) grandes o no legibles no se han indexado: el modelo no los verá.');
@@ -291,7 +319,8 @@ class DiskRepo implements LocalRepo {
 
   @override
   Future<TestResult> probarCon(Map<String, String> contenidos) async {
-    if (!canTest) {
+    final ejecutores = _ejecutoresDe(contenidos);
+    if (!canTest && ejecutores.isEmpty) {
       if (puedeProbar) {
         return (passed: false, output: 'Todavía no hay pruebas en el proyecto.');
       }
@@ -299,7 +328,7 @@ class DiskRepo implements LocalRepo {
     }
     final conNode = _nodeTestPropio && contenidos.keys.any(_nodeTest.hasMatch);
     final conPython = _unittest;
-    if (sdk == null && !conPython && _ejecutores.isEmpty && _quickjs) {
+    if (sdk == null && !conPython && ejecutores.isEmpty && _quickjs) {
       _cancelled = false;
       return JsLocal.probar(contenidos);
     }
@@ -307,7 +336,7 @@ class DiskRepo implements LocalRepo {
     final tmp = await copiar(contenidos);
     try {
       final logs = <String>[];
-      for (final h in _ejecutores) {
+      for (final h in ejecutores) {
         if (_cancelled) throw StateError('Cancelado');
         final r = await _run(tmp.path, h.comando, h);
         logs.add(r.output);
@@ -349,6 +378,7 @@ class DiskRepo implements LocalRepo {
         logs.add(result.output);
         if (!result.passed) return (passed: false, output: logs.join('\n'));
       }
+      if (logs.isEmpty) return (passed: false, output: 'Todavía no hay pruebas en el proyecto.');
       return (passed: true, output: logs.join('\n'));
     } finally {
       await tmp.delete(recursive: true);

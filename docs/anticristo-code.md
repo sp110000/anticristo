@@ -72,6 +72,11 @@ Windows no deja que el aislamiento lea los programas de tu carpeta personal.
 | Python | unittest, pytest | no | no |
 | Dart, Flutter | SDK en el PATH | no | no |
 | Go, Rust, Ruby, PHP, Make | la herramienta instalada | no | no |
+| TypeScript sin Jest ni Vitest | Node 22.6 o posterior (o `tsx` en el proyecto) | no | no |
+| Java, Kotlin con Maven o Gradle | JDK y las dependencias ya descargadas | no | no |
+| Java sin Maven ni Gradle | JDK: clases `…Test` con `main` y `assert`, o JUnit si está en `~/.m2` | no | no |
+| C, C++ con CMake | CMake y CTest | no | no |
+| C, C++ sin CMake | gcc: cada `test_*` o `*_test` es un programa; vigila la memoria | no | no |
 | Otros | no | no | no |
 
 Donde pone «no» se puede editar, pedir cambios, revisar y exportar; la app dice
@@ -79,7 +84,9 @@ que el cambio está sin comprobar. Las órdenes son fijas
 (`lib/services/code/herramientas_proyecto.dart`): ni el modelo ni el proyecto
 las eligen. Corren en Bubblewrap, sin red, sobre una copia, y las dependencias
 se montan en solo lectura. Instálalas antes de viajar (`npm install`,
-`cargo fetch`, `go mod download`).
+`cargo fetch`, `go mod download`, `mvn test`, `gradle test`). Para TypeScript, Java y C, la
+verificación por casos (qué exigencia demuestra cada prueba) aún no está: esas tareas
+terminan con las pruebas ejecutadas y el aviso de qué queda sin demostrar.
 
 ### Terminal
 
