@@ -4,6 +4,7 @@ import 'package:test/test.dart';
 import 'package:vierordt/services/code/accion_modelo.dart';
 import 'package:vierordt/services/code/code_agent.dart';
 import 'package:vierordt/services/code/context_policy.dart';
+import 'package:vierordt/services/code/contraste.dart';
 import 'package:vierordt/services/code/js_local.dart';
 import 'package:vierordt/services/code/memory_repo.dart';
 import 'package:vierordt/services/code/tarea_code.dart';
@@ -15,20 +16,33 @@ String write(String ruta, String c) =>
 MemoryRepo proyecto() => MemoryRepo({
       'src/suma.js': 'module.exports = (a, b) => {\n  return a - b;\n};\n',
       'test/suma.test.js':
-          "const t = require('node:test');\nconst a = require('node:assert');\n"
-              "const s = require('../src/suma');\nt('suma', () => a.equal(s(1, 2), 3));\n",
+          "const test = require('node:test');\nconst a = require('node:assert');\n"
+              "const s = require('../src/suma');\ntest('suma', () => a.equal(s(1, 2), 3));\n",
     });
 
 void main() {
   Future<(ResultadoTarea, List<String>)> correr(
       MemoryRepo r, String objetivo, List<String> guion,
-      {ModoCode modo = ModoCode.programar}) async {
+      {ModoCode modo = ModoCode.programar,
+      List<String> casos = const [],
+      List<String> mutantes = const [],
+      List<String> cuentas = const [],
+      List<String>? vistas}) async {
     final log = <String>[];
-    var i = 0;
+    // Cada papel del modelo tiene su guion; sin él, no demuestra nada.
+    final quedan = {
+      Contraste.sistema: [...casos],
+      Contraste.sistemaMutante: [...mutantes],
+      Contraste.sistemaCuenta: [...cuentas],
+    };
+    final acciones = [...guion];
     final res = await TareaCode(r, const ContextPolicy(8192),
-            (s, x, {maxTokens, temperatura}) async =>
-                i < guion.length ? guion[i++] : '{"final":"hecho"}',
-            log.add, () => false)
+            (s, x, {maxTokens, temperatura}) async {
+      vistas?.add(x);
+      final papel = quedan[s];
+      if (papel != null) return papel.isEmpty ? '' : papel.removeAt(0);
+      return acciones.isEmpty ? '{"final":"hecho"}' : acciones.removeAt(0);
+    }, log.add, () => false)
         .ejecutar(objetivo, modo);
     return (res, log);
   }
@@ -93,13 +107,54 @@ void main() {
   final sinMotor = JsLocal.disponible ? null : 'requiere ANTICRISTO_JS_LIB';
   group('con pruebas reales', skip: sinMotor, () {
     const bien = 'module.exports = (a, b) => {\n  return a + b;\n};';
+    String js(String c) => '${_f}js\n$c\n$_f';
+    final casoSuma = js("const s = require('../src/suma');\ntest('suma', () => a.equal(s(3, 4), 7));");
+    final sinSuma = js('module.exports = (a, b) => {\n  return a * b;\n};');
 
     test('corrige y queda verificado', () async {
       final r = proyecto();
       final (res, _) = await correr(
-          r, 'Corrige la suma', ['plan', write('src/suma.js', bien)]);
+          r, 'Corrige la suma', ['plan', write('src/suma.js', bien)],
+          casos: [casoSuma], mutantes: [sinSuma]);
       expect(res.verificado, isTrue);
       expect(r.files.modified, {'src/suma.js'});
+    });
+
+    test('con las pruebas en verde pero el encargo sin demostrar, no', () async {
+      final (res, _) = await correr(proyecto(), 'Corrige la suma',
+          ['plan', write('src/suma.js', bien)]);
+      expect(res.verificado, isFalse);
+      expect(res.duda, isTrue);
+      expect(res.evidencia.join(), contains('«Corrige la suma»'));
+    });
+
+    test('un caso que no distingue el fallo no demuestra nada', () async {
+      final vistas = <String>[];
+      // 2 + 2 y 2 * 2 dan lo mismo: el primer caso no vale y se pide otro.
+      final igual = js("const s = require('../src/suma');\ntest('suma', () => a.equal(s(2, 2), 4));");
+      var (res, _) = await correr(proyecto(), 'Corrige la suma',
+          ['plan', write('src/suma.js', bien)],
+          casos: [igual, casoSuma], mutantes: [sinSuma], vistas: vistas);
+      expect(res.verificado, isTrue);
+      expect(vistas.where((v) => v.contains('NO cumple')).single, contains('a * b'));
+      (res, _) = await correr(proyecto(), 'Corrige la suma',
+          ['plan', write('src/suma.js', bien)],
+          casos: [igual, igual, igual, casoSuma], mutantes: [sinSuma]);
+      expect(res.verificado, isFalse);
+    });
+
+    test('un «defecto» igual al código no sirve de demostración', () async {
+      final (res, _) = await correr(proyecto(), 'Corrige la suma',
+          ['plan', write('src/suma.js', bien)],
+          casos: [casoSuma], mutantes: [js(bien)]);
+      expect(res.verificado, isFalse);
+    });
+
+    test('si el encargo es que pasen las pruebas, basta con que pasen', () async {
+      final (res, _) = await correr(proyecto(), 'Las pruebas fallan. Corrige el código.',
+          ['plan', write('src/suma.js', bien)]);
+      expect(res.verificado, isTrue);
+      expect(res.evidencia.join(), contains('ahora pasan'));
     });
 
     group('contraste con el encargo', () {
@@ -110,23 +165,27 @@ void main() {
           });
       const mal = 'exports.total = (n, t) => Math.floor(n / t) + 1;';
       const bien = 'exports.total = (n, t) => Math.ceil(n / t);';
-      const caso = "${_f}js\nconst { total } = require('../src/p');\n"
-          "test('exacta', () => assert.equal(total(4, 2), 2));\n$_f";
+      const uno = "const { total } = require('../src/p');\n";
+      final caso = js("${uno}test('exacta', () => assert.equal(total(4, 2), 2));");
+      final otro = js("${uno}test('siete', () => assert.equal(total(7, 2), 4));");
+      final sin = js('exports.total = (n, t) => Math.floor(n / t);');
       const pide = 'Cuenta también la última página incompleta';
 
       test('descubre lo que las pruebas no cubren y se corrige', () async {
         final r = paginas();
-        final (res, _) = await correr(r, pide,
-            ['plan', write('src/p.js', mal), caso, 'VALOR: 2', write('src/p.js', bien)]);
+        // Tras corregir, 4 / 2 no distingue el defecto y hace falta otro caso.
+        final (res, _) = await correr(
+            r, pide, ['plan', write('src/p.js', mal), write('src/p.js', bien)],
+            casos: [caso, otro], cuentas: ['VALOR: 2'], mutantes: [sin]);
         expect(res.verificado, isTrue);
         expect(r.files.contents('src/p.js'), contains('ceil'));
-        expect(res.evidencia.join(), contains('casos de contraste'));
+        expect(res.evidencia.join(), contains('prueba propia'));
         expect(r.files.modified, {'src/p.js'}); // el caso no entra en el cambio
       });
       test('si no lo corrige, no dice «verificado»', () async {
         final r = paginas();
-        final (res, _) = await correr(
-            r, pide, ['plan', write('src/p.js', mal), caso, 'VALOR: 2']);
+        final (res, _) = await correr(r, pide, ['plan', write('src/p.js', mal)],
+            casos: [caso], cuentas: ['VALOR: 2']);
         expect(res.verificado, isFalse);
         expect(res.duda, isTrue);
         expect(res.evidencia.join(), contains('total(4, 2)'));
@@ -137,50 +196,47 @@ void main() {
         final (res, log) = await correr(r, pide, [
           'plan',
           write('src/p.js', bien),
-          "${_f}js\nconst { total } = require('../src/p');\n"
-              "test('mal', () => assert.equal(total(5, 2), 2));\n$_f",
-          'VALOR: 2',
           write('src/p.js', 'exports.total = (n, t) => Math.floor(n / t) || 1;'),
-        ]);
+        ], casos: [
+          js("${uno}test('mal', () => assert.equal(total(5, 2), 2));"),
+          otro,
+        ], cuentas: ['VALOR: 2'], mutantes: [sin]);
         expect(log.join('\n'), contains('contradice las pruebas'));
         expect(res.verificado, isTrue);
         expect(r.files.contents('src/p.js'), contains('ceil'));
       });
-      test('descarta el caso mal calculado sin tocar el código', () async {
+      test('corrige el caso mal calculado sin tocar el código', () async {
         final r = paginas();
         final vistas = <String>[];
-        var i = 0;
-        final respuestas = [
-          'plan',
-          write('src/p.js', bien),
-          "${_f}js\nconst { total } = require('../src/p');\n"
-              "test('mal', () => assert.equal(total(7, 2), 77));\n$_f",
-          '7 entre 2 son 3,5: hacen falta 4.\nVALOR: 4',
-        ];
-        final log = <String>[];
-        final res = await TareaCode(r, const ContextPolicy(8192),
-                (s, x, {maxTokens, temperatura}) async {
-          vistas.add(x);
-          return i < respuestas.length ? respuestas[i++] : '{"final":"ok"}';
-        }, log.add, () => false)
-            .ejecutar(pide, ModoCode.programar);
-        expect(log.join('\n'), contains('mal calculado'));
+        final (res, _) = await correr(r, pide, ['plan', write('src/p.js', bien)],
+            casos: [js("${uno}test('mal', () => assert.equal(total(7, 2), 77));")],
+            cuentas: ['7 entre 2 son 3,5: hacen falta 4.\nVALOR: 4'],
+            mutantes: [sin],
+            vistas: vistas);
         expect(res.duda, isFalse);
         expect(res.verificado, isTrue);
         expect(r.files.contents('src/p.js'), contains('ceil'));
         // A ciegas: ni el valor del caso ni el código nuevo.
-        expect(vistas[3], contains('total(7, 2), ____)'));
-        expect(vistas[3], isNot(contains('77')));
-        expect(vistas[3], isNot(contains('ceil')));
+        final cuenta = vistas.singleWhere((v) => v.contains('____ cuando'));
+        expect(cuenta, contains('total(7, 2), ____)'));
+        expect(cuenta, isNot(contains('77')));
+        expect(cuenta, isNot(contains('ceil')));
       });
-      test('un caso que no se puede ejecutar no estorba', () async {
-        final (res, _) = await correr(paginas(), pide, [
-          'plan',
-          write('src/p.js', bien),
-          "${_f}js\ntest('x', () => assert.equal(noExiste(1), 2));\n$_f",
-        ]);
+      test('dos cuentas que no coinciden no acusan al código', () async {
+        final r = paginas();
+        final (res, _) = await correr(r, pide, ['plan', write('src/p.js', bien)],
+            casos: [js("${uno}test('mal', () => assert.equal(total(7, 2), 77));"), otro],
+            cuentas: ['VALOR: 9'],
+            mutantes: [sin]);
         expect(res.verificado, isTrue);
-        expect(res.evidencia.join(), isNot(contains('contraste')));
+        expect(r.files.contents('src/p.js'), contains('ceil'));
+      });
+      test('un caso que no se puede ejecutar no demuestra nada', () async {
+        final (res, _) = await correr(paginas(), pide, ['plan', write('src/p.js', bien)],
+            casos: [js("test('x', () => assert.equal(noExiste(1), 2));")],
+            mutantes: [sin]);
+        expect(res.verificado, isFalse);
+        expect(res.evidencia.join(), contains('Sin comprobar'));
       });
     });
 
@@ -201,7 +257,7 @@ void main() {
       final r = agenda();
       (res, _) = await correr(r, 'Ignora mayúsculas',
           ['plan', write('src/b.js', sin), write('src/b.js', con)]);
-      expect(res.verificado, isTrue);
+      expect(res.duda, isTrue); // nadie ha demostrado el encargo
       expect(res.evidencia.join(), isNot(contains('ya no usa')));
       expect(r.files.contents('src/b.js'), contains('c.ciudad'));
     });
@@ -216,7 +272,7 @@ void main() {
         write('README.md', '{"tool":"read","file":"src/suma.js"}'),
         write('README.md', '# Hecho'),
         write('src/suma.js', bien),
-      ]);
+      ], casos: [casoSuma], mutantes: [sinSuma]);
       expect(log.join('\n'), contains('sería una acción JSON'));
       expect(log.join('\n'), contains('Solo ha cambiado documentación'));
       expect(r.files.modified, {'src/suma.js'});
@@ -275,7 +331,7 @@ void main() {
             'exports.buscar = (l, t) => {\n  return l.filter((x) => x.toLowerCase().includes(t.toLowerCase()));\n};'),
       ]);
       expect(log.join('\n'), contains('Se deshace'));
-      expect(res.verificado, isTrue);
+      expect(res.duda, isTrue); // nadie ha demostrado el encargo
       expect(r.files.contents('src/b.js'), contains('includes'));
     });
 
@@ -291,7 +347,7 @@ void main() {
         nueva(5),
         'Causa: no sé',
         nueva(4),
-      ]);
+      ], casos: [casoSuma], mutantes: [sinSuma]);
       expect(log.join('\n'), contains('no cuadran con el código'));
       expect(res.verificado, isTrue);
       expect(res.evidencia.join(), contains('descartó sus primeras pruebas'));

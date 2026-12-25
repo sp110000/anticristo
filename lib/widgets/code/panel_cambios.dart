@@ -70,11 +70,12 @@ class PanelCambios extends StatelessWidget {
   Widget _estado(Estudio e) {
     final prueba = e.ultimaPrueba;
     final (icono, color, texto) = e.verificado
-        ? (Icons.check_circle, AppColors.success, 'Verificado con pruebas')
+        ? (Icons.check_circle, AppColors.success,
+            e.evidencia.isEmpty ? 'Las pruebas pasan' : 'Encargo verificado con pruebas')
         : prueba != null && !prueba.passed
             ? (Icons.error, AppColors.danger, 'Las pruebas fallan')
             : e.duda
-                ? (Icons.help_outline, AppColors.warning, 'Las pruebas pasan, con una duda por revisar')
+                ? (Icons.help_outline, AppColors.warning, 'Las pruebas pasan, pero falta comprobar el encargo')
                 : (Icons.help_outline, AppColors.warning, 'Sin verificar: ejecuta las pruebas');
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),

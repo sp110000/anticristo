@@ -73,11 +73,11 @@ typedef Generar = Future<String> Function(String system, String input,
     {int? maxTokens, double? temperatura});
 
 class ResultadoTarea {
-  /// Hay cambios y todas las pruebas pasan en la última ejecución.
+  /// Pasan todas las pruebas y cada cosa del encargo tiene una que la demuestra.
   final bool verificado;
 
-  /// Las pruebas pasan, pero queda un caso del encargo sin cumplir. A menudo el
-  /// equivocado es el caso (medido), así que decide la persona.
+  /// Las pruebas del proyecto pasan, pero algo del encargo no se cumple o nadie
+  /// lo ha demostrado: decide la persona.
   final bool duda;
   final String respuesta;
   final String plan;
@@ -86,6 +86,21 @@ class ResultadoTarea {
   final List<String> evidencia;
   const ResultadoTarea(this.verificado, this.respuesta,
       {this.duda = false, this.plan = '', this.evidencia = const []});
+}
+
+/// Una de las cosas que pide el encargo y la prueba que la demuestra.
+class _Exigencia {
+  final String texto;
+  String? caso;
+  int intentos = 0;
+
+  /// El caso falla cuando se estropea esta exigencia.
+  bool distingue = false;
+  bool probada = false;
+
+  /// Código del que sale y el mismo código sin la exigencia.
+  (String, String)? mutante;
+  _Exigencia(this.texto);
 }
 
 class TareaCode {
@@ -612,7 +627,11 @@ Reglas:
   int injertos = 0;
 
   /// Casos de contraste que se pudieron ejecutar.
-  int get casosContraste => _casos?.length ?? 0;
+  int get casosContraste => _exigencias?.where((e) => e.probada).length ?? 0;
+
+  /// Lo que pide el encargo y nadie ha demostrado que se cumpla.
+  List<String> get sinProbar =>
+      [for (final e in _exigencias ?? const <_Exigencia>[]) if (!e.probada) e.texto];
 
   /// Veces que se deshizo un intento del modelo por romper las pruebas.
   int restauraciones = 0;
@@ -716,12 +735,15 @@ Reglas:
     return out.isEmpty ? '' : '${out.join('\n')}\n';
   }
 
-  /// Casos escritos sin ver la solución que se pueden ejecutar; `null` si este
-  /// proyecto o este modelo no dan para ello.
-  List<String>? _casos;
+  /// Lo que exige el encargo, cada cosa con su prueba; `null` si aún no se ha
+  /// mirado. Sin todas demostradas, el resultado no se da por verificado.
+  List<_Exigencia>? _exigencias;
   String _rutaCasos = '', _suiteCasos = '';
 
-  Future<void> _escribirCasos() async {
+  /// ¿Se pueden escribir y ejecutar casos con la forma de una suite existente?
+  bool _prepararCasos() {
+    if (_exigencias != null) return _suiteCasos.isNotEmpty;
+    _exigencias = [for (final t in Contraste.requisitos(_objetivo)) _Exigencia(t)];
     final suites = _files.names
         .where((n) =>
             Proteccion.esSuite(n) &&
@@ -729,67 +751,134 @@ Reglas:
             Contraste.admite(n, _files.contents(n)))
         .toList();
     final codigo = _codigoAntes();
-    if (suites.isEmpty || codigo.isEmpty) return;
+    final ruta = _ejemploPrueba().replaceFirst('nueva', 'contraste');
+    if (suites.isEmpty || codigo.isEmpty || _files.names.contains(ruta)) return false;
     // La suite que usa lo que se ha tocado es el mejor ejemplo.
     final g = _files.graph;
-    final suite = suites.firstWhere((n) => g.usa(n).any(codigo.containsKey),
+    _suiteCasos = suites.firstWhere((n) => g.usa(n).any(codigo.containsKey),
         orElse: () => suites.first);
-    _suiteCasos = suite;
-    _rutaCasos = _ejemploPrueba().replaceFirst('nueva', 'contraste');
-    if (_files.names.contains(_rutaCasos)) return;
-    log('Contraste · pruebas a partir del encargo, sin ver la solución…');
-    final salida = await generate(
-        Contraste.sistema,
-        Contraste.peticion(
-            objetivo: _objetivo,
-            rutaSuite: suite,
-            suite: ProjectTeam.clip(_files.contents(suite), 2500),
-            codigoAntes: codigo,
-            destino: _rutaCasos),
-        maxTokens: 800);
-    if (stopped()) return;
-    _casos = Contraste.casos(salida, _rutaCasos, _files.contents(suite));
+    _rutaCasos = ruta;
+    return true;
   }
 
-  /// Casos de contraste que no pasan, con su salida. Los que no se pueden
-  /// ejecutar se descartan. Nunca entran en la copia de trabajo.
+  /// Busca, para cada exigencia, un caso que pase con el código y falle con ese
+  /// mismo código sin la exigencia. Devuelve los casos que el código no cumple.
+  /// Nada de esto entra en la copia de trabajo.
   Future<List<({String caso, String salida})>> _contrastar() async {
     final fallan = <({String caso, String salida})>[];
+    if (!_prepararCasos()) return fallan;
     // Solo el caso: las suites del proyecto ya se han ejecutado aparte.
     final base = {
       for (final n in _files.names)
         if (!Proteccion.esSuite(n)) n: _files.contents(n)
     };
-    for (final c in [...?_casos]) {
+    for (final (i, e) in _exigencias!.indexed) {
       if (stopped()) break;
-      final r = await repo.probarCon({...base, _rutaCasos: c});
-      if (r.passed) continue;
-      if (Contraste.malEscrito(r.output)) {
-        _casos!.remove(c);
-      } else if (await _malCalculado(c, base)) {
-        _casos!.remove(c);
-        casosDescartados++;
-        log('Contraste · descartado un caso con el valor esperado mal calculado.');
-      } else {
-        fallan.add((caso: Contraste.cuerpo(c, _rutaCasos), salida: r.output));
-      }
+      log('Encargo · ${i + 1} de ${_exigencias!.length}: «${e.texto}»');
+      final f = await _demostrar(e, base);
+      if (f != null) fallan.add((caso: Contraste.cuerpo(e.caso!, _rutaCasos), salida: f));
     }
-    log('Contraste · ${_casos!.length - fallan.length} de ${_casos!.length} casos pasan');
+    log('Encargo · demostrado $casosContraste de ${_exigencias!.length}');
     return fallan;
   }
 
-  /// Casos descartados por tener el valor esperado mal calculado.
+  /// La salida del caso que el código no cumple, o `null`. [_Exigencia.probada]
+  /// dice si ha quedado demostrada.
+  Future<String?> _demostrar(_Exigencia e, Map<String, String> base) async {
+    e.probada = false;
+    var pega = '';
+    while (!stopped()) {
+      if (e.caso == null) {
+        if (e.intentos == 3) return null;
+        e.intentos++;
+        final salida = await generate(
+            Contraste.sistema,
+            Contraste.peticionCaso(
+                    objetivo: _objetivo,
+                    requisito: e.texto,
+                    rutaSuite: _suiteCasos,
+                    suite: ProjectTeam.clip(_files.contents(_suiteCasos), 2500),
+                    codigoAntes: _codigoAntes(),
+                    destino: _rutaCasos) +
+                pega,
+            maxTokens: 400);
+        if (stopped()) return null;
+        e.caso = Contraste.casos(salida, _rutaCasos, _files.contents(_suiteCasos)).firstOrNull;
+        e.distingue = false;
+        if (e.caso == null) return null;
+      }
+      var r = await repo.probarCon({...base, _rutaCasos: e.caso!});
+      final cuerpo = Contraste.cuerpo(e.caso!, _rutaCasos);
+      if (!r.passed && Contraste.malEscrito(r.output)) {
+        pega = Contraste.peticionOtra(cuerpo, 'no se puede ejecutar');
+        e.caso = null;
+        continue;
+      }
+      final h = r.passed ? null : Contraste.huecoEsperado(e.caso!, _rutaCasos);
+      if (h != null) {
+        // ¿Está mal el código o el valor que esperaba el modelo?
+        final v = await _calcular(e.caso!, h);
+        if (stopped()) return null;
+        final corregido = v == null ? null : '${h.$1}$v${h.$3}';
+        if (corregido != null &&
+            (await repo.probarCon({...base, _rutaCasos: corregido})).passed) {
+          casosDescartados++;
+          e.caso = corregido;
+          r = (passed: true, output: '');
+        } else if (v == null || !Contraste.mismoValor(v, h.$2)) {
+          // Dos cuentas a ciegas que no coinciden: el caso no es de fiar.
+          pega = Contraste.peticionOtra(cuerpo, 'su valor esperado está mal calculado');
+          e.caso = null;
+          continue;
+        }
+      }
+      if (!r.passed) return r.output;
+      if (e.distingue) {
+        e.probada = true;
+        return null;
+      }
+      final m = await _sinExigencia(e);
+      if (m == null || stopped()) return null;
+      final t = await repo.probarCon({...base, m.$1: m.$2, _rutaCasos: e.caso!});
+      if (!t.passed && !Contraste.malEscrito(t.output)) {
+        e.distingue = e.probada = true;
+        return null;
+      }
+      if (!t.passed) return null;
+      pega = Contraste.peticionDistinguir(
+          ProjectTeam.clip(m.$2, 2500), Contraste.cuerpo(e.caso!, _rutaCasos));
+      e.caso = null;
+    }
+    return null;
+  }
+
+  /// El archivo cambiado, sin la exigencia [e]; `null` si el modelo no da uno
+  /// distinto.
+  Future<(String, String)?> _sinExigencia(_Exigencia e) async {
+    final n = _codigoAntes().keys.firstOrNull;
+    if (n == null) return null;
+    final codigo = _files.contents(n);
+    if (codigo.length > 6000) return null;
+    if (e.mutante?.$1 == codigo) return (n, e.mutante!.$2);
+    final m = Contraste.bloque(await generate(
+        Contraste.sistemaMutante,
+        Contraste.peticionMutante(
+            objetivo: _objetivo, requisito: e.texto, ruta: n, codigo: codigo),
+        maxTokens: codigo.length ~/ 2 + 300));
+    if (m == null || Contraste.mismoValor(m, codigo)) return null;
+    e.mutante = (codigo, '$m\n');
+    return (n, '$m\n');
+  }
+
+  /// Casos cuyo valor esperado estaba mal calculado.
   int casosDescartados = 0;
 
   /// Valor recalculado de cada caso que ha fallado; `null` si no se pudo.
   final _calculados = <String, String?>{};
 
-  /// Un caso falla porque el código está mal o porque el modelo calculó mal el
-  /// valor esperado. Lo vuelve a calcular a ciegas, sin ver ni ese valor ni el
-  /// que da el código: si coincide con el código, el equivocado era el caso.
-  Future<bool> _malCalculado(String archivo, Map<String, String> base) async {
-    final h = Contraste.huecoEsperado(archivo, _rutaCasos);
-    if (h == null || stopped()) return false;
+  /// Vuelve a calcular el valor esperado a ciegas: sin ver ni el que puso el
+  /// modelo ni el que da el código.
+  Future<String?> _calcular(String archivo, (String, String, String) h) async {
     if (!_calculados.containsKey(archivo)) {
       final salida = await generate(
           Contraste.sistemaCuenta,
@@ -799,12 +888,10 @@ Reglas:
               codigoAntes: _codigoAntes(),
               caso: Contraste.cuerpo('${h.$1}____${h.$3}', _rutaCasos)),
           maxTokens: 600);
-      if (stopped()) return false;
+      if (stopped()) return null;
       _calculados[archivo] = Contraste.valorCalculado(salida, h.$2);
     }
-    final v = _calculados[archivo];
-    return v != null &&
-        (await repo.probarCon({...base, _rutaCasos: '${h.$1}$v${h.$3}'})).passed;
+    return _calculados[archivo];
   }
 
   Map<String, String> _codigoAntes() => {
@@ -872,7 +959,8 @@ Reglas:
         ? ''
         : 'Conversación anterior, solo como contexto:\n'
             '${ProjectTeam.clip(conversacion, math.min(modo == ModoCode.programar ? 700 : 1800, policy.inputChars ~/ 8))}\n\n';
-    _casos = null;
+    _exigencias = null;
+    _rutaCasos = _suiteCasos = '';
     _calculados.clear();
     if (_objetivo.length > policy.inputChars ~/ 3) {
       throw const FormatException('Acorta la tarea.');
@@ -1132,9 +1220,7 @@ Reglas:
               '$l y cumpla además la tarea.');
           if (rec.cambios > 0) continue;
         }
-        if (_casos == null && !revisado) await _escribirCasos();
-        if (stopped()) break;
-        if (_casos?.isNotEmpty ?? false) {
+        if (_prepararCasos()) {
           final fallan = await _contrastar();
           if (stopped()) break;
           if (fallan.isNotEmpty) {
@@ -1159,14 +1245,20 @@ Reglas:
             if (!t.passed) {
               // Cumplir el caso rompe las pruebas del proyecto: se contradicen y
               // el que está mal es el caso.
-              final siguen = {for (final d in await _contrastar()) d.caso};
-              final antes = _casos!.length;
-              _casos!.removeWhere((c) {
-                final k = Contraste.cuerpo(c, _rutaCasos);
-                return dudas.any((d) => d.caso == k) && !siguen.contains(k);
-              });
-              if (_casos!.length < antes) {
-                log('Contraste · descartado un caso que contradice las pruebas del proyecto.');
+              for (final e in _exigencias!) {
+                final c = e.caso;
+                if (c == null || !dudas.any((d) => d.caso == Contraste.cuerpo(c, _rutaCasos))) {
+                  continue;
+                }
+                final cumple = (await repo.probarCon({
+                  for (final n in _files.names)
+                    if (!Proteccion.esSuite(n)) n: _files.contents(n),
+                  _rutaCasos: c
+                })).passed;
+                if (cumple) {
+                  e.caso = null;
+                  log('Encargo · descartado un caso que contradice las pruebas del proyecto.');
+                }
               }
               _restaurar(antesDeDudar);
               dudas = const [];
@@ -1282,7 +1374,7 @@ Reglas:
       ok = (await _probar()).passed;
     }
     // Lo que se devuelve puede no ser la versión que se contrastó.
-    if (ok && (_casos?.isNotEmpty ?? false)) dudas = await _contrastar();
+    if (ok && _suiteCasos.isNotEmpty) dudas = await _contrastar();
 
     var duda = false;
     final evidencia = <String>[];
@@ -1316,9 +1408,22 @@ Reglas:
         ok = false;
         evidencia.add('Atención: un caso escrito a partir del encargo no se cumple. '
             'Comprueba quién tiene razón:\n${ProjectTeam.clip(dudas.first.caso, 500)}');
-      } else if (_casos?.isNotEmpty ?? false) {
-        evidencia.add('También pasan ${_casos!.length} casos de contraste, escritos a '
-            'partir del encargo sin ver la solución.');
+      } else if ((_exigencias?.isEmpty ?? false) && fallo.isNotEmpty) {
+        evidencia.add('El encargo era que pasaran las pruebas: antes fallaban y ahora pasan.');
+      } else if (_suiteCasos.isEmpty) {
+        // Que pasen las pruebas del proyecto no dice nada de lo que no cubren.
+        duda = ok;
+        ok = false;
+        evidencia.add('El encargo está sin comprobar: aquí Anticristo no sabe escribir '
+            'pruebas propias. Revisa tú que hace todo lo que has pedido.');
+      } else if (sinProbar.isNotEmpty || casosContraste == 0) {
+        duda = ok;
+        ok = false;
+        evidencia.add('Sin comprobar, míralo tú:\n'
+            '${sinProbar.map((t) => '· «$t»').join('\n')}');
+      } else {
+        evidencia.add('Cada cosa del encargo ($casosContraste) tiene una prueba propia que '
+            'pasa, y que falla si se estropea esa parte a propósito.');
       }
       if (_pruebasNuevas.isNotEmpty && _detectan) {
         evidencia.add('Las pruebas nuevas fallan con el código original.');

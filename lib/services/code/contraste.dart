@@ -56,21 +56,55 @@ class Contraste {
       'esperado por prueba, calculado a mano. Máximo 5 pruebas, todas distintas. '
       'Responde solo con un bloque ```.';
 
-  /// Pide las exigencias del encargo por separado: con todas a la vez un modelo
-  /// pequeño escribe cinco veces la misma prueba y deja lo demás sin comprobar.
-  static String peticionRequisitos(String objetivo) => 'Encargo: $objetivo\n\n'
-      'Enumera lo que el programa debe hacer para cumplir el encargo, una cosa por '
-      'línea y en una frase corta. Separa en líneas distintas lo que vaya unido con '
-      'comas, «y», «o» o «ni». No añadas nada que el encargo no diga, ni escribir o '
-      'ejecutar pruebas. Máximo 6 líneas, numeradas.';
+  /// Las exigencias del encargo, con sus propias palabras. Las separa el código:
+  /// un modelo pequeño inventa pasos que nadie ha pedido y se deja otros, y lo
+  /// que falte aquí no lo comprobaría nadie.
+  static List<String> requisitos(String objetivo) {
+    // Los textos entre comillas y los ejemplos entre corchetes no se parten.
+    final fijos = <String>[];
+    var t = objetivo.replaceAllMapped(
+        RegExp(r"'[^'\n]*'|`[^`\n]*`|«[^»\n]*»|" r'"[^"\n]*"' r'|\[[^\]\n]*\]|\w+\([^)\n]*\)'),
+        (m) {
+      fijos.add(m[0]!);
+      return '\u0001${fijos.length - 1}\u0002';
+    });
+    String entero(String x) => x
+        .replaceAllMapped(RegExp('\u0001(\\d+)\u0002'), (m) => fijos[int.parse(m[1]!)])
+        .trim();
+    final out = <String>[];
+    for (final frase in t.split(RegExp(r'[.;:!?](?:\s+|$)|\n+'))) {
+      if (frase.trim().isEmpty) continue;
+      final trozos = frase
+          .split(RegExp(r',\s+(?:y\s+|e\s+|o\s+)?|\s+(?:y|e|ni)\s+|\s+o\s+(?=si\b|que\b|cuando\b)'))
+          .map((x) => x.trim())
+          .where((x) => x.isNotEmpty && !_tramite.hasMatch(x))
+          .toList();
+      // Una condición sola, o un verbo suelto, va con lo que sigue.
+      for (var i = trozos.length - 2; i >= 0; i--) {
+        if (_incompleto.hasMatch(trozos[i])) {
+          trozos[i] = '${trozos[i]}, ${trozos.removeAt(i + 1)}';
+        }
+      }
+      for (final x in trozos) {
+        if (RegExp('^\u0001\\d+\u0002\$').hasMatch(x)) continue; // solo un ejemplo
+        final parte = entero(x), todo = entero(frase);
+        // Un trozo suelto («tildes») solo se entiende con su frase.
+        out.add(trozos.length == 1 || parte.split(' ').length > 5
+            ? parte
+            : '$parte» (en «$todo');
+      }
+    }
+    return out.take(8).toList();
+  }
 
-  static List<String> requisitos(String respuesta) => {
-        for (final m in RegExp(r'^\s*(?:\d+[.)]|[-*•])\s+(.+)$', multiLine: true)
-            .allMatches(respuesta))
-          if (!_soloPruebas.hasMatch(m[1]!)) m[1]!.replaceAll('**', '').trim()
-      }.take(6).toList();
-  static final _soloPruebas =
-      RegExp(r'\b(?:pruebas?|tests?|diff)\b', caseSensitive: false);
+  static final _incompleto =
+      RegExp(r'^(?:con|cuando|para|en caso)\b|^\S+$', caseSensitive: false);
+
+  /// Lo que se le pide al agente, no al programa.
+  static final _tramite = RegExp(
+      r'\b(?:pruebas?|tests?|diff|ejecútal[ao]s)\b|^(?:corrige|arregla|revisa)\s+'
+      r'(?:el código|los errores|los fallos)$',
+      caseSensitive: false);
 
   /// Una sola prueba para una sola exigencia. Lo que cambia va al final para que
   /// el motor reutilice el resto del prompt.
@@ -120,6 +154,17 @@ class Contraste {
       '\n\nEsta prueba no sirve:\n```\n$caso\n```\nporque también la pasa este '
       'programa, que NO cumple «eso»:\n```\n$mutante\n```\nEscribe otra con datos con '
       'los que ese programa dé un resultado equivocado.';
+
+  /// Pide otro caso diciendo qué tenía de malo el anterior.
+  static String peticionOtra(String caso, String motivo) =>
+      '\n\nEsta prueba no sirve, porque $motivo:\n```\n$caso\n```\n'
+      'Escribe otra con datos más sencillos.';
+
+  /// Iguales salvo espacios y tipo de comillas.
+  static bool mismoValor(String a, String b) {
+    String n(String s) => s.replaceAll(RegExp('[\\s"\'`]'), '');
+    return n(a) == n(b);
+  }
 
   /// El primer bloque de código de la respuesta, si está cerrado.
   static String? bloque(String respuesta) =>
