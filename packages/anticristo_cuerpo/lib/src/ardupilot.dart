@@ -238,7 +238,8 @@ class Ardupilot extends Vehiculo {
     final radio = f.zona.map((p) => sqrt(p.$1 * p.$1 + p.$2 * p.$2)).reduce(max) + f.margen;
     for (final (n, v) in [
       if (_ala) ...[
-        ('FS_GCS_ENABL', 1), ('FS_LONG_ACTN', 1), ('FS_LONG_TIMEOUT', 3), //
+        // 5 y 8: aterriza solo. Con 1 volvería, pero daría vueltas hasta quedarse sin batería.
+        ('FS_GCS_ENABL', 1), ('FS_LONG_ACTN', 5), ('FS_LONG_TIMEOUT', 3), //
         ('AIRSPEED_CRUISE', f.velocidad), ('WP_LOITER_RAD', f.radioGiro), ('RTL_AUTOLAND', 0), //
         ('RTL_ALTITUDE', min(f.alturaMax - 10, max(f.alturaMin, 60))),
       ] else ...[
@@ -246,7 +247,7 @@ class Ardupilot extends Vehiculo {
         if (_dron) ...[('RTL_ALT_M', 0), ('WP_SPD', f.velocidad), ('WP_SPD_UP', f.velocidadVertical), ('WP_ACC', f.frenada)] //
         else ...[('FS_ACTION', 2), ('WP_SPEED', f.velocidad)],
       ],
-      ('FENCE_RADIUS', radio), ('FENCE_ACTION', f.tipo.vuela ? 1 : 2), ('FENCE_TYPE', f.tipo.vuela ? 3 : 2), //
+      ('FENCE_RADIUS', radio), ('FENCE_ACTION', _ala ? 8 : _dron ? 1 : 2), ('FENCE_TYPE', f.tipo.vuela ? 3 : 2), //
       if (f.tipo.vuela) ('FENCE_ALT_MAX', f.alturaMax + 5),
       ('FENCE_ENABLE', 1),
     ]) {
