@@ -86,4 +86,11 @@ void main() {
     expect([for (final x in n) (x.sitio, x.valor)], [('f#1', '3'), ('f#2', '4')]);
     expect(n.first.otros.first, contains('f([1, 2], 4, 4), [5]'));
   });
+
+  test('distingue el error que pide el encargo de cualquier otro', () {
+    const pide = 'Lanza ValueError si falta una parte';
+    expect(Contraste.daError(pide, 'ValueError: 5'), isTrue);
+    expect(Contraste.daError(pide, 'IndexError: list index out of range'), isFalse);
+    expect(Contraste.daError('Suma dos números', 'ValueError: 5'), isNull);
+  });
 }

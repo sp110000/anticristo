@@ -1080,7 +1080,7 @@ Reglas:
         for (final v in porVer) {
           if (stopped() || _sinTiempo) return m;
           if (intentos == 3 || acierta) break;
-          final lleno = _llenos[v] ??= await _llenar(todas.first, base, v) ?? '';
+          final lleno = _llenos[(_files.contents(n), v)] ??= await _llenar(todas.first, base, v) ?? '';
           if (lleno.isEmpty || await nota(todas.first, m, lleno) != 1) continue;
           intentos++;
           cuentas++;
@@ -1091,8 +1091,27 @@ Reglas:
           hechos.add(lleno);
           if (await nota(todas.first, original, lleno) == 1) await asignar(lleno);
         }
-        // Sin datos que los separen, hacen lo mismo.
         if (intentos > 0 && !acierta) return m;
+        // Un dato con el que solo uno de los dos da el error que pide el encargo.
+        for (final v in intentos > 0 ? const <String>[] : porVer) {
+          if (stopped() || _sinTiempo) return m;
+          final h = Contraste.huecoEsperado(v, _rutaCasos);
+          if (h == null) continue;
+          final c = '${h.$1}"\u00a7"${h.$3}';
+          final a = _errores[(_files.contents(n), v)] ??= (await _probarCaso(base, todas.first, '', c)).output;
+          final suyo = Contraste.daError(_objetivo, a);
+          if (suyo == null) break;
+          final b = (await _probarCaso(base, todas.first, m, c)).output;
+          if (Contraste.malEscrito(b) || Contraste.daError(_objetivo, b) == suyo) continue;
+          // El modelo escribe la prueba sin ver qué hace el programa bueno.
+          final todo = _Exigencia(_objetivo);
+          await _casoPara(todo, base, m);
+          final suya = todo.cumplidos.lastOrNull;
+          if (suya == null || await nota(todo, m, suya) != 1) return m;
+          hechos.add(suya);
+          break;
+        }
+        // Sin datos que los separen, hacen lo mismo.
         if (cuentas >= 12) break;
       }
       // Un solo punto no demuestra una fórmula: cada número que recibe una
@@ -1112,7 +1131,7 @@ Reglas:
         final cambian = <String>[], iguales = <String>[];
         for (final v in otros) {
           if (stopped() || _sinTiempo) return sitio;
-          final lleno = _llenos[v] ??= await _llenar(todas.first, base, v) ?? '';
+          final lleno = _llenos[(_files.contents(n), v)] ??= await _llenar(todas.first, base, v) ?? '';
           if (lleno.isEmpty) continue;
           final h = Contraste.huecoEsperado(lleno, _rutaCasos)!;
           (Contraste.mismoValor(h.$2, antes) ? iguales : cambian).add(lleno);
@@ -1172,7 +1191,8 @@ Reglas:
     }
   }
 
-  final _llenos = <String, String>{};
+  final _llenos = <(String, String), String>{};
+  final _errores = <(String, String), String>{};
 
   /// El caso con el resultado que da el código, o `null` si no se puede saber.
   Future<String?> _llenar(_Exigencia e, Map<String, String> base, String caso) async {

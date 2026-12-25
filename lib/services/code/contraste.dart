@@ -503,6 +503,19 @@ class Contraste {
     return (-1, const []);
   }
 
+  /// ¿Acabó en el error del que habla el encargo? `null` si no habla de errores.
+  static bool? daError(String objetivo, String salida) {
+    final nombres = RegExp(r'\b[A-Z]\w*(?:Error|Exception)\b')
+        .allMatches(objetivo)
+        .map((m) => m[0]!)
+        .toSet();
+    if (nombres.isNotEmpty) return nombres.any(salida.contains);
+    return RegExp(r'\b(?:error|excepci[oó]n|lanz\w+|throws?|raises?)\b', caseSensitive: false)
+            .hasMatch(objetivo)
+        ? obtenido(salida) == null
+        : null;
+  }
+
   /// Lo que devolvió el programa, según la salida de una prueba que falla.
   static String? obtenido(String salida) =>
       (RegExp(r'expected .+?, got (.+)').firstMatch(salida)?[1] ??
