@@ -48,9 +48,26 @@ void main() {
     expect(bundled.intersection(imported), isEmpty);
     expect(bundled.union(imported), ChatTemplate.values.toSet());
     for (final e in cat.entries) {
-      expect(e.sha256, matches(RegExp(r'^[0-9a-f]{64}$')), reason: e.id);
+      expect(e.isValid, isTrue, reason: e.id);
       expect(resolveTemplate(name: e.displayName), e.template, reason: e.id);
     }
+  });
+
+  test('DeepSeek V4.1: repartido, solo escritorio y sin recomendarse solo', () {
+    final e = cat.entries.firstWhere((e) => e.id.startsWith('deepseek-v4.1'));
+    expect(e.partes, hasLength(7));
+    expect(e.fileName, endsWith('-00001-of-00007.gguf'));
+    expect(e.isValid, isTrue);
+    for (final p in ['web', 'android', 'ios', 'macos']) {
+      expect(cat.forPlatform(p), isNot(contains(e)));
+    }
+    expect(rec('linux', 512000), 'qwen4-35b-a3b-q4_k_m');
+    // Sin `sha256`, las versiones que no bajan partes descartan la entrada.
+    expect(e.toJson(), isNot(contains('sha256')));
+    // Una huella de menos no se acepta.
+    final j = jsonDecode(jsonEncode(e.toJson())) as Map<String, dynamic>;
+    (j['partes'] as List).removeLast();
+    expect(CatalogEntry.fromJson(j).isValid, isFalse);
   });
 
   test('fromJson y versión para actualización remota', () {

@@ -18,6 +18,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../model_downloader.dart' show ModelDownloader;
 import '../gguf_file.dart';
+import '../partes_gguf.dart';
 import 'model_file_ref.dart';
 import 'model_store.dart';
 
@@ -62,21 +63,37 @@ class IoModelStore implements ModelStore {
 
   @override
   Future<bool> exists(String fileName, {required int minBytes}) async {
-    final file = File(await locate(fileName));
-    if (await file.exists()) {
-      // Validación robusta contra crashes nativos por archivos incompletos.
-      // Comparamos el tamaño real con un umbral razonable del tamaño esperado.
-      final actualSizeInBytes = await file.length();
-      return actualSizeInBytes > minBytes;
+    // Validación robusta contra crashes nativos por archivos incompletos.
+    // Comparamos el tamaño real con un umbral razonable del tamaño esperado.
+    final bytes = await _bytes(await locate(fileName));
+    return bytes != null && bytes > minBytes;
+  }
+
+  /// Tamaño del modelo con todas sus partes; `null` si falta alguna.
+  Future<int?> _bytes(String ruta) async {
+    var total = 0;
+    for (final parte in partesGguf(ruta)) {
+      final f = File(parte);
+      if (!await f.exists()) return null;
+      total += await f.length();
     }
-    return false;
+    return total;
+  }
+
+  Future<void> _borrar(String ruta) async {
+    for (final parte in partesGguf(ruta)) {
+      // También la descarga parcial pendiente de reanudar.
+      for (final f in [File(parte), File('$parte.part')]) {
+        if (await f.exists()) await f.delete();
+      }
+    }
   }
 
   @override
   Future<int> sizeMb(String fileName) async {
     try {
-      final f = File(await locate(fileName));
-      if (await f.exists()) return (await f.length() / (1024 * 1024)).round();
+      final bytes = await _bytes(await locate(fileName));
+      if (bytes != null) return (bytes / (1024 * 1024)).round();
     } catch (_) {/* ignorar */}
     return -1;
   }
@@ -87,6 +104,8 @@ class IoModelStore implements ModelStore {
     String fileName, {
     required String url,
     String? sha256,
+    List<String> partes = const [],
+    int totalBytes = 0,
     required bool Function() isCancelled,
     void Function(double progress, int received, int? total)? onProgress,
   }) async {
@@ -94,6 +113,16 @@ class IoModelStore implements ModelStore {
     _downloaders[fileName] = downloader;
     try {
       final target = File(await locate(fileName));
+      if (partes.isNotEmpty) {
+        return await downloader.downloadParts(
+          url: url,
+          target: target,
+          sha256s: partes,
+          totalBytes: totalBytes,
+          isCancelled: isCancelled,
+          onProgress: onProgress,
+        );
+      }
       return await downloader.download(
         url: url,
         target: target,
@@ -116,12 +145,7 @@ class IoModelStore implements ModelStore {
 
   @override
   Future<void> delete(String fileName) async {
-    final path = await locate(fileName);
-    final file = File(path);
-    if (await file.exists()) await file.delete();
-    // Elimina también cualquier descarga parcial pendiente de reanudar.
-    final partFile = File('$path.part');
-    if (await partFile.exists()) await partFile.delete();
+    await _borrar(await locate(fileName));
   }
 
   /// Aquí no hay nada que importar: en nativo el motor mapea el fichero con
@@ -174,10 +198,14 @@ class IoModelStore implements ModelStore {
         if (entry is! File || !entry.path.toLowerCase().endsWith('.gguf')) {
           continue;
         }
+        // De un modelo repartido cuenta la primera parte, y solo si está entero.
+        if (partesGguf(entry.path).first != entry.path) continue;
+        final bytes = await _bytes(entry.path);
+        if (bytes == null) continue;
         out.add(StoredModel(
           locator: entry.path,
           name: p.basename(entry.path),
-          sizeBytes: await entry.length(),
+          sizeBytes: bytes,
         ));
       }
       return out;
@@ -198,8 +226,7 @@ class IoModelStore implements ModelStore {
           'de la app (es un fichero del usuario).');
       return;
     }
-    final file = File(locator);
-    if (await file.exists()) await file.delete();
+    await _borrar(locator);
   }
 
   @override

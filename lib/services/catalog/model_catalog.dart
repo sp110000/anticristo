@@ -13,6 +13,7 @@
 // publicar una versión nueva de la app.
 
 import '../chat_template.dart';
+import '../partes_gguf.dart';
 
 /// Un modelo del catálogo.
 class CatalogEntry {
@@ -29,6 +30,11 @@ class CatalogEntry {
 
   /// SHA-256 esperado (hex). `null` = sin verificación de integridad.
   final String? sha256;
+
+  /// Modelo repartido en varios archivos: SHA-256 de cada parte, en orden.
+  /// [url] es la primera (`…-00001-of-0000N.gguf`) y [sha256] queda vacío, así
+  /// las versiones que no saben bajar partes descartan la entrada.
+  final List<String> partes;
 
   final ChatTemplate template;
 
@@ -47,6 +53,7 @@ class CatalogEntry {
     required this.minRamMb,
     required this.url,
     this.sha256,
+    this.partes = const [],
     required this.template,
     required this.quality,
     this.excludedPlatforms = const {},
@@ -56,9 +63,18 @@ class CatalogEntry {
   bool get isValid =>
       id.isNotEmpty &&
       url.startsWith('https://') &&
-      sha256 != null &&
-      RegExp(r'^[0-9a-f]{64}$').hasMatch(sha256!) &&
+      (partes.isEmpty
+          ? sha256 != null && _sha.hasMatch(sha256!)
+          : partes.every(_sha.hasMatch) &&
+              partesGguf(url).length == partes.length) &&
       sizeMb > 0;
+
+  static final _sha = RegExp(r'^[0-9a-f]{64}$');
+
+  /// Nombre del archivo (o de la primera parte) en la carpeta de modelos.
+  String get fileName => partes.isEmpty
+      ? '$id.gguf'
+      : '$id-00001-of-${'${partes.length}'.padLeft(5, '0')}.gguf';
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -66,7 +82,7 @@ class CatalogEntry {
         'sizeMb': sizeMb,
         'minRamMb': minRamMb,
         'url': url,
-        'sha256': sha256,
+        if (partes.isEmpty) 'sha256': sha256 else 'partes': partes,
         'template': template.name,
         'quality': quality,
         if (excludedPlatforms.isNotEmpty)
@@ -80,6 +96,7 @@ class CatalogEntry {
         minRamMb: (j['minRamMb'] as num).toInt(),
         url: j['url'] as String,
         sha256: j['sha256'] as String?,
+        partes: ((j['partes'] as List?) ?? const []).cast<String>(),
         template:
             ChatTemplate.values.byName(j['template'] as String? ?? 'chatml'),
         quality: (j['quality'] as num?)?.toInt() ?? 0,
@@ -189,7 +206,7 @@ class ModelCatalog {
   /// Gemma 3 no está: el llama.cpp que trae `fllama` 0.0.1 no conoce la
   /// arquitectura `gemma3` (wllama sí). Añadirlo cuando se actualice el motor
   /// nativo.
-  static const bundled = ModelCatalog(version: 2, entries: [
+  static const bundled = ModelCatalog(version: 3, entries: [
     CatalogEntry(
       id: 'qwen2.5-0.5b-instruct-q4_k_m',
       displayName: 'Qwen2.5 0.5B Instruct',
@@ -327,6 +344,29 @@ class ModelCatalog {
       excludedPlatforms: {'web', 'android', 'ios', 'macos'},
       url: 'https://huggingface.co/lmstudio-community/Qwen4-35B-A3B-GGUF/resolve/main/Qwen4-35B-A3B-Q4_K_M.gguf',
       sha256: 'f471cd0986419792f35f7f8459f710490375c91eec7960a3a72bbde8fd50b88b',
+    ),
+    // Verificado contra Hugging Face el 2026-12-25. La calidad va por debajo de
+    // Qwen4 a propósito: se ofrece, pero no se recomienda solo. Su ficha solo
+    // prueba la generación en otra cuantización, y con repeticiones.
+    CatalogEntry(
+      id: 'deepseek-v4.1-flash-1214-uncensored-iq2_xxs-q3_k',
+      displayName: 'DeepSeek V4.1 Flash 1214 Uncensored · IQ2_XXS',
+      sizeMb: 212553,
+      minRamMb: 229376,
+      template: ChatTemplate.deepseek4,
+      quality: 79,
+      excludedPlatforms: {'web', 'android', 'ios', 'macos'},
+      url: 'https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF/'
+          'resolve/main/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ2_XXS-Engram-Q3_K-00001-of-00007.gguf',
+      partes: [
+        '6dc8ea53ac8d2a3db43aee954b80b13f6e43c3cc2ed6f33d0bdf8fad1c7f8fff',
+        '88b0e2a33ccf45dc836aeeba101f00b66af255c675dcece7e72c59fad96d0c84',
+        'c54e1f6e0b73d74535f59659674de9b6b142611fa8e1d28189b5c1d925c96f6b',
+        '39ce17dfcb4b96aa4d7cc4d46fd5f8d42545f154943b234008bb1589006746c2',
+        '4ea768091908ab3cd2109fb72da2a551401ad1560dd4bfce8b5ed41beaef1346',
+        'c1d54cb8c09d764cd831525adc0e3511c79c3cc2f0e181a1ad2cb1849cfcd6fa',
+        '36fc2ac30d44eee1025c250cd19218ffeaf12418dd17d5704fe05ff27bf70acd',
+      ],
     ),
   ]);
 }

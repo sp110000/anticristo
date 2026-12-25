@@ -22,6 +22,7 @@ import 'package:logging/logging.dart';
 // Los tipos de resultado/error de descarga viven en el almacén web-safe
 // (`storage/model_store.dart`) para que el lado sin `dart:io` pueda usarlos;
 // aquí se reexportan por compatibilidad con los consumidores de este archivo.
+import 'partes_gguf.dart';
 import 'storage/model_store.dart';
 export 'storage/model_store.dart'
     show DownloadStatus, DownloadErrorKind, DownloadException;
@@ -150,6 +151,46 @@ class ModelDownloader {
           'No se pudo finalizar el archivo del modelo: $e');
     }
 
+    return DownloadStatus.completed;
+  }
+
+  /// Descarga un modelo repartido: [url] y [target] son la primera parte y
+  /// [sha256s] trae la huella de cada una. Las que ya están (se publican solo
+  /// tras verificarlas) no se repiten.
+  Future<DownloadStatus> downloadParts({
+    required String url,
+    required File target,
+    required List<String> sha256s,
+    required int totalBytes,
+    void Function(double progress, int received, int? total)? onProgress,
+    required bool Function() isCancelled,
+  }) async {
+    final urls = partesGguf(url), rutas = partesGguf(target.path);
+    if (urls.length != sha256s.length || rutas.length != sha256s.length) {
+      throw DownloadException(DownloadErrorKind.notConfigured,
+          'Las partes del modelo no cuadran con sus huellas.');
+    }
+    var hechos = 0;
+    for (var i = 0; i < urls.length; i++) {
+      if (isCancelled()) return DownloadStatus.cancelled;
+      final destino = File(rutas[i]);
+      if (!await destino.exists()) {
+        final estado = await download(
+          url: urls[i],
+          target: destino,
+          expectedSha256: sha256s[i],
+          isCancelled: isCancelled,
+          onProgress: (_, recibidos, __) => onProgress?.call(
+              totalBytes <= 0
+                  ? 0
+                  : ((hechos + recibidos) / totalBytes).clamp(0, 1).toDouble(),
+              hechos + recibidos,
+              totalBytes),
+        );
+        if (estado != DownloadStatus.completed) return estado;
+      }
+      hechos += await destino.length();
+    }
     return DownloadStatus.completed;
   }
 

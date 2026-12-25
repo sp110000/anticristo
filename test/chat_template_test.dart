@@ -161,4 +161,19 @@ void main() {
     expect(
         p, '<start_of_turn>user\nS\n\nq<end_of_turn>\n<start_of_turn>model\n');
   });
+
+  test('DeepSeek V4: igual que su plantilla oficial sin razonamiento', () {
+    // Salida de la Jinja del GGUF de V4.1 Flash 1214 con enable_thinking=false.
+    expect(
+        formatChat(ChatTemplate.deepseek4, const [
+          TemplateTurn('system', 'Eres X.'),
+          TemplateTurn('user', 'Hola'),
+          TemplateTurn('assistant', 'Buenas'),
+          TemplateTurn('user', '¿2+2?'),
+        ]),
+        '<｜begin▁of▁sentence｜><｜System｜>Eres X.<｜User｜>Hola<｜Assistant｜></think>Buenas'
+        '<｜end▁of▁sentence｜><｜User｜>¿2+2?<｜Assistant｜></think>');
+    expect(detectFromJinja('<｜System｜><｜User｜><｜Assistant｜>'), ChatTemplate.deepseek4);
+    expect(resolveTemplate(name: 'DeepSeek-V4.1-Flash-1214'), ChatTemplate.deepseek4);
+  });
 }

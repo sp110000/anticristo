@@ -69,6 +69,9 @@ class ModelConfig {
   /// Checksum SHA-256 esperado (hex). null = descarga sin verificación.
   final String? sha256;
 
+  /// SHA-256 de cada parte, si el modelo viene repartido (ver [CatalogEntry]).
+  final List<String> partes;
+
   final String displayName;
   final int estimatedSizeMb;
   final bool isRequired;
@@ -78,6 +81,7 @@ class ModelConfig {
     required this.fileName,
     required this.url,
     this.sha256,
+    this.partes = const [],
     required this.displayName,
     required this.estimatedSizeMb,
     this.isRequired = false,
@@ -87,6 +91,7 @@ class ModelConfig {
           {String? url,
           String? fileName,
           String? sha256,
+          List<String>? partes,
           String? displayName,
           int? estimatedSizeMb}) =>
       ModelConfig(
@@ -94,6 +99,7 @@ class ModelConfig {
         fileName: fileName ?? this.fileName,
         url: url ?? this.url,
         sha256: sha256 ?? this.sha256,
+        partes: partes ?? this.partes,
         displayName: displayName ?? this.displayName,
         estimatedSizeMb: estimatedSizeMb ?? this.estimatedSizeMb,
         isRequired: isRequired,
@@ -220,7 +226,7 @@ class ModelManager extends ChangeNotifier {
   String _nombreVisible(StoredModel m) {
     if (m.name == 'general.gguf') return models[ModelId.general]!.displayName;
     for (final e in catalog.entries) {
-      if (m.name == '${e.id}.gguf' || m.locator == e.url) return e.displayName;
+      if (m.name == e.fileName || m.locator == e.url) return e.displayName;
     }
     return m.name;
   }
@@ -517,8 +523,9 @@ class ModelManager extends ChangeNotifier {
   void _configureFrom(CatalogEntry e, {String? fileName}) {
     models[ModelId.general] = models[ModelId.general]!.copyWith(
       url: e.url,
-      fileName: fileName ?? '${e.id}.gguf',
+      fileName: fileName ?? e.fileName,
       sha256: e.sha256,
+      partes: e.partes,
       displayName: e.displayName,
       // Suelo bajo a propósito (ver `isDownloaded`): descarta descargas
       // truncadas sin rechazar otra cuantización del mismo modelo.
@@ -813,6 +820,8 @@ class ModelManager extends ChangeNotifier {
         config.fileName,
         url: config.url,
         sha256: config.sha256,
+        partes: config.partes,
+        totalBytes: (config.estimatedSizeMb / 0.55 * 1024 * 1024).round(),
         // Cancelación cooperativa: cuando el estado deja de ser "downloading".
         isCancelled: () => getState(id) != ModelState.downloading,
         onProgress: (progress, received, total) {

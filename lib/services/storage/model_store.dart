@@ -83,10 +83,14 @@ abstract class ModelStore {
   /// (fracción 0..1, bytes recibidos, bytes totales|null). Se cancela
   /// cooperativamente cuando [isCancelled] devuelve `true` (conservando el
   /// parcial). Lanza [DownloadException] ante fallos de red/checksum/E-S.
+  /// Con [partes] (SHA-256 de cada una), [url] y [fileName] son la primera de
+  /// un modelo repartido y [totalBytes] su tamaño completo.
   Future<DownloadStatus> download(
     String fileName, {
     required String url,
     String? sha256,
+    List<String> partes = const [],
+    int totalBytes = 0,
     required bool Function() isCancelled,
     void Function(double progress, int received, int? total)? onProgress,
   });
