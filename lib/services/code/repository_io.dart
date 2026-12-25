@@ -73,6 +73,7 @@ class DiskRepo implements LocalRepo {
   /// Bubblewrap y prlimit: sin ellos no se ejecuta código del proyecto fuera
   /// de la VM de JavaScript.
   static final bool _aislamiento = Aislamiento.disponible;
+  static final bool _aislado = _aislamiento || AislamientoWindows.disponible;
   bool get _python => AislamientoWindows.python != null ||
       _aislamiento && File('/usr/bin/python3').existsSync();
   bool get _nodeReal => AislamientoWindows.node != null ||
@@ -97,7 +98,7 @@ class DiskRepo implements LocalRepo {
   bool get puedeProbar => canTest || (!sinSdk && sdk == null && files.names.any((n) =>
       (n.endsWith('.py') && _python) ||
       (RegExp(r'\.c?js$').hasMatch(n) && (_nodeReal || _quickjs))) ||
-      _aislamiento && herramientas.admitePruebas(files.names));
+      _aislado && herramientas.admitePruebas(files.names));
 
   Future<File> _memory() async {
     final home = Platform.environment['HOME'];
@@ -168,7 +169,7 @@ class DiskRepo implements LocalRepo {
   static const _maxAuxiliares = 200 * 1024 * 1024;
   HerramientasProyecto? _herramientas;
   List<Herramienta> get _ejecutores =>
-      _aislamiento && sdk == null ? _alDia()?.lista ?? const [] : const [];
+      _aislado && sdk == null ? _alDia()?.lista ?? const [] : const [];
 
   /// El agente puede crear el `go.mod` o la primera prueba: entonces hay que
   /// volver a mirar con qué se prueba.
@@ -190,7 +191,7 @@ class DiskRepo implements LocalRepo {
   /// proyecto (una prueba más, o el código de antes). En C, Java y TypeScript la
   /// orden lleva los nombres de las pruebas.
   List<Herramienta> _ejecutoresDe(Map<String, String> contenidos) {
-    if (!_aislamiento || sdk != null) return const [];
+    if (!_aislado || sdk != null) return const [];
     final n = files.names;
     if (contenidos.length == n.length && n.every(contenidos.containsKey)) return _ejecutores;
     return (HerramientasProyecto(root, null, (x) => contenidos[x])
@@ -266,7 +267,7 @@ class DiskRepo implements LocalRepo {
       files.add(name, text);
       _baseline[name] = text;
     }
-    if (sdk == null && _aislamiento) {
+    if (sdk == null && _aislado) {
       final h = _herramientas = _detectar();
       if (!python && !node || h.lista.isNotEmpty) avisos.addAll(h.faltan);
     }
@@ -348,13 +349,8 @@ class DiskRepo implements LocalRepo {
         if (sdk != null && _foco.isNotEmpty) [...sdk!.command, ..._foco],
         if (sdk != null) sdk!.command,
         if (sdk == null && conPython) [AislamientoWindows.python ?? '/usr/bin/python3', '-B', '-m', 'unittest', 'discover', '-s', 'tests'],
-        // En un AppContainer Node no puede abrir las tuberías de `--test`.
-        if (sdk == null && conNode && AislamientoWindows.node != null) AislamientoWindows.ordenNode([
-          '--test-reporter=tap', '-e',
-          "(async()=>{for(const f of process.argv.slice(1))await import(require('url').pathToFileURL(f).href)})()"
-              ".catch(e=>{console.error(e);process.exitCode=1})",
-          ...contenidos.keys.where(_nodeTest.hasMatch),
-        ]) else if (sdk == null && conNode && _nodeReal) ['/usr/bin/node', '--test',
+        if (sdk == null && conNode && AislamientoWindows.node != null) AislamientoWindows.ordenNode(
+          AislamientoWindows.pruebasNode(contenidos.keys.where(_nodeTest.hasMatch))) else if (sdk == null && conNode && _nodeReal) ['/usr/bin/node', '--test',
           ...contenidos.keys.where(_nodeTest.hasMatch).map((n) => './$n')],
       ]) {
         if (_cancelled) throw StateError('Cancelado');
@@ -495,7 +491,11 @@ class DiskRepo implements LocalRepo {
   Future<({int codigo, String salida, String diagnostico})> _lanzar(String dir, List<String> command,
       [Herramienta? h, int maximo = 6000]) async {
     if (AislamientoWindows.disponible) {
-      final r = await AislamientoWindows.ejecutar(dir, command, cancelado: () => _cancelled);
+      final r = h == null
+          ? await AislamientoWindows.ejecutar(dir, command, cancelado: () => _cancelled)
+          : await AislamientoWindows.ejecutar(dir, command, cancelado: () => _cancelled,
+              maximo: const Duration(seconds: 420), memoria: 4 << 30,
+              variables: h.entorno, cache: herramientas.cache().path);
       final s = r.salida;
       return (
         codigo: r.codigo,

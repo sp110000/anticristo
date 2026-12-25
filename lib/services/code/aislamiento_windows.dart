@@ -40,6 +40,17 @@ class AislamientoWindows {
   static List<String> ordenNode(List<String> args) =>
       [node!, '--preserve-symlinks', '--preserve-symlinks-main', ...args];
 
+  /// `node --test` abre tuberías, y en un AppContainer no puede: los archivos de pruebas
+  /// se cargan uno a uno en el mismo proceso.
+  static List<String> pruebasNode(Iterable<String> archivos) => [
+        '--test-reporter=tap', '-e',
+        "(async()=>{for(const f of process.argv.slice(1))await import(require('url').pathToFileURL(f).href)})()"
+            ".catch(e=>{console.error(e);process.exitCode=1})",
+        ...archivos,
+      ];
+
+  static final String? go = _buscar([r'Go\bin\go.exe']);
+
   static final String? python = _buscar([
     for (var v = 20; v >= 9; v--) 'Python3$v\\python.exe',
   ]);
@@ -107,11 +118,14 @@ class AislamientoWindows {
         return '"$b"';
       }).join(' ');
 
-  /// Ejecuta [comando] en la copia [dir]. [cancelado] se consulta a menudo.
+  /// Ejecuta [comando] en la copia [dir]. [cancelado] se consulta a menudo. En [cache],
+  /// de la app, también puede escribir.
   static Future<({int codigo, String salida})> ejecutar(String dir, List<String> comando,
       {required bool Function() cancelado,
       Duration maximo = const Duration(seconds: 40),
-      int memoria = 2 << 30}) async {
+      int memoria = 2 << 30,
+      Map<String, String> variables = const {},
+      String? cache}) async {
     final registro = await Directory.systemTemp.createTemp('anticristo-salida-');
     final salida = File(p.join(registro.path, 'salida.txt'));
     final m = Arena();
@@ -120,8 +134,11 @@ class AislamientoWindows {
     try {
       final sid = _identidad(m);
       final tmp = await Directory(p.join(dir, '.tmp-anticristo')).create();
-      final permisos = await Process.run('icacls', [dir, '/grant', '*$_sidLegible:(OI)(CI)M', '/T', '/Q']);
-      if (permisos.exitCode != 0) throw StateError('No se pudo preparar la copia: ${permisos.stderr}');
+      for (final (carpeta, dentro) in [(dir, true), if (cache != null) (cache, false)]) {
+        final permisos = await Process.run('icacls',
+            [carpeta, '/grant', '*$_sidLegible:(OI)(CI)M', if (dentro) '/T', '/Q']);
+        if (permisos.exitCode != 0) throw StateError('No se pudo preparar la copia: ${permisos.stderr}');
+      }
 
       // SECURITY_ATTRIBUTES con herencia: solo estos dos ficheros pasan al hijo.
       final sa = m<Uint8>(24);
@@ -195,6 +212,7 @@ class AislamientoWindows {
         'TEMP': tmp.path,
         'TMP': tmp.path,
         'USERPROFILE': tmp.path,
+        ...variables,
       };
       final unidades = [
         for (final e in entorno.entries) ...['${e.key}=${e.value}'.codeUnits, [0]],

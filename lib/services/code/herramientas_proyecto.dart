@@ -14,6 +14,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
+import 'aislamiento_windows.dart';
 import 'guiones_prueba.dart';
 
 class Herramienta {
@@ -71,6 +72,13 @@ class HerramientasProyecto {
 
   /// Ejecutable real de [nombre] en el PATH; nunca uno de dentro del proyecto.
   String? buscar(String nombre) {
+    if (Platform.isWindows) {
+      return switch (nombre) {
+        'go' => AislamientoWindows.go,
+        'node' => AislamientoWindows.node,
+        _ => null,
+      };
+    }
     for (final d in (env['PATH'] ?? '').split(':')) {
       if (!d.startsWith('/')) continue;
       final f = File('$d/$nombre');
@@ -84,6 +92,7 @@ class HerramientasProyecto {
 
   /// Montaje de la instalación que contiene [ejecutable] (`<base>/bin/x`).
   Map<String, String>? _instalacion(String ejecutable) {
+    if (Platform.isWindows) return const {}; // el aislamiento ya la ve
     final base = p.dirname(p.dirname(ejecutable));
     if (p.isWithin('/usr', ejecutable)) return const {};
     if (base == '/' || base == env['HOME'] || base.split('/').length < 3) {
@@ -95,6 +104,24 @@ class HerramientasProyecto {
   void detectar(Iterable<String> archivos) {
     final n = archivos.toSet();
     bool alguno(RegExp r) => n.any(r.hasMatch);
+    if (Platform.isWindows) {
+      if (hay('go.mod')) _go();
+      _ts(n);
+      for (final (r, q) in [
+        (RegExp(r'(^|/)Cargo\.toml$'), 'Rust'),
+        (RegExp(r'\.php$'), 'PHP'),
+        (RegExp(r'\.rb$'), 'Ruby'),
+        (RegExp(r'\.(java|kt)$'), 'Java y Kotlin'),
+        (RegExp(r'\.cs$'), 'C#'),
+        (RegExp(r'\.(c|cc|cpp|cxx)$'), 'C y C++'),
+      ]) {
+        if (alguno(r)) {
+          faltan.add('Las pruebas de $q no se ejecutan en Windows: puedes editar y '
+              'exportar; faltará compilar.');
+        }
+      }
+      return;
+    }
     if (hay('package.json')) _node();
     if (alguno(RegExp(r'\.py$'))) _python(n);
     if (hay('go.mod')) _go();
@@ -265,6 +292,7 @@ class HerramientasProyecto {
     final go = buscar('go');
     final base = go == null ? null : _instalacion(go);
     if (go == null || base == null) return null;
+    if (Platform.isWindows) return _entornoGoWindows(go);
     final mod = env['GOMODCACHE'] ??
         p.join((env['GOPATH'] ?? '${env['HOME']}/go').split(':').first, 'pkg', 'mod');
     return (exe: go,
@@ -386,13 +414,49 @@ class HerramientasProyecto {
         _ => false,
       });
 
+  /// El aislamiento no puede leer la carpeta de la persona: los módulos que pide
+  /// `go.sum`, que ya están descargados allí, se copian a la caché del proyecto.
+  Entorno _entornoGoWindows(String go) {
+    final propia = cache().path;
+    final modulos = p.join(
+        env['GOMODCACHE'] ??
+            p.join((env['GOPATH'] ?? '${env['USERPROFILE']}\\go').split(';').first, 'pkg', 'mod'),
+        'cache', 'download');
+    for (final l in lee('go.sum').split('\n')) {
+      final m = RegExp(r'^([\w./~-]+) (v[\w.+-]+?)(/go\.mod)? h1:').firstMatch(l);
+      if (m == null || m[1]!.split('/').contains('..')) continue;
+      String minus(String s) =>
+          s.replaceAllMapped(RegExp('[A-Z]'), (x) => '!${x[0]!.toLowerCase()}');
+      for (final ext in m[3] == null ? ['.zip', '.info'] : ['.mod']) {
+        final r = p.joinAll([...minus(m[1]!).split('/'), '@v', '${minus(m[2]!)}$ext']);
+        final de = File(p.join(modulos, r)), a = File(p.join(propia, 'modulos', r));
+        if (a.existsSync() || !de.existsSync()) continue;
+        a.parent.createSync(recursive: true);
+        de.copySync(a.path);
+      }
+    }
+    return (exe: go, montajes: const {}, variables: {
+      'GOROOT': p.dirname(p.dirname(go)),
+      'GOCACHE': p.join(propia, 'go'),
+      'GOPATH': p.join(propia, 'gopath'),
+      'GOPROXY': '${Uri.directory(p.join(propia, 'modulos'))}',
+      'GOSUMDB': 'off',
+      'GOFLAGS': '-mod=mod',
+      'GOTOOLCHAIN': 'local',
+      'GOTELEMETRY': 'off',
+      'CGO_ENABLED': '0',
+    });
+  }
+
   /// Node que entiende TypeScript sin compilar (desde la 22.6).
   Entorno? _nodeConTipos() {
     final e = entorno('node');
     if (e == null) return null;
     _versionNode ??= () {
       final r = Process.runSync(e.exe, ['--version'],
-          workingDirectory: '/', environment: const {}, includeParentEnvironment: false);
+          workingDirectory: p.dirname(e.exe),
+          environment: {if (Platform.isWindows) 'SystemRoot': env['SystemRoot'] ?? r'C:\Windows'},
+          includeParentEnvironment: false);
       final v = RegExp(r'^v(\d+)\.(\d+)').firstMatch('${r.stdout}');
       return v == null ? 0 : int.parse(v[1]!) * 100 + int.parse(v[2]!);
     }();
@@ -404,6 +468,18 @@ class HerramientasProyecto {
   void _ts(Set<String> n) {
     final pruebas = n.where(RegExp(r'\.(test|spec)\.m?ts$').hasMatch).toList()..sort();
     if (pruebas.isEmpty) return;
+    if (Platform.isWindows) {
+      if (_nodeConTipos() == null) {
+        faltan.add('Falta Node 22.6 o posterior, instalado para todo el equipo, para probar '
+            'TypeScript.');
+        return;
+      }
+      lista.add(Herramienta('node --test (TypeScript)', [
+        ...AislamientoWindows.ordenNode(['--experimental-strip-types', '--no-warnings']),
+        ...AislamientoWindows.pruebasNode(pruebas),
+      ], RegExp(r'# pass [1-9]'), entorno: const {'NO_COLOR': '1'}));
+      return;
+    }
     final conTsx = carpeta('node_modules') && hay('node_modules/tsx/package.json');
     final e = conTsx ? entorno('node') : _nodeConTipos();
     if (e == null) {
@@ -572,7 +648,9 @@ class HerramientasProyecto {
   /// Caché de compilación propia de este proyecto. Solo la escribe el código
   /// aislado; nunca se comparte con las cachés de la persona.
   Directory cache() {
-    final base = env['XDG_CACHE_HOME'] ?? '${env['HOME']}/.cache';
+    final base = Platform.isWindows
+        ? env['LOCALAPPDATA'] ?? Directory.systemTemp.path
+        : env['XDG_CACHE_HOME'] ?? '${env['HOME']}/.cache';
     final todas = Directory(p.join(base, 'anticristo', 'code-build'));
     final d = Directory(p.join(todas.path,
         '${sha256.convert(utf8.encode(root))}'.substring(0, 24)));
