@@ -27,6 +27,20 @@ llama_model_params common_model_params_to_llama(common_params &) {
 llama_context_params common_context_params_to_llama(const common_params &) {
   throw std::logic_error("no disponible");
 }
+void common_fit_apply(common_params &, llama_model_params &, llama_context_params &) {
+  throw std::logic_error("no disponible");
+}
+
+// El registro va sin colores.
+bool tty_can_use_colors() { return false; }
+bool tty_enable_ansi() { return false; }
+
+// Esta sí se usa. llama.cpp encuentra solo las demás partes de un modelo
+// repartido en varios archivos.
+llama_model *common_model_load(const std::vector<std::string> &rutas,
+                               const llama_model_params &mp) {
+  return llama_model_load_from_file(rutas.at(0).c_str(), mp);
+}
 
 bool repartir(const char *path, llama_model_params &mp, llama_context_params cp,
               reparto &r) {
@@ -39,10 +53,12 @@ bool repartir(const char *path, llama_model_params &mp, llama_context_params cp,
   r.sitios.assign(llama_max_tensor_buft_overrides(), {nullptr, nullptr});
   std::vector<size_t> margen(llama_max_devices(), reserva * 1024 * 1024);
   try {
-    return common_fit_params({path}, &mp, &cp, r.split.data(), r.sitios.data(),
-                             margen.data(), cp.n_ctx, nullptr,
-                             GGML_LOG_LEVEL_ERROR) ==
-           COMMON_PARAMS_FIT_STATUS_SUCCESS;
+    const auto estado = common_fit_params(
+        {path}, &mp, &cp, r.split.data(), r.sitios.data(), margen.data(),
+        cp.n_ctx, nullptr, GGML_LOG_LEVEL_ERROR);
+    // Sin ninguna capa en la GPU solo quedarían allí los búferes de cálculo:
+    // más lento que la CPU sola.
+    return estado == COMMON_PARAMS_FIT_STATUS_SUCCESS && mp.n_gpu_layers != 0;
   } catch (const std::exception &) {
     return false;
   }

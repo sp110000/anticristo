@@ -14,7 +14,15 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Rechazaba soluciones correctas en JavaScript al confundir un `if` con una función
   perdida, y descartaba los ejemplos sueltos del encargo.
 
+### GPU
+- Un modelo mayor que la memoria de la tarjeta se reparte entre la GPU y la RAM; antes iba
+  entero a la CPU. Ajustes dice cuánto quedó en cada sitio. Sin probar en una GPU real.
+- La terminal admite `--gpu`.
+
 ### Modelos
+- Catálogo v4, con modelos para programar en cada tipo de equipo: Qwen2.5 Coder 1.5B,
+  Gemma 4 E2B, Qwen3.5 4B, Ornith 1.5 9B, Qwen3.8 27B y Ornith 1.5 35B. Code ofrece el
+  mejor que cabe en tu dispositivo.
 - Catálogo v3: DeepSeek V4.1 Flash 1214 Uncensored en sus seis versiones (de 223 a
   304 GB, en 7 partes), solo en Linux y Windows y con 224 GB de memoria o más. Los
   pesos reales no se han podido cargar aquí.

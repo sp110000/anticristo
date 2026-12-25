@@ -165,6 +165,11 @@ add_library(vierordt_llm SHARED "vierordt_llm.cpp" "reparto.cpp"
   llama.cpp/common/fit.cpp llama.cpp/common/log.cpp llama.cpp/common/json.cpp)
 target_include_directories(vierordt_llm PRIVATE llama.cpp/common llama.cpp/vendor)
 target_link_libraries(vierordt_llm PRIVATE llama mtmd)
+if (UNIX AND NOT APPLE)
+  # `reparto.cpp` pone a mano lo que piden esos tres archivos de common: si una
+  # versión nueva de llama.cpp pide algo más, que falle aquí y no al usarlo.
+  target_link_options(vierordt_llm PRIVATE -Wl,--no-undefined)
+endif()
 if (VLLM_CPU_VARIANTS)
   target_compile_definitions(vierordt_llm PRIVATE VLLM_CPU_VARIANTS=1)
   target_link_libraries(vierordt_llm PRIVATE ggml dl)

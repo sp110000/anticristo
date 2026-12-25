@@ -71,7 +71,15 @@ git submodule update --init --recursive
 
 Metal en Apple se activa solo. En Linux/Windows el binario por defecto es
 CPU (portable, `GGML_NATIVE=OFF`); para Vulkan compila con `-DGGML_VULKAN=ON`
-(requiere el SDK de Vulkan). `nGpuLayers = -1` delega en GPU todo lo posible.
+(requiere el SDK de Vulkan).
+
+`nGpuLayers = -1` pone en la GPU lo que quepa y deja el resto en RAM
+(`src/reparto.cpp`, con el cálculo de `common/fit.cpp` de llama.cpp, que mide sin
+cargar los pesos). Deja 1 GB libre por GPU; `VIERORDT_GPU_RESERVA_MB` lo cambia. Si no
+cabe ninguna capa, `load` falla y la app carga en CPU. `LlamaModel.memoria` dice dónde
+quedó: `GPU Vulkan0=14200;RAM Host=6100`. De `common` solo se compilan `fit`, `log` y
+`json`; lo que piden del resto está escrito en `reparto.cpp`. Al actualizar llama.cpp,
+si piden algo más, el enlazado falla. Probado solo con Mesa llvmpipe, no con una GPU real.
 
 
 ## Embeddings y GPU
