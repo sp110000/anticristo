@@ -20,6 +20,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - La terminal admite `--gpu`.
 
 ### Modelos
+- La ventana se elige según el modelo y la memoria del equipo. Un modelo de 1,5B en un
+  teléfono de 4 GB o más pasa de 2048 tokens a 8192, así que Code ve más archivos a la vez.
 - Catálogo v4, con modelos para programar en cada tipo de equipo: Qwen2.5 Coder 1.5B,
   Gemma 4 E2B, Qwen3.5 4B, Ornith 1.5 9B, Qwen3.8 27B y Ornith 1.5 35B. Code ofrece el
   mejor que cabe en tu dispositivo.

@@ -118,13 +118,23 @@ class ModelManager extends ChangeNotifier {
 
   /// Ventana en tokens: la elegida o la que corresponde a la memoria, sin pasar
   /// nunca de la que admite el modelo activo.
-  int get contextSize {
+  int get contextSize => ventanaPara(fichaActiva);
+
+  int ventanaPara(FichaModelo? f) {
     final pedido = ajustes.contexto > 0
         ? ajustes.contexto
-        : ContextPolicy.window(
-            deviceProfile?.platform, deviceProfile?.totalRamMb);
-    return math.min(pedido, fichaActiva?.contextoMaximo ?? pedido);
+        : ContextPolicy.elegir(
+            deviceProfile?.platform, deviceProfile?.totalRamMb,
+            bytes: f?.bytes, kvPorToken: f?.kvPorToken);
+    return math.min(pedido, f?.contextoMaximo ?? pedido);
   }
+
+  /// Reparto de la ventana en el chat y en «Investigar».
+  ContextPolicy get politicaChat => ContextPolicy(contextSize,
+      maxDocuments: switch (deviceProfile?.platform) {
+        'android' || 'ios' => 6000,
+        _ => 24000,
+      });
 
   // --- Biblioteca de modelos ---
 

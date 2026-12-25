@@ -202,7 +202,7 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
     final activo = m.fichaActiva?.locator == f.locator;
     final cargado = activo && m.isModelReady(ModelId.general);
     final ram = m.deviceProfile?.totalRamMb;
-    final ctx = m.ajustes.contexto > 0 ? m.ajustes.contexto : m.contextSize;
+    final ctx = m.ventanaPara(f);
     final estimada = f.memoriaMb(ctx);
     final justo = ram != null && estimada > ram * .75;
     final datos = [
