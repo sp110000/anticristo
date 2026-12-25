@@ -98,8 +98,8 @@ class _Exigencia {
   bool distingue = false;
   bool probada = false;
 
-  /// Código del que sale y el mismo código sin la exigencia.
-  (String, String)? mutante;
+  /// El programa al que le falta esta exigencia; vacío si no se consiguió.
+  String? olvido;
   _Exigencia(this.texto);
 }
 
@@ -786,10 +786,18 @@ Reglas:
   /// dice si ha quedado demostrada.
   Future<String?> _demostrar(_Exigencia e, Map<String, String> base) async {
     e.probada = false;
+    final n = _codigoAntes().keys.first;
+    e.olvido ??= await _olvidar(e, n) ?? '';
+    final olvido = e.olvido!;
+    if (olvido.isEmpty || stopped()) return null;
+    Future<({bool passed, String output})> con(String codigo, String caso) =>
+        repo.probarCon({...base, if (codigo.isNotEmpty) n: codigo, _rutaCasos: caso});
+    // Casos que el código cumple, pero que no notan que falte la exigencia.
+    final flojos = <String>[];
     var pega = '';
     while (!stopped()) {
       if (e.caso == null) {
-        if (e.intentos == 3) return null;
+        if (e.intentos == 3) break;
         e.intentos++;
         final salida = await generate(
             Contraste.sistema,
@@ -798,16 +806,17 @@ Reglas:
                     requisito: e.texto,
                     rutaSuite: _suiteCasos,
                     suite: ProjectTeam.clip(_files.contents(_suiteCasos), 2500),
-                    codigoAntes: _codigoAntes(),
+                    ruta: n,
+                    incompleto: ProjectTeam.clip(olvido, 3000),
                     destino: _rutaCasos) +
                 pega,
             maxTokens: 400);
         if (stopped()) return null;
         e.caso = Contraste.casos(salida, _rutaCasos, _files.contents(_suiteCasos)).firstOrNull;
         e.distingue = false;
-        if (e.caso == null) return null;
+        if (e.caso == null) break;
       }
-      var r = await repo.probarCon({...base, _rutaCasos: e.caso!});
+      var r = await con('', e.caso!);
       final cuerpo = Contraste.cuerpo(e.caso!, _rutaCasos);
       if (!r.passed && Contraste.malEscrito(r.output)) {
         pega = Contraste.peticionOtra(cuerpo, 'no se puede ejecutar');
@@ -820,8 +829,7 @@ Reglas:
         final v = await _calcular(e.caso!, h);
         if (stopped()) return null;
         final corregido = v == null ? null : '${h.$1}$v${h.$3}';
-        if (corregido != null &&
-            (await repo.probarCon({...base, _rutaCasos: corregido})).passed) {
+        if (corregido != null && (await con('', corregido)).passed) {
           casosDescartados++;
           e.caso = corregido;
           r = (passed: true, output: '');
@@ -832,42 +840,74 @@ Reglas:
           continue;
         }
       }
-      if (!r.passed) return r.output;
-      if (e.distingue) {
+      final t = await con(olvido, e.caso!);
+      if (!r.passed) {
+        if (!Contraste.otraForma(t.output)) return r.output;
+        pega = Contraste.peticionOtra(
+            cuerpo,
+            'el valor esperado no tiene la forma de lo que devuelve el programa',
+            Contraste.consejoForma(t.output));
+        e.caso = null;
+        continue;
+      }
+      // Si la exigencia es crear algo, sin ella el caso ni se puede ejecutar.
+      final nota = !t.passed &&
+          (!Contraste.malEscrito(t.output) || olvido == repo.original(n));
+      if (e.distingue || nota) {
         e.probada = true;
         return null;
       }
-      final m = await _sinExigencia(e);
-      if (m == null || stopped()) return null;
-      final t = await repo.probarCon({...base, m.$1: m.$2, _rutaCasos: e.caso!});
-      if (!t.passed && !Contraste.malEscrito(t.output)) {
-        e.distingue = e.probada = true;
-        return null;
-      }
-      if (!t.passed) return null;
-      pega = Contraste.peticionDistinguir(
-          ProjectTeam.clip(m.$2, 2500), Contraste.cuerpo(e.caso!, _rutaCasos));
+      flojos.add(e.caso!);
+      if (!t.passed) break;
+      pega = Contraste.peticionOtra(
+          Contraste.cuerpo(e.caso!, _rutaCasos),
+          'también la pasa el programa incompleto',
+          'Compara el programa con el encargo, busca unos datos con los que se '
+              'equivoque y escribe otra prueba con ellos.');
       e.caso = null;
+    }
+    if (flojos.isEmpty || stopped()) return null;
+    // El modelo cumple la exigencia aunque no se la pidan: se estropea a
+    // propósito, y solo vale si lo demás sigue funcionando.
+    final m = await _estropear(e, n);
+    if (m == null || stopped()) return null;
+    for (final o in _exigencias!) {
+      if (o == e || o.caso == null) continue;
+      if ((await con('', o.caso!)).passed && !(await con(m, o.caso!)).passed) return null;
+    }
+    for (final c in flojos.reversed) {
+      final t = await con(m, c);
+      if (!t.passed && !Contraste.malEscrito(t.output)) {
+        e.caso = c;
+        e.distingue = e.probada = true;
+        break;
+      }
     }
     return null;
   }
 
-  /// El archivo cambiado, sin la exigencia [e]; `null` si el modelo no da uno
-  /// distinto.
-  Future<(String, String)?> _sinExigencia(_Exigencia e) async {
-    final n = _codigoAntes().keys.firstOrNull;
-    if (n == null) return null;
+  /// El archivo [n] como quedaría de olvidar la exigencia [e].
+  Future<String?> _olvidar(_Exigencia e, String n) async {
+    final original = repo.original(n);
+    final corto = Contraste.sinRequisito(_objetivo, e.texto);
+    if (corto.isEmpty) return original;
+    if (original.length > 6000) return null;
+    final c = Contraste.bloque(await generate(Contraste.sistemaOlvido,
+        Contraste.peticionOlvido(objetivo: corto, ruta: n, codigo: original),
+        maxTokens: original.length ~/ 2 + 600));
+    return c == null ? null : '$c\n';
+  }
+
+  /// El archivo cambiado, estropeando solo la exigencia [e].
+  Future<String?> _estropear(_Exigencia e, String n) async {
     final codigo = _files.contents(n);
     if (codigo.length > 6000) return null;
-    if (e.mutante?.$1 == codigo) return (n, e.mutante!.$2);
-    final m = Contraste.bloque(await generate(
-        Contraste.sistemaMutante,
-        Contraste.peticionMutante(
+    final c = Contraste.bloque(await generate(
+        Contraste.sistemaOlvido,
+        Contraste.peticionDefecto(
             objetivo: _objetivo, requisito: e.texto, ruta: n, codigo: codigo),
         maxTokens: codigo.length ~/ 2 + 300));
-    if (m == null || Contraste.mismoValor(m, codigo)) return null;
-    e.mutante = (codigo, '$m\n');
-    return (n, '$m\n');
+    return c == null || Contraste.mismoValor(c, codigo) ? null : '$c\n';
   }
 
   /// Casos cuyo valor esperado estaba mal calculado.

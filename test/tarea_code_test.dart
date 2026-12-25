@@ -32,7 +32,7 @@ void main() {
     // Cada papel del modelo tiene su guion; sin él, no demuestra nada.
     final quedan = {
       Contraste.sistema: [...casos],
-      Contraste.sistemaMutante: [...mutantes],
+      Contraste.sistemaOlvido: [...mutantes],
       Contraste.sistemaCuenta: [...cuentas],
     };
     final acciones = [...guion];
@@ -130,24 +130,40 @@ void main() {
 
     test('un caso que no distingue el fallo no demuestra nada', () async {
       final vistas = <String>[];
-      // 2 + 2 y 2 * 2 dan lo mismo: el primer caso no vale y se pide otro.
-      final igual = js("const s = require('../src/suma');\ntest('suma', () => a.equal(s(2, 2), 4));");
+      // 3 + 0 y 3 - 0 dan lo mismo: el primer caso no vale y se pide otro.
+      final igual = js("const s = require('../src/suma');\ntest('suma', () => a.equal(s(3, 0), 3));");
       var (res, _) = await correr(proyecto(), 'Corrige la suma',
           ['plan', write('src/suma.js', bien)],
           casos: [igual, casoSuma], mutantes: [sinSuma], vistas: vistas);
       expect(res.verificado, isTrue);
-      expect(vistas.where((v) => v.contains('NO cumple')).single, contains('a * b'));
+      expect(vistas.where((v) => v.contains('también la pasa el programa incompleto')),
+          hasLength(1));
       (res, _) = await correr(proyecto(), 'Corrige la suma',
           ['plan', write('src/suma.js', bien)],
-          casos: [igual, igual, igual, casoSuma], mutantes: [sinSuma]);
+          casos: [igual, igual, igual, casoSuma]);
       expect(res.verificado, isFalse);
     });
 
-    test('un «defecto» igual al código no sirve de demostración', () async {
-      final (res, _) = await correr(proyecto(), 'Corrige la suma',
+    test('lo que el modelo cumple sin pedírselo se demuestra estropeándolo', () async {
+      final igual = js("const s = require('../src/suma');\ntest('suma', () => a.equal(s(3, 0), 3));");
+      Future<bool> con(String defecto) async => (await correr(proyecto(), 'Corrige la suma',
+              ['plan', write('src/suma.js', bien)],
+              casos: [igual, igual, igual], mutantes: [js(defecto)]))
+          .$1
+          .verificado;
+      expect(await con('module.exports = (a, b) => {\n  return a * b;\n};'), isTrue);
+      // Un «defecto» igual al código no demuestra nada.
+      expect(await con(bien), isFalse);
+    });
+
+    test('dos exigencias: si solo se demuestra una, dice cuál falta', () async {
+      final (res, _) = await correr(proyecto(),
+          'La función suma los dos números. Lanza un error si falta alguno.',
           ['plan', write('src/suma.js', bien)],
-          casos: [casoSuma], mutantes: [js(bien)]);
+          casos: [casoSuma], mutantes: [sinSuma]);
       expect(res.verificado, isFalse);
+      expect(res.evidencia.join(), contains('«Lanza un error si falta alguno»'));
+      expect(res.evidencia.join(), isNot(contains('· «La función suma')));
     });
 
     test('si el encargo es que pasen las pruebas, basta con que pasen', () async {

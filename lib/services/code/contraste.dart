@@ -86,13 +86,22 @@ class Contraste {
         }
       }
       for (final x in trozos) {
-        if (RegExp('^\u0001\\d+\u0002\$').hasMatch(x)) continue; // solo un ejemplo
+        // Un ejemplo («'ana ruiz' da 'AR'») aclara la exigencia de antes.
+        if (x.startsWith('\u0001') && out.isNotEmpty) {
+          if (x.contains(' ')) out.last = '${out.last}: ${entero(x)}';
+          continue;
+        }
         final parte = entero(x), todo = entero(frase);
         // Un trozo suelto («tildes») solo se entiende con su frase.
         out.add(trozos.length == 1 || parte.split(' ').length > 5
             ? parte
             : '$parte» (en «$todo');
       }
+    }
+    // «Corrige la suma» es el encargo si no dice más, y un título si sigue.
+    if (out.length > 1) {
+      out.removeWhere(RegExp(r'^(?:corrige|arregla|revisa) \S+ \S+$',
+              caseSensitive: false).hasMatch);
     }
     return out.take(8).toList();
   }
@@ -106,39 +115,33 @@ class Contraste {
       r'(?:el código|los errores|los fallos)$',
       caseSensitive: false);
 
-  /// Una sola prueba para una sola exigencia. Lo que cambia va al final para que
-  /// el motor reutilice el resto del prompt.
+  /// Una sola prueba para una sola exigencia. [incompleto] es el programa al que
+  /// le falta: a ciegas, el modelo prueba «tildes» con un nombre sin tildes.
   static String peticionCaso({
     required String objetivo,
     required String requisito,
     required String rutaSuite,
     required String suite,
-    required Map<String, String> codigoAntes,
+    required String ruta,
+    required String incompleto,
     required String destino,
-    String? inutil,
   }) =>
       'Encargo: $objetivo\n\n'
       'Pruebas que ya existen ($rutaSuite):\n```\n$suite\n```\n\n'
-      '${[
-        for (final e in codigoAntes.entries)
-          'Código ANTES del encargo (${e.key}):\n```\n${e.value}\n```\n'
-      ].join('\n')}\n'
+      'Programa incompleto ($ruta):\n```\n$incompleto\n```\n\n'
+      'A ese programa le falta una parte del encargo: «$requisito»\n'
       'Escribe el archivo $destino con UNA sola prueba corta, con el mismo estilo y '
-      'los mismos import. Comprueba solo esto: «$requisito»\n'
-      'Los datos deben fallar en el código de antes SOLO por eso: en todo lo demás '
-      'usa datos corrientes que ese código ya resuelve bien. Un solo valor esperado, '
-      'el que exige el encargo. Sin comentarios. Responde solo con un bloque ```.'
-      '${inutil == null ? '' : '\n\nEsta prueba no sirve, porque ya pasaba con el '
-          'código de ANTES del encargo:\n```\n$inutil\n```\nEscribe otra con datos '
-          'distintos, con los que el código de antes dé un resultado equivocado.'}';
+      'los mismos import, que falle con ese programa justo por lo que le falta y pase '
+      'cuando se complete. Los datos tienen que contener eso que falta. Un solo valor '
+      'esperado, el que exige el encargo. Sin comentarios. Responde solo con un '
+      'bloque ```.';
 
-  static const sistemaMutante =
-      'Introduces fallos a propósito en un programa para comprobar si sus '
-      'pruebas los detectan.';
+  static const sistemaOlvido =
+      'Eres un programador que hace exactamente lo que se le pide y nada más.';
 
-  /// El mismo programa sin una de las exigencias. Una prueba que no distingue
-  /// los dos no demuestra que esa exigencia se cumpla.
-  static String peticionMutante({
+  /// El mismo programa sin una de las exigencias, para cuando el modelo la
+  /// cumple aunque no se la pidan.
+  static String peticionDefecto({
     required String objetivo,
     required String requisito,
     required String ruta,
@@ -149,16 +152,77 @@ class Contraste {
       '«$requisito»\nTodo lo demás debe seguir funcionando igual y el programa debe '
       'poder ejecutarse. Sin comentarios. Responde solo con un bloque ```.';
 
-  /// Pide otra prueba enseñando el programa defectuoso que la anterior no vio.
-  static String peticionDistinguir(String mutante, String caso) =>
-      '\n\nEsta prueba no sirve:\n```\n$caso\n```\nporque también la pasa este '
-      'programa, que NO cumple «eso»:\n```\n$mutante\n```\nEscribe otra con datos con '
-      'los que ese programa dé un resultado equivocado.';
+  /// ¿Espera el caso una clase de valor que el programa nunca devuelve, como
+  /// textos donde da objetos? [salida] es la de un programa que falla.
+  static bool otraForma(String salida) {
+    final m = RegExp(r'expected (.+), got (.+)').firstMatch(salida) ??
+        RegExp(r'AssertionError: (.+) != (.+)').firstMatch(salida) ??
+        RegExp(r'Expected: (.+)\n\s*Actual: (.+)').firstMatch(salida);
+    if (m == null) return false;
+    String forma(String v) {
+      var t = v
+          .replaceAll(RegExp(r'"(?:[^"\\]|\\.)*"' r"|'(?:[^'\\]|\\.)*'"), 's')
+          .replaceAll(RegExp(r'\s'), '')
+          .replaceAll(RegExp(r'-?\d+(?:\.\d+)?'), 'n');
+      for (var antes = ''; antes != t;) {
+        antes = t;
+        t = t.replaceAllMapped(
+            RegExp(r'(\{[^{}\[\]]*\}|\[[^{}\[\]]*\]|[sn]),\1(?=[,\]])'), (x) => x[1]!);
+      }
+      return t;
+    }
+
+    final a = forma(m[1]!), b = forma(m[2]!);
+    bool compuesto(String x) => x.startsWith('[') || x.startsWith('{');
+    // Una lista vacía o cortada no dice qué contiene.
+    if (!compuesto(a) || !compuesto(b)) return compuesto(a) != compuesto(b);
+    if (a.length < 3 || b.length < 3 || '$a$b'.contains('…')) return false;
+    return a.substring(0, 2) != b.substring(0, 2);
+  }
+
+  /// El encargo con una exigencia borrada; vacío si no pedía otra cosa.
+  static String sinRequisito(String objetivo, String requisito) {
+    var parte = requisito.split('» (en «').first;
+    var i = objetivo.indexOf(parte);
+    if (i < 0) i = objetivo.indexOf(parte = parte.split(': ').first);
+    if (i < 0) return '';
+    var t = objetivo.replaceRange(i, i + parte.length, ' ');
+    t = t
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .replaceAll(RegExp(r'\by (?=y\b|ni\b)'), '')
+        .replaceAll(RegExp(r'\s+(?:y|e|ni|o|que)(?=\s*(?:[.,;]|$))'), '')
+        .replaceAll(RegExp(r'(?:^|(?<=[.;:]))\s*(?:[.,;:]|y\b|ni\b)+'), '')
+        .replaceAllMapped(RegExp(r'\s*([.,;:])(?:\s*[.,;:])+'), (m) => m[1]!)
+        .replaceAllMapped(RegExp(r'\s+([.,;:])'), (m) => m[1]!)
+        .trim();
+    return requisitos(t).isEmpty ? '' : t;
+  }
+
+  /// El programa que saldría de olvidar una exigencia. Una prueba que no
+  /// distingue ese olvido no demuestra que la exigencia se cumpla. Pedir un fallo
+  /// a propósito fue peor: el modelo devuelve el programa correcto (medido).
+  static String peticionOlvido({
+    required String objetivo,
+    required String ruta,
+    required String codigo,
+  }) =>
+      'Encargo: $objetivo\n\nPrograma ($ruta):\n```\n$codigo\n```\n\n'
+      'Reescribe el archivo completo con el encargo hecho. No añadas nada que el '
+      'encargo no diga. Sin comentarios. Responde solo con un bloque ```.';
 
   /// Pide otro caso diciendo qué tenía de malo el anterior.
-  static String peticionOtra(String caso, String motivo) =>
-      '\n\nEsta prueba no sirve, porque $motivo:\n```\n$caso\n```\n'
-      'Escribe otra con datos más sencillos.';
+  static String peticionOtra(String caso, String motivo,
+          [String consejo = 'Escribe otra con datos más sencillos.']) =>
+      '\n\nEsta prueba no sirve, porque $motivo:\n```\n$caso\n```\n$consejo';
+
+  /// [salida] es la del programa incompleto: enseña la forma del resultado sin
+  /// decir cuál es el bueno.
+  static String consejoForma(String salida) {
+    final l = salida.split('\n').where((l) => RegExp(
+        r'expected .+ got|AssertionError: .+ != |Expected:|Actual:').hasMatch(l)).take(2);
+    return 'Con el programa incompleto da: ${l.join(' ').trim()}\n'
+        'Escribe otra que compare con un valor de la misma forma que devuelve el programa.';
+  }
 
   /// Iguales salvo espacios y tipo de comillas.
   static bool mismoValor(String a, String b) {
@@ -202,6 +266,11 @@ class Contraste {
         if (t.endsWith(cierre)) {
           caso = '${t.substring(0, t.length - cierre.length)}\n';
         }
+      }
+      // equal() compara listas y objetos por identidad: fallaría siempre.
+      if (lengua == 'js') {
+        caso = caso.replaceAllMapped(RegExp(r'\bassert\.(?:strictE|e)qual\('),
+            (_) => 'assert.deepEqual(');
       }
       out.add('$cabeza$caso${forma.$2}');
     }

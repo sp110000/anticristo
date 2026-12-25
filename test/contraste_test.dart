@@ -92,4 +92,40 @@ void main() {
         'exports.total = (n, t)\ndef with_tax(net, percent):\n'
         'int available(int seats, int reserved)');
   });
+
+  test('exigencias literales, sin trámites y con cada parte por separado', () {
+    List<String> r(String t) =>
+        [for (final x in Contraste.requisitos(t)) x.split('»').first];
+    expect(r('Añade búsqueda sin distinguir mayúsculas ni tildes. Escribe pruebas y ejecútalas.'),
+        ['Añade búsqueda sin distinguir mayúsculas', 'tildes']);
+    expect(r('Corrige la suma'), ['Corrige la suma']);
+    expect(r('Las pruebas fallan. Corrige el código.'), isEmpty);
+    expect(r("Devuelve las iniciales: 'ana ruiz' da 'AR'. Ignora los espacios de más."),
+        ["Devuelve las iniciales: 'ana ruiz' da 'AR'", 'Ignora los espacios de más']);
+    // Una coma dentro de un ejemplo no separa nada.
+    expect(r("Agrupa: [1, 2, 3] da '1-3'."), ["Agrupa: [1, 2, 3] da '1-3'"]);
+  });
+
+  test('el encargo sin una exigencia', () {
+    const o = 'Busca sin distinguir mayúsculas ni tildes. El resultado va ordenado.';
+    expect([for (final r in Contraste.requisitos(o)) Contraste.sinRequisito(o, r)], [
+      'tildes. El resultado va ordenado.',
+      'Busca sin distinguir mayúsculas. El resultado va ordenado.',
+      'Busca sin distinguir mayúsculas ni tildes.',
+    ]);
+    expect(Contraste.sinRequisito('Corrige la suma', 'Corrige la suma'), '');
+  });
+
+  test('reconoce un valor esperado de otra forma', () {
+    expect(Contraste.otraForma('expected ["Ana"], got [{"nombre":"Ana"}]'), isTrue);
+    for (final s in [
+      'expected ["a"], got ["a","b"]',
+      'expected 3, got 2',
+      'expected ["a"], got []',
+      "AssertionError: {'2026': 1} != {'2027': 3, '2028': 1}",
+      'sin nada que comparar',
+    ]) {
+      expect(Contraste.otraForma(s), isFalse, reason: s);
+    }
+  });
 }
