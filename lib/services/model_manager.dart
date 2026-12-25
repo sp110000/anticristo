@@ -69,6 +69,9 @@ class ModelConfig {
   /// Checksum SHA-256 esperado (hex). null = descarga sin verificación.
   final String? sha256;
 
+  /// SHA-256 de cada parte, si el modelo viene repartido (ver [CatalogEntry]).
+  final List<String> partes;
+
   final String displayName;
   final int estimatedSizeMb;
   final bool isRequired;
@@ -78,6 +81,7 @@ class ModelConfig {
     required this.fileName,
     required this.url,
     this.sha256,
+    this.partes = const [],
     required this.displayName,
     required this.estimatedSizeMb,
     this.isRequired = false,
@@ -87,6 +91,7 @@ class ModelConfig {
           {String? url,
           String? fileName,
           String? sha256,
+          List<String>? partes,
           String? displayName,
           int? estimatedSizeMb}) =>
       ModelConfig(
@@ -94,6 +99,7 @@ class ModelConfig {
         fileName: fileName ?? this.fileName,
         url: url ?? this.url,
         sha256: sha256 ?? this.sha256,
+        partes: partes ?? this.partes,
         displayName: displayName ?? this.displayName,
         estimatedSizeMb: estimatedSizeMb ?? this.estimatedSizeMb,
         isRequired: isRequired,
@@ -220,7 +226,7 @@ class ModelManager extends ChangeNotifier {
   String _nombreVisible(StoredModel m) {
     if (m.name == 'general.gguf') return models[ModelId.general]!.displayName;
     for (final e in catalog.entries) {
-      if (m.name == '${e.id}.gguf' || m.locator == e.url) return e.displayName;
+      if (m.name == e.fileName || m.locator == e.url) return e.displayName;
     }
     return m.name;
   }
@@ -517,8 +523,9 @@ class ModelManager extends ChangeNotifier {
   void _configureFrom(CatalogEntry e, {String? fileName}) {
     models[ModelId.general] = models[ModelId.general]!.copyWith(
       url: e.url,
-      fileName: fileName ?? '${e.id}.gguf',
+      fileName: fileName ?? e.fileName,
       sha256: e.sha256,
+      partes: e.partes,
       displayName: e.displayName,
       // Suelo bajo a propósito (ver `isDownloaded`): descarta descargas
       // truncadas sin rechazar otra cuantización del mismo modelo.
@@ -585,8 +592,8 @@ class ModelManager extends ChangeNotifier {
         getState(ModelId.general) != ModelState.notDownloaded) {
       return;
     }
+    // Sin guardarlo como elegido: nadie lo ha descargado todavía.
     _configureFrom(rec);
-    if (!kIsWeb) await _persistSelection(rec.id);
   }
 
   /// Descarga [entry], lo añade a la biblioteca y lo carga. Los modelos que ya
@@ -699,7 +706,6 @@ class ModelManager extends ChangeNotifier {
 
     // Lógica de inicialización del modelo general refactorizada para mayor robustez.
     const generalModelId = ModelId.general;
-    final generalConfig = models[generalModelId]!;
 
     if (kIsWeb) {
       // En web no hay descarga gestionada a disco. Se intenta reutilizar un
@@ -711,16 +717,9 @@ class ModelManager extends ChangeNotifier {
       try {
         if (getState(generalModelId) == ModelState.downloaded) {
           await loadModel(generalModelId);
-        } else if (getState(generalModelId) == ModelState.notDownloaded &&
-            generalConfig.isRequired) {
-          _log.info(
-              'Motor general no encontrado. Iniciando descarga automática.');
-          await downloadModel(generalModelId);
-          // Solo intentar cargar si la descarga fue exitosa.
-          if (getState(generalModelId) == ModelState.downloaded) {
-            await loadModel(generalModelId);
-          }
         }
+        // Si no hay modelo no se descarga nada: son gigas, quizá con datos móviles.
+        // Lo decide la persona con «Descargar IA» (PrepararIA).
       } catch (e, stackTrace) {
         _log.severe(
             'Fallo crítico durante la inicialización del modelo general.',
@@ -813,6 +812,8 @@ class ModelManager extends ChangeNotifier {
         config.fileName,
         url: config.url,
         sha256: config.sha256,
+        partes: config.partes,
+        totalBytes: (config.estimatedSizeMb / 0.55 * 1024 * 1024).round(),
         // Cancelación cooperativa: cuando el estado deja de ser "downloading".
         isCancelled: () => getState(id) != ModelState.downloading,
         onProgress: (progress, received, total) {
@@ -948,8 +949,9 @@ class ModelManager extends ChangeNotifier {
       // Punto más probable de un fallo nativo si el fichero está corrupto o no
       // hay memoria suficiente (aunque un OOM real mata el proceso sin llegar aquí).
       const errorMessage =
-          'Fallo al cargar el modelo. El archivo puede estar corrupto o incompleto. '
-          'Por favor, elimínelo y descárguelo de nuevo.';
+          'No se pudo cargar el modelo. Lo más frecuente es que falte memoria: '
+          'cierre otras aplicaciones o elija uno más pequeño. Bórrelo y '
+          'descárguelo de nuevo solo si la descarga se interrumpió.';
       _log.severe(
           '[MODEL][CRASH] Error al cargar ${id.name}: $errorMessage '
           '| rss=${currentRssMb()}MB',

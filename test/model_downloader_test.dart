@@ -128,4 +128,59 @@ void main() {
     );
     downloader.close();
   });
+
+  group('modelo repartido', () {
+    late Directory dir;
+    setUp(() => dir = Directory.systemTemp.createTempSync('partes'));
+    tearDown(() => dir.deleteSync(recursive: true));
+    File parte(int i) => File('${dir.path}/m-0000$i-of-00003.gguf');
+
+    Future<DownloadStatus> baja(List<String> shas,
+        {List<double>? avance, bool Function()? cancelada}) async {
+      final d = ModelDownloader();
+      try {
+        return await d.downloadParts(
+          url: url.replaceFirst('model.bin', 'm-00001-of-00003.gguf'),
+          target: parte(1),
+          sha256s: shas,
+          totalBytes: 15000,
+          onProgress: (p, _, __) => avance?.add(p),
+          isCancelled: cancelada ?? () => false,
+        );
+      } finally {
+        d.close();
+      }
+    }
+
+    test('baja todas, con un solo avance, y no repite las que ya están', () async {
+      final avance = <double>[];
+      expect(await baja([payloadSha, payloadSha, payloadSha], avance: avance),
+          DownloadStatus.completed);
+      expect([for (var i = 1; i < 4; i++) parte(i).lengthSync()], [5000, 5000, 5000]);
+      expect(avance.last, 1);
+      expect([...avance]..sort(), avance);
+
+      parte(2).deleteSync();
+      final fecha = parte(1).lastModifiedSync();
+      avance.clear();
+      await baja([payloadSha, payloadSha, payloadSha], avance: avance);
+      expect(parte(2).existsSync(), isTrue);
+      expect(parte(1).lastModifiedSync(), fecha);
+      expect(avance.first, greaterThan(1 / 3));
+    });
+
+    test('una parte corrupta detiene la descarga y no se publica', () async {
+      await expectLater(baja([payloadSha, 'b' * 64, payloadSha]),
+          throwsA(isA<DownloadException>()));
+      expect(parte(1).existsSync(), isTrue);
+      expect(parte(2).existsSync(), isFalse);
+      expect(parte(3).existsSync(), isFalse);
+    });
+
+    test('se puede cancelar, y las huellas tienen que cuadrar', () async {
+      expect(await baja([payloadSha, payloadSha, payloadSha], cancelada: () => true),
+          DownloadStatus.cancelled);
+      await expectLater(baja([payloadSha]), throwsA(isA<DownloadException>()));
+    });
+  });
 }

@@ -22,8 +22,10 @@ class GitLocal implements GitSession {
   }
 
   Future<String> _run(List<String> args, {bool write = false}) async {
+    // Sin `--die-with-parent`: mata al azar (ver `Aislamiento`), y si la app se cierra es
+    // mejor que una escritura de Git termine.
     final result = await Process.run('/usr/bin/bwrap', [
-      '--unshare-all', '--die-with-parent', '--new-session', '--cap-drop', 'ALL',
+      '--unshare-all', '--new-session', '--cap-drop', 'ALL',
       for (final path in ['/usr', '/lib', '/lib64', '/bin'])
         if (Directory(path).existsSync()) ...['--ro-bind', path, path],
       '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp',

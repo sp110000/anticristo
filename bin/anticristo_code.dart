@@ -25,7 +25,8 @@ Anticristo Code $kAppVersion · Linux
 anticristo-code test
 anticristo-code probe <modelo.gguf>
 anticristo-code parallel <modelo.gguf> <objetivo>
-ANTICRISTO_TEMPLATE admite chatml, llama3, gemma, mistral, qwen4, phi3, deepseek, zephyr, falcon y plain.
+ANTICRISTO_TEMPLATE admite chatml, llama3, gemma, mistral, qwen4, phi3, deepseek, deepseek4,
+zephyr, falcon y plain.
 anticristo-code map <ruta>
 anticristo-code search <texto>
 anticristo-code git <status|log|diff>
@@ -246,7 +247,9 @@ Future<void> run(List<String> original) async {
     final paths = action == 'task' || action == 'plan'
         ? const <String>[]
         : await ProjectIndex().rank(files, goal, stopped:stopped);
-    bool verified;
+    var verified = false;
+    // Pasan las pruebas, pero esa forma de trabajar no comprueba el encargo.
+    var pasan = false;
     TareaCode? agente;
     if (action == 'task' || action == 'plan') {
       void registro(String t) {
@@ -270,12 +273,12 @@ Future<void> run(List<String> original) async {
       }
     } else if (action == 'parallel') {
       await second.open(path,template);
-      verified = await ParallelRepair(files,[generate,second.generate],repo.test,
+      pasan = await ParallelRepair(files,[generate,second.generate],repo.test,
           repo.editable,stopped,report).run(goal,paths);
     } else if (action == 'team') {
       final team = ProjectTeam(files,policy,generate,report,stopped,
           inspect:repo.git?.inspect);
-      verified = await team.run(goal, paths, '', review, repo.test);
+      pasan = await team.run(goal, paths, '', review, repo.test);
     } else {
       final agent = CodeAgent(files,policy,runTests:readOnly ? null : repo.test,
           inspect:repo.git?.inspect);
@@ -284,7 +287,7 @@ Future<void> run(List<String> original) async {
       final result = await agent.run('$task\nRutas sugeridas: $scope',
           generate:generate, review:review, log:report, cancelled:stopped);
       report(result);
-      verified = agent.verified;
+      pasan = agent.verified;
     }
     if (parche != null && files.modified.isNotEmpty) {
       File(parche).writeAsStringSync(repo.parche());
@@ -294,7 +297,8 @@ Future<void> run(List<String> original) async {
         'modelo': path.split('/').last,
         'motor': llamaCppBuild(),
         'verificado': verified,
-        'duda': tarea?.duda,
+        'duda': tarea?.duda ?? pasan,
+        'sinProbar': agente?.sinProbar,
         'cancelado': cancelled,
         'segundos': reloj.elapsedMilliseconds / 1000,
         'cargaMs': cargaMs,
@@ -312,12 +316,12 @@ Future<void> run(List<String> original) async {
         'contraste': agente?.casosContraste,
         'injertos': agente?.injertos,
         'restauraciones': agente?.restauraciones,
-        'coincidencias': agente?.coincidencias,
+        'casosDescartados': agente?.casosDescartados,
       }));
     }
     if (cancelled) { exitCode = 130; return; }
     if (readOnly) return;
-    final duda = tarea?.duda ?? false;
+    final duda = tarea?.duda ?? pasan;
     if (!verified && !duda || files.modified.isEmpty) {
       report('No hay un cambio verificado para guardar.');
       exitCode = 2;
@@ -327,7 +331,7 @@ Future<void> run(List<String> original) async {
     if (duda) {
       // Para un script no es un éxito: 2 = sin verificar.
       exitCode = 2;
-      report('Las pruebas pasan, pero queda una duda (arriba). Decide tú.');
+      report('Las pruebas pasan, pero el encargo no está comprobado del todo. Revísalo tú.');
     }
     if (!stdin.hasTerminal || !stdout.hasTerminal || cancelled) return;
     report('Escribe GUARDAR para aplicar esta revisión. Intro para descartar.');

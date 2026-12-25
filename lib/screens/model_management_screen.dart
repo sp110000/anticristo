@@ -255,7 +255,9 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
 
   Widget _buildCatalogTile(CatalogEntry e, int? ram, bool busy) {
     final mm = _modelManager;
-    final installed = mm.installedCatalogId == e.id;
+    final installed = mm.installedCatalogId == e.id &&
+        !const {ModelState.notDownloaded, ModelState.downloading, ModelState.error}
+            .contains(mm.getState(ModelId.general));
     final recommended = mm.recommendedModel?.id == e.id;
     final tooBig = e.minRamMb > (ram ?? DeviceProfile.assumedRamMb);
     final size = e.sizeMb >= 1024
@@ -299,7 +301,9 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Instalar ${e.displayName}'),
-        content: const Text(
+        content: Text(
+            '${e.sizeMb >= 20 * 1024 ? 'Ocupa ${(e.sizeMb / 1024).round()} GB de disco y pide '
+                '${(e.minRamMb / 1024).round()} GB de memoria. ' : ''}'
             'Se añadirá a «Mis modelos» y se usará en cuanto termine. Los modelos '
             'que ya tienes se conservan. La descarga necesita conexión; después '
             'todo funciona sin internet.'),

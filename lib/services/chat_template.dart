@@ -27,6 +27,10 @@ enum ChatTemplate {
   qwen3,
   qwen4,
   deepseek,
+
+  /// DeepSeek V4 / V4.1: rol de sistema propio, razonamiento cerrado con
+  /// `</think>` y BOS escrito (su GGUF declara `add_bos_token = false`).
+  deepseek4,
   zephyr,
   falcon,
   plain,
@@ -99,6 +103,16 @@ String formatChat(ChatTemplate t, List<TemplateTurn> turns) {
         }
       }
       b.write('<｜Assistant｜>');
+    case ChatTemplate.deepseek4:
+      b.write('<｜begin▁of▁sentence｜>');
+      for (final x in turns) {
+        b.write(switch (x.role) {
+          'system' => '<｜System｜>${x.content}',
+          'user' => '<｜User｜>${x.content}',
+          _ => '<｜Assistant｜></think>${x.content}<｜end▁of▁sentence｜>',
+        });
+      }
+      b.write('<｜Assistant｜></think>');
     case ChatTemplate.zephyr:
       for (final x in turns) {
         b.write('<|${x.role}|>\n${x.content}</s>\n');
@@ -192,7 +206,9 @@ ChatTemplate? detectFromJinja(String? jinja) {
     return ChatTemplate.phi3;
   }
   if (jinja.contains('<｜User｜>') && jinja.contains('<｜Assistant｜>')) {
-    return ChatTemplate.deepseek;
+    return jinja.contains('<｜System｜>')
+        ? ChatTemplate.deepseek4
+        : ChatTemplate.deepseek;
   }
   if (jinja.contains('<|assistant|>') && jinja.contains('<|user|>')) {
     return ChatTemplate.zephyr;
@@ -208,6 +224,9 @@ ChatTemplate? detectFromName(String? name) {
   final n = name.toLowerCase().replaceAll(RegExp(r'[\s_.]'), '-');
   if (RegExp(r'llama-?3').hasMatch(n)) return ChatTemplate.llama3;
   if (n.contains('zephyr')) return ChatTemplate.zephyr;
+  // Los DeepSeek V4 pequeños son Qwen destilados: hablan el formato de Qwen.
+  final v4 = RegExp(r'deepseek-?v4').hasMatch(n);
+  if (v4 && !n.contains('qwen')) return ChatTemplate.deepseek4;
   if (n.contains('deepseek-r1') && !n.contains('distill')) return ChatTemplate.deepseek;
   if (RegExp(r'gemma-?4').hasMatch(n)) return ChatTemplate.gemma4;
   if (n.contains('gemma')) return ChatTemplate.gemma;
@@ -216,7 +235,7 @@ ChatTemplate? detectFromName(String? name) {
     return ChatTemplate.mistral;
   }
   if (RegExp(r'qwen-?4(?:exp|[^0-9]|$)').hasMatch(n)) return ChatTemplate.qwen4;
-  if (RegExp(r'qwen-?3').hasMatch(n) && !n.contains('coder')) {
+  if (v4 || RegExp(r'qwen-?3').hasMatch(n) && !n.contains('coder')) {
     return ChatTemplate.qwen3;
   }
   if (n.contains('qwen') ||

@@ -57,6 +57,8 @@ class WebModelStore implements ModelStore {
     String fileName, {
     required String url,
     String? sha256,
+    List<String> partes = const [],
+    int totalBytes = 0,
     required bool Function() isCancelled,
     void Function(double progress, int received, int? total)? onProgress,
   }) async =>

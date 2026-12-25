@@ -18,6 +18,7 @@
 #include <thread>
 #include <vector>
 
+#include "gguf.h"
 #include "llama.h"
 #include "mtmd-helper.h"
 #include "mtmd.h"
@@ -288,6 +289,18 @@ const char *vllm_llama_build(void) {
 #endif
 }
 
+// `general.architecture` de la cabecera, sin leer los pesos.
+static std::string arquitectura(const char *path) {
+  gguf_init_params gp = {/*no_alloc=*/true, /*ctx=*/nullptr};
+  gguf_context *g = gguf_init_from_file(path, gp);
+  if (!g) return "";
+  const int64_t k = gguf_find_key(g, "general.architecture");
+  std::string a;
+  if (k >= 0 && gguf_get_kv_type(g, k) == GGUF_TYPE_STRING) a = gguf_get_val_str(g, k);
+  gguf_free(g);
+  return a;
+}
+
 vllm_model *vllm_load(const char *path, vllm_params p, char *err,
                       int32_t err_len) {
   init_backends();
@@ -301,6 +314,11 @@ vllm_model *vllm_load(const char *path, vllm_params p, char *err,
   static ggml_backend_dev_t no_devices[] = {nullptr};
   const bool cpu_only = p.n_gpu_layers == 0;
   if (cpu_only) mp.devices = no_devices;
+  // DeepSeek V4 y V4.1: en CPU con AMX, llama.cpp pone `attn_output_a` en
+  // memoria AMX (al cargar lo prueba con una entrada contigua) y al calcular la
+  // entrada va permutada, que AMX no admite: `GGML_ASSERT` y se cierra la app.
+  // Sin memorias especiales, además, los pesos se quedan mapeados del disco.
+  if (arquitectura(path).rfind("deepseek4", 0) == 0) mp.use_extra_bufts = false;
   mp.load_mode = p.use_mmap ? LLAMA_LOAD_MODE_MMAP : LLAMA_LOAD_MODE_NONE;
 
   llama_model *model = llama_model_load_from_file(path, mp);

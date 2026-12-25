@@ -918,11 +918,17 @@ class Estudio extends ChangeNotifier {
     try {
       await _segundo.open(ruta, plantillaForzada ?? modelos.activeTemplate);
       if (detenido) return;
-      verificado = await ParallelRepair(proyecto.files,
+      // Comprueba las pruebas del proyecto, no que el encargo esté completo.
+      duda = await ParallelRepair(proyecto.files,
               [(s, i) => _generar(s, i), _segundo.generate], proyecto.test,
               proyecto.editable, () => detenido, _registro)
           .run(objetivo, rutas);
-      if (!verificado) _registro('Sin verificación.');
+      evidencia = [
+        duda
+            ? 'Las pruebas del proyecto pasan, pero el equipo no comprueba el encargo. Revisa tú que lo hace todo.'
+            : 'Sin verificación.'
+      ];
+      if (!duda) _registro('Sin verificación.');
     } finally {
       await _segundo.close();
     }

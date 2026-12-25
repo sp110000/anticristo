@@ -7,6 +7,29 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Anticristo Code
+- «Verificado» exige más: Code comprueba con cambios mecánicos del programa que las
+  pruebas notarían el fallo, y dice qué exigencia queda sin demostrar.
+- A cambio confirma menos. Con modelos pequeños lo habitual es «las pruebas pasan, con esta
+  duda», aunque el código esté bien. Medidas en `docs/23-continuar-code.md`.
+- Una prueba o compilación larga podía morir al azar y contarse como fallida. Pasaba en
+  Linux, al reciclar Dart el hilo que la había lanzado.
+- Rechazaba soluciones correctas en JavaScript al confundir un `if` con una función
+  perdida, y descartaba los ejemplos sueltos del encargo.
+
+### Modelos
+- La app ya no descarga un modelo por su cuenta al abrirla en Android, Windows y Linux
+  (unos 2 GB): espera a que pulses «Descargar IA».
+- Catálogo v3: DeepSeek V4.1 Flash 1214 Uncensored en sus seis versiones (de 223 a
+  304 GB, en 7 partes), solo en Linux y Windows y con 224 GB de memoria o más. Los
+  pesos reales no se han podido cargar aquí.
+- DeepSeek para equipos normales: V4 Pro · Qwen3.5 4B (2,6 GB, unos 8 GB de memoria) y
+  V4.1 Flash · Qwen3.5 9B (5,4 GB, 12 GB de memoria). En Android, Windows y Linux.
+- DeepSeek V4 y V4.1 cerraban la app en procesadores con AMX.
+- El catálogo descarga modelos repartidos en varios archivos, reanudando y verificando
+  cada parte.
+- Formato de conversación de DeepSeek V4: antes se usaba el de R1.
+
 ## [1.10.0] · 2026-12-25
 
 ### Tus documentos

@@ -93,7 +93,7 @@ en el proyecto.
 
 ### Medir
 
-`tool/banco_code.py` da a cada modelo 12 encargos en JavaScript, Python, Go,
+`tool/banco_code.py` da a cada modelo 22 encargos en JavaScript, Python, Go,
 Rust, Dart y Ruby, y juzga el parche con pruebas reservadas:
 
 ```sh
