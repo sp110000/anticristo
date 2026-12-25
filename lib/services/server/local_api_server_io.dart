@@ -20,6 +20,7 @@ import '../catalog/catalog_persistence.dart';
 import '../chat_template.dart';
 import '../generation_coordinator.dart';
 import '../model_manager.dart';
+import '../uso_modelo.dart';
 import 'servidor_openai.dart';
 
 class LocalApiServer {
@@ -98,8 +99,15 @@ class LocalApiServer {
       aviso: ocupado ??
           (ctx == null ? 'No hay ningún modelo cargado en Anticristo.' : null),
       plantilla: m.activeTemplate,
-      generar: (String p, GenerationOptions o) =>
-          m.generateStream(contextId: ctx, prompt: p, options: o),
+      generar: (String p, GenerationOptions o) async* {
+        if (!m.uso.ocupar(UsuarioModelo.otro)) throw StateError(m.uso.impedimento(null)!);
+        try {
+          yield* m.generateStream(
+              contextId: ctx, prompt: p, options: o, usuario: UsuarioModelo.otro);
+        } finally {
+          m.uso.liberar(UsuarioModelo.otro);
+        }
+      },
     );
   }
 }

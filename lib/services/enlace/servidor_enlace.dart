@@ -130,7 +130,8 @@ class ServidorEnlace {
   Future<void> _emparejar(HttpRequest req) async {
     final res = req.response;
     if (req.contentLength > 4096) return _no(res, 413, 'Petición demasiado grande.');
-    final j = jsonDecode(await utf8.decodeStream(req)) as Map;
+    final j = jsonDecode(await utf8.decodeStream(req)
+        .timeout(const Duration(seconds: 10))) as Map;
     final nonce = '${j['nonce']}';
     final codigo = emparejador.comprobar(nonce, _huella, '${j['prueba']}');
     if (codigo == null) return _no(res, 403, 'Código incorrecto o caducado.');

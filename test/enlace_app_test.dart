@@ -14,7 +14,10 @@ import 'package:vierordt/services/enlace/cliente_enlace.dart';
 import 'package:vierordt/services/enlace/enlace.dart';
 import 'package:vierordt/services/enlace/enlace_app.dart';
 import 'package:vierordt/services/enlace/servidor_enlace.dart';
+import 'package:vierordt/services/generation_coordinator.dart';
 import 'package:vierordt/services/model_manager.dart';
+import 'package:vierordt/services/server/local_api_server.dart';
+import 'package:vierordt/services/uso_modelo.dart';
 
 void main() {
   late Directory tmp;
@@ -82,6 +85,16 @@ void main() {
     await m.usarRemoto(d);
     expect((m.activeTemplate, m.contextSize), (ChatTemplate.propia, 4096));
     expect(formatChat(m.activeTemplate, const [TemplateTurn('user', 'hola')]), contains('[user]hola</s>[assistant]'));
+
+    // Mientras responde a otro programa o equipo, el chat espera en vez de cortarlo.
+    final motor = await LocalApiServer.instance.motor();
+    final visto = <UsuarioModelo?>[];
+    await for (final _ in motor.generar('x', const GenerationOptions())) {
+      visto.add(m.uso.titular);
+      expect(m.uso.impedimento(UsuarioModelo.chat), contains('Otro programa o equipo'));
+    }
+    expect(visto, [UsuarioModelo.otro]);
+    expect(m.uso.titular, null);
 
     // Se libera y vuelve solo, como un modelo local.
     await m.liberarMemoria();
