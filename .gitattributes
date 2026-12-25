@@ -5,3 +5,6 @@
 *.dll filter=lfs diff=lfs merge=lfs -text
 *.dylib filter=lfs diff=lfs merge=lfs -text
 .so filter=lfs diff=lfs merge=lfs -text
+
+# Copia de llama.cpp: idéntica a la oficial, también en Windows.
+packages/vierordt_llm/src/llama.cpp/** -text linguist-vendored

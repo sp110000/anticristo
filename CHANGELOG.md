@@ -7,6 +7,10 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Motor
+- llama.cpp va dentro del repositorio, sin cambios. Anticristo se compila aunque el oficial
+  no esté. `scripts/actualizar_llama.sh` trae cada versión nueva.
+
 ### Anticristo Code
 - «Verificado» exige más: Code comprueba con cambios mecánicos del programa que las
   pruebas notarían el fallo, y dice qué exigencia queda sin demostrar.

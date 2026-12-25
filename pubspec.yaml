@@ -26,8 +26,8 @@ dependencies:
   # el proceso hacia el token ~128 en Android). Ver third_party/fllama/README.md.
   fllama:
     path: third_party/fllama/src
-  # Motor llama.cpp de escritorio (Linux/Windows). llama.cpp es un submódulo:
-  # `git submodule update --init --recursive`. Ver packages/vierordt_llm/README.md.
+  # Motor llama.cpp de escritorio (Linux/Windows). Lleva dentro una
+  # copia de llama.cpp. Ver packages/vierordt_llm/README.md.
   vierordt_llm:
     path: packages/vierordt_llm
   # QuickJS aislado para ejecutar pruebas de JavaScript en el dispositivo.

@@ -13,11 +13,9 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: true
       - name: Engine metadata
         run: |
-          git -C packages/vierordt_llm/src/llama.cpp rev-parse HEAD
+          cat packages/vierordt_llm/src/llama.cpp/VERSION_ANTICRISTO
           grep -i qwen4 packages/vierordt_llm/src/llama.cpp/src/llama-arch.cpp
       - uses: subosito/flutter-action@v2
         with:

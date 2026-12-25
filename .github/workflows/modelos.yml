@@ -29,8 +29,6 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -54,7 +52,7 @@ jobs:
         run: |
           python packages/vierordt_llm/src/llama.cpp/convert_hf_to_gguf.py e5 --outtype f16 --outfile e5-f16.gguf
           cmake -S packages/vierordt_llm/src/llama.cpp -B qb -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF \
-            -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=OFF > /dev/null
+            -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=OFF -DLLAMA_BUILD_APP=OFF > /dev/null
           cmake --build qb --target llama-quantize -j4 > /dev/null
           # Vocabulario (250k x 384) en Q5_0 para quedar por debajo de 100 MB
           # (límite por fichero de GitHub Pages); las K-quants no admiten 384.
