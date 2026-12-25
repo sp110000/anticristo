@@ -173,6 +173,8 @@ class ServidorOpenAi {
         ..headers.chunkedTransferEncoding = false;
       final red = await res.detachSocket();
       _enMarcha.add(red);
+      // Cada trozo sale en cuanto está, sin esperar a juntarse con el siguiente.
+      red.setOption(SocketOption.tcpNoDelay, true);
       final roto = Completer<void>();
       void seFue([Object? _]) => roto.isCompleted ? null : roto.complete();
       red.listen((_) {}, onDone: seFue, onError: seFue);

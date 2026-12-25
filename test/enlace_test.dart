@@ -22,6 +22,14 @@ class _SinMotor implements InferenceEngine {
   dynamic noSuchMethod(Invocation i) => throw StateError('no se debe usar el motor local');
 }
 
+bool _hayOpenssl() {
+  try {
+    return Process.runSync('openssl', ['version']).exitCode == 0;
+  } on ProcessException {
+    return false;
+  }
+}
+
 void main() {
   late Directory dir;
   late ServidorEnlace pc;
@@ -75,7 +83,7 @@ void main() {
     final x = await Process.run('openssl', ['x509', '-in', f.path, '-noout', '-pubkey']);
     final y = await Process.run('openssl', ['ec', '-in', k.path, '-pubout']);
     expect(x.stdout, y.stdout);
-  }, skip: Process.runSync('which', ['openssl']).exitCode != 0 ? 'sin openssl' : false);
+  }, skip: _hayOpenssl() ? false : 'sin openssl');
 
   test('emparejar, preguntar y generar', () async {
     final d = await emparejar();
