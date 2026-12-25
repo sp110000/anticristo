@@ -7,6 +7,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.10.0] · 2026-12-25
+
 ### Tus documentos
 - Importa casi cualquier archivo: PDF, Word, Excel, PowerPoint, OpenDocument, EPUB,
   HTML, CSV, correo, texto, código e imágenes. En Android también con «Compartir», y
