@@ -1,0 +1,54 @@
+# Temporal: por qué la ventana sale negra. Usa la app ya compilada en otra ejecución.
+name: macOS ver
+on:
+  push:
+    branches: [claude/macos]
+    paths: ['.github/workflows/macos-ver.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  ver:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.38.10
+          channel: stable
+          cache: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos
+          run-id: 51848351768
+          github-token: ${{ github.token }}
+          path: art
+      - run: |
+          mkdir -p ver
+          system_profiler SPDisplaysDataType | head -30
+          z=$(find art -name 'vierordt-macos-arm64.zip'); ditto -x -k "$z" app; ls app
+          foto() { # nombre app
+            open "$2"; sleep 25; screencapture -x "ver/$1.png"
+            n=$(basename "$2" .app)
+            log show --last 40s --style compact --predicate "process == \"$n\"" | grep -iE "flutter|error|fail|denied|deny|metal|exception" | head -60 > "ver/$1.txt" || true
+            pkill -x "$n" || true; sleep 2
+          }
+          foto anticristo app/Vierordt.app
+          cp -R app/Vierordt.app app2.app; mkdir sinimp; mv app2.app sinimp/Vierordt.app
+          plutil -insert FLTEnableImpeller -bool NO sinimp/Vierordt.app/Contents/Info.plist || true
+          codesign --force --sign - --entitlements macos/Runner/Release.entitlements sinimp/Vierordt.app
+          foto sin-impeller sinimp/Vierordt.app
+          mkdir caja; cp -R app/Vierordt.app caja/Vierordt.app
+          codesign --force --sign - caja/Vierordt.app
+          foto sin-caja caja/Vierordt.app
+      - run: |
+          flutter create --platforms=macos control > /dev/null; cd control; flutter build macos --release > /dev/null
+          open build/macos/Build/Products/Release/control.app; sleep 20; screencapture -x ../ver/control.png
+      - run: tail -n 60 ver/*.txt
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ver
+          path: ver
