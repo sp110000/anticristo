@@ -17,7 +17,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ### Teléfono
 - Android: una tarea de Code, una respuesta o la descarga de un modelo siguen al salir
   de la app o apagar la pantalla, con un aviso mientras dura. Antes se soltaba el modelo
-  al salir y el sistema podía cerrar la app. Sin verificar en un teléfono.
+  al salir y el sistema podía cerrar la app. Comprobado con una respuesta en Android 14
+  emulado; algunos fabricantes cierran apps por su cuenta, y falta un teléfono de verdad.
 
 ### Modelos
 - Catálogo v3: DeepSeek V4.1 Flash 1214 Uncensored en sus seis versiones (de 223 a
