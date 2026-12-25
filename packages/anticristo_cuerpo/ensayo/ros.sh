@@ -8,7 +8,7 @@ raiz="$(cd "$(dirname "$0")/.." && pwd)"
 caso="$1"
 source "/opt/ros/${ROS_DISTRO:-jazzy}/setup.bash"
 set -u
-export TURTLEBOT3_MODEL=burger ROS_LOCALHOST_ONLY=1 LIBGL_ALWAYS_SOFTWARE=1 PYTHONUNBUFFERED=1
+export TURTLEBOT3_MODEL=burger ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST LIBGL_ALWAYS_SOFTWARE=1 PYTHONUNBUFFERED=1
 export ANTICRISTO_GUARDIAN_LIB="$raiz/guardian/build/libguardian.so"
 d="$(mktemp -d)"
 tb="$(ros2 pkg prefix turtlebot3_gazebo)/share/turtlebot3_gazebo"
@@ -24,7 +24,7 @@ espera() { for _ in $(seq 60); do timeout 4 ros2 topic echo --once "$1" >/dev/nu
 for t in /odom /scan; do
   espera "$t" || { echo "No llega $t"; tail -n 20 "$d"/*; exit 2; }
 done
-sellado=false; ros2 topic info /cmd_vel | grep -q TwistStamped && sellado=true
+case "$(ros2 topic info /cmd_vel)" in *TwistStamped*) sellado=true ;; *) sellado=false ;; esac
 lanza vigia python3 "$raiz/ros/vigia.py" --ros-args -p tope:=0.2 -p sellado:=$sellado
 for _ in $(seq 40); do (exec 3<>/dev/tcp/127.0.0.1/9090) 2>/dev/null && break; sleep 0.5; done
 ficha="$raiz/fichas/turtlebot3.json" mision="$raiz/ensayo/robot.json" lejos=1.4
