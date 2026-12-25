@@ -31,7 +31,7 @@ class LocalApiServer {
   static const _kActivo = 'api_local_activa';
   static const _kToken = 'api_local_token';
 
-  late final _servidor = ServidorOpenAi(token: () => _token, motor: _motor);
+  late final _servidor = ServidorOpenAi(token: () => _token, motor: motor);
   String _token = '';
   String? ultimoError;
 
@@ -86,7 +86,8 @@ class LocalApiServer {
   @visibleForTesting
   Stream<String> Function(String prompt, GenerationOptions opciones)? generador;
 
-  Future<Motor> _motor() async {
+  /// Con qué responde la app ahora mismo.
+  Future<Motor> motor() async {
     if (generador case final g?) {
       return (aviso: null, plantilla: ChatTemplate.chatml, generar: g);
     }
