@@ -1,6 +1,6 @@
-# Documentación técnica · Vierordt
+# Documentación técnica · Anticristo
 
-Índice de la documentación del proyecto **Vierordt** (asistente médico clínico offline con RAG local, Flutter).
+Índice de la documentación de **Anticristo** (IA de propósito general, offline y local, en Flutter; antes Vierordt).
 
 > Toda la documentación está basada exclusivamente en el código fuente del repositorio. Los hallazgos distinguen entre *confirmado por lectura*, *muy probable (requiere ejecución)*, *hipótesis* y *falso positivo*.
 
@@ -12,7 +12,7 @@
 | 01 | [Arquitectura](01-architecture.md) | Capas, responsabilidad de cada módulo, flujo de datos, patrones, diagramas |
 | 02 | [Estructura de carpetas](02-folder-structure.md) | Mapa comentado de carpetas y archivos importantes |
 | 03 | [Base de datos](03-database.md) | Drift, SQLite, tablas, relaciones, índices, FTS5, migraciones, persistencia |
-| 04 | [Pipeline RAG](04-rag-pipeline.md) | Embeddings, ONNX, recuperación híbrida, Reciprocal Rank Fusion, prompt final |
+| 04 | [Pipeline RAG](04-rag-pipeline.md) | Lectura de archivos e imágenes, troceado, búsqueda por palabras y por significado, citas |
 | 05 | [Sistema LLM](05-llm-system.md) | ModelManager, LLMEngine, GGUF, descarga, streaming, gestión de modelos |
 | 06 | [Servicios](06-services.md) | Inventario, responsabilidades, dependencias y flujos entre servicios |
 | 07 | [Gestión de estado](07-state-management.md) | Provider, AppState, flujo de eventos, `notifyListeners`, estado global |
@@ -26,6 +26,7 @@
 | 16 | [Motor web (wllama)](16-motor-web-wllama.md) | Contrapartida web de `FllamaEngine`; supuestos a verificar |
 | 17 | [Plan Vierordt](17-plan-dropgguf.md) | Acoplamiento, defectos verificados de la ruta web, diseño e itinerario por fases |
 | 18 | [Despliegue web](18-despliegue-web.md) | Build, assets obligatorios, COOP/COEP, Cloudflare Pages y GitHub Pages |
+| 21 | [Evaluación del RAG](21-evaluacion-rag.md) | Medidas de la búsqueda en documentos y cómo repetirlas |
 
 Ver también [`../CLAUDE.md`](../CLAUDE.md) para la guía de comportamiento de Claude Code en este repositorio.
 

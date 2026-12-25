@@ -394,8 +394,5 @@ de carrera, manejo de errores, pérdida de datos y corrupción de BD:
   `firebase_options.dart`, sin uso en `lib/`). Es configuración huérfana; siendo
   la app offline por diseño, puede eliminarse sin efecto, pero se deja intacta a
   la espera de confirmación del propietario.
-- **Recall de FTS con AND:** `searchFts` exige que **todas** las palabras (incluidas
-  vacías como "de/el/la") aparezcan en el fragmento; en preguntas largas esto puede
-  devolver 0 candidatos. No es un crash y es comportamiento previo (precisión sobre
-  cobertura); cambiarlo a OR afectaría la calidad clínica de la recuperación, así
-  que se deja como decisión de *tuning* pendiente.
+- **Recall de FTS con AND:** resuelto. La búsqueda une los términos con OR y ordena
+  por BM25 (`docs/04-rag-pipeline.md`; medidas en `docs/21-evaluacion-rag.md`).

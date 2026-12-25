@@ -56,6 +56,15 @@ void main() {
     await tmp.delete(recursive: true);
   });
 
+  test('el visor separa las tablas del texto que las rodea', () {
+    expect(partirTablas('Gastos\n| a | b |\n| --- | --- |\n| 1 | 2 |\nNota'), [
+      (false, 'Gastos'),
+      (true, '| a | b |\n| --- | --- |\n| 1 | 2 |'),
+      (false, 'Nota'),
+    ]);
+    expect(partirTablas('Sin tablas\nx | y'), [(false, 'Sin tablas\nx | y')]);
+  });
+
   String id(String n) => s.documents.firstWhere((d) => d.name == n).id;
 
   test('importa lo legible y sigue si uno falla', () {

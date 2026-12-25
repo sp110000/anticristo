@@ -55,6 +55,12 @@ git add packages/vierordt_llm/src/llama.cpp && git commit -m "build: llama.cpp b
 - Restaurar trocea el prompt de otra forma y el redondeo puede cambiar un token
   casi empatado: el texto no siempre es idéntico al de una lectura desde cero.
 
+## Leer imágenes (ABI 5)
+
+`vllm_vision_load/read/stop/free` usan `mtmd` de llama.cpp (`libmtmd` va en el
+paquete) con un modelo de visión y su mmproj, aparte del modelo del chat. Prueba con
+modelo real: `test/vision_e2e_test.dart`.
+
 ## Clonar
 
 ```bash

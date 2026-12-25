@@ -74,6 +74,7 @@ jobs:
           server=$!
           trap 'kill "$server"' EXIT
           node tool/code_web_test.cjs
+          node tool/documentos_web_test.cjs
       - name: Vista previa aislada en Chromium
         run: bash scripts/vista_web_test.sh
       - name: Modelos de prueba (caché)

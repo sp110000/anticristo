@@ -159,26 +159,54 @@ class _DocumentoScreenState extends State<DocumentoScreen> {
                 ? Text(texto,
                     style: const TextStyle(
                         fontFamily: 'JetBrainsMono', fontSize: 12.5))
-                : texto.contains('\n|') || texto.startsWith('|')
-                    ? SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 1400),
-                          child: IntrinsicWidth(
-                              child: MarkdownBody(
-                                  data: texto,
-                                  sizedImageBuilder: (c) => Text(c.alt ?? ''),
-                                  styleSheet: MarkdownStyleSheet(
-                                      tableColumnWidth:
-                                          const IntrinsicColumnWidth()))),
-                        ))
-                    : Text(texto,
-                        style: const TextStyle(fontSize: 14, height: 1.5)),
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final (tabla, t) in partirTablas(texto))
+                        tabla
+                            ? _tabla(t)
+                            : Text(t,
+                                style:
+                                    const TextStyle(fontSize: 14, height: 1.5)),
+                    ]),
           ),
         ]),
       ),
     );
   }
+
+  Widget _tabla(String t) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1400),
+            child: IntrinsicWidth(
+                child: MarkdownBody(
+                    data: t,
+                    sizedImageBuilder: (c) => Text(c.alt ?? ''),
+                    styleSheet: MarkdownStyleSheet(
+                        tableColumnWidth: const IntrinsicColumnWidth()))),
+          ),
+        ),
+      );
+}
+
+/// Separa las tablas (líneas que empiezan por «|») del resto del texto. Juntos,
+/// Markdown mete en la tabla la línea que la sigue y el párrafo no se ajusta al
+/// ancho.
+@visibleForTesting
+List<(bool, String)> partirTablas(String texto) {
+  final out = <(bool, List<String>)>[];
+  for (final l in texto.split('\n')) {
+    final tabla = l.startsWith('|');
+    if (out.isEmpty || out.last.$1 != tabla) out.add((tabla, []));
+    out.last.$2.add(l);
+  }
+  return [
+    for (final (tabla, l) in out)
+      if (l.join().trim().isNotEmpty) (tabla, l.join('\n').trim())
+  ];
 }
 
 /// La página tal cual es en el PDF (o la imagen importada).
