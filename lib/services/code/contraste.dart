@@ -56,6 +56,48 @@ class Contraste {
       'esperado por prueba, calculado a mano. Máximo 5 pruebas, todas distintas. '
       'Responde solo con un bloque ```.';
 
+  /// Pide las exigencias del encargo por separado: con todas a la vez un modelo
+  /// pequeño escribe cinco veces la misma prueba y deja lo demás sin comprobar.
+  static String peticionRequisitos(String objetivo) => 'Encargo: $objetivo\n\n'
+      'Enumera lo que el programa debe hacer para cumplir el encargo, una cosa por '
+      'línea y en una frase corta. Separa en líneas distintas lo que vaya unido con '
+      'comas, «y», «o» o «ni». No añadas nada que el encargo no diga, ni escribir o '
+      'ejecutar pruebas. Máximo 6 líneas, numeradas.';
+
+  static List<String> requisitos(String respuesta) => {
+        for (final m in RegExp(r'^\s*(?:\d+[.)]|[-*•])\s+(.+)$', multiLine: true)
+            .allMatches(respuesta))
+          if (!_soloPruebas.hasMatch(m[1]!)) m[1]!.replaceAll('**', '').trim()
+      }.take(6).toList();
+  static final _soloPruebas =
+      RegExp(r'\b(?:pruebas?|tests?|diff)\b', caseSensitive: false);
+
+  /// Una sola prueba para una sola exigencia. Lo que cambia va al final para que
+  /// el motor reutilice el resto del prompt.
+  static String peticionCaso({
+    required String objetivo,
+    required String requisito,
+    required String rutaSuite,
+    required String suite,
+    required Map<String, String> codigoAntes,
+    required String destino,
+    String? inutil,
+  }) =>
+      'Encargo: $objetivo\n\n'
+      'Pruebas que ya existen ($rutaSuite):\n```\n$suite\n```\n\n'
+      '${[
+        for (final e in codigoAntes.entries)
+          'Código ANTES del encargo (${e.key}):\n```\n${e.value}\n```\n'
+      ].join('\n')}\n'
+      'Escribe el archivo $destino con UNA sola prueba corta, con el mismo estilo y '
+      'los mismos import. Comprueba solo esto: «$requisito»\n'
+      'Elige los datos para que un programa que cumple todo lo demás pero olvida '
+      'justo eso dé un resultado distinto. Un solo valor esperado, calculado a mano '
+      'según el encargo. Responde solo con un bloque ```.'
+      '${inutil == null ? '' : '\n\nEsta prueba no sirve, porque ya pasaba con el '
+          'código de ANTES del encargo:\n```\n$inutil\n```\nEscribe otra con datos '
+          'distintos, con los que el código de antes dé un resultado equivocado.'}';
+
   /// Archivos de un solo caso, listos para ejecutar.
   static List<String> casos(String respuesta, String ruta, String suite) {
     final lengua = _lengua(ruta);
