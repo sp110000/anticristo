@@ -126,6 +126,7 @@ class HerramientasProyecto {
     if (alguno(RegExp(r'\.py$'))) _python(n);
     if (hay('go.mod')) _go();
     if (hay('Cargo.toml')) _rust();
+    if (alguno(RegExp(r'\.csproj$'))) _dotnet(n);
     if (hay('composer.json') || alguno(RegExp(r'\.php$'))) _php();
     if (alguno(RegExp(r'\.rb$'))) _ruby(n);
     if (lista.every((h) => !const {'jest', 'vitest', 'mocha'}.contains(h.nombre))) _ts(n);
@@ -140,7 +141,7 @@ class HerramientasProyecto {
       for (final (r, q) in [
         (RegExp(r'\.kt$'), 'Kotlin sin Gradle ni Maven'),
         (RegExp(r'\.swift$'), 'Swift'),
-        (RegExp(r'\.cs$'), 'C#'),
+        if (!alguno(RegExp(r'\.csproj$'))) (RegExp(r'\.cs$'), 'C# sin proyecto (.csproj)'),
       ]) {
         if (alguno(r)) {
           faltan.add('Las pruebas de $q no se ejecutan aquí: puedes editar y '
@@ -256,6 +257,7 @@ class HerramientasProyecto {
         'cargo' || 'rustc' => _entornoRust(nombre),
         'ruby' => _entornoRuby(),
         'python3' => _entornoPython(),
+        'dotnet' => _entornoDotnet(),
         _ => _entornoSimple(nombre),
       };
   final _entornos = <String, Entorno?>{};
@@ -380,6 +382,63 @@ class HerramientasProyecto {
         'cargo test', [e.exe, 'test', '--offline', '--color', 'never'],
         RegExp(r'test result: ok\. [1-9]\d* passed'),
         montajes: e.montajes, entorno: e.variables));
+  }
+
+  /// xUnit, NUnit, MSTest… en cada proyecto de pruebas, con los paquetes ya descargados.
+  void _dotnet(Set<String> n) {
+    final pruebas = n.where((x) => x.endsWith('.csproj') &&
+        lee(x).contains(RegExp(r'Microsoft\.NET\.Test\.Sdk|<IsTestProject>true'))).toList()..sort();
+    final e = entorno('dotnet');
+    if (e == null) {
+      faltan.add('Falta el SDK de .NET para compilar y probar.');
+    } else if (pruebas.isEmpty) {
+      return;
+    } else if (pruebas.expand((x) => RegExp(r'<PackageReference\s[^>]*Include="([^"$]+)"').allMatches(lee(x)))
+        .any((m) => !Directory(p.join(_nuget, m[1]!.toLowerCase())).existsSync())) {
+      faltan.add('Faltan las dependencias de .NET: ejecuta «dotnet restore» antes de '
+          'desconectarte.');
+    } else {
+      for (final x in pruebas) {
+        lista.add(Herramienta('dotnet test', [e.exe, 'test', x],
+            RegExp(r'(Passed|succeeded):\s+[1-9]'), montajes: e.montajes, entorno: e.variables));
+      }
+    }
+  }
+
+  String get _nuget => env['NUGET_PACKAGES'] ?? '${env['HOME']}/.nuget/packages';
+
+  Entorno? _entornoDotnet() {
+    final exe = buscar('dotnet');
+    if (exe == null || !Platform.isLinux) return null;
+    final base = p.dirname(exe);
+    if (base == '/' || base == env['HOME']) return null;
+    // .NET deja sus cerrojos en la carpeta personal que diga este archivo. El de verdad no se
+    // enseña: lleva los nombres de quienes usan el equipo.
+    final id = RegExp(r'^[UG]id:\s+(\d+)', multiLine: true)
+        .allMatches(File('/proc/self/status').readAsStringSync()).map((m) => m[1]).join(':');
+    final usuario = File(p.join(cache().path, 'passwd'))
+      ..writeAsStringSync('anticristo:x:$id::/tmp:/bin/sh\n');
+    return (exe: exe, montajes: {
+      usuario.path: '/etc/passwd',
+      if (!p.isWithin('/usr', exe)) base: base,
+      if (Directory(_nuget).existsSync()) _nuget: '/nuget',
+    }, variables: {
+      'PATH': '$base:/usr/bin:/bin',
+      'DOTNET_ROOT': base,
+      'DOTNET_CLI_HOME': '/tmp',
+      'DOTNET_CLI_TELEMETRY_OPTOUT': '1',
+      'DOTNET_NOLOGO': '1',
+      'DOTNET_CLI_UI_LANGUAGE': 'en',
+      // Reserva un archivo de 2 TB en memoria: supera el límite de tamaño y muere.
+      'DOTNET_EnableWriteXorExecute': '0',
+      'MSBUILDDISABLENODEREUSE': '1',
+      'UseSharedCompilation': 'false',
+      'NUGET_PACKAGES': '/nuget',
+      // Propiedades de MSBuild: compila fuera de la copia y solo usa lo descargado.
+      'ArtifactsPath': '/cache/dotnet',
+      'RestoreSources': '/tmp',
+      'NuGetAudit': 'false',
+    });
   }
 
   void _php() {

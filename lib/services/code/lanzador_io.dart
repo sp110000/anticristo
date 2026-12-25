@@ -263,10 +263,12 @@ class Lanzador {
     }
     if (n.any((x) => x.endsWith('.csproj'))) {
       if (h.entorno('dotnet') case final e?) {
-        yield _arranque('.NET', [e], [e.exe, 'run'], variables: const {
-          'DOTNET_CLI_HOME': '/tmp', 'DOTNET_CLI_TELEMETRY_OPTOUT': '1', 'DOTNET_NOLOGO': '1',
-          'ASPNETCORE_URLS': 'http://127.0.0.1:8080'
-        });
+        for (final x in n.where((x) => x.endsWith('.csproj'))) {
+          if (!_lee(repo, x).contains(RegExp(r'<OutputType>(Win)?Exe|Sdk="Microsoft\.NET\.Sdk\.Web"', caseSensitive: false))) continue;
+          yield _arranque('.NET · $x', [e], [e.exe, 'run', '--project', x], variables: const {
+            'ASPNETCORE_URLS': 'http://127.0.0.1:8080'
+          });
+        }
       }
     }
     if (n.contains('index.php')) {

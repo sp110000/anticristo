@@ -297,6 +297,11 @@ class DiskRepo implements LocalRepo {
         continue;
       }
       if (entry is Directory) {
+        // Lo que compila .NET: traería código generado y rutas del equipo.
+        if (const {'bin', 'obj'}.contains(p.basename(name)) &&
+            dir.listSync().any((e) => e.path.endsWith('.csproj'))) {
+          continue;
+        }
         if (_filtro.carpeta(name)) await _recorrer(entry, rutas);
       } else if (entry is File && _filtro.fichero(name) &&
           (sdk == null || name.endsWith('.dart'))) {

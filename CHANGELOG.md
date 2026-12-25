@@ -14,6 +14,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Ejecuta las pruebas de TypeScript (sin Jest ni Vitest), Java (Maven, Gradle, JUnit o
   sin nada), Kotlin con Gradle, C y C++ (CMake o archivos sueltos). En C y C++ sueltos
   también falla si la prueba pasa pero el programa lee fuera de su memoria. En Linux.
+- C# en Linux: ejecuta las pruebas de proyectos .NET y sus programas, sin internet y con los
+  paquetes ya descargados.
 - En Windows, también las de Go y TypeScript (Node 22.6 o posterior), instalados para todo
   el equipo. Antes, solo las de Python y JavaScript.
 - La primera prueba que crea el agente en un proyecto se ejecuta sin volver a abrirlo.

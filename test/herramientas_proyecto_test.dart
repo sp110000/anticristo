@@ -93,6 +93,18 @@ void main() {
     'total_test.cpp': '#include <cassert>\n#include <vector>\n#include "lib/total.hpp"\n'
         'int main() { std::vector<int> v{1, 1, 1}; assert(total(v.data(), 3) == 2); }\n',
   });
+  lenguaje('dotnet test', 'Suma/Calculo.cs', 'a + b', 'a - b', {
+    'Suma/Suma.csproj': _csproj(''),
+    'Suma/Calculo.cs': 'public static class Calculo { public static int Suma(int a, int b) => a + b; }\n',
+    // Restos de otra compilación: no deben entrar en la copia.
+    'Suma/obj/Viejo.cs': 'esto no compila',
+    'Suma.Tests/Suma.Tests.csproj': _csproj('<PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />'
+        '<PackageReference Include="xunit" Version="2.9.2" />'
+        '<PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />'
+        '<ProjectReference Include="../Suma/Suma.csproj" />'),
+    'Suma.Tests/CalculoTests.cs': 'using Xunit;\npublic class CalculoTests {\n'
+        '  [Fact] public void Suma() => Assert.Equal(3, Calculo.Suma(1, 2));\n}\n',
+  });
   lenguaje('ctest', 'suma.c', 'a + b', 'a - b', {
     'CMakeLists.txt': 'cmake_minimum_required(VERSION 3.16)\nproject(ej C)\nenable_testing()\n'
         'add_executable(prueba suma.c prueba.c)\nadd_test(NAME suma COMMAND prueba)\n',
@@ -209,3 +221,6 @@ class SumaTest { @Test fun suma() = assertEquals(3, suma(1, 2)) }
     }
   });
 }
+
+String _csproj(String referencias) => '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>'
+    '<TargetFramework>net8.0</TargetFramework></PropertyGroup><ItemGroup>$referencias</ItemGroup></Project>\n';

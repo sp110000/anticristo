@@ -77,6 +77,7 @@ fuera del aislamiento, sin red y sin ejecutar nada del proyecto; las pruebas van
 | TypeScript sin Jest ni Vitest | Node 22.6 o posterior (o `tsx` en el proyecto) | Node 22.6 o posterior | no | no |
 | Java, Kotlin con Maven o Gradle | JDK y las dependencias ya descargadas | no | no | no |
 | Java sin Maven ni Gradle | JDK: clases `…Test` con `main` y `assert`, o JUnit si está en `~/.m2` | no | no | no |
+| C# | SDK de .NET (probado con la 8) y los paquetes ya descargados; cada proyecto de pruebas (xUnit, NUnit, MSTest) | no | no | no |
 | C, C++ con CMake | CMake y CTest | no | no | no |
 | C, C++ sin CMake | gcc: cada `test_*` o `*_test` es un programa; vigila la memoria | no | no | no |
 | Otros | no | no | no | no |
@@ -88,9 +89,9 @@ que el cambio está sin comprobar. Las órdenes son fijas
 (`lib/services/code/herramientas_proyecto.dart`): ni el modelo ni el proyecto
 las eligen. Corren en Bubblewrap, sin red, sobre una copia, y las dependencias
 se montan en solo lectura. Instálalas antes de viajar (`npm install`,
-`cargo fetch`, `go mod download`, `mvn test`, `gradle test`). Para Java, C y C++, la
-verificación por casos (qué exigencia demuestra cada prueba) aún no está: esas tareas
-terminan con las pruebas ejecutadas y el aviso de qué queda sin demostrar.
+`cargo fetch`, `go mod download`, `mvn test`, `gradle test`, `dotnet restore`). Para Java,
+C#, C y C++, la verificación por casos (qué exigencia demuestra cada prueba) aún no está:
+esas tareas terminan con las pruebas ejecutadas y el aviso de qué queda sin demostrar.
 
 ### Terminal
 

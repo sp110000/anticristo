@@ -74,7 +74,7 @@ abstract class GitSession {
 /// Reglas de protección comunes a todos los proyectos.
 class Proteccion {
   static final _prueba = RegExp(
-      r'(^|/)(test|tests|__tests__|spec|integration_test)/|(^|/)test_[^/]*$|'
+      r'(^|/)(test|tests|__tests__|spec|integration_test|[^/]+\.(\w*)Tests?)/|(^|/)test_[^/]*$|'
       r'[._](test|spec)\.[a-z]+$|Tests?\.(php|java|kt|cs|swift)$');
   static final _generado = RegExp(r'\.(g|freezed)\.dart$|\.min\.js$');
   static final _configuracion = RegExp(
@@ -82,7 +82,8 @@ class Proteccion {
       r'analysis_options\.yaml|tsconfig\.json|pyproject\.toml|'
       r'(jest|vitest|babel|eslint|vite)[^/]*|go\.(mod|sum)|Cargo\.(toml|lock)|'
       r'composer\.(json|lock)|Gemfile|Makefile|CMakeLists\.txt|conftest\.py|'
-      r'setup\.(py|cfg)|tox\.ini|build\.gradle(\.kts)?|pom\.xml)$');
+      r'setup\.(py|cfg)|tox\.ini|build\.gradle(\.kts)?|pom\.xml|'
+      r'[^/]+\.(csproj|sln|slnx|props|targets)|global\.json|nuget\.config)$', caseSensitive: false);
 
   static bool esPrueba(String ruta) => _prueba.hasMatch(ruta);
   /// Archivo que el ejecutor de pruebas recoge (no un ayudante).
