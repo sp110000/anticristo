@@ -847,13 +847,21 @@ Reglas:
     return fallan;
   }
 
+  /// Un caso que falla después de esto es que no acaba. Compilar lleva lo suyo, y más
+  /// en un equipo lento: el triple de lo que tarda uno que pasa, y 4 s como poco.
+  Duration _cuelga = const Duration(seconds: 4);
+
   Future<({bool passed, String output})> _probarCaso(
-          Map<String, String> base, _Exigencia e, String codigo, String caso) =>
-      repo.probarCon({
-        ...base,
-        if (codigo.isNotEmpty) _codigoAntes().keys.first: codigo,
-        _rutaCasos: Contraste.conOrden(caso, _rutaCasos, e.texto)
-      });
+      Map<String, String> base, _Exigencia e, String codigo, String caso) async {
+    final reloj = Stopwatch()..start();
+    final r = await repo.probarCon({
+      ...base,
+      if (codigo.isNotEmpty) _codigoAntes().keys.first: codigo,
+      _rutaCasos: Contraste.conOrden(caso, _rutaCasos, e.texto)
+    });
+    if (r.passed && reloj.elapsed * 3 > _cuelga) _cuelga = reloj.elapsed * 3;
+    return r;
+  }
 
   /// Un programa que lo hace todo mal falla cualquier caso, y eso no demuestra
   /// ninguna exigencia. El caso de cada una tiene que pasar en el programa que
@@ -1036,7 +1044,7 @@ Reglas:
       }) {
         for (final v in Contraste.variantes(s, _rutaCasos)) {
           final h = Contraste.huecoEsperado(v, _rutaCasos)!;
-          final c = '${h.$1}"\u00a7"${h.$3}';
+          final c = Contraste.sonda(h, _rutaCasos);
           if (stopped() || !vistos.add(Contraste.datos(c, _rutaCasos))) continue;
           final o = _errores[(codigo, v)] ??= (await _probarCaso(base, todas.first, '', c)).output;
           if (Contraste.obtenido(o) != null || Contraste.daError(_objetivo, o)!) continue;
@@ -1092,7 +1100,7 @@ Reglas:
       if (notas[(codigo, caso)] case final n?) return n;
       final reloj = Stopwatch()..start();
       final r = await _probarCaso(base, e, codigo, caso);
-      if (!r.passed && reloj.elapsed.inSeconds >= 4) {
+      if (!r.passed && reloj.elapsed > _cuelga) {
         colgados.add(codigo);
         return 2;
       }
@@ -1200,7 +1208,7 @@ Reglas:
           if (stopped() || _sinTiempo) return m;
           final h = Contraste.huecoEsperado(v, _rutaCasos);
           if (h == null) continue;
-          final c = '${h.$1}"\u00a7"${h.$3}';
+          final c = Contraste.sonda(h, _rutaCasos);
           final a = _errores[(_files.contents(n), v)] ??= (await _probarCaso(base, todas.first, '', c)).output;
           final suyo = Contraste.daError(_objetivo, a);
           if (suyo == null) break;
@@ -1260,9 +1268,12 @@ Reglas:
 
     void dudar(String m) {
       final linea = Mutantes.linea(_files.contents(n), m);
-      log(m.contains('\n')
-          ? 'Encargo · ninguna prueba distingue el programa de «$linea»'
-          : 'Encargo · falta probar $m con otro número');
+      // Sin tiempo, el cambio por el que iba no tiene la culpa.
+      if (!_sinTiempo) {
+        log(m.contains('\n')
+            ? 'Encargo · ninguna prueba distingue el programa de «$linea»'
+            : 'Encargo · falta probar $m con otro número');
+      }
       todas.last.probada = todas.last.distingue = false;
     }
 
@@ -1304,7 +1315,7 @@ Reglas:
   Future<String?> _llenar(_Exigencia e, Map<String, String> base, String caso) async {
     final h = Contraste.huecoEsperado(caso, _rutaCasos);
     if (h == null) return null;
-    final r = await _probarCaso(base, e, '', '${h.$1}"\u00a7"${h.$3}');
+    final r = await _probarCaso(base, e, '', Contraste.sonda(h, _rutaCasos));
     final v = Contraste.obtenido(r.output);
     if (r.passed || v == null) return null;
     final lleno = '${h.$1}$v${h.$3}';

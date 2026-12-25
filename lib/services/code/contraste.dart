@@ -23,6 +23,7 @@ class Contraste {
     'rb': (RegExp(r'^  def test_', multiLine: true), 'end\n'),
     'go': (RegExp(r'^func Test\w+\(', multiLine: true), ''),
     'dart': (RegExp(r'^  test\(', multiLine: true), '}\n'),
+    'rs': (RegExp(r'^#\[test\]', multiLine: true), ''),
   };
   static const _alias = {'mjs': 'js', 'cjs': 'js', 'ts': 'js'};
 
@@ -87,7 +88,8 @@ class Contraste {
       }
       for (final x in trozos) {
         // Un ejemplo («'ana ruiz' da 'AR'») aclara la exigencia de antes.
-        if (x.startsWith('\u0001') && out.isNotEmpty) {
+        // «cima() devuelve…» no es un ejemplo: es otra exigencia.
+        if (x.startsWith('\u0001') && !RegExp(r'^\w').hasMatch(entero(x)) && out.isNotEmpty) {
           out.last = '${out.last}: ${entero(x)}';
           continue;
         }
@@ -102,6 +104,10 @@ class Contraste {
     if (out.length > 1) {
       out.removeWhere(RegExp(r'^(?:corrige|arregla|revisa) \S+ \S+$',
               caseSensitive: false).hasMatch);
+      // «Devuelve los elementos en el orden equivocado» cuenta lo que pasa hoy. Lo que se
+      // pide va en las demás frases; si dice en qué caso pasa, sí añade algo.
+      final sobra = out.where((x) => _sintoma.hasMatch(x) && !_condicion.hasMatch(x)).toList();
+      if (sobra.length < out.length) out.removeWhere(sobra.contains);
     }
     return out.take(8).toList();
   }
@@ -124,6 +130,11 @@ class Contraste {
     return (i < 0 ? c : c.substring(i)).replaceAllMapped(
         RegExp(r'''('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")|\s+(?:end\b)?'''), (m) => m[1] ?? '');
   }
+
+  static final _sintoma =
+      RegExp(r'\b(?:equivocad|incorrect|err[oó]ne)\w*$', caseSensitive: false);
+  static final _condicion = RegExp(
+      r'\b(?:con|sin|si|cuando|al|para|donde|cada|solo|hay)\b|\d', caseSensitive: false);
 
   static final _incompleto =
       RegExp(r'^(?:con|cuando|para|en caso)\b|^\S+$', caseSensitive: false);
@@ -339,7 +350,7 @@ class Contraste {
   /// demás, la del modelo si trae sus import.
   static String _cabecera(String modelo, String suite, String lengua) {
     if (lengua != 'js') {
-      return RegExp(r'\b(import|require|package)\b').hasMatch(modelo)
+      return RegExp(r'\b(import|require|package)\b|^use ', multiLine: true).hasMatch(modelo)
           ? modelo
           : suite;
     }
@@ -411,7 +422,9 @@ class Contraste {
     for (final m in RegExp(r'(?<![\w.\u0027"-])\d+(?![\w.\u0027"-])').allMatches(t, desde)) {
       final v = int.tryParse(m[0]!);
       if (v == null || v > 1 << 40) continue;
-      for (final n in {...limites, v + 1, v - 1, 0, 1, -v, v * 10, v * 1000 + 5}) {
+      // Primero los que casi siempre tienen sentido: la página 0 o la -1 no existen, y lo
+      // que deba pasar ahí no lo dice el encargo.
+      for (final n in {v + 1, v + 2, ...limites.where((n) => n > 0), v - 1, ...limites, 0, 1, -v, v * 10, v * 1000 + 5}) {
         pon(m.start, m.end, '$n');
       }
     }
@@ -461,7 +474,7 @@ class Contraste {
       } else if (pila.isNotEmpty &&
           pila.last.abre == '(' &&
           pila.last.nombre.isNotEmpty &&
-          !RegExp(r'^(?:test|it|expect|assert\w*|\w*[eE]qual\w*)$').hasMatch(pila.last.nombre) &&
+          !RegExp(r'^(?:test|it|expect|assert\w*!?|\w*[eE]qual\w*)$').hasMatch(pila.last.nombre) &&
           (i == 0 || !RegExp(r'[\w.]').hasMatch(t[i - 1]))) {
         final m = entero.matchAsPrefix(t, i);
         final v = m == null ? null : int.tryParse(m[0]!);
@@ -530,7 +543,8 @@ class Contraste {
   static String? obtenido(String salida) =>
       (RegExp(r'expected .+?, got (.+)').firstMatch(salida)?[1] ??
               RegExp(r"AssertionError: (.+) != '\u00a7'").firstMatch(salida)?[1] ??
-              RegExp(r'Actual: (.+)').firstMatch(salida)?[1])
+              RegExp(r'Actual: (.+)').firstMatch(salida)?[1] ??
+              RegExp(r'^\s*left: (.+)$', multiLine: true).firstMatch(salida)?[1])
           ?.trim();
 
   static final _forma = RegExp(
@@ -538,7 +552,7 @@ class Contraste {
       r'ModuleNotFoundError|IndentationError|NoMethodError|Sin aserciones|'
       r'not a function|Módulo no disponible|undefined: |redeclared|'
       r'build failed|syntax error|Failed to load|Compilation failed|'
-      r'has no attribute|imported and not used');
+      r'has no attribute|imported and not used|could not compile');
 
   /// El caso no se puede ejecutar: no dice nada del código.
   static bool malEscrito(String salida) => _forma.hasMatch(salida);
@@ -561,6 +575,7 @@ class Contraste {
     'py': (RegExp(r'\bself\.assertEqual\('), false),
     'dart': (RegExp(r'\bexpect\('), false),
     'rb': (RegExp(r'\bassert_equal[ (]'), true),
+    'rs': (RegExp(r'\bassert_eq!\('), false),
   };
 
   /// El [archivo] antes del valor esperado, ese valor y lo que sigue; `null` si el caso
@@ -612,6 +627,18 @@ class Contraste {
     );
   }
 
+  /// El caso con un valor imposible en el [hueco], para leer en la salida qué da el
+  /// programa. Rust no compara cosas de tipos distintos: ahí se escribe el valor.
+  static String sonda((String, String, String) hueco, String ruta) {
+    final (antes, _, despues) = hueco;
+    if (_lengua(ruta) != 'rs') return '$antes"\u00a7"$despues';
+    const abre = 'assert_eq!(';
+    final i = antes.lastIndexOf(abre);
+    final dado = antes.substring(i + abre.length).trimRight();
+    return '${antes.substring(0, i)}panic!("\\n  left: {:?}", '
+        '${dado.substring(0, dado.length - 1)}$despues';
+  }
+
   static final _firma = RegExp(
       r'^\s*(?:(?:export|async|static|public|pub|const|final)\s+)*'
       r'(?:(?:function|class|def|func|fn)\b.*|\w[\w<>?\[\] ]*\([^;{}]*\)\s*(?:\{|=>).*'
@@ -629,6 +656,14 @@ class Contraste {
               m[0]!.replaceFirst(RegExp(r'\s*(?:=>|\{).*$'), '').trimRight()
       ].join('\n');
 
+  /// El caso con un nombre neutro. Al cambiar los datos, el suyo ya no vale: con «la
+  /// primera página es la 1», el modelo calcula mal la segunda (medido).
+  static String sinNombre(String caso) => caso
+      .replaceFirstMapped(RegExp(r'''\b(test|it)\((['"`])(?:(?!\2).)*\2'''), (m) => '${m[1]}(${m[2]}caso${m[2]}')
+      .replaceFirst(RegExp(r'\bdef test_\w+'), 'def test_caso')
+      .replaceFirst(RegExp(r'\bfunc Test\w+'), 'func TestCaso')
+      .replaceFirst(RegExp(r'\bfn \w+'), 'fn caso');
+
   /// Pide el valor sin enseñar ni el esperado ni lo que da el código nuevo.
   static String peticionCuenta({
     required String objetivo,
@@ -640,9 +675,8 @@ class Contraste {
       'Funciones del código:\n```\n${firmas(codigoAntes.values)}\n```\n\n'
       'Ejemplos ya comprobados, no los repases:\n```\n$suite\n```\n\n'
       // Los comentarios suelen llevar escrita la cuenta que se quiere comprobar.
-      'Caso con un hueco:\n```\n${caso.replaceAll(RegExp(r'^\s*(?://|#).*\n', multiLine: true), '')}\n```\n\n'
-      '¿Qué valor va en ____ cuando el código ya cumple el encargo? El nombre de '
-      'la prueba puede estar equivocado: fíjate solo en los datos. Haz la cuenta '
+      'Caso con un hueco:\n```\n${sinNombre(caso.replaceAll(RegExp(r'^\s*(?://|#(?!\[)).*\n', multiLine: true), ''))}\n```\n\n'
+      '¿Qué valor va en ____ cuando el código ya cumple el encargo? Haz la cuenta '
       'solo del hueco, en 5 líneas como mucho, sin escribir código ni títulos, y '
       'termina con una línea «VALOR: » seguida solo del valor, escrito como en el código.';
 

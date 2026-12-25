@@ -43,7 +43,7 @@ class Mutantes {
           RegExp(r'^\s*(?:import|from|require|module\.exports|export \{|//|#|\*)').hasMatch(l)) {
         continue;
       }
-      for (final n in _linea(l, sangria)) {
+      for (final n in [..._linea(l, sangria), if (ruta.endsWith('.rs')) ..._rust(l)]) {
         if (n != l) out.add([...lineas.take(i), n, ...lineas.skip(i + 1)].join('\n'));
       }
     }
@@ -72,6 +72,18 @@ class Mutantes {
       if (a[i] != b[i]) return b[i].trim();
     }
     return '';
+  }
+
+  /// En Rust casi ninguno de los otros cambios compila: los tipos no cuadran.
+  static Iterable<String> _rust(String l) sync* {
+    final m = _tapado(l);
+    if (RegExp(r'^\s*(?!let\b|return\b|use\b|pub\b)[^{}]*;\s*$').hasMatch(m)) yield '';
+    for (final p in RegExp(r'\b(first|last|is_some|is_none|is_ok|is_err)(?=\()').allMatches(m)) {
+      yield l.replaceRange(p.start, p.end, const {
+        'first': 'last', 'last': 'first', 'is_some': 'is_none', 'is_none': 'is_some',
+        'is_ok': 'is_err', 'is_err': 'is_ok',
+      }[p[0]]!);
+    }
   }
 
   static Iterable<String> _linea(String l, bool sangria) sync* {

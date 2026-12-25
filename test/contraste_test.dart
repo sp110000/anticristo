@@ -51,7 +51,7 @@ void main() {
     expect(Contraste.malEscrito('ReferenceError: b is not defined'), isTrue);
     expect(Contraste.malEscrito('AssertionError: expected 2, got 3'), isFalse);
     expect(Contraste.casos('No sé.', 'a.test.js', js), isEmpty);
-    expect(Contraste.admite('test/a.rs', '#[test]'), isFalse);
+    expect(Contraste.admite('test/a.java', '@Test void a() {}'), isFalse);
   });
 
   test('hueco: aísla el valor esperado en cada lenguaje', () {
@@ -104,6 +104,19 @@ void main() {
         ["Devuelve las iniciales: 'ana ruiz' da 'AR'", 'Ignora los espacios de más']);
     // Una coma dentro de un ejemplo no separa nada.
     expect(r("Agrupa: [1, 2, 3] da '1-3'."), ["Agrupa: [1, 2, 3] da '1-3'"]);
+  });
+
+  test('la cuenta se pide sin el nombre y con datos que existen', () {
+    const c = "test('la primera página es la 1', () => assert.equal(pagina([1, 2, 3], 1, 2)[0], 1));";
+    final p = Contraste.peticionCuenta(objetivo: 'x', suite: '', codigoAntes: const {}, caso: c);
+    expect(p, contains("test('caso', () => assert.equal(pagina("));
+    expect(p, isNot(contains('primera')));
+    expect(Contraste.sinNombre('    def test_mal(self):'), '    def test_caso(self):');
+    expect(Contraste.sinNombre('#[test]\nfn mal() {'), '#[test]\nfn caso() {');
+    final v = Contraste.variantes(c, 'a.test.js', limites: const {-1, 0, 1})
+        .map((x) => RegExp(r'\], (-?\d+), 2\)').firstMatch(x)?[1]).nonNulls.where((n) => n != '1').toList();
+    expect(v.take(2), ['2', '3']);
+    expect(v, containsAll(['0', '-1']));
   });
 
   test('el encargo sin una exigencia', () {
