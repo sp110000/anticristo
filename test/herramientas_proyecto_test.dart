@@ -184,6 +184,23 @@ class SumaTest { @Test fun suma() = assertEquals(3, suma(1, 2)) }
     expect(h.lista.expand((x) => x.montajes.keys).where((m) => m.contains('.venv')), isEmpty);
   });
 
+  test('la caché de un proyecto olvidado se borra; las demás carpetas, no', () {
+    final base = '${dir.path}/c/anticristo/code-build';
+    final antes = DateTime.now().subtract(const Duration(days: 40));
+    Directory con(String nombre, {DateTime? usada}) {
+      final d = Directory('$base/$nombre')..createSync(recursive: true);
+      if (usada != null) File('${d.path}/.usada')..createSync()..setLastModifiedSync(usada);
+      return d;
+    }
+    final olvidada = con('a' * 24, usada: antes);
+    final reciente = con('b' * 24, usada: DateTime.now());
+    final sinMarca = con('c' * 24);
+    final ajena = con('mis-cosas', usada: antes);
+    expect(HerramientasProyecto(dir.path, {'XDG_CACHE_HOME': '${dir.path}/c'}).cache().existsSync(), isTrue);
+    expect(olvidada.existsSync(), isFalse);
+    expect([reciente, sinMarca, ajena].every((d) => d.existsSync()), isTrue);
+  });
+
   test('lo auxiliar nunca incluye credenciales', () {
     final f = FiltroFuentes();
     expect(f.auxiliar('datos/foto.png'), isTrue);

@@ -573,9 +573,38 @@ class HerramientasProyecto {
   /// aislado; nunca se comparte con las cachés de la persona.
   Directory cache() {
     final base = env['XDG_CACHE_HOME'] ?? '${env['HOME']}/.cache';
-    final d = Directory(p.join(base, 'anticristo', 'code-build',
+    final todas = Directory(p.join(base, 'anticristo', 'code-build'));
+    final d = Directory(p.join(todas.path,
         '${sha256.convert(utf8.encode(root))}'.substring(0, 24)));
     d.createSync(recursive: true);
+    // La marca dice cuándo se usó: la fecha de la carpeta no cambia al compilar
+    // dentro.
+    File(p.join(d.path, '.usada')).writeAsStringSync('');
+    if (_repasada != todas.path) {
+      _repasada = todas.path;
+      _borrarOlvidadas(todas);
+    }
     return d;
+  }
+
+  /// Carpeta de cachés ya repasada en esta ejecución.
+  static String? _repasada;
+
+  /// Las de proyectos que llevan 30 días sin usarse. Solo las que llevan nuestra
+  /// marca y nuestro nombre; se rehacen solas al volver a compilar.
+  static void _borrarOlvidadas(Directory todas) {
+    for (final c in todas.listSync(followLinks: false).whereType<Directory>()) {
+      final marca = File(p.join(c.path, '.usada'));
+      if (!RegExp(r'^[0-9a-f]{24}$').hasMatch(p.basename(c.path)) ||
+          !marca.existsSync() ||
+          DateTime.now().difference(marca.lastModifiedSync()).inDays < 30) {
+        continue;
+      }
+      try {
+        c.deleteSync(recursive: true);
+      } on FileSystemException {
+        // Go deja carpetas de solo lectura: se queda para otra vez.
+      }
+    }
   }
 }
