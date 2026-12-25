@@ -10,7 +10,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ### Anticristo Code
 - «Verificado» exige más: Code comprueba con cambios mecánicos del programa que las
   pruebas notarían el fallo, y dice qué exigencia queda sin demostrar.
-- Reconoce mucho más código correcto con modelos pequeños.
+- A cambio confirma menos. Con modelos pequeños lo habitual es «las pruebas pasan, con esta
+  duda», aunque el código esté bien. Medidas en `docs/23-continuar-code.md`.
 - Una prueba o compilación larga podía morir al azar y contarse como fallida. Pasaba en
   Linux, al reciclar Dart el hilo que la había lanzado.
 - Rechazaba soluciones correctas en JavaScript al confundir un `if` con una función

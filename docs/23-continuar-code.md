@@ -1,6 +1,6 @@
 # Continuar Anticristo Code
 
-Estado de la 1.8.0. Uso:
+Estado de la 1.11.0. Uso:
 [anticristo-code.md](anticristo-code.md).
 
 > Fusionar en `main` actualiza la web (`pages.yml`); si además cambia
@@ -192,8 +192,10 @@ traza contiene el código del proyecto: no la compartas.
    contraseña en `ANDROID_KEYSTORE_PASSWORD`. La primera versión firmada así
    todavía exigirá desinstalar; las siguientes, no.
 2. Probar en un teléfono Android y en un Windows reales.
-3. Contraste: 12 de 18 dudas eran falsas alarmas. Pedir al propio modelo que
-   arbitre no sirvió.
+3. Reconocer más código correcto sin volver a dar falsos. Es lo que más falta: la mayoría
+   de las soluciones buenas se quedan en duda. Escribir otra solución desde cero ante una
+   duda no compensó: 29 % más de tiempo y ninguna mejora.
 4. PHP y Jest se detectan, pero no se han ejecutado con un proyecto real.
 5. TypeScript, C, C++, Java, Kotlin y C# se editan sin ejecutar pruebas, salvo
-   que el proyecto use Jest, Vitest o Make.
+   que el proyecto use Jest, Vitest o Make. (La rama `claude/lenguajes` lo resuelve en
+   Linux.)
