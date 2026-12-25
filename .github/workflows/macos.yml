@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [claude/macos]
+    paths: ['macos/**', 'lib/**', 'packages/**', 'scripts/build_macos.sh', '.github/workflows/macos.yml']
   pull_request:
     paths:
       - 'macos/**'
