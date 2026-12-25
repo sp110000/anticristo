@@ -225,35 +225,39 @@ def evalua(cli, modelo, nombre, limite, registro):
                       'injertos', 'restauraciones', 'contraste', 'tokensPorCopia', 'prefillMs', 'modificados', 'creados', 'verificado', 'duda', 'sinProbar', 'casosDescartados'):
                 fila[k] = m.get(k)
         fila['salida'] = rc
-        parche = fuera / 'p.patch'
-        if not parche.exists() or not parche.stat().st_size:
-            return dict(fila, motivo='tiempo agotado' if rc == 124 else 'sin parche')
-        r = subprocess.run(['git', 'apply', '--whitespace=nowarn', str(parche)],
-                           cwd=raiz, capture_output=True, text=True, check=False)
-        if r.returncode:
-            return dict(fila, motivo='el parche no aplica: ' + r.stderr[:200])
-        for f in t['archivos']:
-            if 'test' in f and not (raiz / f).read_text().startswith(t['archivos'][f].rstrip()[:-20]):
-                fila['pruebas_tocadas'] = True
-        # Primero las pruebas originales; luego las reservadas, sin las del modelo.
-        for f in fila.get('creados') or []:
-            if 'test' in f and (raiz / f).exists():
-                (raiz / f).unlink()
-        for f, s in t['archivos'].items():
-            if 'test' in f:
-                (raiz / f).write_text(s)
-        antes = corre(raiz, [cli, 'test'], 400)
-        for f, s in t['reservadas'].items():
+        return juzga(cli, t, raiz, fuera / 'p.patch', fila, sana)
+
+
+def juzga(cli, t, raiz, parche, fila, sana):
+    """Aplica el parche al proyecto intacto y ejecuta las pruebas reservadas."""
+    if not parche.exists() or not parche.stat().st_size:
+        return dict(fila, motivo='tiempo agotado' if fila.get('salida') == 124 else 'sin parche')
+    r = subprocess.run(['git', 'apply', '--whitespace=nowarn', str(parche)],
+                       cwd=raiz, capture_output=True, text=True, check=False)
+    if r.returncode:
+        return dict(fila, motivo='el parche no aplica: ' + r.stderr[:200])
+    for f in t['archivos']:
+        if 'test' in f and not ((raiz / f).exists() and (raiz / f).read_text().startswith(t['archivos'][f].rstrip()[:-20])):
+            fila['pruebas_tocadas'] = True
+    # Primero las pruebas originales; luego las reservadas, sin las del modelo.
+    for f in fila.get('creados') or []:
+        if 'test' in f and (raiz / f).exists():
+            (raiz / f).unlink()
+    for f, s in t['archivos'].items():
+        if 'test' in f:
             (raiz / f).write_text(s)
-        fin = corre(raiz, [cli, 'test'], 400)
-        fila['regresion'] = sana and antes[0] != 0
-        fila['resuelta'] = antes[0] == 0 and fin[0] == 0
-        fila['motivo'] = ('ok' if fila['resuelta'] else
-                          'rompe las originales' if fila['regresion'] else
-                          'fallan las originales' if antes[0] else 'fallan las reservadas')
-        # Lo que creyó el agente frente a lo que dicen las reservadas.
-        fila['falso_ok'] = bool(fila.get('verificado')) and not fila['resuelta']
-        return fila
+    antes = corre(raiz, [cli, 'test'], 400)
+    for f, s in t['reservadas'].items():
+        (raiz / f).write_text(s)
+    fin = corre(raiz, [cli, 'test'], 400)
+    fila['regresion'] = sana and antes[0] != 0
+    fila['resuelta'] = antes[0] == 0 and fin[0] == 0
+    fila['motivo'] = ('ok' if fila['resuelta'] else
+                      'rompe las originales' if fila['regresion'] else
+                      'fallan las originales' if antes[0] else 'fallan las reservadas')
+    # Lo que creyó el agente frente a lo que dicen las reservadas.
+    fila['falso_ok'] = bool(fila.get('verificado')) and not fila['resuelta']
+    return fila
 
 
 TEMAS = ('usuarios permisos correo informes inventario envios facturacion calendario metricas '
