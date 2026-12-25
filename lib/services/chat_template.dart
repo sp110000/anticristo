@@ -235,7 +235,10 @@ ChatTemplate? detectFromName(String? name) {
     return ChatTemplate.mistral;
   }
   if (RegExp(r'qwen-?4(?:exp|[^0-9]|$)').hasMatch(n)) return ChatTemplate.qwen4;
-  if (v4 || RegExp(r'qwen-?3').hasMatch(n) && !n.contains('coder')) {
+  // Ornith 1.5 usa la arquitectura y la plantilla de Qwen3.5.
+  if (v4 ||
+      n.contains('ornith') ||
+      RegExp(r'qwen-?3').hasMatch(n) && !n.contains('coder')) {
     return ChatTemplate.qwen3;
   }
   if (n.contains('qwen') ||

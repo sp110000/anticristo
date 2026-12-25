@@ -52,6 +52,30 @@ class GpuSettings extends ChangeNotifier {
   /// GPUs detectadas en esta ejecución (vacío si no se permitió o no hay).
   String get devices => _devices;
 
+  /// Dónde quedó el último modelo cargado: `GPU Vulkan0=14200;RAM Host=6100`.
+  /// Vacío: entero en la CPU.
+  String get memoria => _memoria;
+  String _memoria = '';
+  set memoria(String v) {
+    if (v == _memoria) return;
+    _memoria = v;
+    notifyListeners();
+  }
+
+  /// Lo mismo, para la persona: «14,2 GB en la GPU y 6,1 GB en la memoria».
+  String? get reparto {
+    var gpu = 0, ram = 0;
+    for (final t in _memoria.split(';')) {
+      final n = int.tryParse(t.split('=').last) ?? 0;
+      t.startsWith('GPU') ? gpu += n : ram += n;
+    }
+    if (gpu == 0) return null;
+    String g(int mb) => (mb / 1024).toStringAsFixed(1).replaceAll('.', ',');
+    return ram < 512
+        ? 'Modelo entero en la GPU (${g(gpu)} GB)'
+        : 'Modelo repartido: ${g(gpu)} GB en la GPU y ${g(ram)} GB en la memoria';
+  }
+
   /// ¿Se cargarán los modelos en GPU en esta ejecución?
   bool get useForThisRun => _activeThisRun && _devices.isNotEmpty;
 

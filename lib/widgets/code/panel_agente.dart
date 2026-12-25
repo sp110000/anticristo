@@ -16,6 +16,7 @@ import '../../services/code/mcp.dart';
 import '../../services/code/second_context_stub.dart'
     if (dart.library.io) '../../services/code/second_context.dart';
 import '../../services/model_manager.dart';
+import '../primeros_pasos.dart';
 import 'dialogo_mcp.dart';
 
 class PanelAgente extends StatefulWidget {
@@ -127,6 +128,7 @@ class _PanelAgenteState extends State<PanelAgente> {
             controller: _scroll,
             padding: const EdgeInsets.all(12),
             children: [
+              const PrepararIA(codigo: true),
               if (e.mensajes.isEmpty) widget.vacio,
               ..._mensajes(),
               if (e.ocupado) _enCurso(),

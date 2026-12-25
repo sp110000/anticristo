@@ -22,6 +22,7 @@
 #include "llama.h"
 #include "mtmd-helper.h"
 #include "mtmd.h"
+#include "reparto.h"
 
 #if defined(VLLM_CPU_VARIANTS) || defined(VLLM_CPU_VARIANTS_DIR)
 #ifdef _WIN32
@@ -61,6 +62,8 @@ struct vllm_model {
   int32_t max_borrador = 0;
   int32_t last_aceptados = 0;
   int32_t last_propuestos = 0;
+  reparto sitio;
+  std::string donde;
 };
 
 static constexpr int32_t kBorrador = 12;
@@ -301,9 +304,20 @@ static std::string arquitectura(const char *path) {
   return a;
 }
 
+static bool hay_gpu() {
+  for (size_t i = 0; i < ggml_backend_dev_count(); ++i) {
+    const auto t = ggml_backend_dev_type(ggml_backend_dev_get(i));
+    if (t == GGML_BACKEND_DEVICE_TYPE_GPU || t == GGML_BACKEND_DEVICE_TYPE_IGPU) {
+      return true;
+    }
+  }
+  return false;
+}
+
 vllm_model *vllm_load(const char *path, vllm_params p, char *err,
                       int32_t err_len) {
   init_backends();
+  if (p.n_gpu_layers < 0 && !hay_gpu()) p.n_gpu_layers = 0;
 
   auto mp = llama_model_default_params();
   mp.n_gpu_layers = p.n_gpu_layers;
@@ -321,20 +335,9 @@ vllm_model *vllm_load(const char *path, vllm_params p, char *err,
   if (arquitectura(path).rfind("deepseek4", 0) == 0) mp.use_extra_bufts = false;
   mp.load_mode = p.use_mmap ? LLAMA_LOAD_MODE_MMAP : LLAMA_LOAD_MODE_NONE;
 
-  llama_model *model = llama_model_load_from_file(path, mp);
-  if (!model) {
-    set_err(err, err_len, "no se pudo cargar el modelo (¿GGUF válido y arquitectura soportada?)");
-    return nullptr;
-  }
-
   auto *m = new vllm_model();
-  m->model = model;
-  m->vocab = llama_model_get_vocab(model);
-
   auto cp = llama_context_default_params();
-  const int32_t train = llama_model_n_ctx_train(model);
   int32_t n_ctx = p.n_ctx > 0 ? p.n_ctx : 4096;
-  if (train > 0 && n_ctx > train) n_ctx = train;
   cp.n_ctx = (uint32_t)n_ctx;
   cp.n_batch = (uint32_t)m->n_batch;
   int32_t threads = p.n_threads;
@@ -346,6 +349,27 @@ vllm_model *vllm_load(const char *path, vllm_params p, char *err,
   cp.n_threads_batch = threads;
 
   if (cpu_only) cp.op_offload = false;
+
+  // Un modelo mayor que la memoria de la GPU se reparte, en vez de ir entero a
+  // la CPU. Con un número de capas concreto manda quien lo pide.
+  if (p.n_gpu_layers < 0 && !repartir(path, mp, cp, m->sitio)) {
+    delete m;
+    set_err(err, err_len, "el modelo no cabe en la GPU");
+    return nullptr;
+  }
+
+  llama_model *model = llama_model_load_from_file(path, mp);
+  if (!model) {
+    set_err(err, err_len, "no se pudo cargar el modelo (¿GGUF válido y arquitectura soportada?)");
+    delete m;
+    return nullptr;
+  }
+  m->model = model;
+  m->vocab = llama_model_get_vocab(model);
+  const int32_t train = llama_model_n_ctx_train(model);
+  if (train > 0 && n_ctx > train) n_ctx = train;
+  cp.n_ctx = (uint32_t)n_ctx;
+
   m->recurrente = llama_model_is_recurrent(model) || llama_model_is_hybrid(model);
   // Marcha atrás de unos pocos tokens en estados recurrentes. llama.cpp la
   // pone a 0 si la arquitectura no la admite: entonces no hay borrador.
@@ -358,6 +382,7 @@ vllm_model *vllm_load(const char *path, vllm_params p, char *err,
     return nullptr;
   }
   llama_set_abort_callback(m->ctx, abort_cb, m);
+  m->donde = donde_esta(m->ctx);
   m->max_borrador = m->recurrente ? (int32_t)llama_n_rs_seq(m->ctx) : kBorrador;
 
   const char *tmpl = llama_model_chat_template(model, nullptr);
@@ -371,6 +396,8 @@ vllm_model *vllm_load(const char *path, vllm_params p, char *err,
 const char *vllm_chat_template(vllm_model *m) {
   return (m && m->has_template) ? m->chat_template.c_str() : nullptr;
 }
+
+const char *vllm_memory(vllm_model *m) { return m ? m->donde.c_str() : ""; }
 
 int32_t vllm_n_ctx(vllm_model *m) {
   return m ? (int32_t)llama_n_ctx(m->ctx) : 0;

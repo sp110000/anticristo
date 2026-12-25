@@ -511,6 +511,10 @@ class ModelManager extends ChangeNotifier {
   /// Modelo del catálogo recomendado para este dispositivo (null hasta
   /// `initialize`).
   CatalogEntry? recommendedModel;
+
+  /// El mejor del catálogo para programar en este dispositivo.
+  CatalogEntry? get recomendadoCodigo =>
+      deviceProfile == null ? null : catalog.recommend(deviceProfile!, codigo: true);
   DeviceProfile? deviceProfile;
 
   /// Id del modelo del catálogo instalado como modelo general (null si el

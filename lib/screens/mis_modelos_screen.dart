@@ -397,7 +397,7 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
               subtitle: Text(gpu.enabled != gpu.activeThisRun
                   ? 'Se aplica al reiniciar la app'
                   : gpu.activeThisRun
-                      ? gpu.devices.isEmpty ? 'No se detectó ninguna GPU compatible' : gpu.devices
+                      ? gpu.devices.isEmpty ? 'No se detectó ninguna GPU compatible' : gpu.reparto ?? gpu.devices
                       : 'Se usa solo la CPU'),
               value: gpu.enabled,
               onChanged: gpu.setEnabled),
