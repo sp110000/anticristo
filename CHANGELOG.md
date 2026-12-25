@@ -24,6 +24,10 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Rechazaba soluciones correctas en JavaScript al confundir un `if` con una función
   perdida, y descartaba los ejemplos sueltos del encargo.
 
+### Interno
+- Preparado, y apagado, el uso del modelo de otro equipo (el PC de casa o un servidor
+  propio). La app publicada no lo lleva ni lo enseña. Cómo probarlo: `docs/26`.
+
 ### API local
 - Admite herramientas (`tools`), así que Cline, Continue u OpenCode pueden trabajar con el
   modelo de Anticristo. Las ejecuta el programa conectado, no Anticristo.
