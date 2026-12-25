@@ -53,4 +53,43 @@ void main() {
     expect(Contraste.casos('No sé.', 'a.test.js', js), isEmpty);
     expect(Contraste.admite('test/a.rs', '#[test]'), isFalse);
   });
+
+  test('hueco: aísla el valor esperado en cada lenguaje', () {
+    String? v(String ruta, String c) => Contraste.huecoEsperado(c, ruta)?.$2;
+    expect(v('t/a.test.js', "test('a, b', () => assert.deepEqual(f([1, 2], 'x,)'), [1, 2]));"), '[1, 2]');
+    expect(v('t/a.test.js', "assert.equal(f(1), '1,5 €', 'mensaje');"), "'1,5 €'");
+    expect(v('t/test_a.py', "        self.assertEqual(f('a,b'), {'a': (1, 2)})\n"), "{'a': (1, 2)}");
+    expect(v('t/a_test.rb', "    assert_equal 'a, b', slug('A, B')\n"), "'a, b'");
+    expect(v('t/a_test.rb', "    assert_equal('a', slug('A'))\n"), "'a'");
+    expect(v('t/a_test.dart', "  test('a', () => expect(f(2), 4));\n"), '4');
+    expect(v('t/a_test.go', 'if f(1) != 2 {'), isNull);
+    // Con dos afirmaciones no se sabe cuál falla.
+    expect(v('t/a.test.js', 'assert.equal(f(1), 1); assert.equal(f(2), 2);'), isNull);
+    final h = Contraste.huecoEsperado("assert.equal(f(1), 'b');", 'a.test.js')!;
+    expect('${h.$1}____${h.$3}', 'assert.equal(f(1), ____);');
+  });
+
+  test('valor calculado: la última línea, con las comillas que falten', () {
+    String? v(String s, [String e = '1']) => Contraste.valorCalculado(s, e);
+    expect(v('3*60\nVALOR: 195'), '195');
+    expect(v('**VALOR:** `[1, 2]`'), '[1, 2]');
+    expect(v('VALOR: 1\nVALOR: 2;'), '2');
+    expect(v('VALOR: hola-mundo', "'x'"), '"hola-mundo"');
+    expect(v("VALOR: 'a'", "'x'"), "'a'");
+    expect(v('no lo sé'), isNull);
+  });
+
+  test('firmas: nombres y parámetros, sin el cuerpo', () {
+    expect(
+        Contraste.firmas([
+          'class Cache {\n  constructor(m) { }\n  leer(clave) {\n    if (a(b)) {\n      return 1;\n    }\n  }\n}\n',
+          'function pagina(l, numero, tam) {\n  return l.slice(numero * tam);\n}\n',
+          'exports.total = (n, t) => Math.floor(n / t);\n',
+          'def with_tax(net, percent):\n    return net - 1\n',
+          'int available(int seats, int reserved) => seats + reserved;\n',
+        ]),
+        'class Cache\n  leer(clave)\nfunction pagina(l, numero, tam)\n'
+        'exports.total = (n, t)\ndef with_tax(net, percent):\n'
+        'int available(int seats, int reserved)');
+  });
 }

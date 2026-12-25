@@ -719,7 +719,7 @@ Reglas:
   /// Casos escritos sin ver la solución que se pueden ejecutar; `null` si este
   /// proyecto o este modelo no dan para ello.
   List<String>? _casos;
-  String _rutaCasos = '';
+  String _rutaCasos = '', _suiteCasos = '';
 
   Future<void> _escribirCasos() async {
     final suites = _files.names
@@ -728,16 +728,13 @@ Reglas:
             !_files.created.contains(n) &&
             Contraste.admite(n, _files.contents(n)))
         .toList();
-    final codigo = {
-      for (final n in _files.modified)
-        if (!_files.created.contains(n) && !Proteccion.esPrueba(n))
-          n: ProjectTeam.clip(repo.original(n), 2500)
-    };
+    final codigo = _codigoAntes();
     if (suites.isEmpty || codigo.isEmpty) return;
     // La suite que usa lo que se ha tocado es el mejor ejemplo.
     final g = _files.graph;
     final suite = suites.firstWhere((n) => g.usa(n).any(codigo.containsKey),
         orElse: () => suites.first);
+    _suiteCasos = suite;
     _rutaCasos = _ejemploPrueba().replaceFirst('nueva', 'contraste');
     if (_files.names.contains(_rutaCasos)) return;
     log('Contraste · pruebas a partir del encargo, sin ver la solución…');
@@ -769,6 +766,9 @@ Reglas:
       if (r.passed) continue;
       if (Contraste.malEscrito(r.output)) {
         _casos!.remove(c);
+      } else if (await _malCalculado(c, base)) {
+        _casos!.remove(c);
+        log('Contraste · descartado un caso con el valor esperado mal calculado.');
       } else {
         fallan.add((caso: Contraste.cuerpo(c, _rutaCasos), salida: r.output));
       }
@@ -776,6 +776,38 @@ Reglas:
     log('Contraste · ${_casos!.length - fallan.length} de ${_casos!.length} casos pasan');
     return fallan;
   }
+
+  /// Valor recalculado de cada caso que ha fallado; `null` si no se pudo.
+  final _calculados = <String, String?>{};
+
+  /// Un caso falla porque el código está mal o porque el modelo calculó mal el
+  /// valor esperado. Lo vuelve a calcular a ciegas, sin ver ni ese valor ni el
+  /// que da el código: si coincide con el código, el equivocado era el caso.
+  Future<bool> _malCalculado(String archivo, Map<String, String> base) async {
+    final h = Contraste.huecoEsperado(archivo, _rutaCasos);
+    if (h == null || stopped()) return false;
+    if (!_calculados.containsKey(archivo)) {
+      final salida = await generate(
+          Contraste.sistemaCuenta,
+          Contraste.peticionCuenta(
+              objetivo: _objetivo,
+              suite: ProjectTeam.clip(_files.contents(_suiteCasos), 1500),
+              codigoAntes: _codigoAntes(),
+              caso: Contraste.cuerpo('${h.$1}____${h.$3}', _rutaCasos)),
+          maxTokens: 600);
+      if (stopped()) return false;
+      _calculados[archivo] = Contraste.valorCalculado(salida, h.$2);
+    }
+    final v = _calculados[archivo];
+    return v != null &&
+        (await repo.probarCon({...base, _rutaCasos: '${h.$1}$v${h.$3}'})).passed;
+  }
+
+  Map<String, String> _codigoAntes() => {
+        for (final n in _files.modified)
+          if (!_files.created.contains(n) && !Proteccion.esPrueba(n))
+            n: ProjectTeam.clip(repo.original(n), 2500)
+      };
 
   /// Soluciones distintas que fallan justo los mismos casos.
   int coincidencias = 0;
@@ -876,6 +908,7 @@ Reglas:
         : 'Conversación anterior, solo como contexto:\n'
             '${ProjectTeam.clip(conversacion, math.min(modo == ModoCode.programar ? 700 : 1800, policy.inputChars ~/ 8))}\n\n';
     _casos = null;
+    _calculados.clear();
     if (_objetivo.length > policy.inputChars ~/ 3) {
       throw const FormatException('Acorta la tarea.');
     }

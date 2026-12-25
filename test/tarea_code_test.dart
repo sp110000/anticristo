@@ -117,7 +117,7 @@ void main() {
       test('descubre lo que las pruebas no cubren y se corrige', () async {
         final r = paginas();
         final (res, _) = await correr(r, pide,
-            ['plan', write('src/p.js', mal), caso, write('src/p.js', bien)]);
+            ['plan', write('src/p.js', mal), caso, 'VALOR: 2', write('src/p.js', bien)]);
         expect(res.verificado, isTrue);
         expect(r.files.contents('src/p.js'), contains('ceil'));
         expect(res.evidencia.join(), contains('casos de contraste'));
@@ -126,7 +126,7 @@ void main() {
       test('si no lo corrige, no dice «verificado»', () async {
         final r = paginas();
         final (res, _) = await correr(
-            r, pide, ['plan', write('src/p.js', mal), caso]);
+            r, pide, ['plan', write('src/p.js', mal), caso, 'VALOR: 2']);
         expect(res.verificado, isFalse);
         expect(res.duda, isTrue);
         expect(res.evidencia.join(), contains('total(4, 2)'));
@@ -139,11 +139,39 @@ void main() {
           write('src/p.js', bien),
           "${_f}js\nconst { total } = require('../src/p');\n"
               "test('mal', () => assert.equal(total(5, 2), 2));\n$_f",
+          'VALOR: 2',
           write('src/p.js', 'exports.total = (n, t) => Math.floor(n / t) || 1;'),
         ]);
         expect(log.join('\n'), contains('contradice las pruebas'));
         expect(res.verificado, isTrue);
         expect(r.files.contents('src/p.js'), contains('ceil'));
+      });
+      test('descarta el caso mal calculado sin tocar el código', () async {
+        final r = paginas();
+        final vistas = <String>[];
+        var i = 0;
+        final respuestas = [
+          'plan',
+          write('src/p.js', bien),
+          "${_f}js\nconst { total } = require('../src/p');\n"
+              "test('mal', () => assert.equal(total(7, 2), 77));\n$_f",
+          '7 entre 2 son 3,5: hacen falta 4.\nVALOR: 4',
+        ];
+        final log = <String>[];
+        final res = await TareaCode(r, const ContextPolicy(8192),
+                (s, x, {maxTokens, temperatura}) async {
+          vistas.add(x);
+          return i < respuestas.length ? respuestas[i++] : '{"final":"ok"}';
+        }, log.add, () => false)
+            .ejecutar(pide, ModoCode.programar);
+        expect(log.join('\n'), contains('mal calculado'));
+        expect(res.duda, isFalse);
+        expect(res.verificado, isTrue);
+        expect(r.files.contents('src/p.js'), contains('ceil'));
+        // A ciegas: ni el valor del caso ni el código nuevo.
+        expect(vistas[3], contains('total(7, 2), ____)'));
+        expect(vistas[3], isNot(contains('77')));
+        expect(vistas[3], isNot(contains('ceil')));
       });
       test('un caso que no se puede ejecutar no estorba', () async {
         final (res, _) = await correr(paginas(), pide, [

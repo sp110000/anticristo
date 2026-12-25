@@ -127,4 +127,115 @@ class Contraste {
     final i = _formas[_lengua(ruta)]?.$1.firstMatch(archivo)?.start ?? 0;
     return archivo.substring(i).trim();
   }
+
+  static const sistemaCuenta =
+      'Calculas a mano qué debe devolver un programa según su encargo.';
+
+  /// Afirmaciones con valor esperado: el esperado va detrás (o delante en Ruby).
+  static final _afirma = <String, (RegExp, bool)>{
+    'js': (
+      RegExp(r'\bassert\.(?:equal|strictEqual|deepEqual|deepStrictEqual)\('),
+      false
+    ),
+    'py': (RegExp(r'\bself\.assertEqual\('), false),
+    'dart': (RegExp(r'\bexpect\('), false),
+    'rb': (RegExp(r'\bassert_equal[ (]'), true),
+  };
+
+  /// El [archivo] antes del valor esperado, ese valor y lo que sigue; `null` si el caso
+  /// no tiene exactamente una afirmación de igualdad.
+  static (String, String, String)? huecoEsperado(String archivo, String ruta) {
+    final forma = _afirma[_lengua(ruta)];
+    if (forma == null) return null;
+    final m = forma.$1.allMatches(archivo).toList();
+    if (m.length != 1) return null;
+    // Límites de los argumentos, sin contar lo que hay en paréntesis y textos.
+    final ini = m.single.end;
+    final parentesis = archivo[ini - 1] == '(';
+    final cortes = <int>[];
+    var nivel = 0, fin = archivo.length;
+    String? comilla;
+    for (var i = ini; i < archivo.length; i++) {
+      final c = archivo[i];
+      if (comilla != null) {
+        if (c == r'\') {
+          i++;
+        } else if (c == comilla) {
+          comilla = null;
+        }
+      } else if (c == '"' || c == "'" || c == '`') {
+        comilla = c;
+      } else if ('([{'.contains(c)) {
+        nivel++;
+      } else if (')]}'.contains(c)) {
+        if (--nivel < 0) {
+          fin = i;
+          break;
+        }
+      } else if (c == ',' && nivel == 0) {
+        cortes.add(i);
+      } else if (c == '\n' && nivel == 0 && !parentesis) {
+        fin = i;
+        break;
+      }
+    }
+    if (cortes.isEmpty || comilla != null) return null;
+    final (a, b) = forma.$2
+        ? (ini, cortes.first)
+        : (cortes.first + 1, cortes.length > 1 ? cortes[1] : fin);
+    if (archivo.substring(a, b).trim().isEmpty) return null;
+    return (
+      '${archivo.substring(0, a)}${forma.$2 ? '' : ' '}',
+      archivo.substring(a, b).trim(),
+      archivo.substring(b)
+    );
+  }
+
+  static final _firma = RegExp(
+      r'^\s*(?:(?:export|async|static|public|pub|const|final)\s+)*'
+      r'(?:(?:function|class|def|func|fn)\b.*|\w[\w<>?\[\] ]*\([^;{}]*\)\s*(?:\{|=>).*'
+      r'|(?:exports\.)?\w+\s*=.*=>.*)$',
+      multiLine: true);
+  static final _control =
+      RegExp(r'^\s*(?:if|for|while|switch|catch|return|else|constructor)\b');
+
+  /// Solo los nombres y los parámetros: con el cuerpo delante, un modelo pequeño
+  /// repite el fallo del código en vez de calcular lo que pide el encargo.
+  static String firmas(Iterable<String> codigo) => [
+        for (final c in codigo)
+          for (final m in _firma.allMatches(c))
+            if (!_control.hasMatch(m[0]!))
+              m[0]!.replaceFirst(RegExp(r'\s*(?:=>|\{).*$'), '').trimRight()
+      ].join('\n');
+
+  /// Pide el valor sin enseñar ni el esperado ni lo que da el código nuevo.
+  static String peticionCuenta({
+    required String objetivo,
+    required String suite,
+    required Map<String, String> codigoAntes,
+    required String caso,
+  }) =>
+      'Encargo: $objetivo\n\n'
+      'Funciones del código:\n```\n${firmas(codigoAntes.values)}\n```\n\n'
+      'Ejemplos ya comprobados, no los repases:\n```\n$suite\n```\n\n'
+      // Los comentarios suelen llevar escrita la cuenta que se quiere comprobar.
+      'Caso con un hueco:\n```\n${caso.replaceAll(RegExp(r'^\s*(?://|#).*\n', multiLine: true), '')}\n```\n\n'
+      '¿Qué valor va en ____ cuando el código ya cumple el encargo? El nombre de '
+      'la prueba puede estar equivocado: fíjate solo en los datos. Haz la cuenta '
+      'solo del hueco, en 5 líneas como mucho, sin escribir código ni títulos, y '
+      'termina con una línea «VALOR: » seguida solo del valor, escrito como en el código.';
+
+  /// El valor de la respuesta. De [esperado] solo se mira si es un texto, para
+  /// poner las comillas que el modelo suele olvidar.
+  static String? valorCalculado(String salida, String esperado) {
+    final m = RegExp(r'VALOR:?\**:?[ \t]*(.+)').allMatches(salida).lastOrNull;
+    final v = m?[1]
+        ?.replaceAll(RegExp(r'^[`*«\s]+|[`*»\s;]+$'), '')
+        .trim();
+    if (v == null || v.isEmpty || v.contains('____')) return null;
+    final texto = RegExp(r'''^(['"]).*\1$''').hasMatch(esperado);
+    return texto && !RegExp(r'''^['"`]''').hasMatch(v)
+        ? '"${v.replaceAll('"', r'\"')}"'
+        : v;
+  }
 }
