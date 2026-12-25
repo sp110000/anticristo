@@ -17,6 +17,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   perdida, y descartaba los ejemplos sueltos del encargo.
 
 ### Modelos
+- La app ya no descarga un modelo por su cuenta al abrirla en Android, Windows y Linux
+  (unos 2 GB): espera a que pulses «Descargar IA».
 - Catálogo v3: DeepSeek V4.1 Flash 1214 Uncensored en sus seis versiones (de 223 a
   304 GB, en 7 partes), solo en Linux y Windows y con 224 GB de memoria o más. Los
   pesos reales no se han podido cargar aquí.
