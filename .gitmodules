@@ -1,3 +1,0 @@
-[submodule "packages/vierordt_llm/src/llama.cpp"]
-	path = packages/vierordt_llm/src/llama.cpp
-	url = https://github.com/ggml-org/llama.cpp
