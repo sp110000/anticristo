@@ -85,9 +85,24 @@ a los 30 días sin usarla. Una prueba que abra otros programas falla: el aislami
 | C# | SDK de .NET (probado con la 8) y los paquetes ya descargados; cada proyecto de pruebas (xUnit, NUnit, MSTest) | no | no | no |
 | C, C++ con CMake | CMake y CTest | no | no | no |
 | C, C++ sin CMake | gcc: cada `test_*` o `*_test` es un programa; vigila la memoria | no | no | no |
+| Más de 40 lenguajes sueltos (lista abajo) | la herramienta instalada: cada `test_*`, `*_test` o `…Test` es un programa que acaba con error si algo falla | no | no | no |
 | Otros | no | no | no | no |
 
 En iOS y macOS no se ejecutan pruebas todavía.
+
+**Lenguajes sueltos.** Ada, AWK, Bash, Clojure, COBOL, CoffeeScript, Common Lisp, Crystal, D,
+Elixir, Emacs Lisp, ensamblador (NASM), Erlang, F#, Fish, Forth, Fortran, Groovy, Haskell, Haxe,
+Julia, Kotlin, Lua, Modula-2, Nim, Objective-C, OCaml, Octave/MATLAB, Pascal, Perl, PHP,
+PowerShell, Prolog, R, Racket, Raku, Scala, Scheme, SQLite, Standard ML, Swift, Tcl, Vala,
+Verilog, VHDL, Zig y Zsh. La lista está en `lib/services/code/lenguajes.dart`, y
+`test/lenguajes_test.dart` prueba cada uno con su compilador real: un programa bueno, uno malo y,
+donde se puede, un error de sintaxis (`.github/workflows/lenguajes.yml`).
+
+**Solo edición.** Solidity, ABAP, Apex, SAS, Visual Basic, GLSL, CUDA, Gleam, Elm y otros se
+pueden abrir, buscar, editar y cambiar con el agente, pero aquí no se ejecutan.
+
+Que Code sepa ejecutar un lenguaje no significa que el modelo lo escriba bien: los modelos
+pequeños conocen mucho mejor Python o JavaScript que COBOL. Por eso se prueba.
 
 Donde pone «no» se puede editar, pedir cambios, revisar y exportar; la app dice
 que el cambio está sin comprobar. Las órdenes son fijas
