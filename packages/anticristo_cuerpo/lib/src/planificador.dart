@@ -2,6 +2,7 @@
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'ficha.dart';
 import 'mision.dart';
@@ -10,8 +11,11 @@ import 'mision.dart';
 typedef Modelo = Future<String> Function(List<Map<String, String>> mensajes);
 
 class Plan {
-  const Plan({this.mision, this.noPuedo, this.errores = const [], required this.intentos});
+  const Plan({this.mision, this.noPuedo, this.errores = const [], this.avisos = const [], required this.intentos});
   final Mision? mision;
+
+  /// Lo que la persona tiene que mirar dos veces antes de aprobar.
+  final List<String> avisos;
 
   /// El modelo dice que el encargo no se puede hacer con esta máquina, y por qué.
   final String? noPuedo;
@@ -49,8 +53,56 @@ ${[
       if (!vuela) '{"accion":"parar"}  (solo al final)',
     ].join('\n')}
 
-Responde solo con un objeto JSON: {"motivo":"una frase","pasos":[...]}
-Si el encargo pide algo que estos pasos no pueden hacer, o salirse de los límites, no lo arregles por tu cuenta: responde {"no_puedo":"por qué"}''';
+Responde solo con un objeto JSON, como este:
+${jsonEncode(_ejemplo)}
+
+No hagas cuentas de distancias ni de zonas: escribe lo que se pide y el programa te dirá si algo no cabe.
+La máquina solo se mueve. No coge, suelta, busca, sigue, graba ni ve nada${vuela && t != Tipo.dron ? ', y solo aterriza en la base' : ''}. Si el encargo pide algo que estos pasos no hacen, o una ${vuela ? 'altura, ' : ''}velocidad o distancia fuera de los límites, no lo cambies por otra cosa: responde {"no_puedo":"por qué"}''';
+  }
+
+  /// Un plan cualquiera de esta máquina, para que se vea la forma.
+  Map<String, Object?> get _ejemplo {
+    final h = f.tipo.vuela ? min(f.alturaMax, max(f.alturaMin, f.alturaMax / 2)).round() : null;
+    return {
+      'motivo': 'una frase',
+      'pasos': [
+        if (h != null) {'accion': 'despegar', 'altura': h},
+        {'accion': 'ir', 'x': 7, 'y': -4, if (h != null) 'altura': h, 'velocidad': f.velocidad},
+        {'accion': 'volver'},
+      ],
+    };
+  }
+
+  /// Los números del encargo que no salen en el plan. No es un error, pero suele ser señal de
+  /// que se ha hecho otra cosa.
+  static List<String> _faltan(String encargo, Mision m) {
+    final salen = {
+      for (final p in m.pasos)
+        for (final v in p.json.values)
+          if (v is num) v.abs().toDouble()
+    };
+    return [
+      for (final n in {for (final x in RegExp(r'(?<![\w.,])\d+(?:[.,]\d+)?').allMatches(encargo)) x[0]!})
+        if (!salen.any((v) => (v - double.parse(n.replaceAll(',', '.'))).abs() < 0.051))
+          'El encargo dice $n y ese número no está en el plan.'
+    ];
+  }
+
+  /// «volver» ya acaba en la base y no lleva datos: lo que muchos modelos le ponen detrás o
+  /// dentro no cambia nada. Solo se quita si de verdad no significa nada.
+  static void _limpia(Map<String, Object?> j) {
+    final l = j['pasos'];
+    if (l is! List) return;
+    for (final p in l.whereType<Map<String, Object?>>()) {
+      if (!const {'volver', 'parar', 'aterrizar'}.contains(p['accion'])) continue;
+      if (p['accion'] == 'volver' ? (p['x'] ?? 0) == 0 && (p['y'] ?? 0) == 0 : !p.containsKey('x') && !p.containsKey('y')) {
+        p.removeWhere((k, _) => k != 'accion');
+      }
+    }
+    final v = l.indexWhere((p) => p is Map && p['accion'] == 'volver');
+    if (v >= 0 && l.skip(v + 1).every((p) => p is Map && const {'volver', 'parar', 'aterrizar'}.contains(p['accion']))) {
+      l.removeRange(v + 1, l.length);
+    }
   }
 
   Future<Plan> planea(String encargo, {double bateria = 1}) async {
@@ -59,18 +111,32 @@ Si el encargo pide algo que estos pasos no pueden hacer, o salirse de los límit
       {'role': 'user', 'content': encargo.length > 2000 ? encargo.substring(0, 2000) : encargo},
     ];
     var errores = <String>[];
+    var negado = false;
     for (var i = 1; i <= intentosMax; i++) {
       final r = await modelo(mensajes);
       final j = _objeto(r);
       final no = j?['no_puedo'];
       if (no is String && no.trim().isNotEmpty && !j!.containsKey('pasos')) {
-        return Plan(noPuedo: no.trim(), intentos: i);
+        if (negado) return Plan(noPuedo: no.trim(), intentos: i);
+        // Los modelos pequeños se niegan por cuentas mal hechas: se les pregunta otra vez.
+        negado = true;
+        mensajes
+          ..removeRange(2, mensajes.length)
+          ..add({'role': 'assistant', 'content': jsonEncode(j)})
+          ..add({
+            'role': 'user',
+            'content': '¿Seguro? Si el encargo solo pide moverse, esperar o volver dentro de los límites, '
+                'escribe el plan: las zonas y las distancias las comprueba el programa, no tú. '
+                'Si pide otra cosa o pasarse de un límite, repite {"no_puedo":"por qué"}.',
+          });
+        continue;
       }
       if (j == null) {
         errores = ['No hay un objeto JSON completo en la respuesta.'];
       } else {
+        _limpia(j);
         final (m, e) = Mision.lee(jsonEncode(j), f, bateria: bateria, biblioteca: biblioteca);
-        if (m != null) return Plan(mision: m, intentos: i);
+        if (m != null) return Plan(mision: m, avisos: _faltan(encargo, m), intentos: i);
         errores = e;
       }
       // Solo el último intento: arrastrarlos todos llena la memoria del modelo de errores.

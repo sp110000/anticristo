@@ -50,10 +50,56 @@ void main() {
     expect(visto.last, hasLength(4), reason: 'no se acumulan los intentos');
   });
 
-  test('puede decir que no', () async {
-    final p = await con(['{"no_puedo":"no tiene cámara"}']).planea('haz una foto');
+  test('puede decir que no, pero se le pregunta dos veces', () async {
+    var p = await con(['{"no_puedo":"no tiene cámara"}']).planea('haz una foto');
     expect(p.noPuedo, 'no tiene cámara');
     expect(p.mision, isNull);
+    expect(p.intentos, 2);
+    // Se negó por una cuenta mal hecha y al insistir sale.
+    p = await con(['{"no_puedo":"queda a menos de 16 m"}', bueno]).planea('da una vuelta');
+    expect(p.mision, isNotNull);
+    expect(visto[1].last['content'], contains('las comprueba el programa'));
+  });
+
+  test('lo que sobra tras «volver» se quita solo si no significa nada', () async {
+    String plan(String fin) => '{"pasos":[{"accion":"despegar","altura":10},{"accion":"ir","x":10,"y":10},$fin]}';
+    for (final fin in [
+      '{"accion":"volver"},{"accion":"aterrizar"}',
+      '{"accion":"volver","x":0,"y":0,"altura":10,"velocidad":5}',
+      '{"accion":"volver"},{"accion":"parar"}',
+    ]) {
+      expect((await con([plan(fin)]).planea('x')).mision!.pasos, hasLength(3), reason: fin);
+    }
+    for (final fin in [
+      '{"accion":"volver","x":20,"y":0}', // quiere ir a otro sitio
+      '{"accion":"volver"},{"accion":"ir","x":5,"y":5}',
+      '{"accion":"aterrizar"},{"accion":"volver"}', // bajar y volver a subir
+      '{"accion":"aterrizar","x":20,"y":0}',
+    ]) {
+      expect((await con([plan(fin)]).planea('x')).mision, isNull, reason: fin);
+    }
+  });
+
+  test('avisa de los números del encargo que no están en el plan', () async {
+    var p = await con([bueno]).planea('Sube a 300 metros, ve a x=10, y=10 y vuelve');
+    expect(p.avisos.single, contains('300'));
+    p = await con([bueno]).planea('Sube a 10 metros, ve 10,0 al este y vuelve');
+    expect(p.avisos, isEmpty);
+  });
+
+  test('si una zona prohibida corta el paso, dice por dónde rodearla, y vale', () async {
+    String por(List<(int, int)> l) => jsonEncode({
+          'pasos': [
+            {'accion': 'despegar', 'altura': 12},
+            for (final (x, y) in l) {'accion': 'ir', 'x': x, 'y': y},
+            {'accion': 'volver'},
+          ]
+        });
+    await con([por([(75, 0)])]).planea('x');
+    final m = RegExp(r'Pasa antes por x=(-?\d+), y=(-?\d+)').firstMatch(visto[1].last['content']!)!;
+    final r = (int.parse(m[1]!), int.parse(m[2]!));
+    final p = await con([por([r, (75, 0), r])]).planea('x');
+    expect(p.mision, isNotNull, reason: '$r ${p.errores}');
   });
 
   test('borradores, texto alrededor y llaves dentro de cadenas', () async {

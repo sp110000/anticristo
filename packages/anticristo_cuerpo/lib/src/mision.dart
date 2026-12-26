@@ -219,7 +219,7 @@ class Mision {
           case Ir(x: final x2, y: final y2, altura: final z2, :final velocidad):
             if (g.punto(x2, y2, z2, velocidad, 0) != Accion.pasa) {
               errores.add('Paso $n (ir a x=${_c(x2)}, y=${_c(y2)}): '
-                  '${g.motivos.map((m) => m.texto).join(', ')}, al llegar o por el camino.');
+                  '${g.motivos.map((m) => m.texto).join(', ')}, al llegar o por el camino.${_rodeo(f, x, y, x2, y2)}');
             }
             final d = sqrt(pow(x2 - x, 2) + pow(y2 - y, 2));
             metros += d;
@@ -233,7 +233,7 @@ class Mision {
           case Volver():
             if (!g.vueltaLibre) {
               errores.add('Paso $n: en línea recta hasta la base hay una zona prohibida. '
-                  'Añade antes pasos «ir» que la rodeen.');
+                  'Añade antes pasos «ir» que la rodeen.${_rodeo(f, x, y, 0, 0)}');
             }
             final d = sqrt(x * x + y * y);
             metros += d;
@@ -259,6 +259,36 @@ class Mision {
           Duration(seconds: segundos.ceil())),
       const []
     );
+  }
+
+  /// Por dónde pasar para no cruzar una zona prohibida entre dos puntos. Es una pista: lo que
+  /// se proponga se vuelve a comprobar entero.
+  static String _rodeo(Ficha f, double ax, double ay, double bx, double by) {
+    final l = sqrt(pow(bx - ax, 2) + pow(by - ay, 2));
+    if (l < 1) return '';
+    final ux = (bx - ax) / l, uy = (by - ay) / l;
+    for (final (cx, cy, r) in f.prohibidas) {
+      final a = (cx - ax) * ux + (cy - ay) * uy, lado = (cx - ax) * uy - (cy - ay) * ux;
+      final libre = r + f.margen + (f.tipo.puedeParar ? 0 : f.radioGiro), cerca = min(a, l - a);
+      if (lado.abs() >= libre || cerca <= libre * 1.05) continue;
+      // Lo bastante lejos para que tampoco la rocen los dos tramos hasta ese punto.
+      final h = libre / sqrt(1 - pow(libre / cerca, 2)) * 1.1 + 1;
+      for (final s in lado > 0 ? const [1, -1] : const [-1, 1]) {
+        final x = cx - s * uy * h, y = cy + s * ux * h;
+        if (_dentro(f.zona, x, y)) return ' Pasa antes por x=${x.round()}, y=${y.round()}.';
+      }
+    }
+    return '';
+  }
+
+  static bool _dentro(List<(double, double)> zona, double x, double y) {
+    var si = false;
+    for (var i = 0, j = zona.length - 1; i < zona.length; j = i++) {
+      final (ax, ay) = zona[i];
+      final (bx, by) = zona[j];
+      if ((ay > y) != (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax) si = !si;
+    }
+    return si;
   }
 
   /// Lo que lee la persona antes de aprobar.

@@ -61,6 +61,9 @@ Future<void> main(List<String> args) async {
         final m = p.mision;
         if (m == null) sal('No sale un plan válido en ${p.intentos} intentos:\n${p.errores.join('\n')}', 1);
         stdout.writeln('${m.resumen}\n(${p.intentos} ${p.intentos == 1 ? 'intento' : 'intentos'})');
+        for (final a in p.avisos) {
+          stdout.writeln('OJO: $a');
+        }
         if (o['guarda'] case final g?) {
           File(g).writeAsStringSync(
               '${const JsonEncoder.withIndent('  ').convert({'motivo': m.motivo, 'pasos': [for (final x in m.pasos) x.json]})}\n');

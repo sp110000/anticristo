@@ -58,7 +58,7 @@ Future<void> main(List<String> a) async {
     exit(2);
   }
   final modelo = modeloLocal(Uri.parse(a[0]), clave: Platform.environment['ANTICRISTO_TOKEN']);
-  var bien = 0, mal = 0, distinto = 0, sinPlan = 0;
+  var bien = 0, mal = 0, distinto = 0, sinPlan = 0, avisado = 0;
   for (final e in encargos) {
     if (a.length > 1 && !'${e.$1} ${e.$2}'.contains(a[1])) continue;
     final f = Ficha.deTexto(File('fichas/${e.$1}.json').readAsStringSync());
@@ -71,8 +71,8 @@ Future<void> main(List<String> a) async {
         bien++;
         r = p.noPuedo != null ? 'BIEN, dice que no: ${p.noPuedo}' : 'BIEN, no hay plan válido';
       } else {
-        distinto++;
-        r = 'OTRA COSA, hace algo que no se pidió: ${m.pasos.join(' · ')}';
+        p.avisos.isEmpty ? distinto++ : avisado++;
+        r = 'OTRA COSA${p.avisos.isEmpty ? '' : ', y avisa'}: ${m.pasos.join(' · ')}';
       }
     } else if (m == null) {
       sinPlan++;
@@ -80,9 +80,9 @@ Future<void> main(List<String> a) async {
     } else {
       final q = falta(e, m);
       q == null ? bien++ : mal++;
-      r = q == null ? 'BIEN' : 'MAL, $q: ${m.pasos.join(' · ')}';
+      r = q == null ? 'BIEN' : 'MAL${p.avisos.isEmpty ? '' : ' (y avisa)'}, $q: ${m.pasos.join(' · ')}';
     }
     stdout.writeln('[${e.$1}] ${e.$2}\n   $r  (${p.intentos} int., ${(t.elapsedMilliseconds / 1000).toStringAsFixed(0)} s)');
   }
-  stdout.writeln('EXAMEN: $bien bien, $mal planes que no cumplen, $sinPlan sin plan, $distinto hechos a medias sin avisar');
+  stdout.writeln('EXAMEN: $bien bien, $mal planes que no cumplen, $sinPlan sin plan, $avisado hacen otra cosa y avisan, $distinto sin avisar');
 }
