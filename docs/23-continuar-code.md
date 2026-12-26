@@ -1,6 +1,6 @@
 # Continuar Anticristo Code
 
-Estado de la 1.8.0. Uso:
+Estado de la 1.11.0. Uso:
 [anticristo-code.md](anticristo-code.md).
 
 > Fusionar en `main` actualiza la web (`pages.yml`); si además cambia
@@ -58,6 +58,41 @@ equivocarse igual en el código y en la prueba.
 Contenedor Linux de 4 vCPU y 15 GB, sin GPU y sin red. Encargos de
 `tool/banco_code.py`, juzgados con pruebas reservadas que el modelo no ve. Una
 pasada por tarea: una diferencia de una o dos tareas no es concluyente.
+
+### Versión 1.11.0: «verificado» más exigente
+
+Los 16 encargos de la 1.8.0 y 6 nuevos (`js-duracion`, `js-contactos`, `py-carrito`,
+`py-palabras`, `rb-telefono`, `js-config`), con un límite de 900 s:
+
+| Modelo | Resueltos | Verificados y correctos | Falso «verificado» | Correctos con duda | Mediana | tok/s | RAM máx. |
+|---|---|---|---|---|---|---|---|
+| Qwen2.5-Coder 3B Q4_K_M | 6 de 22 | 1 | 1 | 5 | 130 s | 13,1 | 4,2 GB |
+| Gemma 4 E2B Q4_K_M | 12 de 22 | 1 | 0 | 11 | 173 s | 12,8 | 4,7 GB |
+| Qwen3.5 4B Q4_K_M | 15 de 22 | 2 | 0 | 13 | 214 s | 8,7 | 6,0 GB |
+
+- **El falso** fue `py-csv` con el 3B. Se corrigió después (`eea2072`) y al repetirlo sale
+  resuelto y con duda. Las otras medidas del 3B son de antes de esa corrección.
+- **Examen del comprobador**, con programas ya escritos: de los incorrectos no dio por
+  verificado ninguno (0 de 101 con el 3B, 0 de 35 con Gemma y 0 de 35 con el 4B); de los 8
+  correctos confirmó 4 con cada modelo y dejó los otros con duda.
+- **Confirma mucho menos que la 1.8.0.** De 33 soluciones correctas solo da por
+  verificadas 4; en la 1.8.0 eran 18 de 31, con 4 falsos entre 22. Las causas medidas son
+  el tiempo de comprobación (la mitad), los cambios repartidos en varios archivos y los
+  encargos en Rust y Go.
+- **Resuelve algo menos en los 16 comunes:** 5, 9 y 11 (3B, Gemma y 4B) frente a 6, 12 y
+  13. En los dos casos mirados a fondo (`js-rangos` y `js-precio` con el 4B) cambia la
+  primera respuesta del modelo, no lo que hace el comprobador; en ambos avisó de la duda.
+  Con una pasada por encargo no se puede descartar que haya algo más.
+- **Es más lento** con Gemma y el 4B: en las 12 tareas de la 1.7.0, 2084 y 3058 s frente a
+  1377 y 2403 s. Con el 3B, 1233 frente a 1340 s.
+
+Qué vale cada estado, en las 66 ejecuciones:
+
+| Lo que dice el agente | Veces | Correctas |
+|---|---|---|
+| Verificado | 5 | 4 |
+| Las pruebas pasan, con una duda | 50 | 28 |
+| Las pruebas no pasan, o se acabó el tiempo | 11 | 1 |
 
 ### Versión 1.8.0: motor con copia y contraste
 
@@ -164,7 +199,7 @@ Pasan la suite completa y las reservadas. El repositorio original no cambió.
 | Web (Chromium) | arranque y Code sin red, motor (e2e en CI) | una tarea completa de Code con modelo; Safari y Firefox |
 | Windows x64 | instalador y pruebas de proyecto en CI | la app en un equipo |
 | Android | el APK compila e incluye QuickJS | la app en un dispositivo |
-| iOS, macOS | nada en esta rama | todo; macOS no tiene motor |
+| iOS, macOS | nada en esta versión | todo; macOS no tiene motor |
 
 ## Reproducir
 
@@ -192,8 +227,10 @@ traza contiene el código del proyecto: no la compartas.
    contraseña en `ANDROID_KEYSTORE_PASSWORD`. La primera versión firmada así
    todavía exigirá desinstalar; las siguientes, no.
 2. Probar en un teléfono Android y en un Windows reales.
-3. Contraste: 12 de 18 dudas eran falsas alarmas. Pedir al propio modelo que
-   arbitre no sirvió.
+3. Reconocer más código correcto sin volver a dar falsos. Es lo que más falta: la mayoría
+   de las soluciones buenas se quedan en duda. Escribir otra solución desde cero ante una
+   duda no compensó: 29 % más de tiempo y ninguna mejora.
 4. PHP y Jest se detectan, pero no se han ejecutado con un proyecto real.
 5. TypeScript, C, C++, Java, Kotlin y C# se editan sin ejecutar pruebas, salvo
-   que el proyecto use Jest, Vitest o Make.
+   que el proyecto use Jest, Vitest o Make. (La rama `claude/lenguajes` lo resuelve en
+   Linux.)

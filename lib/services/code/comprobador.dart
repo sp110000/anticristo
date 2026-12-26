@@ -37,6 +37,12 @@ class Comprobador {
       "        print(f'{f}:{e.lineno}: {type(e).__name__}: {e.msg}: {(e.text or str()).strip()}')\n"
       'sys.exit(malo)\n';
 
+  static const _json = 'import json, sys\n'
+      'try:\n'
+      "    json.load(open(sys.argv[1], encoding='utf-8-sig'))\n"
+      'except ValueError as e:\n'
+      "    sys.exit(f'{sys.argv[1]}: {e}')\n";
+
   /// Extensión → (nombre, ejecutable, argumentos antes del archivo).
   static const _sueltos = <String, (String, String, List<String>)>{
     'js': ('node --check', 'node', ['--check']),
@@ -60,7 +66,28 @@ class Comprobador {
     'erl': ('erlc', 'erlc', ['-o', '/tmp']),
     'cob': ('cobc', 'cobc', ['-fsyntax-only']),
     'go': ('gofmt', 'gofmt', ['-e', '-l']),
-    'd': ('dmd', 'dmd', ['-o-']),
+    'd': ('dmd', 'ldmd2|dmd|gdmd', ['-o-', '-Isrc', '-I.']),
+    'zsh': ('zsh -n', 'zsh', ['-n']),
+    'fish': ('fish -n', 'fish', ['-n']),
+    'raku': ('raku -c', 'raku', ['-c']),
+    'r': ('R', 'Rscript', ['-e', 'invisible(parse(commandArgs(TRUE)[1]))']),
+    'jl': ('Julia', 'julia', ['-e', 'e = Meta.parseall(read(ARGS[1], String)); '
+        'for x in e.args; x isa Expr && x.head in (:error, :incomplete) && (println(x); exit(1)); end']),
+    'ex': ('Elixir', 'elixir', ['-e', 'Code.string_to_quoted!(File.read!(hd(System.argv())))']),
+    'exs': ('Elixir', 'elixir', ['-e', 'Code.string_to_quoted!(File.read!(hd(System.argv())))']),
+    'cr': ('crystal', 'crystal', ['tool', 'format', '--check']),
+    'adb': ('gnat', 'gnatgcc|gcc', ['-c', '-gnats', '-Isrc']),
+    'vala': ('valac', 'valac', ['-C', '-d', '/tmp']),
+    'sv': ('iverilog', 'iverilog', ['-g2012', '-t', 'null']),
+    'vhd': ('ghdl', 'ghdl', ['-s', '--std=08']),
+    'wat': ('wat2wasm', 'wat2wasm', ['-o', '/dev/null']),
+    'coffee': ('coffee', 'coffee', ['-p']),
+    'v': ('v', 'v', ['-check']),
+    'ps1': ('PowerShell', 'pwsh', ['-NoProfile', '-NonInteractive', '-Command',
+        r'& { $e = $null; [void][Management.Automation.Language.Parser]::ParseFile((Resolve-Path $args[0]), '
+        r'[ref]$null, [ref]$e); $e | % { "$($_.Extent.StartLineNumber): $($_.Message)" }; exit [int]($e.Count -gt 0) }']),
+    'json': ('JSON', 'python3', ['-I', '-c', _json]),
+    'xml': ('xmllint', 'xmllint', ['--noout', '--nonet']),
   };
 
   /// Qué se puede comprobar de [cambiados]. No incluye Dart (lo lleva el SDK).
@@ -96,7 +123,7 @@ class Comprobador {
               porArchivo: false));
         }
       } else if (_sueltos[ext] case final s?) {
-        if (h.entorno(s.$2) case final e?) {
+        if (h.entornoDe(s.$2) case final e?) {
           out.add(Comprobacion(s.$1, e, s.$3, lista.take(12).toList()));
         }
       }

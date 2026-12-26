@@ -14,6 +14,8 @@
 //     palabras encuentre también por nombre de fichero y la respuesta pueda
 //     citar «lib/main.dart, líneas 10–42».
 
+import 'lenguajes.dart';
+
 /// Un fragmento de código listo para indexar.
 class CodeChunk {
   final String path;
@@ -124,7 +126,8 @@ class CodeChunker {
     final dot = name.lastIndexOf('.');
     if (dot <= 0) return null;
     if (name.endsWith('.g.dart') || name.endsWith('.min.js')) return null;
-    return extensions[name.substring(dot + 1).toLowerCase()];
+    final e = name.substring(dot + 1).toLowerCase();
+    return extensions[e] ?? Lenguaje.soloEdicion[e] ?? Lenguaje.de(name)?.nombre.toLowerCase();
   }
 
   /// ¿Hay que saltar [path] por estar dentro de una carpeta ignorada?

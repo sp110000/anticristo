@@ -18,6 +18,7 @@ import 'memory_repo.dart' show Exportar;
 import 'parche.dart';
 import 'mcp.dart';
 import 'project_team.dart';
+import 'lenguajes.dart';
 import 'mutantes.dart';
 import 'repository.dart';
 
@@ -276,8 +277,11 @@ class TareaCode {
         'cpp': 'tests/test_nueva.cpp',
         'js': 'test/nueva.test.js',
       };
-      final ruta = donde[donde.keys.fold<String>(
-          'js', (m, k) => (cuenta[k] ?? 0) > (cuenta[m] ?? 0) ? k : m)]!;
+      final mas = cuenta.keys.where((k) => donde.containsKey(k) || Lenguaje.de('x.$k')?.prueba != null)
+          .fold<String>('js', (m, k) => cuenta[k]! > (cuenta[m] ?? 0) ? k : m);
+      final muestra = _files.names.firstWhere((n) => n.endsWith('.$mas'), orElse: () => 'x.$mas');
+      final ruta = donde[mas] ?? Lenguaje.de(muestra, _files.names.contains(muestra) ? _files.contents(muestra) : '')?.rutaPrueba ??
+          donde['js']!;
       return ruta.endsWith('.java') && _conJunit ? 'src/$ruta'.replaceFirst('test/', 'test/java/') : ruta;
     }
     final corte = previa.lastIndexOf('/') + 1;
@@ -304,7 +308,13 @@ class TareaCode {
           'incluye las cabeceras del proyecto. Sin bibliotecas de pruebas. ',
       'ts' => 'Usa node:test y node:assert/strict, e importa los archivos con su '
           'extensión .ts. ',
-      _ => '',
+      'py' || 'js' || 'mjs' || 'cjs' || 'go' || 'rs' || 'dart' || 'rb' || 'cs' => '',
+      'php' when _files.names.contains('composer.json') => '',
+      'kt' when _conJunit => '',
+      _ => switch (Lenguaje.de(ruta)?.prueba) {
+          final como? => 'Es un programa que acaba con error si algo no se cumple. $como',
+          _ => '',
+        },
     };
   }
 
@@ -1002,6 +1012,22 @@ Reglas:
     }
   }
 
+  /// ¿Le falta [e] al programa? Lo que el modelo usa cuando la cumple y no cuando la
+  /// olvida es lo propio de ella («normalize» para las tildes). Si el programa no tiene
+  /// nada de eso, que su caso pase es casualidad.
+  bool _leFalta(_Exigencia e) {
+    final conElla = [
+      for (final o in _exigencias!)
+        if (o != e && (o.olvido ?? '').isNotEmpty) Mutantes.usa(o.olvido!)
+    ];
+    if (conElla.isEmpty || (e.olvido ?? '').isEmpty) return false;
+    final n = _codigoAntes().keys.first;
+    final propio = conElla.reduce((a, b) => a.intersection(b))
+      ..removeAll({...Mutantes.usa(e.olvido!), ...Mutantes.usa(repo.original(n))});
+    return propio.isNotEmpty &&
+        propio.intersection(Mutantes.usa(_files.contents(n))).isEmpty;
+  }
+
   /// Resultados del modelo que contradicen al programa y se tomaron por errores
   /// de cuenta.
   final _pegas = <String>{};
@@ -1078,7 +1104,9 @@ Reglas:
             !o.probada ||
             Contraste.datos(o.caso!, _rutaCasos) != Contraste.datos(c, _rutaCasos));
     for (final e in todas.reversed) {
-      if (e.probada && !sirve(e, e.caso!)) e.probada = e.distingue = false;
+      if (e.probada && (!sirve(e, e.caso!) || e.distingue && _leFalta(e))) {
+        e.probada = e.distingue = false;
+      }
     }
     if (todas.isEmpty || todas.length < 2 && !todas.first.probada) return const [];
     final n = _codigoAntes().keys.first;
@@ -1103,7 +1131,7 @@ Reglas:
 
     Future<void> repartir() async {
       for (final e in todas) {
-        if (e.probada) continue;
+        if (e.probada || _leFalta(e)) continue;
         final otras = [for (final o in todas) if (o != e && caso(o) != null) (o, caso(o)!)];
         if (otras.isEmpty) continue;
         buscar:
@@ -1378,7 +1406,9 @@ Reglas:
         Contraste.peticionDefecto(
             objetivo: _objetivo, requisito: e.texto, ruta: n, codigo: codigo),
         maxTokens: codigo.length ~/ 2 + 300));
-    return c == null || Contraste.mismoValor(c, codigo) ? null : '$c\n';
+    return c == null || Contraste.mismoValor(c, codigo) || Mutantes.anade(codigo, c)
+        ? null
+        : '$c\n';
   }
 
   /// Casos cuyo valor esperado estaba mal calculado.

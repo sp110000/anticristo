@@ -8,9 +8,6 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ## [Sin publicar]
 
 ### Anticristo Code
-- «Verificado» exige más: Code comprueba con cambios mecánicos del programa que las
-  pruebas notarían el fallo, y dice qué exigencia queda sin demostrar.
-- Reconoce mucho más código correcto con modelos pequeños.
 - Ejecuta las pruebas de TypeScript (sin Jest ni Vitest), Java (Maven, Gradle, JUnit o
   sin nada), Kotlin con Gradle, C y C++ (CMake o archivos sueltos). En C y C++ sueltos
   también falla si la prueba pasa pero el programa lee fuera de su memoria. En Linux.
@@ -19,10 +16,6 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - En Windows, también las de Jest, Mocha, Go y TypeScript (Node 22.6 o posterior),
   instalados para todo el equipo. Antes, solo las de Python y JavaScript sin dependencias.
 - La primera prueba que crea el agente en un proyecto se ejecuta sin volver a abrirlo.
-- Una prueba o compilación larga podía morir al azar y contarse como fallida. Pasaba en
-  Linux, al reciclar Dart el hilo que la había lanzado.
-- Rechazaba soluciones correctas en JavaScript al confundir un `if` con una función
-  perdida, y descartaba los ejemplos sueltos del encargo.
 
 ### API local
 - Admite herramientas (`tools`), así que Cline, Continue u OpenCode pueden trabajar con el
@@ -33,7 +26,23 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Dos peticiones a la vez esperan su turno en vez de cortarse, y si el programa se
   desconecta se deja de generar.
 
+## [1.11.0] · 2026-12-25
+
+### Anticristo Code
+- «Verificado» exige más: Code comprueba con cambios mecánicos del programa que las
+  pruebas notarían el fallo, y dice qué exigencia queda sin demostrar.
+- A cambio confirma menos. Con modelos pequeños lo habitual es «las pruebas pasan, con esta
+  duda», aunque el código esté bien. Medidas en `docs/23-continuar-code.md`.
+- Podía dar por verificado un programa al que le faltaba parte del encargo, si al
+  «estropearlo» para comprobarlo el modelo añadía justo lo que faltaba.
+- Una prueba o compilación larga podía morir al azar y contarse como fallida. Pasaba en
+  Linux, al reciclar Dart el hilo que la había lanzado.
+- Rechazaba soluciones correctas en JavaScript al confundir un `if` con una función
+  perdida, y descartaba los ejemplos sueltos del encargo.
+
 ### Modelos
+- La app ya no descarga un modelo por su cuenta al abrirla en Android, Windows y Linux
+  (unos 2 GB): espera a que pulses «Descargar IA».
 - Catálogo v3: DeepSeek V4.1 Flash 1214 Uncensored en sus seis versiones (de 223 a
   304 GB, en 7 partes), solo en Linux y Windows y con 224 GB de memoria o más. Los
   pesos reales no se han podido cargar aquí.

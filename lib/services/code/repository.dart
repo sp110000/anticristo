@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'code_agent.dart';
+import 'lenguajes.dart';
 import 'repository_stub.dart'
     if (dart.library.io) 'repository_io.dart' as platform;
 
@@ -85,12 +86,13 @@ class Proteccion {
       r'setup\.(py|cfg)|tox\.ini|build\.gradle(\.kts)?|pom\.xml|'
       r'[^/]+\.(csproj|sln|slnx|props|targets)|global\.json|nuget\.config)$', caseSensitive: false);
 
-  static bool esPrueba(String ruta) => _prueba.hasMatch(ruta);
+  static bool esPrueba(String ruta) => _prueba.hasMatch(ruta) || Lenguaje.esPrueba(ruta);
+
   /// Archivo que el ejecutor de pruebas recoge (no un ayudante).
   static final _suite = RegExp(
       r'[._](test|spec)\.[a-z]+$|(^|/)test_[^/]*\.(py|rb|c|cc|cpp|cxx)$|'
       r'(^|/)test/run\.dart$|Tests?\.(php|java|kt|cs|swift)$|^tests/[^/]+\.rs$');
-  static bool esSuite(String ruta) => _suite.hasMatch(ruta);
+  static bool esSuite(String ruta) => _suite.hasMatch(ruta) || Lenguaje.esPrueba(ruta);
 
   static bool esGenerado(String ruta) => _generado.hasMatch(ruta);
 

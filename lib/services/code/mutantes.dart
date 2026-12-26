@@ -53,6 +53,22 @@ class Mutantes {
     return [for (var i = 0; i < max; i++) todos[i * todos.length ~/ max]];
   }
 
+  static final _nombre = RegExp(r'\.\s*([A-Za-z_]\w*)|(?<!\w)([A-Za-z_]\w*)[!?]?\(');
+
+  /// Funciones y propiedades que nombra [codigo].
+  static Set<String> usa(String codigo) => {
+        for (final l in codigo.split('\n'))
+          for (final m in _nombre.allMatches(_tapado(l))) m[1] ?? m[2]!
+      }..removeAll(_noFuncion);
+
+  /// ¿Usa [defecto] algo que [codigo] no usa? Estropear es quitar o cambiar lo que hay.
+  /// Un «defecto» que trae algo nuevo intenta cumplir la exigencia que al programa le
+  /// falta: si una prueba lo nota, no demuestra que el programa la cumpla.
+  static bool anade(String codigo, String defecto) {
+    final hay = usa(codigo);
+    return usa(defecto).any((n) => !hay.contains(n) && !hay.contains(_palabras[n]));
+  }
+
   /// Los límites del código nuevo: cada número, el anterior y el siguiente.
   static Set<int> limites(String codigo, String antes) {
     final viejas = antes.split('\n').map((l) => l.trim()).toSet();

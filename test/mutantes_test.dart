@@ -104,4 +104,18 @@ void main() {
     expect(v, allOf(contains("f('0:30')"), contains("f('1:59')"), contains("f('1:60')")));
     expect(de('n > 60'), containsAll(['n > 59', 'n > 61']));
   });
+
+  test('un defecto quita o cambia; si trae algo nuevo, no es un defecto', () {
+    const js = 'const t = x.trim().toLowerCase();\nreturn Math.ceil(n / t);';
+    for (final d in [
+      'const t = x.trim();\nreturn Math.ceil(n / t);',
+      'const t = x.trim().toLowerCase();\nreturn Math.floor(n / t);',
+      'const t = x.trim().toLowerCase();\nif (n) return 0;\nreturn Math.ceil(n + t);',
+      "const t = x.trim().toLowerCase();\nreturn 'usa normalize() y .replace()';",
+    ]) {
+      expect(Mutantes.anade(js, d), isFalse, reason: d);
+    }
+    expect(Mutantes.anade(js, "const t = x.normalize('NFD').toLowerCase();"), isTrue);
+    expect(Mutantes.anade('def f(x):\n    return sorted(x)', 'def f(x):\n    return list(x)'), isTrue);
+  });
 }

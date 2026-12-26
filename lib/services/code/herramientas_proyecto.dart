@@ -16,6 +16,8 @@ import 'package:path/path.dart' as p;
 
 import 'aislamiento_windows.dart';
 import 'guiones_prueba.dart';
+import 'lenguajes.dart';
+import 'repository.dart' show Proteccion;
 
 class Herramienta {
   final String nombre;
@@ -137,10 +139,9 @@ class HerramientasProyecto {
     }
     if (lista.isEmpty) _make();
     if (lista.isEmpty && alguno(RegExp(r'\.(c|cc|cpp|cxx)$'))) _c(n);
+    if (lista.isEmpty && !alguno(_conSuite)) _sueltas(n);
     if (lista.isEmpty) {
       for (final (r, q) in [
-        (RegExp(r'\.kt$'), 'Kotlin sin Gradle ni Maven'),
-        (RegExp(r'\.swift$'), 'Swift'),
         if (!alguno(RegExp(r'\.csproj$'))) (RegExp(r'\.cs$'), 'C# sin proyecto (.csproj)'),
       ]) {
         if (alguno(r)) {
@@ -258,9 +259,22 @@ class HerramientasProyecto {
         'ruby' => _entornoRuby(),
         'python3' => _entornoPython(),
         'dotnet' => _entornoDotnet(),
+        'cc1obj' => _entornoObjC(),
         _ => _entornoSimple(nombre),
       };
   final _entornos = <String, Entorno?>{};
+
+  /// gcc está casi siempre; su parte de Objective-C, casi nunca.
+  Entorno? _entornoObjC() {
+    for (final base in ['/usr/libexec/gcc', '/usr/lib/gcc']) {
+      final d = Directory(base);
+      if (!d.existsSync()) continue;
+      for (final f in d.listSync(recursive: true, followLinks: false)) {
+        if (p.basename(f.path) == 'cc1obj') return (exe: f.path, montajes: const {}, variables: const {});
+      }
+    }
+    return null;
+  }
 
   Entorno? _entornoSimple(String nombre) {
     final exe = buscar(nombre);
@@ -274,7 +288,9 @@ class HerramientasProyecto {
         if (d is Directory &&
             (nombre.startsWith('java') && p.basename(d.path).startsWith('java') ||
                 nombre == 'php' && p.basename(d.path) == 'php'))
-          d.path: d.path
+          d.path: d.path,
+      for (final d in Lenguaje.configuracion[nombre] ?? const <String>[])
+        if (FileSystemEntity.typeSync(d) != FileSystemEntityType.notFound) d: d,
     };
     return (exe: exe, montajes: {...base, ...etc}, variables: {
       'PATH': '${p.dirname(exe)}:/usr/bin:/bin',
@@ -475,6 +491,49 @@ class HerramientasProyecto {
         montajes: e.montajes, entorno: e.variables));
   }
 
+  /// Proyectos cuyas pruebas lleva [DiskRepo]: un guion suelto no las sustituye.
+  static final _conSuite = RegExp(r'\.dart$|[._](test|spec)\.[cm]?js$|(^|/)test_[^/]*\.py$|_test\.py$');
+
+  /// El resto de lenguajes: cada archivo de prueba es un programa.
+  void _sueltas(Set<String> n) {
+    for (final a in n.where(Lenguaje.esPrueba).toList()..sort()) {
+      final l = Lenguaje.de(a, lee(a));
+      if (l?.prueba == null) continue;
+      final es = [for (final x in l!.exes) entornoDe(x)];
+      if (es.contains(null)) {
+        final falta = 'Falta ${l.nombre} (${l.exes.map((x) => x.split('|').first).join(', ')}) '
+            'para ejecutar sus pruebas.';
+        if (!faltan.contains(falta)) faltan.add(falta);
+        continue;
+      }
+      lista.add(Herramienta(l.nombre, l.orden([for (final e in es) e!.exe], a, companeros(l, a, n, lee)),
+          RegExp(''),
+          montajes: {for (final e in es) ...e!.montajes},
+          entorno: {for (final e in es) ...e!.variables, 'PATH': ruta(es.cast<Entorno>())}));
+    }
+  }
+
+  /// Dónde buscar los programas que un compilador llama por su cuenta.
+  static String ruta(List<Entorno> es) =>
+      {for (final e in es) p.dirname(e.exe), '/usr/bin', '/bin'}.join(':');
+
+  /// El primero que esté instalado de «a|b».
+  Entorno? entornoDe(String exes) {
+    for (final x in exes.split('|')) {
+      if (entorno(x) case final e?) return e;
+    }
+    return null;
+  }
+
+  /// El código del proyecto que se compila junto con [a].
+  List<String> companeros(Lenguaje l, String a, Iterable<String> n, String Function(String) texto) => [
+        for (final x in n)
+          if (x != a && !Lenguaje.esPrueba(x) && !Proteccion.esPrueba(x) &&
+              l.extensiones.contains(Lenguaje.extension(x)) &&
+              !(l.programa?.hasMatch(texto(x)) ?? false))
+            x
+      ]..sort();
+
   /// ¿Se podrían ejecutar pruebas de estos archivos cuando las haya?
   bool admitePruebas(Iterable<String> archivos) => archivos.any((n) =>
       switch (p.posix.extension(n)) {
@@ -482,7 +541,11 @@ class HerramientasProyecto {
         '.java' => entorno('java') != null && entorno('javac') != null,
         '.c' => entorno('gcc') != null,
         '.cc' || '.cpp' || '.cxx' => entorno('g++') != null,
-        _ => false,
+        _ => !archivos.any(_conSuite.hasMatch) &&
+            switch (Lenguaje.de(n, lee(n))) {
+              final l? when l.prueba != null => l.exes.every((x) => entornoDe(x) != null),
+              _ => false,
+            },
       });
 
   /// En Windows Go compila fuera del aislamiento (`AislamientoWindows.probarGo`): usa los
