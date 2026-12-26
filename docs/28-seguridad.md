@@ -43,6 +43,12 @@ sitio en el editor y, con «Arreglar», deja escrito el encargo para Anticristo 
 que lo hace con sus pruebas y su revisión. No usa todavía la verja: que Code dé el
 cambio por verificado no demuestra que el hueco exista ni que quede cerrado.
 
+Medido con Qwen2.5-Coder 3B Q4_K_M y tres proyectos de un archivo con una prueba:
+arregla `eval` (CWE-95) e inyección SQL (CWE-89); con la inyección de comandos
+(CWE-78, `wc -l < ruta`) no acierta y Code dice que las pruebas no pasan. En los dos
+buenos avisa de que el encargo queda sin demostrar: en ninguno dijo «verificado».
+Son tres casos, no una estadística.
+
 Solo ve lo que Code abre: quedan fuera los archivos con credenciales y lo que
 empieza por punto (`.env`, `.github`), así que en la app las reglas de CI no
 llegan a aplicarse. Las dependencias tampoco, hasta que haya paquete de CVE.
