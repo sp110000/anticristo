@@ -453,7 +453,7 @@ class _EjecucionLocal extends Ejecucion {
       final origen = campo('origin');
       if (!galletas.contains('anticristo_vista=$_token') &&
           !(origen != null && propios.contains(origen.replaceFirst('http://', '')))) {
-        responder('403 Forbidden', '', 'Abre la vista previa desde Anticristo.');
+        responder('403 Forbidden', '', 'Abre la vista previa desde Intelligence.');
         return await cliente.close();
       }
       final ws = campo('upgrade') != null;

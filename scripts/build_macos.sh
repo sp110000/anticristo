@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compila Anticristo para macOS (Apple Silicon) con su motor: llama.cpp con Metal y
+# Compila Intelligence para macOS (Apple Silicon) con su motor: llama.cpp con Metal y
 # QuickJS. Hace falta un Mac con Xcode, CMake y el Flutter de CLAUDE.md.
 #
 #   bash scripts/build_macos.sh          → build/macos/vierordt-macos-arm64.zip

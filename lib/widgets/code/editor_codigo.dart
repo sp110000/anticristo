@@ -14,17 +14,18 @@ import 'package:flutter/services.dart';
 import '../../app_colors.dart';
 import '../code_block.dart';
 
-const estiloCodigo = TextStyle(
+TextStyle get estiloCodigo => TextStyle(
     fontFamily: 'JetBrainsMono',
     fontSize: 13,
     height: 1.5,
-    color: Color(0xFF262626));
+    color: AppColors.text);
 const _altoLinea = 13 * 1.5;
 
 class ControladorCodigo extends TextEditingController {
   ControladorCodigo({super.text, this.lenguaje});
   String? lenguaje;
   String? _texto;
+  bool? _oscuro;
   List<TextSpan> _spans = const [];
 
   @override
@@ -34,8 +35,9 @@ class ControladorCodigo extends TextEditingController {
       required bool withComposing}) {
     // Volver a colorear archivos enormes en cada pulsación no compensa.
     if (text.length > 60000) return TextSpan(style: style, text: text);
-    if (_texto != text) {
+    if (_texto != text || _oscuro != AppColors.oscuro) {
       _texto = text;
+      _oscuro = AppColors.oscuro;
       _spans = resaltar(text, lenguaje);
     }
     return TextSpan(style: style, children: _spans);
@@ -339,7 +341,7 @@ class _EditorCodigoState extends State<EditorCodigo> {
                         : '$lineas líneas') +
                     (widget.nota == null ? '' : ' · ${widget.nota}'),
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
           ),
           if (!hay && widget.alEscribir != null)
             TextButton.icon(

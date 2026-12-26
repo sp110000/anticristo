@@ -100,7 +100,6 @@ const _colores = <String, Color>{
   'attr': Color(0xFF1D4ED8),
   'attribute': Color(0xFF1D4ED8),
   'variable': Color(0xFF1D4ED8),
-  'params': Color(0xFF262626),
   'tag': Color(0xFFB4235B),
   'name': Color(0xFFB4235B),
   'symbol': Color(0xFF0E7490),
@@ -119,10 +118,17 @@ List<TextSpan> resaltar(String codigo, String? lenguaje) {
   }
 }
 
+/// En oscuro, el mismo tono más claro.
+Color? _color(String? clase) {
+  final c = _colores[clase];
+  if (c == null || !AppColors.oscuro) return c;
+  return HSLColor.fromColor(c).withLightness(0.74).toColor();
+}
+
 List<TextSpan> _spans(List<Node> nodos, Color? heredado) {
   final out = <TextSpan>[];
   for (final n in nodos) {
-    final color = _colores[n.className] ?? heredado;
+    final color = _color(n.className) ?? heredado;
     if (n.value != null) {
       out.add(TextSpan(
         text: n.value,
@@ -181,7 +187,7 @@ class CodeBlock extends StatelessWidget {
                     (lenguaje == null || lenguaje!.isEmpty)
                         ? 'código'
                         : lenguaje!,
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: AppColors.textMuted, fontSize: 11.5),
                   ),
                 ),
@@ -225,13 +231,13 @@ class CodeBlock extends StatelessWidget {
               ],
             ),
           ),
-          const Divider(height: 1, color: AppColors.line),
+          Divider(height: 1, color: AppColors.line),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.all(12),
             child: SelectableText.rich(
               TextSpan(
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'JetBrainsMono',
                   fontSize: 12.5,
                   height: 1.45,

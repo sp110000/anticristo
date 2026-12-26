@@ -64,7 +64,7 @@ class DestinoRemoto {
       );
 }
 
-/// Qué modelo responde al otro lado. [plantilla] solo la dice un Anticristo; los demás
+/// Qué modelo responde al otro lado. [plantilla] solo la dice un Intelligence; los demás
 /// servidores dan, si acaso, la del GGUF en [jinja].
 typedef FichaRemota = ({String modelo, String? jinja, String bos, String eos,
   ChatTemplate? plantilla, int? ventana});

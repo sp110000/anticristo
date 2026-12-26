@@ -1,4 +1,4 @@
-"""Anticristo Code repara una regresión de una copia aislada de Anticristo.
+"""Intelligence Code repara una regresión de una copia aislada de Intelligence.
 
   python3 tool/autorreparar.py <anticristo-code> <modelo.gguf> <salida.json>
 

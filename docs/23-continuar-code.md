@@ -1,4 +1,4 @@
-# Continuar Anticristo Code
+# Continuar Intelligence Code
 
 Estado de la 1.11.0. Uso:
 [anticristo-code.md](anticristo-code.md).
@@ -240,9 +240,9 @@ Pasan la suite completa y las reservadas. El repositorio original no cambió.
 ## Reproducir
 
 ```sh
-python3 tool/banco_code.py anticristo-code medidas.json modelo.gguf --segundos 600
-python3 tool/autorreparar.py anticristo-code modelo.gguf informe.json
-python3 tool/acceptance_linux16.py anticristo-code modelo.gguf task
+python3 tool/banco_code.py intelligence-code medidas.json modelo.gguf --segundos 600
+python3 tool/autorreparar.py intelligence-code modelo.gguf informe.json
+python3 tool/acceptance_linux16.py intelligence-code modelo.gguf task
 ```
 
 `ANTICRISTO_TRACE=archivo` guarda cada petición y respuesta del modelo. La

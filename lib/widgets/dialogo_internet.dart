@@ -114,7 +114,7 @@ class _DialogoInternetState extends State<DialogoInternet> {
                       ? null
                       : (v) => setState(() => v! ? _fuentes.add(f) : _fuentes.remove(f))),
             const SizedBox(height: 8),
-            const Text(
+            Text(
                 'Solo sale este texto. Los servicios marcados lo reciben junto con tu '
                 'dirección de internet; el resto de la conversación no.',
                 style: TextStyle(color: AppColors.textMuted, fontSize: 13, height: 1.45)),
@@ -124,7 +124,7 @@ class _DialogoInternetState extends State<DialogoInternet> {
             ],
             if (_error != null) ...[
               const SizedBox(height: 12),
-              Text(_error!, style: const TextStyle(color: AppColors.danger)),
+              Text(_error!, style: TextStyle(color: AppColors.danger)),
             ],
           ]),
         ),

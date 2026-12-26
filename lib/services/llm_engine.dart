@@ -32,7 +32,7 @@ class LLMEngine {
 
   /// Prompt de sistema: **solo reglas de uso, sin identidad**.
   ///
-  /// Anticristo es la infraestructura que ejecuta el modelo GGUF que elige la
+  /// Intelligence es la infraestructura que ejecuta el modelo GGUF que elige la
   /// persona; no le impone un nombre ni un personaje. Cada modelo se presenta
   /// como fue concebido (Qwen, Llama, Gemma…), como en LM Studio, y el formato
   /// lo pone la plantilla de chat del propio GGUF (`PromptBuilder`). Aquí solo

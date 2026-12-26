@@ -104,22 +104,25 @@ jobs:
           if grep -qa "enlace/emparejar" build/linux/x64/release/bundle/lib/libapp.so; then
             echo "::error::Esta versión lleva el enlace encendido"; exit 1
           fi
-      - name: Terminal local de Anticristo Code
+      - name: Terminal local de Intelligence Code
         run: |
           bundle=build/linux/x64/release/bundle
-          dart compile exe bin/anticristo_code.dart -o "$bundle/anticristo-code.bin"
-          cat >"$bundle/anticristo-code" <<'SCRIPT'
+          dart compile exe bin/anticristo_code.dart -o "$bundle/intelligence-code.bin"
+          cat >"$bundle/intelligence-code" <<'SCRIPT'
           #!/bin/sh
           set -eu
           root=$(dirname "$(readlink -f "$0")")
           export VIERORDT_LLM_LIB="$root/lib/libvierordt_llm.so"
           export ANTICRISTO_JS_LIB="$root/lib/libanticristo_js.so"
-          exec "$root/anticristo-code.bin" "$@"
+          exec "$root/intelligence-code.bin" "$@"
           SCRIPT
-          chmod +x "$bundle/anticristo-code"
+          chmod +x "$bundle/intelligence-code"
+          # El nombre anterior sigue valiendo para quien ya lo usa en sus guiones.
+          ln -s intelligence-code "$bundle/anticristo-code"
           test -s "$bundle/lib/libvierordt_llm.so"
           test -s "$bundle/lib/libanticristo_js.so"
-          "$bundle/anticristo-code" --help
+          "$bundle/intelligence-code" --help
+          "$bundle/anticristo-code" --help > /dev/null
           test -s "$bundle/data/flutter_assets/assets/seguridad/vulnerabilidades.json.gz"
       - name: Glibc que exige el paquete (máximo 2.39, la de Ubuntu 24.04)
         run: |
@@ -210,7 +213,7 @@ jobs:
           unzip -tq vierordt-windows-x64.zip
           tar -tzf vierordt-linux-x64.tar.gz > /tmp/linux-files
           grep -Fx vierordt/vierordt /tmp/linux-files
-          grep -Fx vierordt/anticristo-code /tmp/linux-files
+          grep -Fx vierordt/intelligence-code /tmp/linux-files
           sha256sum vierordt-android-arm64.apk vierordt-windows-x64.zip vierordt-linux-x64.tar.gz > SHA256SUMS.txt
       - name: Etiqueta
         id: etiqueta
@@ -226,16 +229,16 @@ jobs:
           tag_name: ${{ steps.etiqueta.outputs.tag }}
           target_commitish: ${{ github.sha }}
           fail_on_unmatched_files: true
-          name: Anticristo ${{ steps.etiqueta.outputs.tag }}
+          name: Intelligence ${{ steps.etiqueta.outputs.tag }}
           make_latest: true
           body: |
-            Anticristo con Anticristo Code y modelos GGUF locales.
+            Intelligence con Intelligence Code y modelos GGUF locales.
             Linux permite verificar repositorios con Bubblewrap y el SDK local. Windows trabaja sobre copias y Android con archivos seleccionados.
 
             - **Android** (64 bits): `vierordt-android-arm64.apk`
             - **Windows** (x64): `vierordt-windows-x64.zip` → descomprimir y ejecutar `vierordt/vierordt.exe`
             - **Linux** (x64): `vierordt-linux-x64.tar.gz` → descomprimir y ejecutar `vierordt/vierordt`
-            - **Web**: https://anticristo.historiasclinicas.net/
+            - **Web**: https://intelligence.historiasclinicas.net/
 
             Sin firmar: Windows SmartScreen y Android pedirán confirmación.
           files: |

@@ -92,14 +92,14 @@ class CuadernoScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(state.importStatus,
-                        style: const TextStyle(color: AppColors.textMuted)),
+                        style: TextStyle(color: AppColors.textMuted)),
                     const SizedBox(height: 6),
                     LinearProgressIndicator(value: state.importProgress),
                   ]),
             ),
           if (docs.isEmpty && !state.isImportingDocument)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
               child: Text(
                   'Añade PDF, Word, Excel, presentaciones, libros, imágenes o '
                   'texto. Las respuestas saldrán solo de lo que pongas aquí.',
@@ -125,7 +125,7 @@ class CuadernoScreen extends StatelessWidget {
               IconButton(
                   tooltip: 'Quitar del cuaderno',
                   onPressed: () => state.ponerFuente(id, d.id, null),
-                  icon: const Icon(Icons.remove_circle_outline_rounded,
+                  icon: Icon(Icons.remove_circle_outline_rounded,
                       color: AppColors.textMuted)),
               Switch(
                   value: c.fuentes[d.id]!,

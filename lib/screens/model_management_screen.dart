@@ -99,7 +99,7 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
             Text(active
                 ? 'Activa. Encuentra en tus documentos los fragmentos relacionados con '
                     'la pregunta aunque usen otras palabras.'
-                : 'Sin ella, Anticristo solo encuentra en tus documentos los fragmentos '
+                : 'Sin ella, Intelligence solo encuentra en tus documentos los fragmentos '
                     'que comparten palabras con la pregunta. Se descarga una sola '
                     'vez; después funciona sin conexión.'),
             opcion(EmbeddingModel.e5, 'Rápida, para cualquier equipo'),

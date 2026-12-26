@@ -179,7 +179,7 @@ class _PanelAgenteState extends State<PanelAgente> {
                   style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
               Text(sub,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                  style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
             ]),
           ),
           if (e.repo != null)
@@ -226,7 +226,7 @@ class _PanelAgenteState extends State<PanelAgente> {
               ],
             )
           else
-            const Icon(Icons.expand_more, color: AppColors.placeholder),
+            Icon(Icons.expand_more, color: AppColors.placeholder),
         ]),
       ),
     );
@@ -250,18 +250,18 @@ class _PanelAgenteState extends State<PanelAgente> {
           out.add(Padding(
             padding: const EdgeInsets.symmetric(vertical: 3),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Padding(
-                padding: EdgeInsets.only(top: 3),
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
                 child: Icon(Icons.chevron_right, size: 14, color: AppColors.placeholder),
               ),
               const SizedBox(width: 6),
               Expanded(
                   child: Text(m.texto,
-                      style: const TextStyle(fontSize: 12, color: AppColors.textMuted))),
+                      style: TextStyle(fontSize: 12, color: AppColors.textMuted))),
             ]),
           ));
         case TipoMensaje.plan:
-          out.add(_plegable('Plan', m.texto, Icons.list_alt, AppColors.black, true));
+          out.add(_plegable('Plan', m.texto, Icons.list_alt, AppColors.text, true));
         case TipoMensaje.prueba:
           final ok = m.titulo.contains('OK');
           out.add(_plegable(
@@ -285,7 +285,7 @@ class _PanelAgenteState extends State<PanelAgente> {
                     color: switch (m.tipo) {
                       TipoMensaje.error => AppColors.danger,
                       TipoMensaje.aviso => AppColors.warning,
-                      _ => AppColors.black,
+                      _ => AppColors.text,
                     })),
           ));
       }
@@ -331,10 +331,10 @@ class _PanelAgenteState extends State<PanelAgente> {
             t.isEmpty
                 ? 'Leyendo el contexto…'
                 : 'Escribiendo${e.ritmo == null ? '' : ' · ${e.ritmo!.toStringAsFixed(1)} tokens/s'}',
-            style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+            style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
         if (t.isNotEmpty)
           Text(t.substring(math.max(0, t.length - 600)),
-              style: const TextStyle(
+              style: TextStyle(
                   fontFamily: 'JetBrainsMono',
                   fontSize: 11,
                   color: AppColors.textMuted)),
@@ -405,7 +405,7 @@ class _PanelAgenteState extends State<PanelAgente> {
             child: DropdownButton<ModoCode>(
               value: e.modo,
               isDense: true,
-              style: const TextStyle(fontSize: 13, color: AppColors.black),
+              style: TextStyle(fontSize: 13, color: AppColors.text),
               onChanged: e.ocupado
                   ? null
                   : (v) {

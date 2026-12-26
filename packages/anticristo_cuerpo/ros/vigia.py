@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
 # Software propietario: ver el fichero LICENSE en la raíz del repositorio.
-"""Vigía: corre en el robot, entre Anticristo y sus ruedas.
+"""Vigía: corre en el robot, entre Intelligence y sus ruedas.
 
-Deja pasar las velocidades mientras lleguen seguidas y dentro de su tope. Si Anticristo se
+Deja pasar las velocidades mientras lleguen seguidas y dentro de su tope. Si Intelligence se
 calla, se cae o se corta la red, para el robot. Un paro no se levanta sin reiniciar esto.
 
   ros2 run ... o  python3 vigia.py --ros-args -p tope:=0.22 -p giro:=1.0 -p caduca:=0.4

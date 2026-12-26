@@ -1,10 +1,10 @@
-# Anticristo
+# Intelligence
 
 IA que funciona en tu propio dispositivo, para programar, preguntar e investigar.
 Usa modelos abiertos en formato GGUF. Una vez descargado el modelo, no necesita
 internet y nada sale de tu equipo.
 
-**[Abrir en el navegador](https://anticristo.historiasclinicas.net/)** · **[Descargar la última versión](https://github.com/sp110000/anticristo/releases/latest)**
+**[Abrir en el navegador](https://intelligence.historiasclinicas.net/)** · **[Descargar la última versión](https://github.com/sp110000/anticristo/releases/latest)**
 
 ## Empezar
 
@@ -15,7 +15,7 @@ internet y nada sale de tu equipo.
    | Android | [APK](https://github.com/sp110000/anticristo/releases/latest/download/vierordt-android-arm64.apk) | Android 7 o posterior, 64 bits |
    | Windows | [ZIP](https://github.com/sp110000/anticristo/releases/latest/download/vierordt-windows-x64.zip): descomprime y abre `vierordt.exe` | 64 bits |
    | Linux | [tar.gz](https://github.com/sp110000/anticristo/releases/latest/download/vierordt-linux-x64.tar.gz): descomprime y abre `vierordt` | 64 bits, glibc 2.39 (Ubuntu 24.04 o posterior) |
-   | iPhone, iPad, Mac y otros | [Web](https://anticristo.historiasclinicas.net/), que se puede instalar desde el navegador | Navegador actualizado |
+   | iPhone, iPad, Mac y otros | [Web](https://intelligence.historiasclinicas.net/), que se puede instalar desde el navegador | Navegador actualizado |
 
 2. Pulsa **Descargar IA**. La app elige un modelo adecuado para la memoria de tu
    equipo; también puedes usar tu propio archivo `.gguf`.
@@ -25,7 +25,7 @@ Los archivos conservan el nombre anterior del proyecto, `vierordt`.
 
 ## Qué hace
 
-### Programar: Anticristo Code
+### Programar: Intelligence Code
 
 - Un agente lee tu proyecto, propone cambios y ejecuta tus pruebas. Trabaja sobre
   una copia: tu proyecto no cambia hasta que aceptas.
@@ -41,9 +41,9 @@ Los archivos conservan el nombre anterior del proyecto, `vierordt`.
   | Ejecutar pruebas | JavaScript, Python, Dart, Go, Rust, Ruby, PHP… | JavaScript y Python | JavaScript |
 
   En Linux hace falta Bubblewrap (`sudo apt install bubblewrap`).
-- Hay también una orden de terminal, `anticristo-code`, en el paquete de Linux.
+- Hay también una orden de terminal, `intelligence-code`, en el paquete de Linux.
 
-Guía completa: [Anticristo Code](docs/anticristo-code.md).
+Guía completa: [Intelligence Code](docs/anticristo-code.md).
 
 ### Preguntar
 

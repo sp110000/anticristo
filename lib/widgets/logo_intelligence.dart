@@ -1,0 +1,346 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
+// lib/widgets/logo_intelligence.dart
+//
+// Logotipo de Intelligence: la cara de robot, dibujada (sin imágenes) con las
+// medidas del vídeo original, y sus cinco movimientos. Los iconos de cada
+// plataforma salen de este mismo dibujo (tool/iconos.dart).
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../app_colors.dart';
+
+enum EstadoCara {
+  /// Parpadea y mueve la mirada.
+  espera,
+
+  /// Inclina el rostro y muestra ondas de voz.
+  escuchando,
+
+  /// Levanta la mirada y anima tres puntos.
+  pensando,
+
+  /// Mueve la boca y las cejas.
+  respondiendo,
+
+  /// Sonríe.
+  contenta,
+}
+
+class LogoIntelligence extends StatefulWidget {
+  const LogoIntelligence(
+      {super.key,
+      this.size = 32,
+      this.estado = EstadoCara.espera,
+      this.animate = true});
+
+  /// Ancho; el alto sale de la proporción del logo.
+  final double size;
+  final EstadoCara estado;
+
+  /// `false`: se queda quieta en la pose de [estado].
+  final bool animate;
+
+  @override
+  State<LogoIntelligence> createState() => _LogoIntelligenceState();
+}
+
+class _LogoIntelligenceState extends State<LogoIntelligence> {
+  // Un reloj de 24 pasos por segundo y no un `Ticker` a 60: solo se repinta si
+  // la pose cambia, y así no le quita procesador al modelo.
+  static const _paso = Duration(milliseconds: 42);
+  static const _transicion = 0.32;
+
+  Timer? _reloj;
+  final _desde = Stopwatch();
+  late final _pose = ValueNotifier(PoseCara.de(widget.estado, 0));
+  late PoseCara _anterior = _pose.value;
+
+  void _sincronizar() {
+    final mover = widget.animate &&
+        WidgetsBinding.instance is WidgetsFlutterBinding &&
+        TickerMode.of(context) &&
+        !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+    if (!mover) {
+      _reloj?.cancel();
+      _reloj = null;
+      _pose.value = PoseCara.de(widget.estado, 0);
+    } else if (_reloj == null) {
+      _desde
+        ..reset()
+        ..start();
+      _reloj = Timer.periodic(_paso, (_) => _avanzar());
+    }
+  }
+
+  void _avanzar() {
+    final t = _desde.elapsedMilliseconds / 1000;
+    final meta = PoseCara.de(widget.estado, t);
+    _pose.value = t >= _transicion
+        ? meta
+        : PoseCara.entre(_anterior, meta,
+            Curves.easeOutCubic.transform(t / _transicion));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sincronizar();
+  }
+
+  @override
+  void didUpdateWidget(LogoIntelligence old) {
+    super.didUpdateWidget(old);
+    if (old.estado != widget.estado) {
+      _anterior = _pose.value;
+      _desde.reset();
+    }
+    _sincronizar();
+  }
+
+  @override
+  void dispose() {
+    _reloj?.cancel();
+    _pose.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: 'Intelligence',
+        image: true,
+        child: RepaintBoundary(
+          child: CustomPaint(
+              size: Size(widget.size, widget.size * PintorCara.proporcion),
+              painter: PintorCara(_pose)),
+        ),
+      );
+}
+
+/// Dónde está cada pieza de la cara. Las distancias son las del vídeo
+/// original: el marco mide 612 × 477.
+@immutable
+class PoseCara {
+  const PoseCara({
+    this.x = 0,
+    this.y = 0,
+    this.giro = 0,
+    this.ojos = 88,
+    this.cejaIzq = 0,
+    this.cejaDer = 0,
+    this.bocaAncho = 46,
+    this.bocaAlto = 18,
+    this.sonrisa = 0,
+    this.ondas = 0,
+    this.puntos = 0,
+    this.fase = 0,
+  });
+
+  final double x, y, giro, ojos, cejaIzq, cejaDer, bocaAncho, bocaAlto;
+
+  /// De 0 (no se ve) a 1.
+  final double sonrisa, ondas, puntos;
+
+  /// Segundo de la animación, para las ondas y los puntos.
+  final double fase;
+
+  static double _onda(double t, double hz) => math.sin(t * hz * 2 * math.pi);
+
+  /// Sube y baja una vez entre [ini] y [fin]; 0 fuera.
+  static double _pulso(double t, double ini, double fin) => t <= ini || t >= fin
+      ? 0
+      : math.sin((t - ini) / (fin - ini) * math.pi);
+
+  /// Va, se queda y vuelve entre [ini] y [fin].
+  static double _mirada(double t, double ini, double fin) {
+    if (t <= ini || t >= fin) return 0;
+    const v = 0.25;
+    return Curves.easeInOut.transform(
+        math.min(1, math.min((t - ini) / v, (fin - t) / v)));
+  }
+
+  static PoseCara de(EstadoCara e, double t) {
+    switch (e) {
+      case EstadoCara.espera:
+        final c = t % 7;
+        final cierre = math.max(_pulso(c, 2.2, 2.42), _pulso(c, 5.6, 5.82));
+        return PoseCara(
+          x: 16 * _mirada(c, 0.7, 1.9) - 16 * _mirada(c, 3.4, 4.8),
+          y: -6 * _mirada(c, 3.4, 4.8),
+          ojos: 88 - 76 * cierre,
+        );
+      case EstadoCara.escuchando:
+        return PoseCara(
+            x: 17,
+            y: -8 + 2 * _onda(t, 0.4),
+            giro: -5 * math.pi / 180,
+            ojos: 99,
+            cejaIzq: -4,
+            cejaDer: -8,
+            bocaAncho: 0,
+            bocaAlto: 0,
+            ondas: 1,
+            fase: t);
+      case EstadoCara.pensando:
+        return PoseCara(
+            x: 20 * _onda(t, 0.18),
+            y: -20,
+            giro: 2 * math.pi / 180,
+            ojos: 76,
+            cejaIzq: 4,
+            cejaDer: 2,
+            puntos: 1,
+            fase: t);
+      case EstadoCara.respondiendo:
+        // Dos ritmos que no coinciden: no parece un metrónomo.
+        final a = (0.5 + 0.5 * _onda(t, 2.3)) * (0.65 + 0.35 * _onda(t, 0.7));
+        return PoseCara(
+            y: 2 * _onda(t, 0.8),
+            cejaIzq: -7 * _onda(t, 0.9),
+            cejaDer: 7 * _onda(t, 0.7),
+            bocaAncho: 46 + 8 * a,
+            bocaAlto: 18 + 30 * a);
+      case EstadoCara.contenta:
+        return const PoseCara(cejaIzq: -11, cejaDer: -11, sonrisa: 1);
+    }
+  }
+
+  static PoseCara entre(PoseCara a, PoseCara b, double k) {
+    double m(double p, double q) => p + (q - p) * k;
+    return PoseCara(
+      x: m(a.x, b.x),
+      y: m(a.y, b.y),
+      giro: m(a.giro, b.giro),
+      ojos: m(a.ojos, b.ojos),
+      cejaIzq: m(a.cejaIzq, b.cejaIzq),
+      cejaDer: m(a.cejaDer, b.cejaDer),
+      bocaAncho: m(a.bocaAncho, b.bocaAncho),
+      bocaAlto: m(a.bocaAlto, b.bocaAlto),
+      sonrisa: m(a.sonrisa, b.sonrisa),
+      ondas: m(a.ondas, b.ondas),
+      puntos: m(a.puntos, b.puntos),
+      fase: b.fase,
+    );
+  }
+
+  List<double> get _v => [
+        x, y, giro, ojos, cejaIzq, cejaDer, bocaAncho, bocaAlto, //
+        sonrisa, ondas, puntos, fase
+      ];
+
+  @override
+  bool operator ==(Object other) {
+    if (other is! PoseCara) return false;
+    final a = _v, b = other._v;
+    for (var i = 0; i < a.length; i++) {
+      if ((a[i] - b[i]).abs() > 1e-6) return false;
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hashAll(_v);
+}
+
+class PintorCara extends CustomPainter {
+  PintorCara(this.pose, {this.marco = true}) : super(repaint: pose);
+
+  final ValueNotifier<PoseCara> pose;
+
+  /// `false`: solo la cara, para los iconos que ya traen su fondo.
+  final bool marco;
+
+  static const ancho = 612.0, alto = 477.0;
+  static const proporcion = alto / ancho;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = pose.value;
+    canvas.save();
+    canvas.scale(size.width / ancho, size.height / alto);
+    final naranja = Paint()..color = AppColors.orange;
+    final pantalla = RRect.fromLTRBR(
+        36, 36, ancho - 36, alto - 36, const Radius.circular(62));
+    if (marco) {
+      canvas
+        ..drawRRect(
+            RRect.fromLTRBR(0, 0, ancho, alto, const Radius.circular(98)),
+            naranja)
+        ..drawRRect(pantalla, Paint()..color = AppColors.sidebar);
+    }
+    canvas.clipRRect(pantalla);
+
+    // En pequeño los rasgos se agrandan: a su tamaño original, un ojo mediría
+    // 3 píxeles en un logo de 30.
+    final z = size.width >= 120
+        ? 1.0
+        : size.width <= 48
+            ? 1.6
+            : 1.6 - 0.6 * (size.width - 48) / 72;
+    canvas
+      ..translate(ancho / 2 + p.x, 232 + (z - 1) * 12 + p.y)
+      ..rotate(p.giro)
+      ..scale(z)
+      ..translate(0, -232);
+
+    void barra(double x, double y, double an, double al, [double giro = 0]) {
+      if (an <= 0 || al <= 0) return;
+      canvas
+        ..save()
+        ..translate(x, y)
+        ..rotate(giro)
+        ..drawRRect(
+            RRect.fromRectAndRadius(
+                Rect.fromCenter(center: Offset.zero, width: an, height: al),
+                Radius.circular(math.min(an, al) / 2)),
+            naranja)
+        ..restore();
+    }
+
+    barra(-72, 170 + p.cejaIzq, 77, 25, -10 * math.pi / 180);
+    barra(72, 175.5 + p.cejaDer, 78, 25);
+    for (final x in const [-71.0, 71.0]) {
+      canvas.drawOval(
+          Rect.fromCenter(center: Offset(x, 251), width: 59, height: p.ojos),
+          naranja);
+    }
+
+    // Boca: barra que se abre, o sonrisa.
+    final recta = 1 - p.sonrisa;
+    if (recta > 0.5) {
+      barra(0, 302, p.bocaAncho, p.bocaAlto);
+    } else {
+      canvas.drawPath(
+          Path()
+            ..moveTo(-24, 296)
+            ..quadraticBezierTo(0, 296 + 40 * p.sonrisa, 24, 296),
+          Paint()
+            ..color = AppColors.orange
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 17
+            ..strokeCap = StrokeCap.round);
+    }
+
+    if (p.ondas > 0) {
+      for (var i = 0; i < 7; i++) {
+        final v = math.sin(p.fase * 7 - i * 0.9);
+        barra((i - 3) * 11.0, 306, 7,
+            (9 + 30 * v * v * (1 - (i - 3).abs() / 6)) * p.ondas);
+      }
+    }
+    if (p.puntos > 0) {
+      for (var i = 0; i < 3; i++) {
+        final v = 0.5 + 0.5 * math.sin(p.fase * 5 - i * 1.6);
+        canvas.drawCircle(Offset((i - 1) * 28.0, z > 1.2 ? 344 : 352),
+            (3 + 6 * v) * p.puntos, naranja);
+      }
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(PintorCara old) => old.pose != pose || old.marco != marco;
+}

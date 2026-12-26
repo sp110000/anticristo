@@ -80,7 +80,7 @@ class _PanelProyectoState extends State<PanelProyecto> {
                   style: const TextStyle(fontWeight: FontWeight.w700)),
               Text('${repo.files.names.length} archivos · ${repo.suite}',
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                  style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
             ]),
           ),
           IconButton(
@@ -107,7 +107,7 @@ class _PanelProyectoState extends State<PanelProyecto> {
               child: Text(t,
                   style: TextStyle(
                       fontSize: 13,
-                      color: _vista == v ? AppColors.black : AppColors.textMuted,
+                      color: _vista == v ? AppColors.text : AppColors.textMuted,
                       fontWeight:
                           _vista == v ? FontWeight.w700 : FontWeight.w400)),
             ),
@@ -199,7 +199,7 @@ class _PanelProyectoState extends State<PanelProyecto> {
                     style: const TextStyle(fontFamily: 'JetBrainsMono', fontSize: 12)),
                 Text('línea $i de $n',
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                    style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
               ]),
             ),
           ),
@@ -270,7 +270,7 @@ class _PanelProyectoState extends State<PanelProyecto> {
         title: Text(n, style: const TextStyle(fontSize: 13)),
         subtitle: Text(
             '${simbolos.length} símbolos · usa $usa · lo usan $usado',
-            style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+            style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
         children: [
           for (final s in simbolos)
             ListTile(
@@ -321,7 +321,7 @@ class _PanelProyectoState extends State<PanelProyecto> {
                 onPressed: e.bloqueado ? null : widget.alCommit,
                 child: const Text('Ver diff y crear commit local')),
           const SizedBox(height: 8),
-          const Text(
+          Text(
               'El resultado sale en la consola. El agente solo puede leer Git; '
               'el commit lo confirmas tú y nunca se hace push.',
               style: TextStyle(fontSize: 12, color: AppColors.textMuted)),

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 //
-// Anticristo con cuerpo. Arquitectura, niveles y límites: docs/27-cuerpo.md
+// Intelligence con cuerpo. Arquitectura, niveles y límites: docs/27-cuerpo.md
 library;
 
 export 'src/ardupilot.dart';

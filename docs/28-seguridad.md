@@ -3,7 +3,7 @@
 Módulo `lib/services/seguridad/`: detectar vulnerabilidades y **generar el
 arreglo demostrado**, 100 % offline y local, sobre el código y los sistemas que
 el usuario **posee o está autorizado a probar**. Se apoya en la misma disciplina
-de Anticristo Code: no dar nada por bueno sin prueba.
+de Intelligence Code: no dar nada por bueno sin prueba.
 
 > Este documento distingue lo **hecho y probado** de lo **pendiente**, con el mismo
 > criterio que `docs/09-known-issues.md`.
@@ -54,7 +54,7 @@ cierran el hueco o rompen cosas. Aquí cada hallazgo lleva **estado**
   (`lib/screens/seguridad_screen.dart`): agrupa por problema, enseña el dato que lo
   dispara, abre el sitio y con «Arreglar» deja escrito el encargo. Si el arreglo es
   mecánico no hace falta tener un modelo cargado.
-- **Terminal:** `anticristo-code seguridad` (sale con 1 si confirma algún fallo).
+- **Terminal:** `intelligence-code seguridad` (sale con 1 si confirma algún fallo).
 
 Code no abre los archivos con credenciales, pero la revisión sí dice en qué línea
 están: guarda el texto con la credencial tapada (`FiltroFuentes.sinSecretos`).
@@ -78,7 +78,7 @@ python3 tool/paquete_cve.py
   `eval` y SQL quedan verificados sin modelo, en 1-2 s cada uno. Con Qwen2.5-Coder 3B
   Q4_K_M y sin el arreglo mecánico, la de comandos no salía en ninguno de los tres
   intentos; las otras dos, sí.
-- **Sobre el propio Anticristo** (383 archivos): 0 confirmados y 39 por mirar, casi
+- **Sobre el propio Intelligence** (383 archivos): 0 confirmados y 39 por mirar, casi
   todos muestras de las pruebas de este módulo.
 
 ## Qué falta (no presentar como hecho)
@@ -96,7 +96,7 @@ python3 tool/paquete_cve.py
 
 ## Límites (lo que NO se construye)
 
-Anticristo es una app que descarga cualquiera. Por eso **no** lleva ataque
+Intelligence es una app que descarga cualquiera. Por eso **no** lleva ataque
 autónomo, ni pruebas contra sistemas de terceros sin permiso, ni evasión de
 detección, C2 o DoS. Eso es lo que convirtió a marcos como ARTEX en
 infraestructura de ataque señalada por el FBI. La autorización la pone la

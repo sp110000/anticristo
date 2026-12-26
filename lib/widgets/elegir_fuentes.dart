@@ -34,9 +34,7 @@ class ElegirFuentes extends StatelessWidget {
               .firstOrNull;
           final c = state.cuaderno(conv?.cuadernoId);
           return Container(
-            color: AppColors.surface,
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+            alignment: Alignment.centerLeft,
             child: Wrap(spacing: 8, children: [
               ActionChip(
                 visualDensity: VisualDensity.compact,
@@ -84,8 +82,8 @@ class ElegirFuentes extends StatelessWidget {
               onTap: () => Navigator.pop(ctx, id),
             ),
           if (state.cuadernos.isEmpty)
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 4, 16, 16),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
               child: Text(
                   'En Fuentes puedes crear cuadernos para agrupar documentos '
                   'por tema.',

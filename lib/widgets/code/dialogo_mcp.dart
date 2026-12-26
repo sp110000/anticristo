@@ -50,7 +50,7 @@ class _Servidores extends StatelessWidget {
           width: 520,
           child: SingleChildScrollView(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text(
+              Text(
                   'Programas de este equipo que el agente puede usar. Corren sin internet, ven una '
                   'copia del proyecto que no pueden cambiar y te piden permiso en cada llamada.',
                   style: TextStyle(color: AppColors.textMuted, height: 1.4)),

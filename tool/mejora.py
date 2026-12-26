@@ -1,9 +1,9 @@
-"""Mejora recursiva de Anticristo Code: propone, mide y deja decidir a una persona.
+"""Mejora recursiva de Intelligence Code: propone, mide y deja decidir a una persona.
 
   python3 tool/mejora.py proponer <carpeta> <modelo.gguf> [--mide modelo.gguf...]
   python3 tool/mejora.py medir <carpeta> <cambio.patch> <modelo.gguf>...
 
-`proponer`: Anticristo Code lee en qué falló con los encargos de ajuste y escribe un cambio
+`proponer`: Intelligence Code lee en qué falló con los encargos de ajuste y escribe un cambio
 de su propio código en una copia. Después se mide igual que uno escrito por una persona.
 
 `medir` compara el agente de HEAD con el del cambio:

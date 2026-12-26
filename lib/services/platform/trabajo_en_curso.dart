@@ -34,7 +34,7 @@ class TrabajoEnCurso {
   /// Qué contar en el aviso, o `null` si no hay nada que mantener vivo. Sin
   /// datos de la persona: el aviso se ve con el teléfono bloqueado.
   static String? motivo(UsuarioModelo? titular, ModelState estado) => switch (titular) {
-        UsuarioModelo.code => 'Anticristo Code está trabajando',
+        UsuarioModelo.code => 'Intelligence Code está trabajando',
         UsuarioModelo.chat => 'Escribiendo la respuesta',
         UsuarioModelo.otro => 'Respondiendo a otro programa',
         null => estado == ModelState.downloading ? 'Descargando el modelo' : null,

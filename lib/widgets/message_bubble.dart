@@ -15,13 +15,12 @@ import '../services/voz/voz.dart';
 import 'code_block.dart';
 import 'enlace.dart';
 import 'source_citations.dart';
-import 'streaming_dots.dart';
-import 'vierordt_logo.dart';
+import 'logo_intelligence.dart';
 
 class MessageBubble extends StatelessWidget {
   final ChatMessage message;
 
-  /// La respuesta se está generando: el oso del avatar se anima.
+  /// La respuesta se está generando: hasta que hay texto, la cara piensa.
   final bool streaming;
   const MessageBubble(
       {super.key, required this.message, this.streaming = false});
@@ -30,36 +29,30 @@ class MessageBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final isUser = message.role == MessageRole.user;
 
+    // La persona, en una burbuja a la derecha; la IA, texto a todo el ancho.
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: EdgeInsets.only(bottom: isUser ? 18 : 22),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment:
             isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
         children: [
-          if (!isUser) _avatar(),
-          if (!isUser) const SizedBox(width: 8),
+          if (isUser) const SizedBox(width: 48),
           Flexible(
+            fit: isUser ? FlexFit.loose : FlexFit.tight,
             child: Column(
               crossAxisAlignment:
                   isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
               children: [
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  constraints: BoxConstraints(
-                      maxWidth: MediaQuery.of(context).size.width * 0.78),
-                  decoration: BoxDecoration(
-                    color: isUser ? AppColors.userBubble : AppColors.aiBubble,
-                    borderRadius: BorderRadius.only(
-                      topLeft: const Radius.circular(16),
-                      topRight: const Radius.circular(16),
-                      bottomLeft: Radius.circular(isUser ? 16 : 4),
-                      bottomRight: Radius.circular(isUser ? 4 : 16),
-                    ),
-                    border:
-                        isUser ? null : Border.all(color: AppColors.divider),
-                  ),
+                  padding: isUser
+                      ? const EdgeInsets.symmetric(horizontal: 16, vertical: 11)
+                      : EdgeInsets.zero,
+                  decoration: isUser
+                      ? BoxDecoration(
+                          color: AppColors.userBubble,
+                          borderRadius: BorderRadius.circular(20))
+                      : null,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -78,7 +71,7 @@ class MessageBubble extends StatelessWidget {
                           styleSheet: MarkdownStyleSheet(
                             // Código en línea con la letra empaquetada: la
                             // «monospace» genérica no existe en web sin red.
-                            code: const TextStyle(
+                            code: TextStyle(
                               fontFamily: 'JetBrainsMono',
                               fontSize: 12.5,
                               color: AppColors.text,
@@ -88,29 +81,34 @@ class MessageBubble extends StatelessWidget {
                             codeblockPadding: EdgeInsets.zero,
                             codeblockDecoration: const BoxDecoration(),
                             p: TextStyle(
-                              color: isUser ? Colors.black : AppColors.text,
-                              fontSize: 14,
-                              height: 1.5,
+                              color: AppColors.text,
+                              fontSize: 15.5,
+                              height: 1.6,
                             ),
                             strong: TextStyle(
                               fontWeight: FontWeight.bold,
-                              color: isUser ? Colors.black87 : AppColors.teal,
+                              color: AppColors.text,
                             ),
                             listBullet: TextStyle(
-                              color: isUser ? Colors.black54 : AppColors.teal,
+                              color: AppColors.textMuted,
                             ),
                             h3: TextStyle(
-                              color: isUser ? Colors.black : AppColors.text,
-                              fontSize: 16,
+                              color: AppColors.text,
+                              fontSize: 17,
                               fontWeight: FontWeight.bold,
-                              height: 2,
+                              height: 1.9,
                             ),
                           ),
                         ),
-                      if (message.isStreaming) ...[
-                        const SizedBox(height: 6),
-                        const StreamingDots(),
-                      ],
+                      if (message.isStreaming && message.content.isEmpty)
+                        Row(children: [
+                          const LogoIntelligence(
+                              size: 46, estado: EstadoCara.pensando),
+                          const SizedBox(width: 12),
+                          Text('Pensando…',
+                              style: TextStyle(
+                                  color: AppColors.textMuted, fontSize: 15)),
+                        ]),
                     ],
                   ),
                 ),
@@ -124,8 +122,8 @@ class MessageBubble extends StatelessWidget {
                   children: [
                     Text(
                       DateFormat('HH:mm').format(message.timestamp),
-                      style: const TextStyle(
-                          color: AppColors.textMuted, fontSize: 10),
+                      style: TextStyle(
+                          color: AppColors.textMuted, fontSize: 11),
                     ),
                     // Copiar la respuesta entera (Markdown incluido).
                     if (!isUser &&
@@ -141,7 +139,7 @@ class MessageBubble extends StatelessWidget {
                                   ? 'Detener la lectura'
                                   : 'Leer en voz alta (voz del dispositivo)',
                               visualDensity: VisualDensity.compact,
-                              iconSize: 15,
+                              iconSize: 17,
                               color:
                                   esta ? AppColors.orange : AppColors.textMuted,
                               icon: Icon(esta
@@ -159,7 +157,7 @@ class MessageBubble extends StatelessWidget {
                       IconButton(
                         tooltip: 'Copiar respuesta',
                         visualDensity: VisualDensity.compact,
-                        iconSize: 14,
+                        iconSize: 16,
                         color: AppColors.textMuted,
                         icon: const Icon(Icons.copy_rounded),
                         onPressed: () {
@@ -178,8 +176,6 @@ class MessageBubble extends StatelessWidget {
               ],
             ),
           ),
-          if (isUser) const SizedBox(width: 8),
-          if (isUser) _userAvatar(),
         ],
       ),
     );
@@ -199,17 +195,4 @@ class MessageBubble extends StatelessWidget {
       await abrirCita(context, c);
     }
   }
-
-  Widget _avatar() => const VierordtLogo(size: 30);
-
-  Widget _userAvatar() => Container(
-        width: 30,
-        height: 30,
-        decoration: const BoxDecoration(
-          color: AppColors.black,
-          shape: BoxShape.circle,
-        ),
-        child:
-            const Icon(Icons.person_rounded, size: 16, color: AppColors.white),
-      );
 }

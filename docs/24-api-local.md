@@ -1,12 +1,12 @@
 # API local
 
-Anticristo puede prestar su modelo a otros programas del mismo equipo (Cline, Continue,
+Intelligence puede prestar su modelo a otros programas del mismo equipo (Cline, Continue,
 OpenCode o cualquiera que hable con la API de OpenAI). Está apagada hasta que la activas.
 
 | Dónde | Cómo se abre |
 | --- | --- |
 | App de escritorio | Ajustes → servidor local. Usa el modelo cargado en la app |
-| Terminal (Linux) | `anticristo-code serve <modelo.gguf> [puerto]` |
+| Terminal (Linux) | `intelligence-code serve <modelo.gguf> [puerto]` |
 
 - Dirección: `http://127.0.0.1:8765/v1`
 - Clave: la que enseña Ajustes o la terminal (`ANTICRISTO_TOKEN` la fija)
@@ -24,7 +24,7 @@ quedarse sin sitio.
   se obliga la forma de la respuesta.
 - Dos peticiones a la vez esperan su turno. Si el programa se desconecta, el modelo para.
 
-**Las herramientas las ejecuta el programa conectado**, con sus permisos. Anticristo solo
+**Las herramientas las ejecuta el programa conectado**, con sus permisos. Intelligence solo
 devuelve lo que pide el modelo.
 
 ## Protecciones

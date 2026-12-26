@@ -3,7 +3,7 @@
 //
 // lib/services/code/tarea_code.dart
 //
-// Motor de una tarea de Anticristo Code, el mismo para la interfaz y la CLI:
+// Motor de una tarea de Intelligence Code, el mismo para la interfaz y la CLI:
 // localiza los archivos, prepara el contexto, lanza los agentes sobre la copia
 // aislada y comprueba el resultado con código, no con la palabra del modelo.
 
@@ -484,7 +484,7 @@ class TareaCode {
   }
 
   static const _base = """
-Eres Anticristo Code, un programador que trabaja en la copia local de un proyecto.
+Eres Intelligence Code, un programador que trabaja en la copia local de un proyecto.
 Respondes con acciones. Cada acción es un objeto JSON en una línea; el código va debajo, en bloques.
 
 Crear un archivo, o reescribir entero uno corto:
@@ -2476,7 +2476,7 @@ Reglas:
         // Que pasen las pruebas del proyecto no dice nada de lo que no cubren.
         duda = ok;
         ok = false;
-        evidencia.add('El encargo está sin comprobar: aquí Anticristo no sabe escribir '
+        evidencia.add('El encargo está sin comprobar: aquí Intelligence no sabe escribir '
             'pruebas propias. Revisa tú que hace todo lo que has pedido.');
       } else if (sinProbar.isNotEmpty || casosContraste == 0) {
         duda = ok;

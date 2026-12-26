@@ -15,7 +15,8 @@ import 'app_colors.dart';
 import 'widgets/marca_autor.dart';
 import 'app_state.dart';
 import 'app_version.dart';
-import 'widgets/vierordt_logo.dart';
+import 'widgets/logo_intelligence.dart';
+import 'services/tema_app.dart';
 import 'legal/licencias_terceros.dart';
 import 'services/internet/busqueda_internet.dart';
 import 'services/database_service.dart';
@@ -49,12 +50,7 @@ void main() {
     // Inicializar el sistema de internacionalización de fechas
     await initializeDateFormatting();
 
-    SystemChrome.setSystemUIOverlayStyle(
-      const SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.dark,
-      ),
-    );
+    await TemaApp.instance.init();
 
     // Bloquear la orientación **solo en móvil**. En escritorio y web es un
     // defecto: Vierordt se usa en ventanas anchas y la app debe adaptarse a
@@ -180,18 +176,24 @@ class VierordtApp extends StatelessWidget {
   final DatabaseService databaseService;
 
   ThemeData _buildTheme() {
-    // Diseño de Vierordt: fondo blanco, texto negro, acento rojo del logo #D10113
-    // con texto blanco en los botones; formas muy redondeadas.
+    // Neutros con un solo acento, el naranja de la marca, y formas redondeadas.
+    final brillo = AppColors.oscuro ? Brightness.dark : Brightness.light;
     final scheme = ColorScheme.fromSeed(
       seedColor: AppColors.orange,
-      brightness: Brightness.light,
+      brightness: brillo,
     ).copyWith(
       primary: AppColors.orange,
       onPrimary: AppColors.onOrange,
-      secondary: AppColors.black,
-      onSecondary: AppColors.white,
-      surface: AppColors.white,
-      onSurface: AppColors.black,
+      secondary: AppColors.text,
+      onSecondary: AppColors.bg,
+      secondaryContainer: AppColors.orange.withValues(alpha: 0.16),
+      onSecondaryContainer: AppColors.text,
+      surface: AppColors.bg,
+      onSurface: AppColors.text,
+      onSurfaceVariant: AppColors.muted,
+      surfaceContainerLow: AppColors.surface2,
+      surfaceContainer: AppColors.surface2,
+      surfaceContainerHigh: AppColors.surface2,
       surfaceContainerHighest: AppColors.surfaceGrey,
       outline: AppColors.lineStrong,
       outlineVariant: AppColors.line,
@@ -199,28 +201,37 @@ class VierordtApp extends StatelessWidget {
     );
     final pill =
         RoundedRectangleBorder(borderRadius: BorderRadius.circular(22));
+    OutlineInputBorder borde(Color c, [double ancho = 1]) => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: c, width: ancho));
     return ThemeData(
       useMaterial3: true,
+      brightness: brillo,
       colorScheme: scheme,
-      scaffoldBackgroundColor: AppColors.white,
+      scaffoldBackgroundColor: AppColors.bg,
       fontFamily: 'InstrumentSans',
       fontFamilyFallback: const ['Roboto'],
-      appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.white,
-        foregroundColor: AppColors.black,
+      appBarTheme: AppBarTheme(
+        backgroundColor: AppColors.bg,
+        foregroundColor: AppColors.text,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
+        systemOverlayStyle: (AppColors.oscuro
+                ? SystemUiOverlayStyle.light
+                : SystemUiOverlayStyle.dark)
+            .copyWith(statusBarColor: Colors.transparent),
       ),
       cardTheme: CardThemeData(
-        color: AppColors.white,
+        color: AppColors.surface2,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: const BorderSide(color: AppColors.line),
+          side: BorderSide(color: AppColors.line),
         ),
       ),
       dividerColor: AppColors.line,
+      dividerTheme: DividerThemeData(color: AppColors.line),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.orange,
@@ -233,18 +244,20 @@ class VierordtApp extends StatelessWidget {
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.orange,
           foregroundColor: AppColors.onOrange,
+          textStyle: const TextStyle(
+              fontFamily: 'InstrumentSans', fontWeight: FontWeight.w600),
           shape: pill,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.black,
-          side: const BorderSide(color: AppColors.lineStrong),
+          foregroundColor: AppColors.text,
+          side: BorderSide(color: AppColors.lineStrong),
           shape: pill,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: AppColors.black),
+        style: TextButton.styleFrom(foregroundColor: AppColors.text),
       ),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
         backgroundColor: AppColors.orange,
@@ -253,20 +266,11 @@ class VierordtApp extends StatelessWidget {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.white,
-        hintStyle: const TextStyle(color: AppColors.placeholder),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(28),
-          borderSide: const BorderSide(color: AppColors.lineStrong),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(28),
-          borderSide: const BorderSide(color: AppColors.lineStrong),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(28),
-          borderSide: const BorderSide(color: AppColors.black, width: 1.5),
-        ),
+        fillColor: AppColors.surface2,
+        hintStyle: TextStyle(color: AppColors.placeholder),
+        border: borde(AppColors.lineStrong),
+        enabledBorder: borde(AppColors.lineStrong),
+        focusedBorder: borde(AppColors.orange, 1.5),
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
@@ -276,18 +280,42 @@ class VierordtApp extends StatelessWidget {
       ),
       progressIndicatorTheme:
           const ProgressIndicatorThemeData(color: AppColors.orange),
-      snackBarTheme: const SnackBarThemeData(
-        backgroundColor: AppColors.black,
-        contentTextStyle: TextStyle(color: AppColors.white),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor:
+            AppColors.oscuro ? AppColors.surfaceGrey : AppColors.sidebarRaised,
+        contentTextStyle: const TextStyle(color: AppColors.white),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: AppColors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        backgroundColor: AppColors.surface2,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
       ),
-      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-        backgroundColor: AppColors.black,
-        selectedItemColor: AppColors.orange,
-        unselectedItemColor: AppColors.onBlackText,
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: AppColors.surface2,
+        showDragHandle: true,
+        shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 66,
+        elevation: 0,
+        backgroundColor: AppColors.bg,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: AppColors.orange.withValues(alpha: 0.16),
+        iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
+            size: 22,
+            color: s.contains(WidgetState.selected)
+                ? AppColors.orange
+                : AppColors.muted)),
+        labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
+            fontSize: 12,
+            fontWeight: s.contains(WidgetState.selected)
+                ? FontWeight.w600
+                : FontWeight.w500,
+            color: s.contains(WidgetState.selected)
+                ? AppColors.text
+                : AppColors.muted)),
       ),
     );
   }
@@ -304,12 +332,15 @@ class VierordtApp extends StatelessWidget {
       // 2. ChangeNotifierProvider ahora envuelve a MaterialApp.
       child: ChangeNotifierProvider(
         create: (context) => AppState()..init(),
-        child: MaterialApp(
-          title: 'Anticristo',
-          debugShowCheckedModeBanner: false,
-          theme: _buildTheme(),
-          // 3. MainScreenWrapper ya no necesita crear el provider.
-          home: const MainScreenWrapper(),
+        child: ListenableBuilder(
+          listenable: TemaApp.instance,
+          builder: (_, __) => MaterialApp(
+            title: 'Intelligence',
+            debugShowCheckedModeBanner: false,
+            theme: _buildTheme(),
+            // 3. MainScreenWrapper ya no necesita crear el provider.
+            home: const MainScreenWrapper(),
+          ),
         ),
       ),
     );
@@ -338,7 +369,20 @@ class MainScreen extends StatefulWidget {
 }
 
 class _MainScreenState extends State<MainScreen> {
-  int _selectedIndex = 0;
+  final _seccion = ValueNotifier(0);
+
+  /// Conversación abierta, para marcarla en el menú lateral.
+  final _abierta = ValueNotifier<String?>(null);
+
+  // Las pantallas se abren dentro de este navegador: en el ordenador, el menú
+  // lateral sigue a la vista con un chat abierto.
+  final _nav = GlobalKey<NavigatorState>();
+  late final _pila = _Pila(() {
+    // Durante una transición no se puede reconstruir.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
+  });
 
   @override
   void initState() {
@@ -357,10 +401,8 @@ class _MainScreenState extends State<MainScreen> {
       context.read<AppState>().escucharArchivos(
           alEmpezar: () {
             if (!mounted) return;
-            dentro = Navigator.of(context).canPop();
-            dentro
-                ? aviso('Añadiendo a tus fuentes…')
-                : _onItemTapped(2);
+            dentro = _nav.currentState?.canPop() ?? false;
+            dentro ? aviso('Añadiendo a tus fuentes…') : _seccion.value = 2;
           },
           alTerminar: () {
             if (dentro) aviso('Tus fuentes están al día.');
@@ -369,78 +411,128 @@ class _MainScreenState extends State<MainScreen> {
     });
   }
 
-  void _onItemTapped(int index) {
-    setState(() {
-      _selectedIndex = index;
+  @override
+  void dispose() {
+    _seccion.dispose();
+    _abierta.dispose();
+    super.dispose();
+  }
+
+  void _ir(int i) {
+    _nav.currentState?.popUntil((r) => r.isFirst);
+    _seccion.value = i;
+  }
+
+  void _abrirChat(String id, {bool buscar = false}) {
+    final nav = _nav.currentState;
+    if (nav == null || (_abierta.value == id && nav.canPop())) return;
+    nav.popUntil((r) => r.isFirst);
+    _seccion.value = 0;
+    _abierta.value = id;
+    nav
+        .push(MaterialPageRoute<void>(
+            builder: (_) => ChatScreen(
+                key: ValueKey(id), conversationId: id, buscar: buscar)))
+        .then((_) {
+      if (mounted && _abierta.value == id) _abierta.value = null;
     });
+  }
+
+  Future<void> _nuevoChat() async {
+    final state = context.read<AppState>();
+    final conv = await state.newConversation();
+    await state.loadMessages(conv.id);
+    if (mounted) _abrirChat(conv.id);
   }
 
   @override
   Widget build(BuildContext context) {
-    // Navega a la pantalla de chat. Esta función se pasa a ConversationsScreen.
-    void openChat(String conversationId, {bool buscar = false}) {
-      Navigator.of(context).push(MaterialPageRoute(
-        // ChatScreen obtendrá AppState desde Provider, por lo que no es necesario pasarlo.
-        builder: (_) => 
-            ChatScreen(conversationId: conversationId, buscar: buscar),
-      ));
-    }
-
-    // Las pantallas se definen aquí para poder pasarles callbacks.
-    // Usamos IndexedStack para preservar el estado de cada pantalla al cambiar de pestaña.
-    final List<Widget> widgetOptions = <Widget>[
-      ConversationsScreen(
-          onOpenChat: openChat,
-          alProgramar: () => _onItemTapped(1),
-          alInvestigar: () => _onItemTapped(2)),
-      CodeScreen(estudio: Estudio.app),
-      const KnowledgeScreen(),
-      const SettingsScreen(),
-    ];
-
-    final body = IndexedStack(
-      index: _selectedIndex,
-      children: widgetOptions,
-    );
-
-    // Escritorio y tableta (≥ 900 px): menú lateral negro del diseño. Móvil:
-    // barra inferior negra. Mismas cuatro secciones en ambos casos.
-    final wide = MediaQuery.sizeOf(context).width >= 900;
-    if (wide) {
-      return Scaffold(
-        body: Row(
-          children: [
-            _SideMenu(selected: _selectedIndex, onSelect: _onItemTapped),
-            Expanded(child: body),
-          ],
-        ),
-      );
-    }
-
-    return Scaffold(
-      body: body,
-      bottomNavigationBar: BottomNavigationBar(
-        items: [
-          for (final d in _destinos)
-            BottomNavigationBarItem(
-              icon: Icon(d.icon),
-              activeIcon: Icon(d.activeIcon),
-              label: d.label,
-            ),
-        ],
-        currentIndex: _selectedIndex,
-        onTap: _onItemTapped,
-        backgroundColor: AppColors.black,
-        selectedItemColor: AppColors.orange,
-        unselectedItemColor: AppColors.onBlackText,
-        type: BottomNavigationBarType.fixed,
-        showUnselectedLabels: true,
-        showSelectedLabels: true,
-        selectedFontSize: 12,
-        unselectedFontSize: 11,
+    // Escritorio y tableta (≥ 900 px): menú lateral. Móvil: barra inferior, que
+    // se aparta con un chat abierto. Mismas cuatro secciones en ambos casos.
+    final ancho = MediaQuery.sizeOf(context).width >= 900;
+    final dentro = _pila.nivel > 1;
+    return NavigatorPopHandler(
+      enabled: dentro,
+      onPopWithResult: (_) => _nav.currentState?.maybePop(),
+      child: Scaffold(
+        body: Row(children: [
+          if (ancho)
+            _MenuLateral(
+                seccion: _seccion,
+                abierta: _abierta,
+                alElegir: _ir,
+                alAbrir: _abrirChat,
+                alCrear: _nuevoChat),
+          Expanded(
+            // Sin este límite, el navegador oculta el menú a los lectores de
+            // pantalla (su barrera tapa todo lo pintado antes).
+            child: Semantics(container: true, explicitChildNodes: true, child: Navigator(
+              key: _nav,
+              observers: [_pila],
+              onGenerateRoute: (_) => MaterialPageRoute<void>(
+                // Se conserva el estado de cada pestaña al cambiar de sección.
+                builder: (_) => ValueListenableBuilder(
+                  valueListenable: _seccion,
+                  builder: (_, i, __) => IndexedStack(index: i, children: [
+                    ConversationsScreen(
+                        onOpenChat: _abrirChat,
+                        alProgramar: () => _seccion.value = 1,
+                        alInvestigar: () => _seccion.value = 2),
+                    CodeScreen(estudio: Estudio.app),
+                    const KnowledgeScreen(),
+                    const SettingsScreen(),
+                  ]),
+                ),
+              ),
+            )),
+          ),
+        ]),
+        bottomNavigationBar: ancho || dentro
+            ? null
+            : ValueListenableBuilder(
+                valueListenable: _seccion,
+                builder: (_, i, __) => DecoratedBox(
+                  decoration: BoxDecoration(
+                      border: Border(top: BorderSide(color: AppColors.line))),
+                  child: NavigationBar(
+                    selectedIndex: i,
+                    onDestinationSelected: (v) => _seccion.value = v,
+                    destinations: [
+                      for (final d in _destinos)
+                        NavigationDestination(
+                            icon: Icon(d.icon),
+                            selectedIcon: Icon(d.activeIcon),
+                            label: d.label),
+                    ],
+                  ),
+                ),
+              ),
       ),
     );
   }
+}
+
+/// Cuántas pantallas hay abiertas en el navegador de dentro.
+class _Pila extends NavigatorObserver {
+  _Pila(this.alCambiar);
+  final VoidCallback alCambiar;
+  int nivel = 0;
+
+  void _suma(Route<dynamic> r, int n) {
+    if (r is! PageRoute) return; // las hojas inferiores no cuentan
+    nivel += n;
+    alCambiar();
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _suma(route, 1);
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _suma(route, -1);
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _suma(route, -1);
 }
 
 class _Destino {
@@ -458,94 +550,154 @@ const _destinos = [
   _Destino('Ajustes', Icons.settings_outlined, Icons.settings_rounded),
 ];
 
-/// Menú lateral negro (280 px) del diseño de Vierordt.
-class _SideMenu extends StatelessWidget {
-  const _SideMenu({required this.selected, required this.onSelect});
-  final int selected;
-  final ValueChanged<int> onSelect;
+/// Menú lateral (268 px): chat nuevo, secciones y conversaciones recientes.
+class _MenuLateral extends StatelessWidget {
+  const _MenuLateral(
+      {required this.seccion,
+      required this.abierta,
+      required this.alElegir,
+      required this.alAbrir,
+      required this.alCrear});
+  final ValueNotifier<int> seccion;
+  final ValueNotifier<String?> abierta;
+  final ValueChanged<int> alElegir;
+  final void Function(String) alAbrir;
+  final VoidCallback alCrear;
+
+  Widget _fila(String texto, VoidCallback f,
+          {IconData? icono, bool activo = false}) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 2),
+        child: Material(
+          color: activo ? AppColors.sidebarActive : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: f,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                  horizontal: 12, vertical: icono == null ? 8 : 10),
+              child: Row(children: [
+                if (icono != null) ...[
+                  Icon(icono,
+                      size: 20,
+                      color:
+                          activo ? AppColors.orange : AppColors.onBlackText),
+                  const SizedBox(width: 12),
+                ],
+                Expanded(
+                  child: Text(texto,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight:
+                              activo ? FontWeight.w600 : FontWeight.w400,
+                          color: activo
+                              ? AppColors.white
+                              : AppColors.onBlackText)),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 280,
-      color: AppColors.black,
-      padding: const EdgeInsets.fromLTRB(12, 20, 12, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 8),
-            child: Row(children: [
-              VierordtLogo(size: 30),
-              SizedBox(width: 10),
-              Text('Anticristo',
-                  style: TextStyle(
-                      color: AppColors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600)),
-              Spacer(),
-              Text('v$kAppVersion',
-                  style:
-                      TextStyle(color: AppColors.onBlackMuted, fontSize: 12)),
+      width: 268,
+      color: AppColors.sidebar,
+      child: SafeArea(
+        right: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 18, 12, 12),
+          child: ListenableBuilder(
+            listenable: Listenable.merge([
+              seccion,
+              abierta,
+              context.read<AppState>(),
+              BusquedaInternet.instance
             ]),
-          ),
-          const SizedBox(height: 24),
-          for (var i = 0; i < _destinos.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Material(
-                color: i == selected
-                    ? AppColors.sidebarActive
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(20),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(20),
-                  onTap: () => onSelect(i),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 10),
+            builder: (context, _) {
+              final recientes = context.read<AppState>().conversations;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 8),
                     child: Row(children: [
-                      Icon(
-                          i == selected
-                              ? _destinos[i].activeIcon
-                              : _destinos[i].icon,
-                          size: 20,
-                          color: i == selected
-                              ? AppColors.white
-                              : AppColors.onBlackText),
-                      const SizedBox(width: 12),
-                      Text(_destinos[i].label,
+                      LogoIntelligence(size: 38),
+                      SizedBox(width: 10),
+                      Text('Intelligence',
                           style: TextStyle(
-                              fontSize: 14,
-                              color: i == selected
-                                  ? AppColors.white
-                                  : AppColors.onBlackText)),
+                              color: AppColors.white,
+                              fontSize: 19,
+                              letterSpacing: -0.4,
+                              fontWeight: FontWeight.w700)),
+                      Spacer(),
+                      Text('v$kAppVersion',
+                          style: TextStyle(
+                              color: AppColors.onBlackMuted, fontSize: 11)),
                     ]),
                   ),
-                ),
-              ),
-            ),
-          const MarcaAutor(color: AppColors.onBlackText, fontSize: 12),
-          const Spacer(),
-          const Divider(color: AppColors.sidebarActive, height: 24),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Row(children: [
-              const Icon(Icons.circle, size: 8, color: AppColors.orange),
-              const SizedBox(width: 8),
-              Expanded(
-                child: ListenableBuilder(
-                    listenable: BusquedaInternet.instance,
-                    builder: (_, __) => Text(
-                        BusquedaInternet.instance.activo
-                            ? 'Solo salen las búsquedas que apruebas'
-                            : 'Sin conexión · nada sale de este equipo',
-                        style: const TextStyle(
-                            color: AppColors.onBlackMuted, fontSize: 12))),
-              ),
-            ]),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                        onPressed: alCrear,
+                        icon: const Icon(Icons.add_rounded, size: 20),
+                        label: const Text('Chat nuevo')),
+                  ),
+                  const SizedBox(height: 14),
+                  for (var i = 0; i < _destinos.length; i++)
+                    _fila(_destinos[i].label, () => alElegir(i),
+                        icono: i == seccion.value
+                            ? _destinos[i].activeIcon
+                            : _destinos[i].icon,
+                        activo: i == seccion.value && abierta.value == null),
+                  const SizedBox(height: 14),
+                  if (recientes.isNotEmpty)
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(12, 0, 12, 6),
+                      child: Text('Recientes',
+                          style: TextStyle(
+                              color: AppColors.onBlackMuted,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600)),
+                    ),
+                  Expanded(
+                    child: ListView.builder(
+                      padding: EdgeInsets.zero,
+                      itemCount: recientes.length,
+                      itemBuilder: (_, i) => _fila(
+                          recientes[i].title, () => alAbrir(recientes[i].id),
+                          activo: recientes[i].id == abierta.value),
+                    ),
+                  ),
+                  const Divider(color: AppColors.sidebarActive, height: 20),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Row(children: [
+                      const Icon(Icons.lock_outline_rounded,
+                          size: 14, color: AppColors.orange),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                            BusquedaInternet.instance.activo
+                                ? 'Solo salen las búsquedas que apruebas'
+                                : 'Nada sale de este equipo',
+                            style: const TextStyle(
+                                color: AppColors.onBlackMuted, fontSize: 12)),
+                      ),
+                    ]),
+                  ),
+                  const MarcaAutor(color: AppColors.onBlackText, fontSize: 12),
+                ],
+              );
+            },
           ),
-        ],
+        ),
       ),
     );
   }

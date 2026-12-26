@@ -7,11 +7,26 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
-### Anticristo Code
+### Intelligence
+- **Anticristo pasa a llamarse Intelligence**, y Anticristo Code, Intelligence Code. Las carpetas de
+  datos, el paquete de Android y los nombres de las descargas no cambian: al actualizar no se
+  pierde nada. En Linux la orden es `intelligence-code`; `anticristo-code` sigue valiendo.
+- **Logo nuevo que reacciona**: en espera parpadea y mira a los lados, escucha mientras escribes,
+  piensa, mueve la boca al responder o al leer en voz alta, y sonríe al terminar.
+- **Naranja #FF6A13** de historiasclinicas.net en lugar del rojo.
+- **Modo oscuro**, claro o el del sistema (Ajustes → Apariencia).
+- **Chat rediseñado**: respuestas a todo el ancho con columna de lectura, cuadro de texto flotante,
+  Intro para enviar en el ordenador y botón para volver al final. Subir a leer ya no te devuelve
+  abajo con cada palabra.
+- **En el ordenador, el menú lateral sigue a la vista** con un chat abierto, con tus conversaciones
+  recientes y «Chat nuevo».
+- El catálogo se pide a la dirección nueva y, si no responde, a la anterior.
+
+### Intelligence Code
 - **Proyectos desde cero en cualquier lenguaje.** Reconoce el lenguaje del encargo, pone la
   configuración, reparte el código en archivos y los escribe de uno en uno. Una carpeta vacía ya se
   puede abrir; antes daba error. En el escritorio, «Proyecto nuevo» crea una carpeta en
-  Documentos/Anticristo, donde se compila y se prueba lo que haya instalado.
+  Documentos/Intelligence, donde se compila y se prueba lo que haya instalado.
 - **El formato lo garantiza el motor.** llama.cpp y wllama reciben una gramática y el modelo no
   puede contestar otra cosa que acciones o código. En iOS (fllama) se sigue leyendo lo que escriba.
 - **Compilador en el bucle.** Cada archivo nuevo se compila antes de escribir el siguiente. Se suman

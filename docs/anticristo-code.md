@@ -1,6 +1,6 @@
-# Anticristo Code
+# Intelligence Code
 
-## Anticristo Code 1.9
+## Intelligence Code 1.9
 
 ### Ver la aplicación
 
@@ -48,7 +48,7 @@ propio proyecto. Un servidor que necesite internet no funcionará.
 ### Revisión de seguridad
 
 El escudo de la barra busca fallos conocidos, los demuestra y prepara su arreglo. En
-Linux también desde la terminal: `anticristo-code seguridad`. Cómo funciona, medidas y
+Linux también desde la terminal: `intelligence-code seguridad`. Cómo funciona, medidas y
 límites: `docs/28-seguridad.md`.
 
 ### Pruebas en Windows
@@ -62,7 +62,7 @@ Para Jest y Mocha, Code hace una copia de `node_modules` que las pruebas pueden 
 cambiar, y la repite después de cada `npm install`. Ocupa lo mismo que la original y se borra
 a los 30 días sin usarla. Una prueba que abra otros programas falla: el aislamiento no la deja.
 
-## Anticristo Code 1.7
+## Intelligence Code 1.7
 
 ### Empezar
 
@@ -122,8 +122,8 @@ esas tareas terminan con las pruebas ejecutadas y el aviso de qué queda sin dem
 ### Terminal
 
 ```sh
-anticristo-code task /ruta/modelo.gguf 'Añade …' --patch cambio.patch --stats medidas.json
-anticristo-code plan /ruta/modelo.gguf '¿Cómo añadirías …?'
+intelligence-code task /ruta/modelo.gguf 'Añade …' --patch cambio.patch --stats medidas.json
+intelligence-code plan /ruta/modelo.gguf '¿Cómo añadirías …?'
 ```
 
 `task` usa el mismo agente que la app. Sin terminal interactiva nunca escribe
@@ -135,7 +135,7 @@ en el proyecto.
 Rust, Dart y Ruby, y juzga el parche con pruebas reservadas:
 
 ```sh
-python3 tool/banco_code.py anticristo-code medidas.json modelo1.gguf modelo2.gguf
+python3 tool/banco_code.py intelligence-code medidas.json modelo1.gguf modelo2.gguf
 ```
 
 ### Volver a la versión estable
@@ -146,7 +146,7 @@ sesiones de Code de la 1.7 se guardan aparte y la 1.6 no las lee: exporta antes
 el parche o el ZIP. En Android no se puede instalar encima una versión anterior
 sin desinstalar, y eso borra los datos: haz antes una copia.
 
-## Anticristo Code 1.6
+## Intelligence Code 1.6
 
 La opción **Dos agentes en paralelo** está desactivada al iniciar. En Linux,
 abre un repositorio con pruebas, carga un modelo de texto local, activa
@@ -157,9 +157,9 @@ paralelas no escriben en el repositorio. Revisa los cambios antes de guardar.
 La terminal Linux incluye estas órdenes.
 
 ```sh
-anticristo-code probe /ruta/modelo.gguf
-anticristo-code parallel /ruta/modelo.gguf 'Corrige los dos fallos de la reserva'
-ANTICRISTO_TEMPLATE=chatml anticristo-code ask /ruta/modelo.gguf 'Resume los módulos'
+intelligence-code probe /ruta/modelo.gguf
+intelligence-code parallel /ruta/modelo.gguf 'Corrige los dos fallos de la reserva'
+ANTICRISTO_TEMPLATE=chatml intelligence-code ask /ruta/modelo.gguf 'Resume los módulos'
 ```
 
 - **probe** comprueba el contenedor, abre el modelo local y solicita una salida
@@ -204,23 +204,23 @@ La versión anterior está en https://github.com/sp110000/anticristo/releases/ta
 Para volver atrás en escritorio, cierra la app y abre la versión anterior en
 otra carpeta. Conserva los datos, modelos y copias de trabajo.
 
-## Anticristo Code 1.5
+## Intelligence Code 1.5
 
-La terminal Linux `anticristo-code` está en la carpeta descomprimida junto a la
+La terminal Linux `intelligence-code` está en la carpeta descomprimida junto a la
 aplicación. Añade esa carpeta a PATH o usa la ruta completa. Ejecuta desde la
 raíz de un proyecto de confianza con Git, Bubblewrap, prlimit, diff y el SDK
-en PATH. Para trabajar sobre Anticristo usa un checkout con Flutter 3.38.10
+en PATH. Para trabajar sobre Intelligence usa un checkout con Flutter 3.38.10
 y dependencias ya resueltas. No se necesita un servicio de inferencia ni Node
 para generar respuestas en esta terminal. El modelo GGUF se elige en cada tarea.
 
 ```sh
-anticristo-code map lib/services/code/code_agent.dart
-anticristo-code search 'class CodeWorkspace'
-anticristo-code git status
-anticristo-code test
-anticristo-code ask /ruta/modelo.gguf '¿Dónde se validan los cambios?'
-anticristo-code repair /ruta/modelo.gguf 'Investiga la regresión que muestran las pruebas'
-anticristo-code team /ruta/modelo.gguf 'Actualiza el comportamiento y sus llamadas en lib/'
+intelligence-code map lib/services/code/code_agent.dart
+intelligence-code search 'class CodeWorkspace'
+intelligence-code git status
+intelligence-code test
+intelligence-code ask /ruta/modelo.gguf '¿Dónde se validan los cambios?'
+intelligence-code repair /ruta/modelo.gguf 'Investiga la regresión que muestran las pruebas'
+intelligence-code team /ruta/modelo.gguf 'Actualiza el comportamiento y sus llamadas en lib/'
 ```
 
 Cada orden es una sesión. ask solo permite consultar. repair intenta una
@@ -267,7 +267,7 @@ Pruebas con modelo simulado mediante `flutter test test/anticristo_code_test.dar
 
 ## Modo repositorio en Linux
 
-En el chat carga un GGUF instruct, abre Anticristo Code y elige Abrir repositorio
+En el chat carga un GGUF instruct, abre Intelligence Code y elige Abrir repositorio
 antes de añadir archivos. Selecciona la raíz de un proyecto de confianza.
 Ejemplo de tarea «Corrige la regresión de calc.py usando los fallos de unittest».
 Se ejecutan pruebas al inicio y tras cada edición. Hasta 16 turnos y 5 rondas
@@ -337,7 +337,7 @@ su SHA-256. La aplicación no requiere esa descarga si ya tienes un modelo.
 
 ## Equipo local y memoria
 
-En Anticristo Code abre una carpeta y activa Equipo local. Planificación,
+En Intelligence Code abre una carpeta y activa Equipo local. Planificación,
 edición y revisión usan el GGUF cargado en secuencia. Se ordenan los archivos
 por ruta y símbolos. Si está disponible el modelo de embeddings instalado, se
 añade similitud coseno sobre descriptores de cada archivo. El índice reside

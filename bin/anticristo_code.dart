@@ -27,27 +27,27 @@ import 'package:vierordt/services/seguridad/informe.dart';
 import 'package:vierordt_llm/vierordt_llm.dart';
 
 const usage = '''
-Anticristo Code $kAppVersion · Linux
-anticristo-code test
-anticristo-code seguridad                       (busca fallos de seguridad, los
+Intelligence Code $kAppVersion · Linux
+intelligence-code test
+intelligence-code seguridad                       (busca fallos de seguridad, los
     demuestra y revisa las dependencias; sin modelo. Sale con 1 si confirma alguno)
-anticristo-code probe <modelo.gguf>
-anticristo-code parallel <modelo.gguf> <objetivo>
+intelligence-code probe <modelo.gguf>
+intelligence-code parallel <modelo.gguf> <objetivo>
 ANTICRISTO_TEMPLATE admite chatml, llama3, gemma, mistral, qwen4, phi3, deepseek, deepseek4,
 zephyr, falcon y plain.
-anticristo-code map <ruta>
-anticristo-code search <texto>
-anticristo-code git <status|log|diff>
-anticristo-code ask <modelo.gguf> <objetivo>
-anticristo-code repair <modelo.gguf> <objetivo>
-anticristo-code team <modelo.gguf> <objetivo>
-anticristo-code task <modelo.gguf> <objetivo>   (como la app: planifica, crea
+intelligence-code map <ruta>
+intelligence-code search <texto>
+intelligence-code git <status|log|diff>
+intelligence-code ask <modelo.gguf> <objetivo>
+intelligence-code repair <modelo.gguf> <objetivo>
+intelligence-code team <modelo.gguf> <objetivo>
+intelligence-code task <modelo.gguf> <objetivo>   (como la app: planifica, crea
     archivos y pruebas, prueba, corrige y comprueba el resultado)
-anticristo-code plan <modelo.gguf> <objetivo>   (solo lee)
+intelligence-code plan <modelo.gguf> <objetivo>   (solo lee)
 
-anticristo-code resume <modelo.gguf>            (sigue la última tarea
+intelligence-code resume <modelo.gguf>            (sigue la última tarea
     interrumpida de este proyecto, también con otro modelo)
-anticristo-code serve <modelo.gguf> [puerto]    (API compatible con OpenAI, solo
+intelligence-code serve <modelo.gguf> [puerto]    (API compatible con OpenAI, solo
     para este equipo; la clave sale en pantalla o se fija con ANTICRISTO_TOKEN)
 
 --patch <archivo>   guarda el parche revisable sin tocar el proyecto
@@ -100,7 +100,7 @@ class SesionCli {
   SesionCli(String root) : archivo = File(p.join(
       Platform.environment['XDG_DATA_HOME'] ??
           '${Platform.environment['HOME']}/.local/share',
-      'anticristo-code',
+      'intelligence-code',
       '${'${sha256.convert(utf8.encode(root))}'.substring(0, 24)}.json'));
 
   void guardar(String objetivo, LocalRepo repo) {
@@ -305,7 +305,7 @@ Future<void> run(List<String> original) async {
       if (action == 'task') {
         if (cancelled) {
           sesion.guardar(goal, repo);
-          report('Interrumpida. Sigue con: anticristo-code resume <modelo.gguf>');
+          report('Interrumpida. Sigue con: intelligence-code resume <modelo.gguf>');
         } else {
           sesion.borrar();
         }

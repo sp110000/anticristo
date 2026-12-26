@@ -3,44 +3,54 @@
 //
 // lib/app_colors.dart
 //
-// Paleta de Anticristo (design/vierordt/DISENO.md): solo negro, blanco y el
-// rojo del logo (#D10113), más grises neutros. Los nombres antiguos
-// (teal, surface…) se conservan como alias para no tocar cada pantalla: ahora
-// apuntan a la paleta nueva.
+// Paleta de Intelligence: el naranja #FF6A13 de historiasclinicas.net sobre
+// neutros, en claro y en oscuro. Lo que cambia con el tema es un getter que
+// mira [oscuro]; quien lo cambia es `TemaApp` (services/tema_app.dart), que
+// además repinta la app. Los nombres antiguos (teal, surface…) se conservan.
 import 'package:flutter/material.dart';
 
 class AppColors {
-  // ── Tokens del diseño ─────────────────────────────────────────────────────
+  static bool oscuro = false;
+
+  static Color _c(int claro, int oscuroHex) =>
+      Color(oscuro ? oscuroHex : claro);
+
+  // ── Fijos en los dos temas ────────────────────────────────────────────────
   static const black = Color(0xFF000000);
   static const white = Color(0xFFFFFFFF);
-  // Rojo «diablito» del logo (antes el naranja #FF6A13 de historiasclinicas.net).
-  static const orange = Color(0xFFD10113);
+  static const orange = Color(0xFFFF6A13);
 
   /// Texto sobre los botones naranjas (blanco, por decisión de diseño).
   static const onOrange = white;
+  static const sidebar = Color(0xFF0A0A0A);
   static const sidebarRaised = Color(0xFF171717);
   static const sidebarActive = Color(0xFF262626);
   static const onBlackMuted = Color(0xFFA3A3A3);
   static const onBlackText = Color(0xFFD4D4D4);
-  static const muted = Color(0xFF525252);
-  static const placeholder = Color(0xFF737373);
-  static const line = Color(0xFFE5E5E5);
-  static const lineStrong = Color(0xFFD4D4D4);
-  static const surfaceGrey = Color(0xFFF5F5F5);
 
-  // ── Alias usados por la app ───────────────────────────────────────────────
-  static const bg = white;
-  static const surface = surfaceGrey;
-  static const surface2 = white;
-  static const teal = orange; // acento
-  static const tealDark = black; // fondos de iconos y estados activos
-  static const tealLight = orange;
-  static const text = black;
-  static const textMuted = muted;
-  static const userBubble = surfaceGrey;
-  static const aiBubble = white;
-  static const danger = Color(0xFFB42318);
-  static const warning = Color(0xFFB45309);
-  static const success = Color(0xFF15803D);
-  static const divider = line;
+  // ── Según el tema ─────────────────────────────────────────────────────────
+  static Color get bg => _c(0xFFFFFFFF, 0xFF101010);
+  static Color get surface => _c(0xFFF6F5F4, 0xFF1A1A1A);
+  static Color get surface2 => _c(0xFFFFFFFF, 0xFF1F1F1F);
+  static Color get surfaceGrey => _c(0xFFF3F2F1, 0xFF242424);
+  static Color get text => _c(0xFF0A0A0A, 0xFFF2F2F2);
+  static Color get muted => _c(0xFF57534E, 0xFFA8A29E);
+  static Color get placeholder => _c(0xFF78716C, 0xFF8C8782);
+  static Color get line => _c(0xFFE7E5E4, 0xFF2B2B2B);
+  static Color get lineStrong => _c(0xFFD6D3D1, 0xFF3D3D3D);
+
+  /// El naranja como TEXTO: el de la marca no llega al contraste mínimo
+  /// (4,5:1) sobre blanco; este es el mismo tono, más oscuro.
+  static Color get teal => _c(0xFFC24700, 0xFFFF8A45);
+  static Color get userBubble => surfaceGrey;
+  static Color get textMuted => muted;
+  static Color get divider => line;
+  static Color get danger => _c(0xFFB42318, 0xFFFF8A80);
+  static Color get warning => _c(0xFFB45309, 0xFFFBBF24);
+  static Color get success => _c(0xFF15803D, 0xFF4ADE80);
+
+  // Fondos de aviso y de diferencias.
+  static Color get fondoAviso => _c(0xFFFFF7ED, 0xFF2A1D12);
+  static Color get fondoAnadido => _c(0xFFE7F6EC, 0xFF12301D);
+  static Color get fondoQuitado => _c(0xFFFDECEA, 0xFF3A1A18);
 }

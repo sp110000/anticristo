@@ -84,7 +84,7 @@ function download(text,patch) {
   }
   const blob=new Blob([patch?diff:zipSync(zip,{level:1})],{type:patch?'text/plain':'application/zip'});
   const link=document.createElement('a');
-  link.download='Anticristo-Code.'+(patch?'patch':'zip');
+  link.download='Intelligence-Code.'+(patch?'patch':'zip');
   link.href=URL.createObjectURL(blob);
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),30000);

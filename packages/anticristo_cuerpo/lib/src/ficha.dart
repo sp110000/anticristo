@@ -14,7 +14,7 @@ enum Tipo {
   final bool vuela, puedeParar;
 }
 
-/// Hasta dónde se deja llegar a Anticristo con una máquina. Cada nivel exige haber pasado el
+/// Hasta dónde se deja llegar a Intelligence con una máquina. Cada nivel exige haber pasado el
 /// anterior.
 enum Nivel {
   /// Solo contra un simulador en este mismo equipo.

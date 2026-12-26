@@ -1,10 +1,10 @@
 {
-    "name": "Anticristo",
-    "short_name": "Anticristo",
+    "name": "Intelligence",
+    "short_name": "Intelligence",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#FFFFFF",
-    "theme_color": "#000000",
+    "theme_color": "#FF6A13",
     "description": "Ejecuta modelos GGUF y consulta tus documentos 100% offline. Nada sale de tu dispositivo.",
     "orientation": "any",
     "prefer_related_applications": false,

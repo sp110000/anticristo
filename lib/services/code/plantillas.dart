@@ -78,7 +78,7 @@ class Plantilla {
 
   static const _pubspec = '''
 name: mi_app
-description: App creada con Anticristo Code.
+description: App creada con Intelligence Code.
 publish_to: none
 version: 1.0.0+1
 

@@ -44,8 +44,8 @@ class _MemoriaScreenState extends State<MemoriaScreen> {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              const Text(
-                'Anticristo tiene en cuenta estos datos en todas las '
+              Text(
+                'Intelligence tiene en cuenta estos datos en todas las '
                 'conversaciones. Escribe en el chat «Recuerda que …» o '
                 'añádelos aquí. Se guardan solo en este dispositivo.',
                 style: TextStyle(
@@ -70,7 +70,7 @@ class _MemoriaScreenState extends State<MemoriaScreen> {
               ),
               const SizedBox(height: 16),
               if (lista.isEmpty)
-                const Text('Todavía no hay nada guardado.',
+                Text('Todavía no hay nada guardado.',
                     style: TextStyle(color: AppColors.textMuted)),
               for (final r in lista.reversed)
                 Card(

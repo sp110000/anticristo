@@ -3,7 +3,7 @@
 //
 // lib/services/import/compartidos.dart
 //
-// Archivos que otra app comparte con Anticristo (Android: «Compartir»). La
+// Archivos que otra app comparte con Intelligence (Android: «Compartir»). La
 // parte nativa está en `MainActivity.kt`; en el resto no llega nada.
 
 import 'dart:async';

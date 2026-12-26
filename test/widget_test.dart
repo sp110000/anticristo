@@ -95,8 +95,8 @@ void main() {
   // ── V1: Smoke test ──────────────────────────────────────────
   testWidgets('V1 - App arranca y muestra pantalla principal', (tester) async {
     await launchApp(tester);
-    expect(find.text('Anticristo'), findsWidgets);
-    expect(find.byType(BottomNavigationBar), findsOneWidget);
+    expect(find.text('Intelligence'), findsWidgets);
+    expect(find.byType(NavigationBar), findsOneWidget);
   });
 
   // ── V2: Crear conversación y navegar ────────────────────────

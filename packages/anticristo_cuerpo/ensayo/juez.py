@@ -3,7 +3,7 @@
 # Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 """Mira el ensayo desde fuera, por otro puerto, y juzga con lo que dice el simulador.
 
-No comparte nada con Anticristo: usa la biblioteca oficial de MAVLink y su propia geometría.
+No comparte nada con Intelligence: usa la biblioteca oficial de MAVLink y su propia geometría.
   juez.py <ficha.json> <puerto> <segundos> <base|cerca|donde sea>
 """
 import json

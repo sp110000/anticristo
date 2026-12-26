@@ -13,7 +13,7 @@ import java.io.File
 import java.util.UUID
 
 /**
- * «Compartir con Anticristo»: copia lo recibido a la caché de la app (el permiso
+ * «Compartir con Intelligence»: copia lo recibido a la caché de la app (el permiso
  * sobre el original dura lo que la actividad) y se lo entrega a Dart cuando lo
  * pide. No sale nada del teléfono.
  */

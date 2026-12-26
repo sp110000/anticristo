@@ -147,7 +147,7 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
             if (m.getError(id) case final err?)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: Text(err, style: const TextStyle(color: AppColors.danger)),
+                child: Text(err, style: TextStyle(color: AppColors.danger)),
               ),
             if (m.biblioteca.isEmpty)
               const Padding(
@@ -193,7 +193,7 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
             _ajustes(ocupado),
             const SizedBox(height: 16),
             Text(motorDescripcion(),
-                style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
           ])),
         );
       });
@@ -222,7 +222,7 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
       shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
           side: BorderSide(
-              color: activo ? AppColors.black : AppColors.line)),
+              color: activo ? AppColors.orange : AppColors.line)),
       child: ExpansionTile(
         shape: const Border(),
         initiallyExpanded: activo,
@@ -244,7 +244,7 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
                 SizedBox(
                     width: 130,
                     child: Text(k,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 13, color: AppColors.textMuted))),
                 Expanded(child: Text(v, style: const TextStyle(fontSize: 13))),
               ]),
@@ -273,7 +273,7 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(aviso,
-                  style: const TextStyle(fontSize: 12, color: AppColors.warning)),
+                  style: TextStyle(fontSize: 12, color: AppColors.warning)),
             ),
           const SizedBox(height: 10),
           Wrap(spacing: 8, children: [
@@ -304,7 +304,7 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
       builder: (ctx) => AlertDialog(
         title: Text('Quitar ${f.nombre}'),
         content: const Text(
-            'Si el archivo está en la carpeta de Anticristo se borrará. Si lo '
+            'Si el archivo está en la carpeta de Intelligence se borrará. Si lo '
             'abriste desde otra carpeta, solo se quita de la lista.'),
         actions: [
           TextButton(
@@ -403,7 +403,7 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
               onChanged: gpu.setEnabled),
         )
       else if (kIsWeb)
-        const Text('En el navegador el modelo se ejecuta en la CPU.',
+        Text('En el navegador el modelo se ejecuta en la CPU.',
             style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
       if (cambiado)
         FilledButton(

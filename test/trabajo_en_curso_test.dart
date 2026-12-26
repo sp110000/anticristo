@@ -24,7 +24,7 @@ void main() {
 
   test('el aviso dice qué se hace, sin datos de la persona', () {
     expect(TrabajoEnCurso.motivo(UsuarioModelo.code, ModelState.ready),
-        'Anticristo Code está trabajando');
+        'Intelligence Code está trabajando');
     expect(TrabajoEnCurso.motivo(null, ModelState.downloading), 'Descargando el modelo');
     expect(TrabajoEnCurso.motivo(null, ModelState.ready), isNull);
   });

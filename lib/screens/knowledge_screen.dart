@@ -56,7 +56,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
         onPressed:
             state.isImportingDocument ? null : () => _elegirImportacion(state),
         backgroundColor:
-            state.isImportingDocument ? AppColors.textMuted : AppColors.teal,
+            state.isImportingDocument ? AppColors.textMuted : AppColors.orange,
         icon: state.isImportingDocument
             ? const SizedBox(
                 width: 20,
@@ -128,13 +128,13 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
   Widget _buildBody(AppState state) {
     if (state.isLoading && state.documents.isEmpty) {
       return const Center(
-          child: CircularProgressIndicator(color: AppColors.teal));
+          child: CircularProgressIndicator(color: AppColors.orange));
     }
 
     if (state.documents.isEmpty && state.cuadernos.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(32),
+          padding: const EdgeInsets.all(32),
           child: Text(
             'Añade PDF, Word, Excel, presentaciones, libros, imágenes, texto o '
             'tu código, y pregunta sobre ellos.\nTodo se queda en tu '
@@ -159,7 +159,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
         _buildSearchField(),
         Expanded(
           child: docs.isEmpty
-              ? const Center(
+              ? Center(
                   child: Text('Sin resultados',
                       style: TextStyle(color: AppColors.textMuted)),
                 )
@@ -216,16 +216,16 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
       child: TextField(
         controller: _searchController,
         onChanged: (v) => setState(() => _query = v),
-        style: const TextStyle(color: AppColors.text, fontSize: 14),
+        style: TextStyle(color: AppColors.text, fontSize: 14),
         decoration: InputDecoration(
           hintText: 'Buscar documentos…',
-          hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 14),
-          prefixIcon: const Icon(Icons.search_rounded,
+          hintStyle: TextStyle(color: AppColors.textMuted, fontSize: 14),
+          prefixIcon: Icon(Icons.search_rounded,
               color: AppColors.textMuted, size: 20),
           suffixIcon: _query.isEmpty
               ? null
               : IconButton(
-                  icon: const Icon(Icons.close_rounded,
+                  icon: Icon(Icons.close_rounded,
                       color: AppColors.textMuted, size: 18),
                   onPressed: () {
                     _searchController.clear();
@@ -261,20 +261,20 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
             context,
             MaterialPageRoute<void>(
                 builder: (_) => DocumentoScreen(documentId: doc.id))),
-        leading: Icon(iconoDocumento(doc.name), color: AppColors.teal),
+        leading: Icon(iconoDocumento(doc.name), color: AppColors.orange),
         title: Text(
           doc.name,
-          style: const TextStyle(
+          style: TextStyle(
               color: AppColors.text, fontWeight: FontWeight.bold),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
         subtitle: Text(
           '${doc.chunkCount} fragmentos • ${doc.sizeKb} KB',
-          style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+          style: TextStyle(color: AppColors.textMuted, fontSize: 12),
         ),
         trailing: IconButton(
-          icon: const Icon(Icons.delete_sweep_rounded, color: AppColors.danger),
+          icon: Icon(Icons.delete_sweep_rounded, color: AppColors.danger),
           onPressed: () => _confirmDelete(context, doc),
         ),
       ),
@@ -299,9 +299,9 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Icon(Icons.library_add_rounded,
-                    color: AppColors.teal, size: 40),
+                    color: AppColors.orange, size: 40),
                 const SizedBox(height: 14),
-                const Text('Añadiendo a tus fuentes',
+                Text('Añadiendo a tus fuentes',
                     style: TextStyle(
                         color: AppColors.text,
                         fontSize: 16,
@@ -311,7 +311,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
                   state.importStatus,
                   textAlign: TextAlign.center,
                   style:
-                      const TextStyle(color: AppColors.textMuted, fontSize: 13),
+                      TextStyle(color: AppColors.textMuted, fontSize: 13),
                 ),
                 const SizedBox(height: 16),
                 ClipRRect(
@@ -320,17 +320,17 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
                     value: state.importProgress, // null = indeterminado
                     minHeight: 6,
                     backgroundColor: AppColors.surface2,
-                    valueColor: const AlwaysStoppedAnimation(AppColors.teal),
+                    valueColor: const AlwaysStoppedAnimation(AppColors.orange),
                   ),
                 ),
                 if (state.importProgress != null) ...[
                   const SizedBox(height: 8),
                   Text('${(state.importProgress! * 100).round()}%',
-                      style: const TextStyle(
+                      style: TextStyle(
                           color: AppColors.textMuted, fontSize: 12)),
                 ],
                 const SizedBox(height: 6),
-                const Text('No cierres la app mientras se procesa.',
+                Text('No cierres la app mientras se procesa.',
                     style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
               ],
             ),
@@ -350,16 +350,16 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: AppColors.surface2,
-        title: const Text('¿Eliminar documento?',
+        title: Text('¿Eliminar documento?',
             style: TextStyle(color: AppColors.text)),
         content: Text(
           'Se borrarán todos los fragmentos de "${doc.name}" del motor de búsqueda. Esta acción no se puede deshacer.',
-          style: const TextStyle(color: AppColors.textMuted),
+          style: TextStyle(color: AppColors.textMuted),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancelar',
+            child: Text('Cancelar',
                 style: TextStyle(color: AppColors.textMuted)),
           ),
           ElevatedButton(

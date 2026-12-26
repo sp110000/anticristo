@@ -5,7 +5,7 @@
 //
 // Revisión de seguridad del proyecto abierto en Code, sin modelo y sin red. Busca
 // con reglas, compara las dependencias con los fallos conocidos e intenta
-// demostrar cada fallo. El arreglo lo hace Anticristo Code, con sus pruebas y la
+// demostrar cada fallo. El arreglo lo hace Intelligence Code, con sus pruebas y la
 // revisión de la persona: aquí solo se prepara el encargo.
 
 import 'package:flutter/foundation.dart' show compute;
@@ -181,7 +181,7 @@ class _SeguridadScreenState extends State<SeguridadScreen> {
                 LinearProgressIndicator(minHeight: 2, value: a.$1 == 0 ? null : a.$1 / a.$2),
                 const SizedBox(height: 6),
                 Text('Comprobando si se pueden aprovechar: ${a.$1} de ${a.$2}',
-                    style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                    style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
               ],
             ]),
           );
@@ -209,12 +209,12 @@ class _SeguridadScreenState extends State<SeguridadScreen> {
             if (_textos.keys.any((r) => RevisorDependencias.ecosistema(r).isNotEmpty))
               'Las dependencias se comparan con los avisos publicados hasta el '
                   '${f.day}/${f.month}/${f.year}, que van dentro de la app. Los posteriores no salen'
-                  '${DateTime.now().difference(f).inDays > 90 ? ': actualiza Anticristo para tener los nuevos' : ''}.',
+                  '${DateTime.now().difference(f).inDays > 90 ? ': actualiza Intelligence para tener los nuevos' : ''}.',
             'No se revisan los archivos y carpetas que empiezan por punto, salvo los flujos de '
                 'GitHub, ni los que Code no abre.',
             ...widget.estudio.repo!.avisos,
           ].join('\n\n'),
-          style: const TextStyle(fontSize: 12, height: 1.4, color: AppColors.textMuted)),
+          style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.textMuted)),
     );
   }
 
@@ -233,7 +233,7 @@ class _SeguridadScreenState extends State<SeguridadScreen> {
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 8),
       shape: RoundedRectangleBorder(
-          side: const BorderSide(color: AppColors.line),
+          side: BorderSide(color: AppColors.line),
           borderRadius: BorderRadius.circular(10)),
       clipBehavior: Clip.antiAlias,
       child: ExpansionTile(
@@ -248,7 +248,7 @@ class _SeguridadScreenState extends State<SeguridadScreen> {
                 style: TextStyle(color: color, fontWeight: FontWeight.w700)),
             TextSpan(
                 text: ' · ${_estado(h.estado)} · ${g.length == 1 ? '1 sitio' : '${g.length} sitios'}',
-                style: const TextStyle(color: AppColors.textMuted)),
+                style: TextStyle(color: AppColors.textMuted)),
           ])),
         ),
         children: [
@@ -274,7 +274,7 @@ class _SeguridadScreenState extends State<SeguridadScreen> {
             Padding(
               padding: const EdgeInsets.all(16),
               child: Text('Y ${g.length - 50} sitios más.',
-                  style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                  style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
             ),
         ],
       ),
@@ -320,7 +320,7 @@ class _SeguridadScreenState extends State<SeguridadScreen> {
                   message: abierto || h.cwe != 'CWE-798'
                       ? 'Code no cambia este archivo: es una prueba o configuración. Edítalo tú.'
                       : 'Code no abre archivos con credenciales. Edítalo tú.',
-                  child: const Icon(Icons.lock_outline, size: 18, color: AppColors.textMuted)),
+                  child: Icon(Icons.lock_outline, size: 18, color: AppColors.textMuted)),
     );
   }
 }

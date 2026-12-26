@@ -87,7 +87,7 @@ jobs:
         run: bash scripts/e2e_web.sh
 
   anticristo-linux:
-    name: Anticristo Code (Bubblewrap + unittest)
+    name: Intelligence Code (Bubblewrap + unittest)
     runs-on: ubuntu-22.04
     timeout-minutes: 12
     steps:
@@ -143,7 +143,7 @@ jobs:
             digest: 6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e
           - size: 3
             digest: 626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d
-    name: Anticristo Code (Qwen2.5 ${{ matrix.size }}B real)
+    name: Intelligence Code (Qwen2.5 ${{ matrix.size }}B real)
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     steps:

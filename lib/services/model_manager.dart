@@ -543,8 +543,14 @@ class ModelManager extends ChangeNotifier {
   /// lo piden en historiasclinicas.net/vierordt/catalog/, que el `pages.yml`
   /// de historiasclinicas.net sigue publicando. Solo se consulta cuando el
   /// usuario lo pide (vacía = sin red: solo el catálogo empaquetado).
-  static const String catalogManifestUrl =
-      'https://anticristo.historiasclinicas.net/catalog/models.json';
+  /// En la web se pide al propio sitio, sea cual sea su dirección.
+  static final List<Uri> catalogManifestUrls = kIsWeb
+      ? [Uri.base.resolve('catalog/models.json')]
+      : [
+          Uri.parse('https://intelligence.historiasclinicas.net/catalog/models.json'),
+          // Hasta que la mudanza al dominio nuevo esté hecha.
+          Uri.parse('https://anticristo.historiasclinicas.net/catalog/models.json'),
+        ];
 
   static const _catalogCacheFile = 'model_catalog.json';
   static const _selectionFile = 'model_selection.json';
@@ -699,17 +705,25 @@ class ModelManager extends ChangeNotifier {
     }
   }
 
-  /// Consulta [catalogManifestUrl] y, si trae un catálogo **más nuevo**, lo
+  /// Consulta [catalogManifestUrls] por orden y, si trae un catálogo **más nuevo**, lo
   /// adopta y lo guarda en caché para el uso sin red. Solo bajo demanda del
   /// usuario: no hay consultas en segundo plano.
   Future<CatalogRefresh> refreshCatalog({http.Client? client}) async {
-    if (catalogManifestUrl.isEmpty) return CatalogRefresh.notConfigured;
     final c = client ?? http.Client();
     try {
-      final res = await c
-          .get(Uri.parse(catalogManifestUrl))
-          .timeout(const Duration(seconds: 20));
-      if (res.statusCode != 200) return CatalogRefresh.failed;
+      http.Response? res;
+      for (final u in catalogManifestUrls) {
+        try {
+          final r = await c.get(u).timeout(const Duration(seconds: 20));
+          if (r.statusCode == 200) {
+            res = r;
+            break;
+          }
+        } catch (e) {
+          _log.warning('Catálogo no disponible en ${u.host}: $e');
+        }
+      }
+      if (res == null) return CatalogRefresh.failed;
       final remote = ModelCatalog.fromJson(
           jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>);
       if (!remote.newerThan(catalog) || remote.entries.isEmpty) {
