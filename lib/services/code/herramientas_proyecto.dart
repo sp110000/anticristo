@@ -142,7 +142,7 @@ class HerramientasProyecto {
     }
     if (lista.isEmpty) _make();
     if (lista.isEmpty && alguno(RegExp(r'\.(c|cc|cpp|cxx)$'))) _c(n);
-    if (lista.isEmpty && !alguno(_conSuite)) _sueltas(n);
+    if (lista.isEmpty && !alguno(_conSuite) && !alguno(_conJvm)) _sueltas(n);
     if (lista.isEmpty) {
       for (final (r, q) in [
         if (!alguno(RegExp(r'\.csproj$'))) (RegExp(r'\.cs$'), 'C# sin proyecto (.csproj)'),
@@ -519,6 +519,9 @@ class HerramientasProyecto {
   /// Proyectos cuyas pruebas lleva [DiskRepo]: un guion suelto no las sustituye.
   static final _conSuite = RegExp(r'\.dart$|[._](test|spec)\.[cm]?js$|(^|/)test_[^/]*\.py$|_test\.py$');
 
+  /// Maven y Gradle compilan sus pruebas con sus dependencias: sueltas fallarían siempre.
+  static final _conJvm = RegExp(r'^(pom\.xml|build\.gradle(\.kts)?)$');
+
   /// El resto de lenguajes: cada archivo de prueba es un programa.
   void _sueltas(Set<String> n) {
     for (final a in n.where(Lenguaje.esPrueba).toList()..sort()) {
@@ -573,7 +576,7 @@ class HerramientasProyecto {
         '.java' => entorno('java') != null && entorno('javac') != null,
         '.c' => entorno('gcc') != null,
         '.cc' || '.cpp' || '.cxx' => entorno('g++') != null,
-        _ => !archivos.any(_conSuite.hasMatch) &&
+        _ => !archivos.any(_conSuite.hasMatch) && !archivos.any(_conJvm.hasMatch) &&
             switch (Lenguaje.de(n, lee(n))) {
               final l? when l.prueba != null => l.exes.every((x) => entornoDe(x) != null),
               _ => false,

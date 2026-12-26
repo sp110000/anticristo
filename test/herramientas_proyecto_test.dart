@@ -158,6 +158,30 @@ class SumaTest { @Test fun suma() = assertEquals(3, suma(1, 2)) }
 ''',
   });
 
+  // Con Kotlin en el equipo, su prueba de JUnit se compilaba suelta y fallaba sin motivo.
+  for (final construccion in ['build.gradle.kts', 'build.gradle', 'pom.xml']) {
+    test('$construccion sin dependencias: lo dice y no prueba los archivos sueltos', () {
+      final archivos = {
+        construccion: '',
+        'src/main/kotlin/Suma.kt': 'fun suma(a: Int, b: Int) = a + b\n',
+        'src/test/kotlin/SumaTest.kt': 'class SumaTest\n',
+      };
+      escribe(archivos);
+      // Fuera del proyecto: los programas que trae él no se usan nunca.
+      final equipo = Directory.systemTemp.createTempSync('equipo');
+      addTearDown(() => equipo.deleteSync(recursive: true));
+      for (final x in ['java', 'kotlinc', 'gradle', 'mvn']) {
+        File(p.join(equipo.path, 'bin', x)).createSync(recursive: true);
+      }
+      final h = HerramientasProyecto(dir.path,
+          {'PATH': p.join(equipo.path, 'bin'), 'HOME': p.join(equipo.path, 'casa')})
+        ..detectar(archivos.keys);
+      expect(h.lista.map((x) => x.nombre), isEmpty);
+      expect(h.faltan.single, startsWith('Faltan las dependencias'));
+      expect(h.admitePruebas(archivos.keys), isFalse);
+    }, skip: Platform.isWindows ? 'en Windows no se ejecutan' : false);
+  }
+
   test('la primera prueba que crea el agente ya se ejecuta', () async {
     escribe({'suma.c': 'int suma(int a, int b) { return a - b; }\n'});
     final r = await repo.open(dir.path);

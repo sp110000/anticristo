@@ -152,7 +152,15 @@ void main() {
 
   for (final MapEntry(key: nombre, value: (ruta, codigo, bueno, malo, rutaPrueba, prueba, roto)) in casos.entries) {
     final l = Lenguaje.de(ruta, codigo)!;
-    final falta = l.exes.where((x) => h.entornoDe(x) == null).toList();
+    final falta = [
+      ...l.exes.where((x) => h.entornoDe(x) == null),
+      // Cuando Code prueba este mismo proyecto, esto ya corre aislado en /work: se ve
+      // el programa (/usr) pero no su configuración (/etc), y R no arranca sin ella.
+      if (Directory.current.path == '/work')
+        for (final x in l.exes.expand((x) => x.split('|')))
+          for (final d in Lenguaje.configuracion[x] ?? const <String>[])
+            if (FileSystemEntity.typeSync(d) == FileSystemEntityType.notFound) d,
+    ];
     test('$nombre: distingue el código bueno del malo', () async {
       expect(falta, isEmpty);
       final d = await Directory.systemTemp.createTemp('lengua-');
