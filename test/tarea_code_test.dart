@@ -162,6 +162,46 @@ void main() {
       expect(await con(bien), isFalse);
     });
 
+    // Medido con Gemma: el programa solo ignora las mayúsculas y salía verificado.
+    for (final consulta in ['josé', 'JOSÉ']) {
+      test('un «defecto» que añade lo que falta no demuestra nada ($consulta)', () async {
+        String agenda(String q, String n) => js('class Agenda {\n  constructor() {\n    this.contactos = [];\n  }\n\n'
+            '  agregar(nombre) {\n    this.contactos.push({ nombre });\n  }\n\n  buscar(texto) {\n'
+            '    const t = $q;\n    return this.contactos.filter((c) => $n.includes(t));\n  }\n}\n\n'
+            'module.exports = { Agenda };');
+        String caso(String nombre, String q) => js("const { Agenda } = require('../src/agenda');\n"
+            "test('busca $q', () => {\n  const a = new Agenda();\n  a.agregar('$nombre');\n  a.agregar('Ana Pérez');\n"
+            "  assert.deepEqual(a.buscar('$q').map((c) => c.nombre), ['$nombre']);\n});");
+        final soloMayusculas = agenda('texto.toLowerCase()', 'c.nombre.toLowerCase()');
+        const sinTildes = r".normalize('NFD').replace(/[\u0300-\u036f]/g, '')";
+        final repo = MemoryRepo({
+          'src/agenda.js': agenda('texto', 'c.nombre').split('\n').skip(1).join('\n').replaceAll(_f, ''),
+          'test/agenda.test.js': "const test = require('node:test');\nconst assert = require('node:assert/strict');\n"
+              "const { Agenda } = require('../src/agenda');\n\ntest('exacto', () => {\n  const a = new Agenda();\n"
+              "  a.agregar('Marta Gil');\n  assert.deepEqual(a.buscar('Marta').map((c) => c.nombre), ['Marta Gil']);\n});\n",
+        });
+        var acciones = 0;
+        final log = <String>[];
+        final res = await TareaCode(repo, const ContextPolicy(8192), (s, x, {maxTokens, temperatura}) async {
+          final tildes = x.contains('esto: «tildes') || x.contains('exige: «tildes') || !x.contains('mayúsculas ni tildes');
+          if (s == Contraste.sistema) return x.contains('«tildes') ? caso('José María', consulta) : caso('Marta Gil', 'marta');
+          if (s == Contraste.sistemaOlvido) {
+            if (x.contains('UN solo fallo')) {
+              return tildes
+                  ? agenda('texto$sinTildes', "c.nombre.toLowerCase().replace(/[\\u0300-\\u036f]/g, '')")
+                  : agenda('texto', 'c.nombre');
+            }
+            return x.contains('mayúsculas') ? soloMayusculas : agenda('texto$sinTildes', 'c.nombre$sinTildes');
+          }
+          if (s == Contraste.sistemaCuenta) return '';
+          return acciones++ == 0 ? 'plan' : acciones == 2 ? '{"tool":"write","file":"src/agenda.js"}\n$soloMayusculas' : '{"final":"hecho"}';
+        }, log.add, () => false)
+            .ejecutar('Añade búsqueda sin distinguir mayúsculas ni tildes', ModoCode.programar);
+        expect(repo.files.contents('src/agenda.js'), contains('toLowerCase'), reason: log.join('\n'));
+        expect(res.verificado, isFalse, reason: log.join('\n'));
+      });
+    }
+
     test('un programa que lo hace todo mal no demuestra ninguna exigencia', () async {
       final otro = js("const s = require('../src/suma');\ntest('suma', () => a.equal(s(5, 1), 6));");
       final nada = js('module.exports = () => {\n  return null;\n};');

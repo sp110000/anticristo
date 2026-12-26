@@ -14,6 +14,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   pruebas notarían el fallo, y dice qué exigencia queda sin demostrar.
 - A cambio confirma menos. Con modelos pequeños lo habitual es «las pruebas pasan, con esta
   duda», aunque el código esté bien. Medidas en `docs/23-continuar-code.md`.
+- Podía dar por verificado un programa al que le faltaba parte del encargo, si al
+  «estropearlo» para comprobarlo el modelo añadía justo lo que faltaba.
 - Una prueba o compilación larga podía morir al azar y contarse como fallida. Pasaba en
   Linux, al reciclar Dart el hilo que la había lanzado.
 - Rechazaba soluciones correctas en JavaScript al confundir un `if` con una función

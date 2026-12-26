@@ -975,6 +975,22 @@ Reglas:
     }
   }
 
+  /// ¿Le falta [e] al programa? Lo que el modelo usa cuando la cumple y no cuando la
+  /// olvida es lo propio de ella («normalize» para las tildes). Si el programa no tiene
+  /// nada de eso, que su caso pase es casualidad.
+  bool _leFalta(_Exigencia e) {
+    final conElla = [
+      for (final o in _exigencias!)
+        if (o != e && (o.olvido ?? '').isNotEmpty) Mutantes.usa(o.olvido!)
+    ];
+    if (conElla.isEmpty || (e.olvido ?? '').isEmpty) return false;
+    final n = _codigoAntes().keys.first;
+    final propio = conElla.reduce((a, b) => a.intersection(b))
+      ..removeAll({...Mutantes.usa(e.olvido!), ...Mutantes.usa(repo.original(n))});
+    return propio.isNotEmpty &&
+        propio.intersection(Mutantes.usa(_files.contents(n))).isEmpty;
+  }
+
   /// Resultados del modelo que contradicen al programa y se tomaron por errores
   /// de cuenta.
   final _pegas = <String>{};
@@ -1051,7 +1067,9 @@ Reglas:
             !o.probada ||
             Contraste.datos(o.caso!, _rutaCasos) != Contraste.datos(c, _rutaCasos));
     for (final e in todas.reversed) {
-      if (e.probada && !sirve(e, e.caso!)) e.probada = e.distingue = false;
+      if (e.probada && (!sirve(e, e.caso!) || e.distingue && _leFalta(e))) {
+        e.probada = e.distingue = false;
+      }
     }
     if (todas.isEmpty || todas.length < 2 && !todas.first.probada) return const [];
     final n = _codigoAntes().keys.first;
@@ -1076,7 +1094,7 @@ Reglas:
 
     Future<void> repartir() async {
       for (final e in todas) {
-        if (e.probada) continue;
+        if (e.probada || _leFalta(e)) continue;
         final otras = [for (final o in todas) if (o != e && caso(o) != null) (o, caso(o)!)];
         if (otras.isEmpty) continue;
         buscar:
@@ -1351,7 +1369,9 @@ Reglas:
         Contraste.peticionDefecto(
             objetivo: _objetivo, requisito: e.texto, ruta: n, codigo: codigo),
         maxTokens: codigo.length ~/ 2 + 300));
-    return c == null || Contraste.mismoValor(c, codigo) ? null : '$c\n';
+    return c == null || Contraste.mismoValor(c, codigo) || Mutantes.anade(codigo, c)
+        ? null
+        : '$c\n';
   }
 
   /// Casos cuyo valor esperado estaba mal calculado.
