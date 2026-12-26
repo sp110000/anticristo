@@ -90,6 +90,30 @@ class Demostrador {
           sabe(h) ? (archivo: h.archivo, linea: h.linea, cwe: h.cwe!, funcion: null) : null
       ], _actual, parado);
 
+  /// Los hallazgos con el estado que dice su prueba. [avance] recibe cuántos van.
+  Future<List<(Hallazgo, Demostracion?)>> demostrar(List<Hallazgo> hs,
+      {bool Function()? parado, void Function(int hechos, int total)? avance}) async {
+    final out = [for (final h in hs) (h, null as Demostracion?)];
+    final cuales = [for (var i = 0; i < hs.length; i++) if (sabe(hs[i])) i].take(_maximo).toList();
+    for (var i = 0; i < cuales.length; i += 20) {
+      if (parado?.call() ?? false) break;
+      avance?.call(i, cuales.length);
+      final grupo = cuales.sublist(i, min(i + 20, cuales.length));
+      final ds = await probar([for (final k in grupo) hs[k]], parado: parado);
+      for (final (j, k) in grupo.indexed) {
+        out[k] = switch (ds[j]?.estado) {
+          EstadoDemostracion.dispara => (hs[k].con(EstadoHallazgo.confirmada), ds[j]),
+          EstadoDemostracion.protegida => (hs[k].con(EstadoHallazgo.duda), ds[j]),
+          _ => (hs[k], null),
+        };
+      }
+    }
+    return out;
+  }
+
+  /// Más de esto es un proyecto generado o de prueba: el resto queda por comprobar.
+  static const _maximo = 200;
+
   /// Repite una demostración con [archivos] (la copia actual si no se dan). Vale
   /// cualquier línea del archivo: el arreglo puede haberla movido.
   Future<Demostracion?> repetir(Demostracion d, [Map<String, String>? archivos]) async =>

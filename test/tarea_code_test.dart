@@ -8,6 +8,7 @@ import 'package:vierordt/services/code/contraste.dart';
 import 'package:vierordt/services/code/js_local.dart';
 import 'package:vierordt/services/code/memory_repo.dart';
 import 'package:vierordt/services/code/tarea_code.dart';
+import 'package:vierordt/services/seguridad/auditor.dart';
 
 const _f = '```';
 String write(String ruta, String c) =>
@@ -111,6 +112,86 @@ void main() {
   });
 
   final sinMotor = JsLocal.disponible ? null : 'requiere ANTICRISTO_JS_LIB';
+
+  group('encargos de seguridad', () {
+    const eval_ = 'module.exports = (t) => eval(t);\n';
+    MemoryRepo inseguro(String fuente, {String? prueba}) => MemoryRepo({
+          'src/leer.js': fuente,
+          if (prueba != null)
+            'test/leer.test.js': "const test = require('node:test');\nconst a = require('node:assert');\n"
+                "const leer = require('../src/leer');\n$prueba\n",
+        });
+    String encargo(MemoryRepo r) => Auditor()
+        .auditarArchivo('src/leer.js', r.files.contents('src/leer.js')).first.encargo;
+    const lista = "test('lee', () => a.deepEqual(leer('[1,2]'), [1, 2]));";
+
+    test('arreglo conocido: sin llamar al modelo y verificado', skip: sinMotor, () async {
+      final r = inseguro(eval_, prueba: lista);
+      final vistas = <String>[];
+      expect(TareaCode.sinModelo(r, encargo(r)), isTrue);
+      final (res, _) = await correr(r, encargo(r), [], vistas: vistas);
+      expect(vistas, isEmpty);
+      expect(res.verificado, isTrue, reason: res.evidencia.join('\n'));
+      expect(r.files.contents('src/leer.js'), 'module.exports = (t) => JSON.parse(t);\n');
+      expect(res.evidencia.join(), contains('demostrado y cerrado'));
+    });
+
+    test('si rompe las pruebas se deshace y entra el modelo', skip: sinMotor, () async {
+      // Aquí eval se usaba para sumar: JSON.parse no sirve.
+      final r = inseguro(eval_, prueba: "test('suma', () => a.equal(leer('1+2'), 3));");
+      final (res, log) = await correr(r, encargo(r), [
+        'plan',
+        write('src/leer.js', "module.exports = (t) => {\n  if (!/^[\\d+ ]+\$/.test(t)) throw new Error('no');\n"
+            "  return t.split('+').reduce((s, x) => s + Number(x), 0);\n};"),
+      ]);
+      expect(log.join('\n'), contains('no sirve aquí'));
+      expect(r.files.contents('src/leer.js'), contains('split'));
+      expect(res.verificado, isTrue, reason: res.evidencia.join('\n'));
+    });
+
+    test('un cambio que no cierra el hueco nunca se da por bueno', skip: sinMotor, () async {
+      final r = inseguro(eval_, prueba: "test('suma', () => a.equal(leer('1+2'), 3));");
+      final (res, _) = await correr(r, encargo(r), [
+        'plan',
+        write('src/leer.js', 'module.exports = (t) => {\n  return eval(String(t));\n};'),
+      ]);
+      expect(res.verificado, isFalse);
+      expect(res.duda, isFalse);
+      expect(res.evidencia.join(), contains('sigue abierto'));
+    });
+
+    test('si ninguna prueba pasa por la línea, lo dice', skip: sinMotor, () async {
+      final r = inseguro(eval_, prueba: "test('existe', () => a.equal(typeof leer, 'function'));");
+      final (res, _) = await correr(r, encargo(r), []);
+      expect(res.verificado, isFalse);
+      expect(res.duda, isTrue);
+      expect(res.evidencia.join(), contains('Ninguna prueba del proyecto pasa por esa línea'));
+    });
+
+    test('proyecto sin pruebas: cerrado, pero lo mira la persona', skip: sinMotor, () async {
+      final r = inseguro(eval_);
+      final (res, _) = await correr(r, encargo(r), []);
+      expect(res.verificado, isFalse);
+      expect(res.duda, isTrue);
+      expect(res.evidencia.first, contains('demostrado y cerrado'));
+    });
+
+    test('sin forma de ejecutarlo se arregla sin prometer nada', () async {
+      final r = MemoryRepo({'src/leer.py': 'def leer(t):\n    return eval(t)\n'});
+      final h = Auditor().auditarArchivo('src/leer.py', r.files.contents('src/leer.py')).first;
+      final (res, _) = await correr(r, h.encargo, []);
+      expect(r.files.contents('src/leer.py'), 'import ast\n\ndef leer(t):\n    return ast.literal_eval(t)\n');
+      expect(res.verificado, isFalse);
+      expect(res.evidencia.join(), contains('revisa el cambio'));
+    });
+
+    test('otro encargo no entra por aquí', () {
+      final r = inseguro(eval_);
+      expect(TareaCode.sinModelo(r, 'Corrige @src/leer.js'), isFalse);
+      expect(TareaCode.sinModelo(r, '${encargo(r)} Y añade un botón.'), isFalse);
+    });
+  });
+
   group('con pruebas reales', skip: sinMotor, () {
     const bien = 'module.exports = (a, b) => {\n  return a + b;\n};';
     String js(String c) => '${_f}js\n$c\n$_f';

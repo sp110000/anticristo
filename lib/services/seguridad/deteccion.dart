@@ -3,10 +3,9 @@
 //
 // lib/services/seguridad/deteccion.dart
 //
-// Fase 4 (defensa): reglas de detección al estilo Sigma y su verificación. Igual
-// que un arreglo no vale sin prueba, una regla de detección no vale hasta que
-// demuestra que DISPARA con eventos de ataque y CALLA con eventos benignos. Así
-// no se entregan reglas ruidosas ni ciegas. Offline, sin red.
+// Defensa: reglas Sigma para ver en los registros del servidor si alguien intenta
+// aprovechar un fallo. Una regla no vale hasta que DISPARA con eventos de ataque y
+// CALLA con eventos normales: las de aquí lo demuestran en deteccion_test.dart.
 
 import 'hallazgo.dart';
 
@@ -42,6 +41,54 @@ class ReglaDeteccion {
 
   bool evalua(Map<String, String> evento) =>
       condiciones.isNotEmpty && condiciones.every((c) => c.casa(evento));
+
+  /// La regla en formato Sigma, que se convierte a Splunk, Elastic, etc.
+  String get sigma => [
+        'title: $titulo',
+        'status: experimental',
+        'logsource:',
+        '  category: webserver',
+        'detection:',
+        '  selection:',
+        for (final c in condiciones)
+          "    ${c.campo}${switch (c.operador) {
+            Operador.igual => '',
+            Operador.contiene => '|contains',
+            Operador.regex => '|re',
+          }}: '${c.operador == Operador.regex ? '(?i)' : ''}${c.valor.replaceAll("'", "''")}'",
+        '  condition: selection',
+        'falsepositives:',
+        '  - Búsquedas legítimas con esos mismos símbolos',
+        'level: ${const {
+          Severidad.info: 'informational',
+          Severidad.baja: 'low',
+          Severidad.media: 'medium',
+          Severidad.alta: 'high',
+          Severidad.critica: 'critical',
+        }[nivel]}',
+        '',
+      ].join('\n');
+
+  /// Intentos de aprovechar cada clase de fallo, en la consulta de la URL ya
+  /// descodificada.
+  static const porCwe = {
+    'CWE-78': ReglaDeteccion('Intento de inyección de comandos en la URL', Severidad.alta, [
+      Condicion('cs-uri-query', Operador.regex,
+          r'(?:[;|&\n`]|\$\()\s*(?:/\w+/)*(?:cat|curl|wget|nc|bash|sh|zsh|id|whoami|uname|ping|python\d?|perl|rm|ls|touch|powershell|cmd)\b(?!=)')
+    ]),
+    'CWE-89': ReglaDeteccion('Intento de inyección SQL en la URL', Severidad.alta, [
+      Condicion('cs-uri-query', Operador.regex,
+          r'''union\s+(?:all\s+)?select\b|['"]\s*\)*\s*(?:or|and)\s+['"\w(]+\s*(?:=|like\b|<|>)|['"]\s*;\s*(?:drop|insert|update|delete|alter)\b|\b(?:sleep|benchmark|pg_sleep)\s*\(''')
+    ]),
+    'CWE-79': ReglaDeteccion('Intento de XSS en la URL', Severidad.media, [
+      Condicion('cs-uri-query', Operador.regex,
+          r'<\s*script\b|<[^>]+\bon\w+\s*=|javascript\s*:')
+    ]),
+    'CWE-95': ReglaDeteccion('Intento de ejecutar código en la URL', Severidad.alta, [
+      Condicion('cs-uri-query', Operador.regex,
+          r'__import__\s*\(|\b(?:os|subprocess)\.(?:system|popen|run)\s*\(|\brequire\s*\(\s*.child_process|\bprocess\.(?:env|exit|mainModule)|\bconstructor\.constructor\b')
+    ]),
+  };
 }
 
 /// Resultado de verificar una regla contra muestras.

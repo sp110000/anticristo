@@ -384,7 +384,7 @@ class _CodeScreenState extends State<CodeScreen> {
                     icon: const Icon(Icons.play_arrow)),
           IconButton(
               tooltip: 'Revisar la seguridad del proyecto',
-              onPressed: e.abriendo ? null : _seguridad,
+              onPressed: e.bloqueado ? null : _seguridad,
               icon: const Icon(Icons.shield_outlined, size: 20)),
         ],
         IconButton(

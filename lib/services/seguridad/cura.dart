@@ -101,6 +101,8 @@ class Cura {
   }
 
   String? _sql() {
+    // Estas reciben los datos de otra forma.
+    if (!py && RegExp(r'sequelize|prisma', caseSensitive: false).hasMatch(t)) return null;
     // La consulta va en la propia llamada o en una variable que se pasa después.
     final re = RegExp(r'\.(?:execute|query|all|get|run|each|raw)\s*\(');
     final dentro = _argumento(re, porVariable: true);
@@ -109,7 +111,7 @@ class Cura {
     final trozos = _leer(desde, hasta);
     if (trozos == null || !trozos.any((x) => x.dato)) return null;
 
-    final porciento = py && RegExp(r'\b(?:psycopg2?|pymysql|MySQLdb|mysql)\b').hasMatch(t);
+    final porciento = py && RegExp(r'\b(?:psycopg2?|pymysql|MySQLdb|mysql|django)\b').hasMatch(t);
     final dolar = !py && RegExp('''['"](?:pg|pg-promise|postgres)['"]''').hasMatch(t);
     final params = <String>[];
     final out = <_Trozo>[];

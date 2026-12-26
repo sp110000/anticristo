@@ -59,6 +59,11 @@ void main() {
           ruta: 'a.js'),
           "const p = require('pg');\nconst f = (x) => db.query('SELECT * FROM u WHERE a = \$1 AND b = \$2', [x, x]);\n");
     });
+    test('Django lleva %s y Sequelize no se toca', () {
+      expect(cura(py('con.execute("SELECT id FROM u WHERE n = " + x)', 'from django.db import connection\n'),
+          regla: 'sql-concat'), contains('WHERE n = %s", (x,))'));
+      expect(cura("const f = (x) => sequelize.query('SELECT * FROM u WHERE a = ' + x);\n", ruta: 'a.js'), isNull);
+    });
     test('una columna o una tabla no son un parámetro', () {
       expect(cura(py('con.execute("SELECT id FROM u ORDER BY " + x)'), regla: 'sql-concat'), isNull);
       expect(cura(py('con.execute("SELECT id FROM " + x + " LIMIT 1")'), regla: 'sql-concat'), isNull);

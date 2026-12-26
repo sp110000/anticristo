@@ -639,7 +639,8 @@ class Estudio extends ChangeNotifier {
     var externas = const <SesionMcp>[];
     try {
       if (!modelos.isModelReady(ModelId.general) &&
-          modelos.getState(ModelId.general) != ModelState.downloaded) {
+          modelos.getState(ModelId.general) != ModelState.downloaded &&
+          !(modoReal == ModoCode.programar && TareaCode.sinModelo(proyecto, objetivo))) {
         throw StateError('Elige antes un modelo GGUF en «Mis modelos».');
       }
       final rag = RagService.instance;

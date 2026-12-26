@@ -11,6 +11,7 @@ import 'package:vierordt/screens/code_screen.dart';
 import 'package:vierordt/services/code/almacen_sesion.dart';
 import 'package:vierordt/services/code/code_agent.dart' show ModoCode;
 import 'package:vierordt/services/code/estudio.dart';
+import 'package:vierordt/services/code/js_local.dart';
 
 class _Memoria implements AlmacenSesion {
   @override
@@ -39,15 +40,19 @@ void main() {
     await t.tap(find.byTooltip('Revisar la seguridad del proyecto'));
     await t.pump();
     await t.pump(const Duration(milliseconds: 400));
-    for (var i = 0; i < 100 && find.text('Revisando el código…').evaluate().isNotEmpty; i++) {
+    final espera = find.byWidgetPredicate((w) => w is Text &&
+        (w.data == 'Revisando el código…' || (w.data ?? '').startsWith('Comprobando')));
+    for (var i = 0; i < 200 && espera.evaluate().isNotEmpty; i++) {
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await t.pump();
     }
-    expect(find.text('Revisando el código…'), findsNothing);
+    expect(espera, findsNothing);
+    expect(find.textContaining('No se pudo revisar'), findsNothing);
     await t.pump(const Duration(seconds: 1)); // guardado de la sesión
     return e;
   }
 
+  final js = JsLocal.disponible;
   const conFallos = {
     'src/a.js': 'const x = 1;\nmodule.exports = (t) => eval(t);\n',
     'src/b.js': 'module.exports = (t) => eval(t + 1);\n',
@@ -58,15 +63,17 @@ void main() {
   for (final s in const [Size(360, 740), Size(800, 900), Size(1300, 900)]) {
     testWidgets('${s.width.toInt()}: agrupa y lleva el encargo al agente', (t) async {
       final e = await abrir(t, conFallos, s: s);
-      expect(find.text('Conviene mirar 4 sitios del código'), findsOneWidget);
-      expect(find.textContaining('3 sitios'), findsOneWidget);
-      await t.tap(find.textContaining('eval() ejecuta como código'));
+      expect(find.text('Conviene mirar 4 sitios del proyecto'), findsOneWidget);
+      // Con motor de JavaScript, los dos de src se demuestran y van aparte.
+      expect(find.textContaining(js ? 'confirmado · 2 sitios' : 'por comprobar · 3 sitios'), findsOneWidget);
+      await t.tap(find.textContaining('eval() ejecuta como código').first);
       await t.pumpAndSettle();
       expect(find.text('src/a.js:2'), findsOneWidget);
       expect(find.text('module.exports = (t) => eval(t);'), findsOneWidget);
       // La prueba que ya existía no la toca Code.
       expect(find.text('Arreglar'), findsNWidgets(2));
-      expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+      expect(find.byIcon(Icons.lock_outline), js ? findsNothing : findsOneWidget);
+      expect(find.textContaining('es vulnerable: se ejecuta como código'), js ? findsNWidgets(2) : findsNothing);
 
       await t.ensureVisible(find.text('Arreglar').first);
       await t.pumpAndSettle();
@@ -91,6 +98,38 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Credencial oculta'), findsOneWidget);
     expect(find.textContaining('q7Zk2Lw9'), findsNothing);
+  });
+
+  testWidgets('dependencias: dice cuál, a qué versión y de cuándo son los avisos', (t) async {
+    await abrir(t, {
+      'src/a.js': "const _ = require('lodash');\nmodule.exports = _.trim;\n",
+      'package.json': '{\n "dependencies": {\n  "lodash": "4.17.20"\n }\n}\n',
+    });
+    expect(find.text('Conviene mirar 1 sitio del proyecto'), findsOneWidget);
+    expect(find.textContaining('avisos publicados hasta el'), findsOneWidget);
+    await t.tap(find.textContaining('lodash 4.17.20 tiene'));
+    await t.pumpAndSettle();
+    expect(find.text('package.json:3'), findsOneWidget);
+    expect(find.textContaining('Actualiza lodash a la 4.'), findsOneWidget);
+    // Cambiar la versión sin instalarla no arregla nada: no se ofrece.
+    expect(find.text('Arreglar'), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('copia la regla de vigilancia', (t) async {
+    String? copiado;
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (m) async {
+      if (m.method == 'Clipboard.setData') copiado = (m.arguments as Map)['text'] as String;
+      return null;
+    });
+    await abrir(t, {'src/a.js': 'module.exports = (t) => eval(t);\n'});
+    await t.tap(find.textContaining('eval() ejecuta como código'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Copiar regla para detectar intentos'));
+    await t.pump();
+    expect(copiado, startsWith('title: Intento de ejecutar código'));
+    expect(find.textContaining('Regla copiada'), findsOneWidget);
+    await t.pumpAndSettle(const Duration(seconds: 5));
   });
 
   testWidgets('sin hallazgos no promete que sea seguro', (t) async {
