@@ -65,8 +65,23 @@ class IoModelStore implements ModelStore {
   Future<bool> exists(String fileName, {required int minBytes}) async {
     // Validación robusta contra crashes nativos por archivos incompletos.
     // Comparamos el tamaño real con un umbral razonable del tamaño esperado.
-    final bytes = await _bytes(await locate(fileName));
-    return bytes != null && bytes > minBytes;
+    final ruta = await locate(fileName);
+    final bytes = await _bytes(ruta);
+    return bytes != null && bytes > minBytes && await _esGguf(ruta);
+  }
+
+  /// Una página de error o un archivo de otro tipo puede pesar lo suficiente.
+  Future<bool> _esGguf(String ruta) async {
+    try {
+      final f = await File(partesGguf(ruta).first).open();
+      try {
+        return String.fromCharCodes(await f.read(4)) == 'GGUF';
+      } finally {
+        await f.close();
+      }
+    } on FileSystemException {
+      return false;
+    }
   }
 
   /// Tamaño del modelo con todas sus partes; `null` si falta alguna.

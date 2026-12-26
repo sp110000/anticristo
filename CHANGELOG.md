@@ -7,6 +7,11 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Corregido
+- El modelo que se descarga por defecto se comprueba con su SHA-256, como los del catálogo.
+- Un archivo que no es un modelo (por ejemplo, una página de error guardada con ese nombre) ya
+  no se da por descargado.
+
 ## [1.11.0] · 2026-12-25
 
 ### Anticristo Code
