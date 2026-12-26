@@ -27,6 +27,7 @@
 | 17 | [Plan Vierordt](17-plan-dropgguf.md) | Acoplamiento, defectos verificados de la ruta web, diseño e itinerario por fases |
 | 18 | [Despliegue web](18-despliegue-web.md) | Build, assets obligatorios, COOP/COEP, Cloudflare Pages y GitHub Pages |
 | 21 | [Evaluación del RAG](21-evaluacion-rag.md) | Medidas de la búsqueda en documentos y cómo repetirlas |
+| 27 | [Cuerpo](27-cuerpo.md) | Robots, autos, drones y planeadores: arquitectura, medidas y cómo encenderlo. Apagado |
 
 Ver también [`../CLAUDE.md`](../CLAUDE.md) para la guía de comportamiento de Claude Code en este repositorio.
 

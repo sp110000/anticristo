@@ -46,6 +46,12 @@ Anticristo ejecuta modelos de base generales; las aplicaciones concretas (un
 dominio clínico, por ejemplo) van **encima**, como paquetes opcionales, nunca
 acopladas al núcleo (ver `CLAUDE.md`).
 
+## Máquinas que se mueven
+
+Anticristo también está pensado para los robots, autos, drones y planeadores de la empresa. La
+base está construida, apagada y solo en simulador: `docs/27-cuerpo.md`. El modelo propone, un
+programa que no es IA comprueba y una persona aprueba.
+
 ## Próximos pasos propuestos (por decidir)
 
 1. **Prompt de sistema editable** por la persona (vacío por defecto), como en

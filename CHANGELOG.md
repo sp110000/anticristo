@@ -7,6 +7,10 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Cuerpo (apagado, solo en simulador)
+- Arquitectura para robots, autos, drones y planeadores: `packages/anticristo_cuerpo` y
+  `docs/27-cuerpo.md`. No va en la app ni en las descargas.
+
 ## [1.10.0] · 2026-12-25
 
 ### Tus documentos
