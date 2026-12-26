@@ -54,6 +54,17 @@ void main() {
     }, skip: hay(exe) ? false : 'falta $exe');
   }
 
+  test('ejecuta un proyecto de C#', () async {
+    final e = await lanza({
+      'Hola/Hola.csproj': '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType>'
+          '<TargetFramework>net8.0</TargetFramework></PropertyGroup></Project>',
+      'Hola/Program.cs': 'System.Console.WriteLine("hola ñ");',
+    });
+    await hasta(e, () => !e.viva);
+    expect(e.salida, contains('hola ñ'));
+    expect(e.codigo, 0);
+  }, skip: hay('dotnet') ? false : 'falta dotnet');
+
   test('habla con un programa que pregunta', () async {
     final e = await lanza({'main.py': "n = input('¿Nombre? ')\nprint('Hola,', n)\nraise SystemExit(3)"});
     await hasta(e, () => e.salida.contains('¿Nombre?'));

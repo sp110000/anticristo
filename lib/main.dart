@@ -23,6 +23,7 @@ import 'services/diagnostico/diagnostico_navegador.dart';
 import 'services/diagnostics.dart';
 import 'services/generation_trace.dart';
 import 'services/model_manager.dart';
+import 'services/platform/trabajo_en_curso.dart';
 import 'screens/conversations_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/code_screen.dart';
@@ -43,6 +44,7 @@ void main() {
     registrarLicenciasTerceros();
     logMemory('startup');
     WidgetsBinding.instance.addObserver(_DiagnosticsObserver());
+    TrabajoEnCurso.instance.vigilar(ModelManager.instance);
 
     // Inicializar el sistema de internacionalización de fechas
     await initializeDateFormatting();
@@ -110,7 +112,10 @@ class _DiagnosticsObserver with WidgetsBindingObserver {
     // En segundo plano se liberan los contextos del LLM (~1,1 GB cada uno). Sin
     // esto, Android mata el proceso al primer apretón de memoria y se pierde la
     // sesión ("Lost connection to device"). La recarga es bajo demanda.
-    if (state == AppLifecycleState.paused) {
+    // Con una tarea en curso no: el servicio en primer plano la mantiene viva, y
+    // entre dos generaciones (al pasar las pruebas) habría que recargarlo todo.
+    if (state == AppLifecycleState.paused &&
+        !TrabajoEnCurso.instance.activo) {
       unawaited(ModelManager.instance
           .releaseAllContexts(reason: 'app en segundo plano'));
     }

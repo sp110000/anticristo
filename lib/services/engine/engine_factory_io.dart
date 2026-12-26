@@ -10,9 +10,13 @@
 //     Xcode.
 import 'dart:io';
 
+import '../enlace/enlace.dart';
+import '../enlace/motor_con_remotos.dart';
 import '../generation_coordinator.dart';
 import 'fllama_engine.dart';
 import 'llama_cpp_engine.dart';
 
 InferenceEngine createInferenceEngine() =>
-    Platform.isIOS ? FllamaEngine() : LlamaCppEngine();
+    enlaceHabilitado ? MotorConRemotos(_local()) : _local();
+
+InferenceEngine _local() => Platform.isIOS ? FllamaEngine() : LlamaCppEngine();

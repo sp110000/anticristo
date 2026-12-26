@@ -20,7 +20,6 @@
 | S2 | Instaladores sin firmar (SmartScreen y Android avisan; el usuario no puede comprobar el origen) | Confirmado (`release.yml`) | 🟡 Media |
 | S3 | **Android no se actualiza encima:** cada release va firmada con la clave de depuración de su máquina de CI. Medido: v1.3.10, v1.3.11, v1.5.0 y v1.6.0 llevan cuatro certificados distintos. Hay que desinstalar, y eso borra los datos | Confirmado. `release.yml` y `build.gradle` ya usan una clave propia si existen los secretos `ANDROID_KEYSTORE_BASE64` y `ANDROID_KEYSTORE_PASSWORD`; falta crearlos (`docs/23`) | 🔴 Alta |
 | F15 | `AuditLogs` guarda preguntas, respuestas y fragmentos **sin cifrar** (`services/database/tables.dart:61`) | Confirmado por lectura | 🟡 Media |
-| T7 | `isDownloaded` valida por tamaño mínimo, no por la firma GGUF (`model_manager.dart:527-531`) | Confirmado por lectura. Mitigado: la descarga verifica SHA-256 y la importación web exige la firma `GGUF` | 🟢 Baja |
 | D1 | macOS: sin publicar ni probar en el Mac de una persona. Los Mac con Intel no tienen app | El motor (`packages/vierordt_llm` con Metal) genera en la CI (`macos.yml`), solo en Apple Silicon | 🟡 Media |
 | V1 | **Sin verificar en dispositivo:** voz en Android y Windows (v1.3.2), «Ver y aplicar», servidor local, importar carpeta de código, GPU Vulkan en GPUs reales, «Null check» en Firefox (tablet) | Requiere dispositivo | 🟡 Media |
 | A4 | Descarga cancelada al salir de la pantalla de modelos | No reproducido en el S22; la traza `[MODEL] … CANCELADA` dice quién la cancela | 🟢 Baja |
@@ -31,6 +30,7 @@
 |----|------------|
 | T1, T2, T3 | Enrutado de tokens, reserva del contexto y watchdogs: corregidos y verificados por ejecución |
 | T5 | Memoria conversacional (`PromptBuilder`) |
+| T7 | `isDownloaded` exige también la firma `GGUF` (`lib/services/storage/io_model_store.dart`), y el modelo por defecto lleva su SHA-256 |
 | T8 | Tests de widget reescritos (V1–V9) y en verde |
 | P1, P2 | Reutilización de la caché KV y variantes de CPU ARMv8: verificados en el S22 |
 | A1, A2, A3 | Manifest, botón de parar y modelo reconocido sin reiniciar: verificados en el S22 |

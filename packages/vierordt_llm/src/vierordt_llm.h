@@ -23,7 +23,7 @@
 extern "C" {
 #endif
 
-#define VLLM_ABI_VERSION 5
+#define VLLM_ABI_VERSION 6
 
 typedef struct vllm_model vllm_model;
 
@@ -35,7 +35,7 @@ typedef int32_t (*vllm_token_cb)(const char *piece, void *user);
 typedef struct vllm_params {
   int32_t n_ctx;          // tokens de contexto (0 = el del modelo, acotado)
   int32_t n_threads;      // 0 = automático
-  int32_t n_gpu_layers;   // capas a GPU (-1 = todas las posibles)
+  int32_t n_gpu_layers;   // capas a GPU (-1 = las que quepan; el resto, en RAM)
   int32_t use_mmap;       // 1 recomendado
 } vllm_params;
 
@@ -72,6 +72,9 @@ VLLM_API const char *vllm_chat_template(vllm_model *m);
 
 // Tamaño de contexto efectivo.
 VLLM_API int32_t vllm_n_ctx(vllm_model *m);
+
+// Megas del modelo en cada sitio: «GPU Vulkan0=14200;RAM Host=6100».
+VLLM_API const char *vllm_memory(vllm_model *m);
 
 // Genera a partir de `prompt` (ya formateado con su plantilla). Bloquea hasta
 // terminar. Devuelve el nº de tokens generados (>= 0) o un código < 0:

@@ -46,4 +46,10 @@ void main() {
       expect((await r2.comprobar())?.passed, isNot(false));
     }, skip: hay ? false : 'falta $exe');
   }
+
+  test('#use de OCaml no es un error de sintaxis; lo demás sí', () {
+    String error(String linea) => 'File "./tests/a.ml", line 1, characters 0-1:\n1 | $linea\n    ^\nError: Syntax error\n';
+    expect(Comprobacion.ajeno(error('#use "src/suma.ml";;')), isTrue);
+    expect(Comprobacion.ajeno(error('let = = 1')), isFalse);
+  });
 }

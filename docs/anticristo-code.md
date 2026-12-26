@@ -45,11 +45,22 @@ este equipo (carpeta y orden, sin shell). Corre sin internet, ve una copia del p
 que no puede cambiar y pide permiso en cada llamada. Nunca se leen servidores del
 propio proyecto. Un servidor que necesite internet no funcionará.
 
+### Revisión de seguridad
+
+El escudo de la barra busca fallos conocidos, los demuestra y prepara su arreglo. En
+Linux también desde la terminal: `anticristo-code seguridad`. Cómo funciona, medidas y
+límites: `docs/28-seguridad.md`.
+
 ### Pruebas en Windows
 
-JavaScript con Node y Python con unittest, en un AppContainer sin red. Node o Python
-tienen que estar en «Archivos de programa» (instalación para todos los usuarios):
-Windows no deja que el aislamiento lea los programas de tu carpeta personal.
+JavaScript y TypeScript con Node, Python con unittest y Go, en un AppContainer sin red. El
+programa tiene que estar en «Archivos de programa» (instalación para todos los usuarios):
+Windows no deja que el aislamiento lea los programas de tu carpeta personal. Go compila
+fuera del aislamiento, sin red y sin ejecutar nada del proyecto; las pruebas van dentro.
+
+Para Jest y Mocha, Code hace una copia de `node_modules` que las pruebas pueden leer y no
+cambiar, y la repite después de cada `npm install`. Ocupa lo mismo que la original y se borra
+a los 30 días sin usarla. Una prueba que abra otros programas falla: el aislamiento no la deja.
 
 ## Anticristo Code 1.7
 
@@ -65,21 +76,48 @@ Windows no deja que el aislamiento lea los programas de tu carpeta personal.
 
 ### Qué ejecuta las pruebas
 
-| Proyecto | Linux | Android, Windows, iOS | Web |
-|---|---|---|---|
-| JavaScript CommonJS | Node o QuickJS | QuickJS (iOS no) | QuickJS |
-| Jest, Vitest, Mocha | Node y `node_modules` | no | no |
-| Python | unittest, pytest | no | no |
-| Dart, Flutter | SDK en el PATH | no | no |
-| Go, Rust, Ruby, PHP, Make | la herramienta instalada | no | no |
-| Otros | no | no | no |
+| Proyecto | Linux | Windows | Android | Web |
+|---|---|---|---|---|
+| JavaScript CommonJS | Node o QuickJS | Node o QuickJS | QuickJS | QuickJS |
+| Jest, Mocha | Node y `node_modules` | Node y `node_modules` de npm o yarn | no | no |
+| Vitest | Node y `node_modules` | no | no | no |
+| Python | unittest, pytest | unittest | no | no |
+| Dart, Flutter | SDK en el PATH | no | no | no |
+| Go | la herramienta instalada | Go 1.18 o posterior | no | no |
+| Rust, Ruby, PHP, Make | la herramienta instalada | no | no | no |
+| TypeScript sin Jest ni Vitest | Node 22.6 o posterior (o `tsx` en el proyecto) | Node 22.6 o posterior | no | no |
+| Java, Kotlin con Maven o Gradle | JDK y las dependencias ya descargadas | no | no | no |
+| Java sin Maven ni Gradle | JDK: clases `…Test` con `main` y `assert`, o JUnit si está en `~/.m2` | no | no | no |
+| C# | SDK de .NET (probado con la 8) y los paquetes ya descargados; cada proyecto de pruebas (xUnit, NUnit, MSTest) | no | no | no |
+| C, C++ con CMake | CMake y CTest | no | no | no |
+| C, C++ sin CMake | gcc: cada `test_*` o `*_test` es un programa; vigila la memoria | no | no | no |
+| Más de 40 lenguajes sueltos (lista abajo) | la herramienta instalada: cada `test_*`, `*_test` o `…Test` es un programa que acaba con error si algo falla | no | no | no |
+| Otros | no | no | no | no |
+
+En iOS y macOS no se ejecutan pruebas todavía.
+
+**Lenguajes sueltos.** Ada, AWK, Bash, Clojure, COBOL, CoffeeScript, Common Lisp, Crystal, D,
+Elixir, Emacs Lisp, ensamblador (NASM), Erlang, F#, Fish, Forth, Fortran, Groovy, Haskell, Haxe,
+Julia, Kotlin, Lua, Modula-2, Nim, Objective-C, OCaml, Octave/MATLAB, Pascal, Perl, PHP,
+PowerShell, Prolog, R, Racket, Raku, Scala, Scheme, SQLite, Standard ML, Swift, Tcl, Vala,
+Verilog, VHDL, Zig y Zsh. La lista está en `lib/services/code/lenguajes.dart`, y
+`test/lenguajes_test.dart` prueba cada uno con su compilador real: un programa bueno, uno malo y,
+donde se puede, un error de sintaxis (`.github/workflows/lenguajes.yml`).
+
+**Solo edición.** Solidity, ABAP, Apex, SAS, Visual Basic, GLSL, CUDA, Gleam, Elm y otros se
+pueden abrir, buscar, editar y cambiar con el agente, pero aquí no se ejecutan.
+
+Que Code sepa ejecutar un lenguaje no significa que el modelo lo escriba bien: los modelos
+pequeños conocen mucho mejor Python o JavaScript que COBOL. Por eso se prueba.
 
 Donde pone «no» se puede editar, pedir cambios, revisar y exportar; la app dice
 que el cambio está sin comprobar. Las órdenes son fijas
 (`lib/services/code/herramientas_proyecto.dart`): ni el modelo ni el proyecto
 las eligen. Corren en Bubblewrap, sin red, sobre una copia, y las dependencias
 se montan en solo lectura. Instálalas antes de viajar (`npm install`,
-`cargo fetch`, `go mod download`).
+`cargo fetch`, `go mod download`, `mvn test`, `gradle test`, `dotnet restore`). Para Java,
+C#, C y C++, la verificación por casos (qué exigencia demuestra cada prueba) aún no está:
+esas tareas terminan con las pruebas ejecutadas y el aviso de qué queda sin demostrar.
 
 ### Terminal
 
@@ -93,7 +131,7 @@ en el proyecto.
 
 ### Medir
 
-`tool/banco_code.py` da a cada modelo 12 encargos en JavaScript, Python, Go,
+`tool/banco_code.py` da a cada modelo 22 encargos en JavaScript, Python, Go,
 Rust, Dart y Ruby, y juzga el parche con pruebas reservadas:
 
 ```sh

@@ -1,0 +1,9 @@
+{
+  "version": 1, "nombre": "Dron de ensayo", "tipo": "dron", "nivel": "simulador",
+  "velocidad_max": 8, "velocidad": 5, "velocidad_vertical": 2.5,
+  "altura_min": 2, "altura_max": 40,
+  "frenada": 2, "reaccion": 0.8, "margen": 4, "cerca": 1.5,
+  "bateria_min": 0.25, "bateria_por_km": 0.08, "duracion_max": 600,
+  "zona": [[-60, -60], [90, -60], [90, 80], [-60, 80]],
+  "prohibidas": [[40, 0, 12]]
+}

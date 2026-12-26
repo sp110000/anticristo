@@ -16,6 +16,25 @@ void main() {
     expect(large.remaining('abc', 'def'), large.inputChars - 6);
   });
 
+  test('la ventana es la mayor que cabe con ese modelo en ese equipo', () {
+    int v(String? eq, int? ram, double gb, int kv) => ContextPolicy.elegir(eq, ram,
+        bytes: (gb * (1 << 30)).round(), kvPorToken: kv);
+    // Coder 1.5B: 1,1 GB y 28 kB por token.
+    expect(v('android', 5700, 1.1, 28672), 8192);
+    expect(v('android', 3700, 1.1, 28672), 8192);
+    expect(v('android', 2900, 1.0, 28672), 2048);
+    expect(v('windows', 8000, 1.1, 28672), 32768);
+    // 9B de 5,6 GB: en 8 GB casi no cabe; en 16, sí.
+    expect(v('linux', 8000, 5.6, 131072), 2048);
+    expect(v('linux', 16000, 5.6, 131072), 32768);
+    expect(v('macos', 12000, 5.6, 131072), 16384);
+    // Sin datos del modelo, o en el navegador, por tramos.
+    expect(ContextPolicy.elegir('android', 5700), 2048);
+    expect(v('web', 16000, 1.1, 28672), 4096);
+    // En un teléfono caben más archivos, pero no se le hacen leer documentos largos.
+    expect(const ContextPolicy(8192, maxDocuments: 6000).documents(20000), 6000);
+  });
+
   test('no hay acceso a disco, sustituciones ambiguas ni cambios sin permiso', () async {
     final files = CodeWorkspace()..add('a', 'x x y');
     var reviews = 0;

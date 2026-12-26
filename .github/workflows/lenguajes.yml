@@ -1,0 +1,71 @@
+# Cada lenguaje de `lib/services/code/lenguajes.dart`, con su compilador o intérprete real.
+name: Lenguajes de Code
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/lenguajes]
+    paths:
+      - 'lib/services/code/lenguajes.dart'
+      - 'lib/services/code/comprobador.dart'
+      - 'lib/services/code/herramientas_proyecto.dart'
+      - 'lib/services/code/repository_io.dart'
+      - 'test/lenguajes_test.dart'
+      - '.github/workflows/lenguajes.yml'
+  pull_request:
+    paths:
+      - 'lib/services/code/lenguajes.dart'
+      - 'lib/services/code/comprobador.dart'
+      - 'lib/services/code/herramientas_proyecto.dart'
+      - 'lib/services/code/repository_io.dart'
+      - 'test/lenguajes_test.dart'
+      - '.github/workflows/lenguajes.yml'
+permissions:
+  contents: read
+concurrency:
+  group: lenguajes-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  lenguajes:
+    name: ${{ matrix.grupo }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - grupo: guiones
+            paquetes: perl php-cli zsh fish lua5.4 r-base-core tcl gawk sqlite3 coffeescript octave
+            lenguajes: Perl,PHP,Bash,Zsh,Fish,Lua,R,Tcl,AWK,SQLite,CoffeeScript,Octave
+          - grupo: funcionales
+            paquetes: guile-3.0 sbcl emacs-nox swi-prolog gforth racket polyml ghc ocaml elixir erlang-base rakudo clojure
+            lenguajes: Scheme,Common Lisp,Emacs Lisp,Prolog,Forth,Racket,Standard ML,Haskell,OCaml,Elixir,Erlang,Raku,Clojure
+          - grupo: compilados
+            paquetes: ldc fp-compiler gnat valac haxe gfortran ghdl iverilog gnucobol nasm gobjc gm2 nim
+            lenguajes: D,Pascal,Ada,Vala,Haxe,Fortran,VHDL,Verilog,COBOL,Ensamblador,Objective-C,Modula-2,Nim
+          - grupo: plataformas
+            paquetes: groovy scala crystal
+            lenguajes: Groovy,Scala,Crystal,Kotlin,Swift,PowerShell,F#,Julia,Zig
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.38.10
+          cache: true
+      - name: Lenguajes
+        run: |
+          sudo apt-get update -qq
+          for p in bubblewrap ${{ matrix.paquetes }}; do
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "$p" >/tmp/apt 2>&1 || { echo "::warning::sin paquete $p"; tail -3 /tmp/apt; }
+          done
+          # Ubuntu 24.04 no deja aislar sin esto.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Zig
+        if: matrix.grupo == 'plataformas'
+        run: |
+          python3 -m venv /tmp/zig && /tmp/zig/bin/pip -q install ziglang==0.13.0
+          sudo mkdir -p /opt/zig && sudo cp -r /tmp/zig/lib/python3*/site-packages/ziglang /opt/zig/bin
+          echo /opt/zig/bin >> "$GITHUB_PATH"
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter test --no-pub -r failures-only test/lenguajes_test.dart
+        env:
+          ANTICRISTO_LENGUAJES: ${{ matrix.lenguajes }}

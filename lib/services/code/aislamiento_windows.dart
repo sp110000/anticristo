@@ -40,6 +40,99 @@ class AislamientoWindows {
   static List<String> ordenNode(List<String> args) =>
       [node!, '--preserve-symlinks', '--preserve-symlinks-main', ...args];
 
+  /// `node --test` abre tuberías, y en un AppContainer no puede: los archivos de pruebas
+  /// se cargan uno a uno en el mismo proceso.
+  static List<String> pruebasNode(Iterable<String> archivos) => [
+        '--test-reporter=tap', '-e',
+        "(async()=>{for(const f of process.argv.slice(1))await import(require('url').pathToFileURL(f).href)})()"
+            ".catch(e=>{console.error(e);process.exitCode=1})",
+        ...archivos,
+      ];
+
+  /// Node resuelve rutas consultando cada carpeta desde `C:\`: donde el aislamiento lo
+  /// impide, vale la ruta tal cual. Un archivo que no existe sigue fallando.
+  /// Y al abrir otro programa pide una tubería: el aislamiento la niega y Node reintenta sin fin.
+  static const _rutas = '''
+const fs = require('fs'), path = require('path');
+const nativa = fs.realpathSync.native;
+const real = (p, o) => {
+  try { return nativa(p, o); } catch (e) { fs.statSync(p); return path.resolve(String(p)); }
+};
+const aviso = (p, o, cb) => {
+  let v, e = null;
+  try { v = real(p); } catch (x) { e = x; }
+  process.nextTick(cb ?? o, e, v);
+};
+fs.realpathSync = Object.assign(real, { native: real });
+fs.realpath = Object.assign(aviso, { native: aviso });
+fs.promises.realpath = async (p) => real(p);
+// Jest 30 busca los módulos con un programa propio que hace la misma consulta. Si aun así
+// no encuentra uno, lo busca Node.
+const carga = require('module')._load;
+require('module')._load = function (n, ...r) {
+  const m = carga.call(this, n, ...r);
+  if (n === 'unrs-resolver' && !m.sinEnlaces) {
+    m.sinEnlaces = true;
+    const R = m.ResolverFactory, copia = R.prototype.cloneWithOptions, busca = R.prototype.sync;
+    R.prototype.sync = function (desde, que) {
+      const r = busca.call(this, desde, que);
+      if (r.path) return r;
+      const node = require('module').createRequire(desde + '/x.js');
+      for (const e of ['', '.ts', '.tsx', '.jsx', '.mjs', '.cjs']) {
+        try {
+          const path = node.resolve(que + e);
+          if (require('path').isAbsolute(path)) return { path };
+        } catch {}
+      }
+      return r;
+    };
+    R.prototype.cloneWithOptions = function (o) { return copia.call(this, { ...o, symlinks: false }); };
+    m.ResolverFactory = new Proxy(R, { construct: (c, [o]) => new c({ ...o, symlinks: false }) });
+  }
+  return m;
+};
+const cp = require('child_process');
+const niega = () => {
+  throw Object.assign(new Error('En Windows, las pruebas aisladas no pueden abrir otros programas.'), { code: 'EACCES' });
+};
+cp.ChildProcess.prototype.spawn = niega;
+for (const n of ['spawnSync', 'execSync', 'execFileSync']) cp[n] = niega;
+require('module').syncBuiltinESMExports();
+''';
+
+  /// Orden para un programa de [modulos], la copia que hizo [copiarModulos].
+  static List<String> ordenModulo(String modulos, String programa, List<String> args) =>
+      ordenNode(['-r', p.join(modulos, '.anticristo.cjs'), p.joinAll([modulos, ...programa.split('/')]), ...args]);
+
+  /// Deja en [destino] una copia de `node_modules` que las pruebas pueden leer y no cambiar.
+  /// La de la persona conserva sus permisos. Solo se repite tras otro `npm install`.
+  static Future<void> copiarModulos(String origen, String destino) async {
+    final marca = File('$destino.copiada');
+    var clave = '';
+    for (final n in ['.package-lock.json', '.yarn-integrity']) {
+      final f = File(p.join(origen, n));
+      if (f.existsSync()) clave += '$n ${f.lengthSync()} ${f.lastModifiedSync().microsecondsSinceEpoch}\n';
+    }
+    final rutas = File(p.join(destino, '.anticristo.cjs'));
+    if (clave.isNotEmpty && marca.existsSync() && marca.readAsStringSync() == clave) {
+      return rutas.writeAsStringSync(_rutas);
+    }
+    if (marca.existsSync()) marca.deleteSync();
+    await Directory(destino).create(recursive: true);
+    using(_identidad);
+    final permisos = await Process.run('icacls', [destino, '/grant', '*$_sidLegible:(OI)(CI)RX', '/Q']);
+    // /XJ: sin seguir enlaces a otras carpetas de la persona.
+    final copia = await Process.run('robocopy', [origen, destino, '/MIR', '/XJ', '/MT:8', '/R:1', '/W:1',
+        '/NFL', '/NDL', '/NJH', '/NJS', '/NP']);
+    if (permisos.exitCode != 0 || copia.exitCode >= 8) {
+      throw StateError('No se pudo preparar node_modules: ${permisos.stderr}${copia.stdout}');
+    }
+    rutas.writeAsStringSync(_rutas);
+    marca.writeAsStringSync(clave);
+  }
+
+  static final String? go = _buscar([r'Go\bin\go.exe']);
+
   static final String? python = _buscar([
     for (var v = 20; v >= 9; v--) 'Python3$v\\python.exe',
   ]);
@@ -107,11 +200,67 @@ class AislamientoWindows {
         return '"$b"';
       }).join(' ');
 
-  /// Ejecuta [comando] en la copia [dir]. [cancelado] se consulta a menudo.
+  /// `go test ./...`. Dentro de un AppContainer Go no puede abrir `NUL` y no arranca, así
+  /// que compila fuera: sin cgo ni red, compilar Go no ejecuta nada del proyecto. Las
+  /// pruebas ya compiladas sí van aisladas.
+  static Future<({int codigo, String salida})> probarGo(String dir, Map<String, String> variables,
+      {required bool Function() cancelado}) async {
+    final compiladas = await Directory(p.join(dir, '.tmp-anticristo', 'pruebas')).create(recursive: true);
+    final fin = DateTime.now().add(const Duration(minutes: 7));
+    Future<({int codigo, String salida})> compila(List<String> args) async {
+      final proc = await Process.start(go!, args,
+          workingDirectory: dir,
+          includeParentEnvironment: false,
+          environment: {
+            for (final v in ['SystemRoot', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA'])
+              if (Platform.environment[v] case final x?) v: x,
+            'PATH': p.dirname(go!),
+            'TEMP': compiladas.path,
+            'TMP': compiladas.path,
+            ...variables,
+          });
+      final vigia = Timer.periodic(const Duration(milliseconds: 100), (_) {
+        if (cancelado() || DateTime.now().isAfter(fin)) proc.kill();
+      });
+      try {
+        unawaited(proc.stdin.close());
+        final partes = await Future.wait([proc.stdout, proc.stderr].map((s) =>
+            s.transform(const Utf8Decoder(allowMalformed: true)).join()));
+        final codigo = await proc.exitCode;
+        if (cancelado() || DateTime.now().isAfter(fin)) throw StateError('Cancelado o tiempo agotado');
+        return (codigo: codigo, salida: partes.join().replaceAll('\r\n', '\n'));
+      } finally {
+        vigia.cancel();
+      }
+    }
+
+    final paquetes = await compila(['list', '-f',
+        '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}|{{.Dir}}{{end}}', './...']);
+    if (paquetes.codigo != 0) return paquetes;
+    var codigo = 0;
+    final salida = StringBuffer();
+    for (final (i, l) in LineSplitter.split(paquetes.salida).where((l) => l.contains('|')).indexed) {
+      final [nombre, carpeta] = l.split('|');
+      final exe = p.join(compiladas.path, '$i.exe');
+      var r = await compila(['test', '-c', '-o', exe, nombre]);
+      if (r.codigo == 0) {
+        r = await ejecutar(dir, [exe], cancelado: cancelado, desde: carpeta,
+            maximo: fin.difference(DateTime.now()));
+      }
+      salida.write('${r.salida}\n${r.codigo == 0 ? 'ok' : 'FAIL'}\t$nombre\n');
+      if (r.codigo != 0) codigo = 1;
+    }
+    return (codigo: codigo, salida: '$salida');
+  }
+
+  /// Ejecuta [comando] en la copia [dir], desde su carpeta [desde]. [cancelado] se consulta a
+  /// menudo.
   static Future<({int codigo, String salida})> ejecutar(String dir, List<String> comando,
       {required bool Function() cancelado,
       Duration maximo = const Duration(seconds: 40),
-      int memoria = 2 << 30}) async {
+      int memoria = 2 << 30,
+      Map<String, String> variables = const {},
+      String? desde}) async {
     final registro = await Directory.systemTemp.createTemp('anticristo-salida-');
     final salida = File(p.join(registro.path, 'salida.txt'));
     final m = Arena();
@@ -195,6 +344,7 @@ class AislamientoWindows {
         'TEMP': tmp.path,
         'TMP': tmp.path,
         'USERPROFILE': tmp.path,
+        ...variables,
       };
       final unidades = [
         for (final e in entorno.entries) ...['${e.key}=${e.value}'.codeUnits, [0]],
@@ -209,7 +359,7 @@ class AislamientoWindows {
       // SUSPENDED | UNICODE_ENVIRONMENT | EXTENDED_STARTUPINFO | NO_WINDOW
       if (_crearProceso(comando.first.toNativeUtf16(allocator: m), linea(comando).toNativeUtf16(allocator: m),
               nullptr, nullptr, 1, 0x4 | 0x400 | 0x80000 | 0x08000000, env.cast(),
-              dir.toNativeUtf16(allocator: m), si.cast(), pi.cast()) == 0) {
+              (desde ?? dir).toNativeUtf16(allocator: m), si.cast(), pi.cast()) == 0) {
         throw StateError('No se pudo ejecutar ${p.basename(comando.first)} aislado (${_error()})');
       }
       final proceso = pi.cast<IntPtr>().value, hilo = (pi + 8).cast<IntPtr>().value;

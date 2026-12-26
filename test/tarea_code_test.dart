@@ -8,6 +8,7 @@ import 'package:vierordt/services/code/contraste.dart';
 import 'package:vierordt/services/code/js_local.dart';
 import 'package:vierordt/services/code/memory_repo.dart';
 import 'package:vierordt/services/code/tarea_code.dart';
+import 'package:vierordt/services/seguridad/auditor.dart';
 
 const _f = '```';
 String write(String ruta, String c) =>
@@ -111,6 +112,86 @@ void main() {
   });
 
   final sinMotor = JsLocal.disponible ? null : 'requiere ANTICRISTO_JS_LIB';
+
+  group('encargos de seguridad', () {
+    const eval_ = 'module.exports = (t) => eval(t);\n';
+    MemoryRepo inseguro(String fuente, {String? prueba}) => MemoryRepo({
+          'src/leer.js': fuente,
+          if (prueba != null)
+            'test/leer.test.js': "const test = require('node:test');\nconst a = require('node:assert');\n"
+                "const leer = require('../src/leer');\n$prueba\n",
+        });
+    String encargo(MemoryRepo r) => Auditor()
+        .auditarArchivo('src/leer.js', r.files.contents('src/leer.js')).first.encargo;
+    const lista = "test('lee', () => a.deepEqual(leer('[1,2]'), [1, 2]));";
+
+    test('arreglo conocido: sin llamar al modelo y verificado', skip: sinMotor, () async {
+      final r = inseguro(eval_, prueba: lista);
+      final vistas = <String>[];
+      expect(TareaCode.sinModelo(r, encargo(r)), isTrue);
+      final (res, _) = await correr(r, encargo(r), [], vistas: vistas);
+      expect(vistas, isEmpty);
+      expect(res.verificado, isTrue, reason: res.evidencia.join('\n'));
+      expect(r.files.contents('src/leer.js'), 'module.exports = (t) => JSON.parse(t);\n');
+      expect(res.evidencia.join(), contains('demostrado y cerrado'));
+    });
+
+    test('si rompe las pruebas se deshace y entra el modelo', skip: sinMotor, () async {
+      // Aquí eval se usaba para sumar: JSON.parse no sirve.
+      final r = inseguro(eval_, prueba: "test('suma', () => a.equal(leer('1+2'), 3));");
+      final (res, log) = await correr(r, encargo(r), [
+        'plan',
+        write('src/leer.js', "module.exports = (t) => {\n  if (!/^[\\d+ ]+\$/.test(t)) throw new Error('no');\n"
+            "  return t.split('+').reduce((s, x) => s + Number(x), 0);\n};"),
+      ]);
+      expect(log.join('\n'), contains('no sirve aquí'));
+      expect(r.files.contents('src/leer.js'), contains('split'));
+      expect(res.verificado, isTrue, reason: res.evidencia.join('\n'));
+    });
+
+    test('un cambio que no cierra el hueco nunca se da por bueno', skip: sinMotor, () async {
+      final r = inseguro(eval_, prueba: "test('suma', () => a.equal(leer('1+2'), 3));");
+      final (res, _) = await correr(r, encargo(r), [
+        'plan',
+        write('src/leer.js', 'module.exports = (t) => {\n  return eval(String(t));\n};'),
+      ]);
+      expect(res.verificado, isFalse);
+      expect(res.duda, isFalse);
+      expect(res.evidencia.join(), contains('sigue abierto'));
+    });
+
+    test('si ninguna prueba pasa por la línea, lo dice', skip: sinMotor, () async {
+      final r = inseguro(eval_, prueba: "test('existe', () => a.equal(typeof leer, 'function'));");
+      final (res, _) = await correr(r, encargo(r), []);
+      expect(res.verificado, isFalse);
+      expect(res.duda, isTrue);
+      expect(res.evidencia.join(), contains('Ninguna prueba del proyecto pasa por esa línea'));
+    });
+
+    test('proyecto sin pruebas: cerrado, pero lo mira la persona', skip: sinMotor, () async {
+      final r = inseguro(eval_);
+      final (res, _) = await correr(r, encargo(r), []);
+      expect(res.verificado, isFalse);
+      expect(res.duda, isTrue);
+      expect(res.evidencia.first, contains('demostrado y cerrado'));
+    });
+
+    test('sin forma de ejecutarlo se arregla sin prometer nada', () async {
+      final r = MemoryRepo({'src/leer.py': 'def leer(t):\n    return eval(t)\n'});
+      final h = Auditor().auditarArchivo('src/leer.py', r.files.contents('src/leer.py')).first;
+      final (res, _) = await correr(r, h.encargo, []);
+      expect(r.files.contents('src/leer.py'), 'import ast\n\ndef leer(t):\n    return ast.literal_eval(t)\n');
+      expect(res.verificado, isFalse);
+      expect(res.evidencia.join(), contains('revisa el cambio'));
+    });
+
+    test('otro encargo no entra por aquí', () {
+      final r = inseguro(eval_);
+      expect(TareaCode.sinModelo(r, 'Corrige @src/leer.js'), isFalse);
+      expect(TareaCode.sinModelo(r, '${encargo(r)} Y añade un botón.'), isFalse);
+    });
+  });
+
   group('con pruebas reales', skip: sinMotor, () {
     const bien = 'module.exports = (a, b) => {\n  return a + b;\n};';
     String js(String c) => '${_f}js\n$c\n$_f';
@@ -161,6 +242,54 @@ void main() {
       // Un «defecto» igual al código no demuestra nada.
       expect(await con(bien), isFalse);
     });
+
+    // Medido dos veces con Gemma: el programa solo ignora las mayúsculas y salía verificado.
+    // [torpe]: al pedirle solo las tildes, el modelo devuelve el programa sin tocar.
+    // [quita]: el «defecto» no añade nada; rompe las mayúsculas en vez de las tildes.
+    for (final (consulta, torpe, quita) in [
+      ('josé', false, false), ('JOSÉ', false, false), ('josé', true, false), ('JOSÉ', true, false),
+      ('josé', true, true), ('JOSÉ', true, true), ('JOSÉ', false, true),
+    ]) {
+      test('ignorar solo las mayúsculas no cumple lo de las tildes ($consulta, torpe: $torpe, quita: $quita)', () async {
+        String agenda(String q, String n) => js('class Agenda {\n  constructor() {\n    this.contactos = [];\n  }\n\n'
+            '  agregar(nombre) {\n    this.contactos.push({ nombre });\n  }\n\n  buscar(texto) {\n'
+            '    const t = $q;\n    return this.contactos.filter((c) => $n.includes(t));\n  }\n}\n\n'
+            'module.exports = { Agenda };');
+        String caso(String nombre, String q) => js("const { Agenda } = require('../src/agenda');\n"
+            "test('busca $q', () => {\n  const a = new Agenda();\n  a.agregar('$nombre');\n  a.agregar('Ana Pérez');\n"
+            "  assert.deepEqual(a.buscar('$q').map((c) => c.nombre), ['$nombre']);\n});");
+        final soloMayusculas = agenda('texto.toLowerCase()', 'c.nombre.toLowerCase()');
+        const sinTildes = r".normalize('NFD').replace(/[\u0300-\u036f]/g, '')";
+        final repo = MemoryRepo({
+          'src/agenda.js': agenda('texto', 'c.nombre').split('\n').skip(1).join('\n').replaceAll(_f, ''),
+          'test/agenda.test.js': "const test = require('node:test');\nconst assert = require('node:assert/strict');\n"
+              "const { Agenda } = require('../src/agenda');\n\ntest('exacto', () => {\n  const a = new Agenda();\n"
+              "  a.agregar('Marta Gil');\n  assert.deepEqual(a.buscar('Marta').map((c) => c.nombre), ['Marta Gil']);\n});\n",
+        });
+        var acciones = 0;
+        final log = <String>[];
+        final res = await TareaCode(repo, const ContextPolicy(8192), (s, x, {maxTokens, temperatura}) async {
+          final tildes = x.contains('esto: «tildes') || x.contains('exige: «tildes') || !x.contains('mayúsculas ni tildes');
+          if (s == Contraste.sistema) return x.contains('«tildes') ? caso('José María', consulta) : caso('Marta Gil', 'marta');
+          if (s == Contraste.sistemaOlvido) {
+            if (x.contains('UN solo fallo')) {
+              return tildes && quita
+                  ? agenda('texto', 'c.nombre.toLowerCase()')
+                  : tildes
+                  ? agenda('texto$sinTildes', "c.nombre.toLowerCase().replace(/[\\u0300-\\u036f]/g, '')")
+                  : agenda('texto', 'c.nombre');
+            }
+            return x.contains('mayúsculas') ? soloMayusculas : torpe ? agenda('texto', 'c.nombre')
+                : agenda('texto$sinTildes', 'c.nombre$sinTildes');
+          }
+          if (s == Contraste.sistemaCuenta) return '';
+          return acciones++ == 0 ? 'plan' : acciones == 2 ? '{"tool":"write","file":"src/agenda.js"}\n$soloMayusculas' : '{"final":"hecho"}';
+        }, log.add, () => false)
+            .ejecutar('Añade búsqueda sin distinguir mayúsculas ni tildes', ModoCode.programar);
+        expect(repo.files.contents('src/agenda.js'), contains('toLowerCase'), reason: log.join('\n'));
+        expect(res.verificado, isFalse, reason: log.join('\n'));
+      });
+    }
 
     test('un programa que lo hace todo mal no demuestra ninguna exigencia', () async {
       final otro = js("const s = require('../src/suma');\ntest('suma', () => a.equal(s(5, 1), 6));");

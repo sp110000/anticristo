@@ -75,7 +75,7 @@ String llamaGpuInfo() {
 /// Un modelo GGUF cargado en un isolate de trabajo.
 class LlamaModel {
   LlamaModel._(this._isolate, this._commands, this._address, this.chatTemplate,
-      this.nCtx);
+      this.nCtx, this.memoria);
 
   final Isolate _isolate;
   final SendPort _commands;
@@ -86,6 +86,9 @@ class LlamaModel {
 
   /// Tamaño de contexto efectivo (tokens).
   final int nCtx;
+
+  /// Megas del modelo en cada sitio: `GPU Vulkan0=14200;RAM Host=6100`.
+  final String memoria;
 
   bool _busy = false;
 
@@ -105,8 +108,8 @@ class LlamaModel {
   VllmBindings? _stopBindings;
 
   /// Carga [path]. `nGpuLayers = 0` (por defecto) usa solo la CPU; `-1`
-  /// delega en GPU todo lo posible (Vulkan/Metal, si la librería trae ese
-  /// backend y hay dispositivo).
+  /// pone en la GPU lo que quepa y el resto en RAM (Vulkan/Metal, si la librería
+  /// trae ese backend y hay dispositivo). Falla si no cabe nada útil.
   static Future<LlamaModel> load(String path,
       {int nCtx = 4096, int nThreads = 0, int nGpuLayers = 0}) async {
     final ready = ReceivePort();
@@ -124,7 +127,7 @@ class LlamaModel {
       throw LlamaException(reply[1] as String);
     }
     return LlamaModel._(isolate, commands, reply[1] as int, reply[2] as String?,
-        reply[3] as int);
+        reply[3] as int, reply[4] as String);
   }
 
   /// Genera desde [prompt] (ya formateado). Emite fragmentos de texto. Cancelar
@@ -254,6 +257,7 @@ void _worker(SendPort ready) {
             model.address,
             t == nullptr ? null : t.toDartString(),
             b.nCtx(model),
+            b.memory(model).toDartString(),
           ]);
         }
         calloc

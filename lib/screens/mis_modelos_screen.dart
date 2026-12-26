@@ -202,7 +202,7 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
     final activo = m.fichaActiva?.locator == f.locator;
     final cargado = activo && m.isModelReady(ModelId.general);
     final ram = m.deviceProfile?.totalRamMb;
-    final ctx = m.ajustes.contexto > 0 ? m.ajustes.contexto : m.contextSize;
+    final ctx = m.ventanaPara(f);
     final estimada = f.memoriaMb(ctx);
     final justo = ram != null && estimada > ram * .75;
     final datos = [
@@ -397,7 +397,7 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
               subtitle: Text(gpu.enabled != gpu.activeThisRun
                   ? 'Se aplica al reiniciar la app'
                   : gpu.activeThisRun
-                      ? gpu.devices.isEmpty ? 'No se detectó ninguna GPU compatible' : gpu.devices
+                      ? gpu.devices.isEmpty ? 'No se detectó ninguna GPU compatible' : gpu.reparto ?? gpu.devices
                       : 'Se usa solo la CPU'),
               value: gpu.enabled,
               onChanged: gpu.setEnabled),

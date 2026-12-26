@@ -5,8 +5,10 @@
 // -DVLLM_VULKAN=ON), VIERORDT_TEST_MODEL y VIERORDT_TEST_GPU=1. Sin GPU real
 // sirve lavapipe/llvmpipe de Mesa (Vulkan por software): prueba la ruta
 // completa (carga del módulo, reparto de capas, generación), no la velocidad.
+import 'dart:ffi';
 import 'dart:io';
 
+import 'package:ffi/ffi.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vierordt_llm/vierordt_llm.dart';
 
@@ -56,6 +58,64 @@ void main() {
     print('gpu="$gpu" cpu="$cpu"');
     expect(gpu, cpu);
     expect(gpu.toLowerCase(), contains('paris'));
+  },
+      skip: (model == null || !on) ? 'sin VIERORDT_TEST_GPU=1' : false,
+      timeout: const Timeout(Duration(minutes: 5)));
+
+  // VIERORDT_GPU_RESERVA_MB simula una GPU pequeña. Dart no puede cambiar su
+  // propio entorno, pero la función de C sí, y el motor la lee en cada carga.
+  test('GPU pequeña: reparte el modelo, y si no cabe nada avisa', () async {
+    final setenv = DynamicLibrary.process().lookupFunction<
+        Int32 Function(Pointer<Utf8>, Pointer<Utf8>, Int32),
+        int Function(Pointer<Utf8>, Pointer<Utf8>, int)>('setenv');
+    llamaConfigure(allowGpu: true);
+    expect(llamaGpuInfo(), isNotEmpty);
+    Future<LlamaModel?> con(int reserva) async {
+      final k = 'VIERORDT_GPU_RESERVA_MB'.toNativeUtf8(), v = '$reserva'.toNativeUtf8();
+      setenv(k, v, 1);
+      calloc
+        ..free(k)
+        ..free(v);
+      try {
+        return await LlamaModel.load(model!, nCtx: 1024, nGpuLayers: -1);
+      } on LlamaException catch (e) {
+        expect('$e', contains('no cabe'));
+        return null;
+      }
+    }
+    int mb(LlamaModel m, String sitio) => [
+          for (final t in m.memoria.split(';'))
+            if (t.startsWith(sitio)) int.parse(t.split('=').last)
+        ].fold(0, (a, b) => a + b);
+
+    final entero = (await con(256))!;
+    final todo = mb(entero, 'GPU');
+    await entero.dispose();
+    expect(todo, greaterThan(100));
+    var cabe = 256, falta = 1 << 20;
+    expect(await con(falta), isNull);
+    LlamaModel? parcial;
+    while (parcial == null && falta - cabe > 8) {
+      final r = (cabe + falta) ~/ 2;
+      final m = await con(r);
+      if (m == null) {
+        falta = r;
+      } else if (mb(m, 'GPU') >= todo) {
+        cabe = r;
+        await m.dispose();
+      } else {
+        parcial = m;
+      }
+    }
+    // ignore: avoid_print
+    print('entero=$todo MB en GPU; parcial=${parcial?.memoria}');
+    expect(mb(parcial!, 'GPU'), inExclusiveRange(20, todo));
+    final r = await parcial.generate('The capital of France is',
+        sampling: const LlamaSampling(nPredict: 6, temperature: 0)).join();
+    // ignore: avoid_print
+    print('respuesta=$r');
+    expect(r, contains('Paris'));
+    await parcial.dispose();
   },
       skip: (model == null || !on) ? 'sin VIERORDT_TEST_GPU=1' : false,
       timeout: const Timeout(Duration(minutes: 5)));
