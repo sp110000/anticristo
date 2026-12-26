@@ -30,7 +30,7 @@ SITIO="$(mktemp -d)"
 PERFIL=""
 trap 'kill "${SERVIDOR:-0}" 2>/dev/null || true; rm -rf "$SITIO" ${PERFIL:+"$PERFIL"}' EXIT
 cp -r web/. "$SITIO/"
-cp tool/e2e_web/prueba.html tool/e2e_web/prueba.js "$SITIO/"
+cp tool/e2e_web/prueba.html tool/e2e_web/prueba.js tool/e2e_web/gramaticas.json "$SITIO/"
 ln -s "$(realpath "$MODELOS/chat.gguf")" "$SITIO/modelo-chat.gguf"
 [ -z "${E2E_SIN_EMBED:-}" ] && ln -s "$(realpath "$MODELOS/embed.gguf")" "$SITIO/modelo-embed.gguf"
 

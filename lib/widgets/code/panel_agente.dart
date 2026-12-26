@@ -192,6 +192,7 @@ class _PanelAgenteState extends State<PanelAgente> {
                 if (v == 'seguir') e.seguir = !e.seguir;
                 if (v == 'documentos') e.usarDocumentos = !e.usarDocumentos;
                 if (v == 'mcp') mostrarMcp(context, e);
+                if (v == 'recuerdos') _verMemoria(context);
                 if (v == 'memoria') {
                   e.cambiarMemoria(!e.usarMemoria);
                 } else if (v == 'olvidar') {
@@ -213,21 +214,44 @@ class _PanelAgenteState extends State<PanelAgente> {
                       value: 'paralelo',
                       checked: e.paralelo,
                       child: const Text('Dos agentes en paralelo')),
-                if (e.enDisco && e.repo!.canTest)
-                  CheckedPopupMenuItem(
-                      value: 'memoria',
-                      checked: e.usarMemoria,
-                      child: const Text('Recordar tareas aprobadas')),
+                CheckedPopupMenuItem(
+                    value: 'memoria',
+                    checked: e.usarMemoria,
+                    child: const Text('Recordar este proyecto')),
                 if (ClienteMcp.disponible)
                   const PopupMenuItem(value: 'mcp', child: Text('Herramientas externas (MCP)…')),
-                if (e.usarMemoria && e.memoria.isNotEmpty)
-                  const PopupMenuItem(
-                      value: 'olvidar', child: Text('Borrar lo recordado')),
+                if (e.usarMemoria) ...const [
+                  PopupMenuItem(value: 'recuerdos', child: Text('Ver lo que recuerda')),
+                  PopupMenuItem(value: 'olvidar', child: Text('Borrar lo recordado')),
+                ],
               ],
             )
           else
             Icon(Icons.expand_more, color: AppColors.placeholder),
         ]),
+      ),
+    );
+  }
+
+  Future<void> _verMemoria(BuildContext context) async {
+    final t = await e.verMemoria();
+    if (!context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Lo que recuerdo de este proyecto'),
+        content: SizedBox(
+          width: 560,
+          child: SingleChildScrollView(
+            child: SelectableText(t.isEmpty
+                ? 'Todavía nada. Al terminar una tarea guardo la estructura, las decisiones, '
+                    'los errores resueltos y lo que quede pendiente. Todo se queda en este equipo.'
+                : t),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar')),
+        ],
       ),
     );
   }

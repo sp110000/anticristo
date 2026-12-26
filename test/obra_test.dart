@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:vierordt/services/code/accion_modelo.dart';
+import 'package:vierordt/services/code/app_datos.dart';
+import 'package:vierordt/services/code/casos.dart';
 import 'package:vierordt/services/code/arreglo_compilador.dart';
 import 'package:vierordt/services/code/code_agent.dart';
 import 'package:vierordt/services/code/context_policy.dart';
@@ -12,6 +14,8 @@ import 'package:vierordt/services/code/memory_repo.dart';
 import 'package:vierordt/services/code/obra.dart';
 import 'package:vierordt/services/code/tarea_code.dart';
 import 'package:vierordt_llm/vierordt_llm.dart';
+
+import '../tool/gramaticas_code.dart';
 
 const _f = '```';
 
@@ -90,6 +94,11 @@ void main() {
   });
 
   final modelo = Platform.environment['VIERORDT_TEST_MODEL'];
+  test('Chromium prueba las gramáticas que usa Code', () {
+    expect(File('tool/e2e_web/gramaticas.json').readAsStringSync(), gramaticasCode(),
+        reason: 'dart run tool/gramaticas_code.dart tool/e2e_web/gramaticas.json');
+  });
+
   test('las gramáticas de Code valen en el motor y se cumplen', () async {
     final m = await LlamaModel.load(modelo!, nCtx: 1024);
     Future<String> con(String g, int n) => m.generate('<|im_start|>user\n¿Qué hora es?<|im_end|>\n<|im_start|>assistant\n',
@@ -100,6 +109,10 @@ void main() {
       final t = await con(GramaticaCode.acciones(['src/a.js'], ['src/a.js', 'test/b.js']), 200);
       expect(t, matches(RegExp(r'^(Causa: .+\n+)?\{"(tool|final)":"')));
       if (t.contains('}\n')) expect(AccionModelo.leerTodas('$t\n$_f'), isNotEmpty);
+      final casos = await con(Casos.gramatica, 200);
+      expect(casos, startsWith('caso: '));
+      expect(Casos.leer(casos), isNotEmpty, reason: casos);
+      expect(await con(AppDatos.gramatica, 60), allOf(startsWith('app: '), contains('entidad: ')));
       final muchos = [for (var i = 0; i < 500; i++) 'src/con espacio y "comilla"$i.js'];
       expect(await con(GramaticaCode.acciones(muchos, muchos, bloque: true), 8), isNotEmpty);
       await expectLater(con('root ::= (', 8), throwsA(isA<LlamaException>()));

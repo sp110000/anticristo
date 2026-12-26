@@ -39,6 +39,11 @@ async function chat(v) {
   const g = await v.complete(prompt('¿Qué es un sustrato?'), 48, 0, 1, 64, STOPS, () => {},
     'root ::= "{\\"tool\\":\\"" ("read" | "search") "\\"}"');
   exigir(/^\{"tool":"(read|search)"\}$/.test(g), 'la gramática obliga al formato: ' + JSON.stringify(g));
+  // Las de Code, tal como las usa la app: que el motor las admita y las cumpla.
+  for (const [n, { gramatica, empieza, tokens }] of Object.entries(await (await fetch('gramaticas.json')).json())) {
+    const t = await v.complete(prompt('Haz una suma'), tokens, 0, 1, 64, STOPS, () => {}, gramatica);
+    exigir(new RegExp(empieza).test(t), `gramática de Code «${n}»: ` + JSON.stringify(t.slice(0, 80)));
+  }
   const d = await responder(v, '¿Qué es un sustrato?');
   exigir(d.completo === a.completo, 'la gramática no se queda puesta en la respuesta siguiente');
   await v.unload();

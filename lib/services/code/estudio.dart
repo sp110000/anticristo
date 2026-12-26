@@ -10,6 +10,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 
 import '../biblioteca/ficha_modelo.dart';
@@ -27,6 +28,7 @@ import 'ficheros_proyecto.dart';
 import 'context_policy.dart';
 import 'ejecucion.dart';
 import 'lanzador.dart';
+import 'memoria_proyecto.dart';
 import 'mcp.dart';
 import 'memory_repo.dart';
 import 'parallel_repair.dart';
@@ -191,6 +193,7 @@ class Estudio extends ChangeNotifier {
         mensajes.add(MensajeCode(TipoMensaje.aviso, a));
       }
       if (r is MemoryRepo) await _guardarBase(r);
+      await cambiarMemoria(true);
     } catch (e) {
       anotar(TipoMensaje.error, 'No se pudo abrir el proyecto: ${_texto(e)}');
     } finally {
@@ -208,6 +211,12 @@ class Estudio extends ChangeNotifier {
     arranque = null;
     repo = r;
     raiz = carpeta;
+    if (r is MemoryRepo) {
+      // Sin carpeta que lo identifique, el proyecto es su nombre.
+      final clave = 'memoria-${sha256.convert(utf8.encode(r.nombre))}'.substring(0, 32);
+      r.memoriaLee = () => almacen.leer(clave);
+      r.memoriaEscribe = (t) => almacen.escribir(clave, t);
+    }
     _indice = ProjectIndex();
     for (final c in [abiertos, mensajes, consola, _deshacer, _rehacer]) {
       c.clear();
@@ -514,11 +523,17 @@ class Estudio extends ChangeNotifier {
           '[${c.documentName}]\n${c.content}'
       ].join('\n\n');
 
+  /// Todo lo que se recuerda del proyecto, para que la persona lo vea.
+  Future<String> verMemoria() async {
+    final t = await repo!.leerMemoria();
+    return t == null ? '' : MemoriaProyecto.leer(t).resumen;
+  }
+
   Future<void> cambiarMemoria(bool v, {bool borrar = false}) async {
     usarMemoria = v;
     try {
       if (borrar) await repo!.forget();
-      if (v) memoria = await repo!.recall();
+      memoria = v ? await repo!.recall() : '';
     } catch (e) {
       anotar(TipoMensaje.error, 'Memoria local no disponible: ${_texto(e)}');
     }
@@ -668,11 +683,11 @@ class Estudio extends ChangeNotifier {
       externas = await _abrirExternas(proyecto);
       final r = await TareaCode(proyecto, ContextPolicy(modelos.contextSize),
               _generar, _registro, () => detenido || _cerrado,
-              guiado: _guiado, indice: _indice, encode: codificar, externas: externas,
+              guiado: _guiado, indice: _indice, conMemoria: usarMemoria, encode: codificar, externas: externas,
               documentos: usarDocumentos ? buscarEnDocumentos : null,
               permiso: pedirPermiso == null ? null : (h, a) => pedirPermiso!(h, a))
           .ejecutar(objetivo, modoReal,
-              memoria: usarMemoria ? memoria : '', conversacion: hablado, continua: reanudar);
+              conversacion: hablado, continua: reanudar);
       if (_cerrado) return;
       if (detenido) {
         mensajes.add(const MensajeCode(TipoMensaje.aviso,

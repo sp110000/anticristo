@@ -16,10 +16,24 @@ class SdkWorkspace {
       {Map<String, String>? entorno}) async {
     final manifest = File('$root/pubspec.yaml');
     if (FileSystemEntity.typeSync(manifest.path, followLinks: false) !=
-        FileSystemEntityType.file || !Directory('$root/test').existsSync()) {
+        FileSystemEntityType.file) {
       return null;
     }
-    final flutter = RegExp(r'sdk:\s*flutter\b').hasMatch(await manifest.readAsString());
+    final texto = await manifest.readAsString();
+    // Un paquete de Dart sin pruebas se abre como un proyecto cualquiera; en
+    // Flutter el analizador ya sirve aunque no haya ninguna.
+    if (!esFlutter(texto) && !Directory('$root/test').existsSync()) return null;
+    return buscar(root, texto, entorno: entorno, standalone: !esFlutter(texto) &&
+        File('$root/test/run.dart').existsSync() &&
+        !File('$root/.dart_tool/package_config.json').existsSync());
+  }
+
+  static bool esFlutter(String pubspec) => RegExp(r'sdk:\s*flutter\b').hasMatch(pubspec);
+
+  /// SDK para un `pubspec.yaml` que puede no estar todavía en el disco.
+  static SdkWorkspace buscar(String root, String pubspec,
+      {Map<String, String>? entorno, bool standalone = false}) {
+    final flutter = esFlutter(pubspec);
     final env = entorno ?? Platform.environment;
     final home = env['HOME']!;
     final candidate = flutter ? env['FLUTTER_ROOT'] : env['DART_SDK'];
@@ -37,8 +51,6 @@ class SdkWorkspace {
         !p.isAbsolute(cache) || cache == '/' || cache == home) {
       throw StateError('Ruta de SDK o caché no válida');
     }
-    final standalone = !flutter && File('$root/test/run.dart').existsSync() &&
-        !File('$root/.dart_tool/package_config.json').existsSync();
     return SdkWorkspace(root, sdk, flutter, cache, standalone);
   }
 
@@ -70,6 +82,14 @@ class SdkWorkspace {
   bool passed(String output) => standalone ? output.contains('TESTS_OK') :
       output.contains('All tests passed') && RegExp(r'\+[1-9]').hasMatch(output);
 
+  /// Resuelve las dependencias con lo que ya hay en la caché, sin red.
+  List<String> get resolver => [dart, 'pub', 'get', '--offline'];
+
+  /// App web de verdad: lo que de verdad demuestra que el proyecto compila.
+  List<String> compilarWeb({bool debug = false}) => [
+    dart, '$sdk/bin/cache/flutter_tools.snapshot', '--no-version-check', 'build', 'web',
+    debug ? '--debug' : '--release', '--no-pub', '--no-web-resources-cdn'];
+
   Future<void> prepare(Directory tmp, {bool completa = false}) async {
     var bytes = 0;
     var count = 0;
@@ -91,9 +111,6 @@ class SdkWorkspace {
       await copy(name);
     }
     final config = File('${tmp.path}/.dart_tool/package_config.json');
-    if (!standalone && !config.existsSync()) {
-      throw StateError('Primero resuelve las dependencias con pub get --offline');
-    }
     if (config.existsSync()) {
       final data = jsonDecode(await config.readAsString()) as Map;
       for (final item in data['packages'] as List) {

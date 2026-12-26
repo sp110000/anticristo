@@ -14,10 +14,14 @@ import 'filtro_fuentes.dart';
 import 'js_local.dart';
 import 'parche.dart';
 import 'repository.dart';
+import 'memoria_proyecto.dart';
 import 'zip_proyecto.dart';
 
 class MemoryRepo implements LocalRepo {
   final Map<String, String> _base;
+  @override
+  Future<TestResult?> compilar() async => null;
+
   @override
   final String nombre;
   @override
@@ -125,12 +129,21 @@ class MemoryRepo implements LocalRepo {
   @override
   Future<void> save({bool sinPruebas = false}) async =>
       throw UnsupportedError('Exporta los cambios');
+  /// Dónde guarda la app la memoria de este proyecto, que no tiene carpeta.
+  Future<String?> Function()? memoriaLee;
+  Future<void> Function(String?)? memoriaEscribe;
   @override
-  Future<void> forget() async {}
+  Future<String?> leerMemoria() async => memoriaLee?.call();
   @override
-  Future<String> recall() async => '';
+  Future<void> escribirMemoria(String texto) async => memoriaEscribe?.call(texto);
   @override
-  Future<void> remember(String summary) async {}
+  Future<void> forget() async => memoriaEscribe?.call(null);
+  @override
+  Future<String> recall() async =>
+      MemoriaProyecto.leer(await leerMemoria()).tareas.take(5).join('\n');
+  @override
+  Future<void> remember(String summary) async =>
+      escribirMemoria((MemoriaProyecto.leer(await leerMemoria())..hecho(summary)).json());
 }
 
 /// Exportación común a cualquier proyecto.

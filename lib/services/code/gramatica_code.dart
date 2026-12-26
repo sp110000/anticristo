@@ -9,6 +9,9 @@
 import 'dart:convert';
 
 abstract final class GramaticaCode {
+  static const pienso =
+      r'''pienso ::= ("<think>" ([^<] | "<" [^/])* "</think>" | "<|channel>" ([^<] | "<" [^c])* "<channel|>") [ \n]*''';
+
   // Un bloque termina en una línea que empieza por ```: el código no puede.
   // Tampoco empieza por {"tool": metían la acción dentro del archivo.
   // El razonamiento se admite antes: los modelos que piensan empeoran sin él.
@@ -16,8 +19,7 @@ abstract final class GramaticaCode {
 bloque ::= "```" [a-zA-Z0-9+#-]* "\n" primera linea* "```\n"
 primera ::= ([^`{ \t\n] [^\n]* | "{" ([^"\n] [^\n]*)?) "\n"
 linea ::= ([^`\n] [^\n]* | "`" [^`\n] [^\n]* | "``" [^`\n] [^\n]* | "`" | "``")? "\n"
-pienso ::= ("<think>" ([^<] | "<" [^/])* "</think>" | "<|channel>" ([^<] | "<" [^c])* "<channel|>") [ \n]*
-''';
+''' '$pienso\n';
 
   static String _texto(String s) => jsonEncode(s);
 

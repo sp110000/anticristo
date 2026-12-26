@@ -7,6 +7,7 @@
 // cada archivo y qué configuración necesita. Lo fijo lo pone el código; el
 // modelo escribe un archivo cada vez.
 
+import 'app_datos_piezas.dart';
 import 'lenguajes.dart';
 
 class Obra {
@@ -27,6 +28,20 @@ class Obra {
       this.prueba = ''});
 
   String get rutaPrueba => prueba.isEmpty ? 'tests/test_nueva.$extension' : prueba;
+
+  bool get esFlutter => identical(this, flutter);
+  static final pideFlutter = RegExp(r'\bflutter\b', caseSensitive: false);
+
+  /// App de Flutter: la lógica en su archivo, sin interfaz, para poder probarla.
+  static final flutter = Obra('Flutter', 'dart', 'lib/main.dart',
+      prueba: 'test/logica_test.dart',
+      carpeta: 'lib/',
+      maximo: 3,
+      configuracion: {
+        'pubspec.yaml': PiezasApp.pubspec('mi_app'),
+        'web/index.html': PiezasApp.indice.replaceFirst('@@titulo@@', 'Mi app'),
+      },
+      regla: 'Material 3, sin paquetes externos. Importa los otros archivos por su nombre, sin carpeta. Textos en español.');
 
   static const _propias = {
     'py': Obra('Python', 'py', 'principal.py',
@@ -68,7 +83,8 @@ class Obra {
     'cs': Obra('C#', 'cs', 'src/Principal.cs', carpeta: 'src/',
         regla: 'Sin paquetes NuGet. Sin función Main, salvo que se pida un programa ejecutable.'),
     'dart': Obra('Dart', 'dart', 'lib/principal.dart',
-        prueba: 'test/nueva_test.dart',
+        // Sin package:test: se prueba con solo tener Dart.
+        prueba: 'test/run.dart',
         carpeta: 'lib/',
         configuracion: {'pubspec.yaml': 'name: proyecto\nenvironment:\n  sdk: ^3.0.0\n'},
         regla: 'Solo bibliotecas dart:.'),
@@ -103,7 +119,9 @@ class Obra {
         'go' => 'Mismo paquete que el código. Usa solo testing.',
         'rs' => 'Es una prueba de integración: empieza por «use proyecto::…;» y usa #[test].',
         'rb' => "Usa minitest/autorun y require_relative '../lib/…'.",
-        'dart' => "Usa package:test y package:proyecto/….",
+        'php' => 'Es un programa sin PHPUnit: carga el código con require_once y acaba con exit(1) si algo no se cumple.',
+        'dart' => "Es un programa con main, sin package:test: importa '../lib/…', lanza StateError si algo no "
+            "se cumple y al final hace print('TESTS_OK').",
         _ => '',
       };
 
@@ -111,6 +129,7 @@ class Obra {
   /// [porDefecto]: extensión si no dice con qué lenguaje.
   static Obra? para(String encargo, {String? porDefecto}) {
     if (!_crear.hasMatch(encargo)) return null;
+    if (pideFlutter.hasMatch(encargo)) return flutter;
     final e = _extension(encargo) ?? porDefecto;
     if (e == null) return null;
     return _propias[e] ?? _general(e);

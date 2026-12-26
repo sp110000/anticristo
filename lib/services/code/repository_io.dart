@@ -17,6 +17,7 @@ import 'js_local.dart';
 import 'repository.dart';
 import 'sdk_workspace.dart';
 import 'git_local.dart';
+import 'memoria_proyecto.dart';
 import 'zip_proyecto.dart';
 
 bool get supported => Platform.isLinux || Platform.isWindows || Platform.isMacOS;
@@ -62,7 +63,81 @@ Future<LocalRepo> open(String root, {Map<String, String>? entorno}) async {
 
 class DiskRepo implements LocalRepo {
   final String root;
-  SdkWorkspace? sdk;
+
+  /// SDK del proyecto. En uno nuevo aparece cuando el agente crea el
+  /// `pubspec.yaml`, y desaparece si se descarta.
+  SdkWorkspace? get sdk => _sdk ?? _sdkDeNuevo();
+  set sdk(SdkWorkspace? s) => _sdk = s;
+  SdkWorkspace? _sdk, _sdkNuevo;
+  String? _pubspecNuevo;
+  SdkWorkspace? _sdkDeNuevo() {
+    if (sinSdk || !Platform.isLinux || !files.created.contains('pubspec.yaml')) return null;
+    final t = files.contents('pubspec.yaml');
+    if (t == _pubspecNuevo) return _sdkNuevo;
+    _pubspecNuevo = t;
+    try {
+      return _sdkNuevo = SdkWorkspace.buscar(root, t,
+          standalone: !RegExp(r'^\s*(sdk: flutter|(dev_)?dependencies:)', multiLine: true).hasMatch(t));
+    } on StateError catch (e) {
+      final aviso = 'No se puede compilar ni probar aquí: ${e.message}.';
+      if (!avisos.contains(aviso)) avisos.add(aviso);
+      return _sdkNuevo = null;
+    }
+  }
+
+  /// `package_config.json` y compañía por contenido de `pubspec.yaml`.
+  final _resueltos = <String, Map<String, String>>{};
+
+  /// Deja [tmp] con las dependencias resueltas, sin red. Lo que falte en la
+  /// caché se dice por su nombre: descargarlo lo decide la persona.
+  Future<void> _resolver(Directory tmp) async {
+    const salen = ['.dart_tool/package_config.json', '.dart_tool/package_graph.json', 'pubspec.lock'];
+    final s = sdk;
+    if (s == null || s.standalone || File(p.join(tmp.path, salen.first)).existsSync()) return;
+    final clave = await File(p.join(tmp.path, 'pubspec.yaml')).readAsString();
+    final antes = _resueltos[clave];
+    if (antes != null) {
+      for (final e in antes.entries) {
+        final f = File(p.join(tmp.path, e.key));
+        await f.parent.create(recursive: true);
+        await f.writeAsString(e.value);
+      }
+      return;
+    }
+    final r = await _lanzar(tmp.path, s.resolver);
+    if (r.codigo != 0) {
+      final faltan = {
+        for (final m in RegExp(r'could not find package (\S+)|(\S+) (?:any|\^?[\d.]+[^ ]*) which (?:doesn.t exist|depends)').allMatches(r.salida))
+          m[1] ?? m[2]!
+      };
+      throw StateError('No están descargadas las dependencias'
+          '${faltan.isEmpty ? '' : ' (${faltan.join(', ')})'}. Con conexión, ejecuta en el proyecto '
+          '«${s.flutter ? 'flutter' : 'dart'} pub get» y vuelve a intentarlo.');
+    }
+    _resueltos[clave] = {
+      for (final n in salen)
+        if (File(p.join(tmp.path, n)) case final f when f.existsSync()) n: await f.readAsString()
+    };
+  }
+
+  /// Compila la app Flutter entera, como al publicarla. `null` si el proyecto
+  /// no es de Flutter o no tiene `web/`.
+  @override
+  Future<TestResult?> compilar() async {
+    final s = sdk;
+    if (!_aislamiento || s == null || !s.flutter) return null;
+    final contenidos = {for (final n in files.names) n: files.contents(n)};
+    if (!contenidos.containsKey('web/index.html') && !File(p.join(root, 'web', 'index.html')).existsSync()) return null;
+    _cancelled = false;
+    final tmp = await copiar(contenidos, completa: true);
+    try {
+      final r = await _lanzar(tmp.path, s.compilarWeb());
+      final hecho = File(p.join(tmp.path, 'build', 'web', 'main.dart.js')).existsSync();
+      return (passed: r.codigo == 0 && hecho, output: r.salida);
+    } finally {
+      await tmp.delete(recursive: true);
+    }
+  }
 
   /// Proyecto Dart cuyo SDK no se encontró: solo copias, como en Windows.
   bool sinSdk = false;
@@ -93,13 +168,15 @@ class DiskRepo implements LocalRepo {
   bool get _nodeTestPropio => sdk == null && node && !_usa(['jest', 'vitest', 'mocha']);
 
   @override
-  bool get canTest => !sinSdk && ((sdk != null && _aislamiento) ||
+  bool get canTest => !sinSdk && ((sdk != null && _aislamiento && files.names.any(_pruebaDart.hasMatch)) ||
       _ejecutores.isNotEmpty ||
       (sdk == null && ((python && _python) ||
           (node && (_nodeReal || (_quickjs && files.names.any(JsLocal.esPrueba.hasMatch)))))));
 
+  static final _pruebaDart = RegExp(r'^test/(.*_test|run)\.dart$');
+
   @override
-  bool get puedeProbar => canTest || (!sinSdk && sdk == null && files.names.any((n) =>
+  bool get puedeProbar => canTest || (!sinSdk && sdk != null && _aislamiento) || (!sinSdk && sdk == null && files.names.any((n) =>
       (n.endsWith('.py') && _python) ||
       (RegExp(r'\.c?js$').hasMatch(n) && (_nodeReal || _quickjs))) ||
       _aislado && herramientas.admitePruebas(files.names));
@@ -114,22 +191,27 @@ class DiskRepo implements LocalRepo {
   }
 
   @override
-  Future<String> recall() async {
+  Future<String> recall() async =>
+      MemoriaProyecto.leer(await leerMemoria()).tareas.take(5).join('\n');
+
+  @override
+  Future<void> remember(String summary) async =>
+      escribirMemoria((MemoriaProyecto.leer(await leerMemoria())..hecho(summary)).json());
+
+  @override
+  Future<String?> leerMemoria() async {
     final file = await _memory();
-    if (!await file.exists()) return '';
-    final rows = (jsonDecode(await file.readAsString()) as List).cast<String>();
-    return rows.take(5).join('\n');
+    return await file.exists() ? file.readAsString() : null;
   }
 
   @override
-  Future<void> remember(String summary) async {
+  Future<void> escribirMemoria(String texto) async {
     final file = await _memory();
-    final previous = await recall();
-    final row = summary.replaceAll(RegExp(r'\s+'), ' ').trim();
-    final rows = [row.length > 300 ? row.substring(0,300) : row,
-      ...previous.split('\n').where((s) => s.isNotEmpty).take(4)];
     await file.parent.create(recursive: true);
-    await file.writeAsString(jsonEncode(rows), flush: true);
+    final nuevo = File('${file.path}.tmp');
+    await nuevo.writeAsString(texto, flush: true);
+    if (!Platform.isWindows) await Process.run('chmod', ['600', nuevo.path]);
+    await nuevo.rename(file.path);
   }
 
   @override
@@ -449,7 +531,10 @@ class DiskRepo implements LocalRepo {
         await file.parent.create(recursive: true);
         await file.writeAsString(entry.value);
       }
-      if (sdk != null) await sdk!.prepare(tmp, completa: completa);
+      if (sdk != null) {
+        await sdk!.prepare(tmp, completa: completa);
+        await _resolver(tmp);
+      }
       var auxiliares = 0;
       for (final name in _auxiliares) {
         final origen = File(p.join(root, name));
@@ -621,12 +706,18 @@ class DiskRepo implements LocalRepo {
       if ((code == 127 && h == null) || output.contains('bwrap:') || output.contains('prlimit:')) {
         throw StateError(output);
       }
+      if (sdk?.flutter ?? false) output = output.replaceAll(_ruidoFlutter, '');
       return (codigo: code, salida: output, diagnostico: diagnostic);
     } finally {
       timer.cancel();
       _active = null;
     }
   }
+
+  /// Flutter avisa de que no puede escribir en su carpeta: está montada en solo
+  /// lectura a propósito y no dice nada del proyecto.
+  static final _ruidoFlutter = RegExp(
+      r'^(The new artifact .*was downloaded, but Flutter failed.*|\s*Woah! You appear.*|\s*We strongly recommend.*|Wasm dry run.*|Use --no-wasm.*)\n', multiLine: true);
 
   File _check(String name) {
     final file = File(p.join(root, name));

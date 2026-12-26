@@ -24,6 +24,10 @@ abstract class LocalRepo {
   Future<String> recall();
   Future<void> remember(String summary);
   Future<void> forget();
+
+  /// Memoria del proyecto tal como se guarda; `null` si no hay.
+  Future<String?> leerMemoria();
+  Future<void> escribirMemoria(String texto);
   GitSession? get git;
 
   /// ¿Puede tocarlo el agente? Nunca las pruebas ni la configuración que ya
@@ -46,6 +50,9 @@ abstract class LocalRepo {
   /// Pasa el analizador por los archivos cambiados. Solo cuentan los errores
   /// que no estaban en el original; `null` si no hay con qué comprobar.
   Future<TestResult?> comprobar();
+
+  /// Compila la aplicación completa; `null` si aquí no se sabe o no se puede.
+  Future<TestResult?> compilar() async => null;
 
   /// Prueba la copia actual.
   Future<TestResult> test();

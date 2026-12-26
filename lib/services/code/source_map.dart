@@ -116,6 +116,9 @@ class SourceMap {
     return out;
   }
 
+  /// `nombre:línea` de lo que define [name].
+  List<String> simbolos(String name) => [...?_rows[name]?.$3];
+
   /// Archivos que importa [name].
   List<String> usa(String name) => [...?_rows[name]?.$2];
 

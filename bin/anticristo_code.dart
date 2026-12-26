@@ -18,7 +18,9 @@ import 'package:vierordt/services/engine/hilos.dart';
 import 'package:vierordt/services/code/code_agent.dart';
 import 'package:vierordt/services/code/context_policy.dart';
 import 'package:vierordt/services/code/project_team.dart';
+import 'package:vierordt/services/code/memoria_proyecto.dart';
 import 'package:vierordt/services/code/repository.dart';
+import 'package:vierordt/services/code/selector_modelo.dart';
 import 'package:vierordt/services/code/memory_repo.dart';
 import 'package:vierordt/services/code/tarea_code.dart';
 import 'package:vierordt/services/prompt_builder.dart';
@@ -44,6 +46,13 @@ intelligence-code team <modelo.gguf> <objetivo>
 intelligence-code task <modelo.gguf> <objetivo>   (como la app: planifica, crea
     archivos y pruebas, prueba, corrige y comprueba el resultado)
 intelligence-code plan <modelo.gguf> <objetivo>   (solo lee)
+    En lugar de un modelo puedes dar una carpeta con varios: elige según la
+    dificultad y la memoria libre, y si no lo resuelve prueba con el siguiente.
+    Nunca abre dos a la vez.
+intelligence-code memoria                         (lo que recuerda de este proyecto)
+intelligence-code memoria prefiere|decide|pendiente <texto>
+intelligence-code memoria borrar
+intelligence-code compilar                        (compila la app Flutter entera)
 
 intelligence-code resume <modelo.gguf>            (sigue la última tarea
     interrumpida de este proyecto, también con otro modelo)
@@ -52,6 +61,7 @@ intelligence-code serve <modelo.gguf> [puerto]    (API compatible con OpenAI, so
 
 --patch <archivo>   guarda el parche revisable sin tocar el proyecto
 --stats <archivo>   guarda medidas en JSON (tiempo, tokens, memoria)
+--sin-memoria       no lee ni guarda lo que sabe del proyecto
 --gpu               usa la GPU (Vulkan); lo que no quepa se queda en la RAM
 
 Ejecuta desde la raíz de un proyecto de confianza. ask solo lee.
@@ -154,15 +164,52 @@ CvePack? _avisosConocidos() {
   return null;
 }
 
+/// Una carpeta en el sitio del modelo: se ordenan los que caben y se prueban de
+/// uno en uno, cada uno en su propio proceso para soltar toda la memoria.
+Future<void> _automatico(List<String> args) async {
+  final carpeta = Directory(args[1]);
+  final limpio = args.where((a) => !a.startsWith('--')).toList();
+  final objetivo = limpio.skip(2).join(' ');
+  final repo = await LocalRepo.open(Directory.current.path);
+  final nCtx = int.tryParse(Platform.environment['ANTICRISTO_CTX'] ?? '') ?? 8192;
+  final modelos = <ModeloLocal>[
+    for (final f in carpeta.listSync())
+      if (f is File && f.path.endsWith('.gguf') && !RegExp(r'-0000[2-9]-of-').hasMatch(f.path))
+        ModeloLocal(f.path, f.lengthSync(), contextoMb: nCtx ~/ 16)
+  ];
+  final libre = int.parse(RegExp(r'MemAvailable:\s+(\d+)')
+      .firstMatch(File('/proc/meminfo').readAsStringSync())![1]!) ~/ 1024;
+  final d = Dificultad.de(objetivo, archivos: repo.files.names.where((n) => !Proteccion.esPrueba(n)).length);
+  final orden = SelectorModelo.orden(modelos, d, libreMb: libre, nucleos: Platform.numberOfProcessors);
+  if (orden.isEmpty) throw StateError('Ningún modelo de ${carpeta.path} cabe en los $libre MB libres.');
+  final quien = Platform.script.path.endsWith('.dart')
+      ? [Platform.resolvedExecutable, Platform.script.toFilePath()]
+      : [Platform.resolvedExecutable];
+  for (final (i, e) in orden.take(3).indexed) {
+    report('Modelo · ${e.modelo.nombre}: ${e.porque}');
+    final p = await Process.start(quien.first,
+        [...quien.skip(1), args.first, e.modelo.ruta, ...args.skip(2)], mode: ProcessStartMode.inheritStdio);
+    final s = ProcessSignal.sigint.watch().listen((_) => p.kill(ProcessSignal.sigint));
+    final codigo = exitCode = await p.exitCode;
+    await s.cancel();
+    // 2 sin parche o sin verificar: merece la pena uno mayor. El resto, no.
+    if (codigo != 2 || i == orden.length - 1) return;
+  }
+}
+
 Future<void> run(List<String> original) async {
   final args = [...original];
+  if (args.length > 2 && const {'task', 'plan', 'ask'}.contains(args.first) && Directory(args[1]).existsSync()) {
+    return _automatico(args);
+  }
+  final conMemoria = !args.remove('--sin-memoria') && Platform.environment['ANTICRISTO_SIN_MEMORIA'] == null;
   final parche = _opcion(args, '--patch');
   final medidas = _opcion(args, '--stats');
   final gpu = args.remove('--gpu');
   llamaConfigure(allowGpu: gpu);
   final continuar = args.first == 'resume';
   final action = continuar ? 'task' : args.first;
-  const arity = {'probe':2,'parallel':3,'test':1,'seguridad':1,'map':2,'search':2,'git':2,'ask':3,'repair':3,'team':3,'task':3,'plan':3,'serve':2};
+  const arity = {'probe':2,'parallel':3,'test':1,'compilar':1,'memoria':1,'seguridad':1,'map':2,'search':2,'git':2,'ask':3,'repair':3,'team':3,'task':3,'plan':3,'serve':2};
   if (!Platform.isLinux || args.length < (continuar ? 2 : arity[action] ?? 999)) {
     throw ArgumentError(usage);
   }
@@ -190,6 +237,34 @@ Future<void> run(List<String> original) async {
     final result = await repo.test();
     report(result.output);
     if (!result.passed) exitCode = 1;
+    return;
+  }
+  if (action == 'compilar') {
+    final r = await repo.compilar();
+    report(r?.output ?? 'Solo se compilan proyectos de Flutter con carpeta web/ y Flutter instalado.');
+    if (!(r?.passed ?? false)) exitCode = 1;
+    return;
+  }
+  if (action == 'memoria') {
+    if (args.length > 1 && args[1] == 'borrar') {
+      await repo.forget();
+      report('Memoria de este proyecto borrada.');
+      return;
+    }
+    final m = MemoriaProyecto.leer(await repo.leerMemoria());
+    final texto = args.skip(2).join(' ').trim();
+    if (args.length > 1) {
+      if (texto.isEmpty) throw ArgumentError(usage);
+      switch (args[1]) {
+        case 'prefiere': m.prefiere(texto);
+        case 'decide': m.decide(texto);
+        case 'pendiente': m.pendiente(texto);
+        default: throw ArgumentError(usage);
+      }
+    }
+    m.indexar({for (final n in files.names) n: files.contents(n)});
+    await repo.escribirMemoria(m.json());
+    stdout.writeln(plain(m.resumen));
     return;
   }
   if (action == 'seguridad') {
@@ -293,7 +368,7 @@ Future<void> run(List<String> original) async {
         if (action == 'task') sesion.guardar(goal, repo);
       }
 
-      agente = TareaCode(repo, policy, generate, registro, stopped,
+      agente = TareaCode(repo, policy, generate, registro, stopped, conMemoria: conMemoria,
           guiado: Platform.environment['ANTICRISTO_SIN_GRAMATICA'] != null ? null :
               (s, x, g, {maxTokens, temperatura}) =>
                   generate(s, x, maxTokens: maxTokens, temperatura: temperatura, gramatica: g));
@@ -357,6 +432,8 @@ Future<void> run(List<String> original) async {
         'injertos': agente?.injertos,
         'restauraciones': agente?.restauraciones,
         'casosDescartados': agente?.casosDescartados,
+        'papeles': {for (final e in (agente?.vigilante.gasto ?? const {}).entries) e.key.name: e.value},
+        'limite': agente?.vigilante.motivo,
       }));
     }
     if (cancelled) { exitCode = 130; return; }
