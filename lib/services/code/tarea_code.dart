@@ -965,7 +965,14 @@ Reglas:
         return;
       }
     }
+    casos:
     for (final c in flojos.reversed) {
+      // Lo pasa el programa sin esta exigencia y no el que solo olvida otra: el
+      // caso habla de la otra («JOSÉ» sin tildes comprueba las mayúsculas).
+      for (final o in _exigencias!) {
+        if (o == e || (o.olvido ?? '').isEmpty) continue;
+        if (!(await _probarCaso(base, e, o.olvido!, c)).passed) continue casos;
+      }
       final t = await _probarCaso(base, e, m, c);
       if (!t.passed && !Contraste.malEscrito(t.output)) {
         e.caso = c;
@@ -973,6 +980,22 @@ Reglas:
         break;
       }
     }
+  }
+
+  /// ¿Le falta [e] al programa? Lo que el modelo usa cuando la cumple y no cuando la
+  /// olvida es lo propio de ella («normalize» para las tildes). Si el programa no tiene
+  /// nada de eso, que su caso pase es casualidad.
+  bool _leFalta(_Exigencia e) {
+    final conElla = [
+      for (final o in _exigencias!)
+        if (o != e && (o.olvido ?? '').isNotEmpty) Mutantes.usa(o.olvido!)
+    ];
+    if (conElla.isEmpty || (e.olvido ?? '').isEmpty) return false;
+    final n = _codigoAntes().keys.first;
+    final propio = conElla.reduce((a, b) => a.intersection(b))
+      ..removeAll({...Mutantes.usa(e.olvido!), ...Mutantes.usa(repo.original(n))});
+    return propio.isNotEmpty &&
+        propio.intersection(Mutantes.usa(_files.contents(n))).isEmpty;
   }
 
   /// Resultados del modelo que contradicen al programa y se tomaron por errores
@@ -1051,7 +1074,9 @@ Reglas:
             !o.probada ||
             Contraste.datos(o.caso!, _rutaCasos) != Contraste.datos(c, _rutaCasos));
     for (final e in todas.reversed) {
-      if (e.probada && !sirve(e, e.caso!)) e.probada = e.distingue = false;
+      if (e.probada && (!sirve(e, e.caso!) || e.distingue && _leFalta(e))) {
+        e.probada = e.distingue = false;
+      }
     }
     if (todas.isEmpty || todas.length < 2 && !todas.first.probada) return const [];
     final n = _codigoAntes().keys.first;
@@ -1076,7 +1101,7 @@ Reglas:
 
     Future<void> repartir() async {
       for (final e in todas) {
-        if (e.probada) continue;
+        if (e.probada || _leFalta(e)) continue;
         final otras = [for (final o in todas) if (o != e && caso(o) != null) (o, caso(o)!)];
         if (otras.isEmpty) continue;
         buscar:
@@ -1084,6 +1109,10 @@ Reglas:
           if (!sirve(e, c)) continue;
           // Lo que ya cumplía el programa de antes no dice nada del cambio.
           if (await nota(e, original, c) == 0) continue;
+          // Si la pasa el programa que olvida la exigencia, no la demuestra: los
+          // cambios mecánicos solo dirían que mira otra cosa.
+          final olvido = e.olvido ?? '';
+          if (olvido.isEmpty || olvido != original && await nota(e, olvido, c) != 1) continue;
           var delata = false; // algún cambio la hace fallar
           for (final m in mutantes) {
             if (stopped() || _sinTiempo) return;
@@ -1351,7 +1380,9 @@ Reglas:
         Contraste.peticionDefecto(
             objetivo: _objetivo, requisito: e.texto, ruta: n, codigo: codigo),
         maxTokens: codigo.length ~/ 2 + 300));
-    return c == null || Contraste.mismoValor(c, codigo) ? null : '$c\n';
+    return c == null || Contraste.mismoValor(c, codigo) || Mutantes.anade(codigo, c)
+        ? null
+        : '$c\n';
   }
 
   /// Casos cuyo valor esperado estaba mal calculado.
