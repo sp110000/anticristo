@@ -1,9 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.example.vierordt_software_1">
 
-    <!-- Permisos necesarios para la descarga en segundo plano -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Para que una tarea o una descarga siga al salir de la app o apagar la
+         pantalla (TrabajoService). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Para Android 13+ -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
@@ -45,6 +48,18 @@
                 <data android:mimeType="message/rfc822"/>
             </intent-filter>
         </activity>
+
+        <!-- `specialUse`: ningún tipo predefinido describe «el modelo local está
+             trabajando», y `dataSync` se corta a las 6 horas desde Android 15. -->
+        <service
+            android:name=".TrabajoService"
+            android:exported="false"
+            android:stopWithTask="true"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Ejecuta en el dispositivo la tarea que la persona ha pedido a su modelo local, o descarga ese modelo" />
+        </service>
 
         <!-- Don't delete the meta-data below. -->
         <meta-data

@@ -26,6 +26,12 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Rechazaba soluciones correctas en JavaScript al confundir un `if` con una función
   perdida, y descartaba los ejemplos sueltos del encargo.
 
+### Teléfono
+- Android: una tarea de Code, una respuesta o la descarga de un modelo siguen al salir
+  de la app o apagar la pantalla, con un aviso mientras dura. Antes se soltaba el modelo
+  al salir y el sistema podía cerrar la app. Comprobado con una respuesta en Android 14
+  emulado; algunos fabricantes cierran apps por su cuenta, y falta un teléfono de verdad.
+
 ### Modelos
 - La app ya no descarga un modelo por su cuenta al abrirla en Android, Windows y Linux
   (unos 2 GB): espera a que pulses «Descargar IA».
