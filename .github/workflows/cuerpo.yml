@@ -1,0 +1,95 @@
+name: Cuerpo (robots, autos, drones)
+
+# El paquete opcional packages/anticristo_cuerpo: guardián, misiones y ensayos contra el
+# simulador oficial de ArduPilot. Nada de esto entra en la app ni mueve una máquina de verdad.
+on:
+  push:
+    branches: ['claude/cuerpo*']
+    paths: ['packages/anticristo_cuerpo/**', '.github/workflows/cuerpo.yml']
+  pull_request:
+    paths: ['packages/anticristo_cuerpo/**', '.github/workflows/cuerpo.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cuerpo-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: packages/anticristo_cuerpo
+
+jobs:
+  pruebas:
+    name: Pruebas (${{ matrix.so }})
+    runs-on: ${{ matrix.so }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        so: [ubuntu-latest, macos-15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.10.9
+      - name: Guardián
+        run: bash guardian/prueba.sh 8000 && bash guardian/compila.sh
+      - name: Paquete
+        run: dart pub get && dart analyze --fatal-infos && dart test
+
+  ensayo:
+    name: ${{ matrix.tipo }} · ${{ matrix.caso }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        tipo: [dron, planeador, auto]
+        caso: [mision, paro, apagon]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.10.9
+      - name: Preparar
+        run: |
+          python3 -m venv /tmp/py && /tmp/py/bin/pip -q install pymavlink==2.4.50
+          bash guardian/compila.sh
+          dart pub get && dart compile exe bin/cuerpo.dart -o /tmp/cuerpo
+      - name: Ensayar
+        env:
+          PYTHON: /tmp/py/bin/python
+          CUERPO: /tmp/cuerpo
+          TOPE: '480'
+        # En tiempo real: a ritmo 3, una pausa de 0,33 s del servidor ya es un segundo sin
+        # noticias de la máquina, y el guardián se retira (como debe).
+        run: bash ensayo/ensayo.sh ${{ matrix.tipo }} ${{ matrix.caso }} 1
+
+  robot:
+    name: robot (ROS 2) · ${{ matrix.caso }}
+    runs-on: ubuntu-24.04
+    container: ros:jazzy
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        caso: [mision, choque, paro, apagon]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+            ros-jazzy-turtlebot3-gazebo ros-jazzy-rosbridge-server gcc libc6-dev unzip curl >/dev/null
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.10.9
+      - name: Ensayar
+        run: |
+          bash guardian/compila.sh
+          dart pub get && dart compile exe bin/cuerpo.dart -o /tmp/cuerpo
+          CUERPO=/tmp/cuerpo bash ensayo/ros.sh ${{ matrix.caso }}

@@ -11,11 +11,16 @@
 //   - macOS → aún sin motor (D1).
 import 'dart:io';
 
+import '../enlace/enlace.dart';
+import '../enlace/motor_con_remotos.dart';
 import '../generation_coordinator.dart';
 import 'fllama_engine.dart';
 import 'llama_cpp_engine.dart';
 
 InferenceEngine createInferenceEngine() =>
+    enlaceHabilitado ? MotorConRemotos(_local()) : _local();
+
+InferenceEngine _local() =>
     (Platform.isAndroid || Platform.isLinux || Platform.isWindows)
         ? LlamaCppEngine()
         : FllamaEngine();

@@ -1,0 +1,8 @@
+{
+  "version": 1, "nombre": "TurtleBot 3 Burger", "tipo": "robot", "nivel": "simulador",
+  "velocidad_max": 0.2, "velocidad": 0.18,
+  "frenada": 0.5, "reaccion": 0.5, "margen": 0.12, "cerca": 0.08,
+  "bateria_min": 0.2, "bateria_por_km": 0.5, "duracion_max": 300,
+  "velocidad_sin_sensor": 0.05,
+  "zona": [[-0.4, -1.2], [3.2, -1.2], [3.2, 1.6], [-0.4, 1.6]]
+}

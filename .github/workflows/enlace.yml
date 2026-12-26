@@ -1,0 +1,152 @@
+# La app con el enlace entre equipos ENCENDIDO, para probarla (docs/26). No publica
+# nada: deja los programas como artefactos de esta ejecución (Actions → Enlace → Run
+# workflow). El de Android se instala al lado de la app publicada, sin tocarla.
+name: Enlace (prueba)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/enlace]
+  pull_request:
+    paths:
+      - 'lib/services/enlace/**'
+      - 'tool/enlace*'
+      - 'scripts/prueba_enlace.sh'
+      - '.github/workflows/enlace.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: enlace-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.38.10 # la de pubspec.lock (ver CLAUDE.md)
+
+jobs:
+  android:
+    name: APK y ensayo en un Android emulado
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      ANTICRISTO_ENLACE: '1' # otro identificador de app y otro nombre (android/app/build.gradle)
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17' # AGP 8.2.0 falla con JDK 21
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: NDK r28c
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" > /dev/null
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter build apk --release --target-platform android-arm64 --dart-define=ANTICRISTO_ENLACE=true
+      - run: mv build/app/outputs/flutter-apk/app-release.apk anticristo-enlace.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anticristo-enlace-android
+          path: anticristo-enlace.apk
+          retention-days: 14
+      - run: flutter build apk --release --target-platform android-x64 --dart-define=ANTICRISTO_ENLACE=true -t tool/enlace_android.dart
+      - name: Motor del PC y modelo de prueba
+        run: |
+          cmake -S packages/vierordt_llm/src -B /tmp/native -DVLLM_SINGLE_CPU=ON -DCMAKE_BUILD_TYPE=Release > /dev/null
+          cmake --build /tmp/native --target vierordt_llm -j 4 > /dev/null
+          echo "VIERORDT_LLM_LIB=$(find /tmp/native -name 'libvierordt_llm.so' | head -1)" >> "$GITHUB_ENV"
+          curl -sfL --retry 3 -o m.gguf https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf
+          echo "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db  m.gguf" | sha256sum -c
+      - name: En este mismo equipo, con y sin enlace
+        run: dart run tool/enlace.dart prueba m.gguf
+      - name: Emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          s="$ANDROID_HOME/cmdline-tools/latest/bin"
+          export ANDROID_AVD_HOME="$HOME/avd"; mkdir -p "$ANDROID_AVD_HOME" # cada programa lo busca en un sitio
+          yes | "$s/sdkmanager" "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64" > /dev/null
+          echo no | "$s/avdmanager" create avd -n p -k "system-images;android-34;google_apis;x86_64" --device pixel_6
+          "$ANDROID_HOME/emulator/emulator" -avd p -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -memory 4096 -cores 2 -partition-size 6144 > emulador.log 2>&1 &
+          sleep 5; kill -0 $! || { cat emulador.log; exit 1; }
+          timeout 600 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+      - run: bash scripts/prueba_enlace.sh build/app/outputs/flutter-apk/app-release.apk m.gguf
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: registro-enlace
+          path: |
+            prueba-enlace.log
+            emulador.log
+          if-no-files-found: ignore
+
+  linux:
+    name: Linux, apagado y encendido
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Dependencias de escritorio
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang cmake ninja-build pkg-config libgtk-3-dev > /dev/null
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: dart test test/enlace_test.dart
+      - run: flutter test test/enlace_app_test.dart
+      - run: flutter test --dart-define=ANTICRISTO_ENLACE=true test/enlace_app_test.dart
+      - name: Apagado, el programa no lleva nada del enlace
+        run: |
+          flutter build linux --release
+          if grep -qa "enlace/emparejar" build/linux/x64/release/bundle/lib/libapp.so; then
+            echo "El código del enlace va en la versión normal"; exit 1
+          fi
+      - name: Encendido
+        run: |
+          flutter build linux --release --dart-define=ANTICRISTO_ENLACE=true
+          grep -qa "enlace/emparejar" build/linux/x64/release/bundle/lib/libapp.so
+          tar -czf anticristo-enlace-linux.tar.gz -C build/linux/x64/release bundle --transform 's/^bundle/anticristo-enlace/'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anticristo-enlace-linux
+          path: anticristo-enlace-linux.tar.gz
+          retention-days: 14
+
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: dart test test/enlace_test.dart
+      - run: flutter build windows --release --dart-define=ANTICRISTO_ENLACE=true
+        env:
+          CMAKE_POLICY_VERSION_MINIMUM: '3.5'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anticristo-enlace-windows
+          path: build/windows/x64/runner/Release
+          retention-days: 14

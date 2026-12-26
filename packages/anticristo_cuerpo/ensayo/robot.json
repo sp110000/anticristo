@@ -1,0 +1,1 @@
+{"motivo":"Pasillo entre columnas","pasos":[{"accion":"ir","x":1.5,"y":0},{"accion":"esperar","segundos":2},{"accion":"ir","x":0.3,"y":0},{"accion":"parar"}]}

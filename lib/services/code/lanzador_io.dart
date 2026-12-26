@@ -19,13 +19,12 @@ import 'package:path/path.dart' as p;
 import 'aislamiento.dart';
 import 'ejecucion.dart';
 import 'herramientas_proyecto.dart';
+import 'lenguajes.dart';
 import 'memory_repo.dart';
 import 'puente_py.dart';
 import 'repository.dart';
 import 'repository_io.dart' show DiskRepo;
 import 'servidor_vista.dart';
-
-typedef _Receta = (String nombre, List<String> exes, List<String> Function(List<String> exe, String archivo) orden);
 
 class Lanzador {
   static bool get disponible => Aislamiento.disponible;
@@ -41,71 +40,6 @@ class Lanzador {
         [if (Platform.isWindows) 'url.dll,FileProtocolHandler', '$u']);
     if (r.exitCode != 0) throw StateError('No se pudo abrir el navegador. Copia la dirección.');
   }
-
-  static List<String> _directo(List<String> e, String a) => [e[0], a];
-  static _Receta _interprete(String nombre, String exe, [List<String> args = const []]) =>
-      (nombre, [exe], (e, a) => [e[0], ...args, a]);
-
-  /// Compila a /tmp y ejecuta. El texto de la orden es fijo; el archivo viaja
-  /// como argumento, nunca dentro del guion.
-  static _Receta _compila(String nombre, String exe, List<String> args, {bool junto = false}) =>
-      (nombre, [exe], (e, a) => ['/bin/sh', '-c', r'"$@" && exec /tmp/programa', 'sh',
-        e[0], ...args, a, ...(junto ? ['-o/tmp/programa'] : ['-o', '/tmp/programa'])]);
-
-  static final _recetas = <String, _Receta>{
-    'py': _interprete('Python', 'python3', ['-u']),
-    'pyw': _interprete('Python', 'python3', ['-u']),
-    'js': ('Node', ['node'], _directo),
-    'mjs': ('Node', ['node'], _directo),
-    'cjs': ('Node', ['node'], _directo),
-    'ts': _interprete('Node', 'node', ['--experimental-strip-types', '--no-warnings']),
-    'mts': _interprete('Node', 'node', ['--experimental-strip-types', '--no-warnings']),
-    'rb': ('Ruby', ['ruby'], _directo),
-    'php': ('PHP', ['php'], _directo),
-    'pl': ('Perl', ['perl'], _directo),
-    'raku': ('Raku', ['raku'], _directo),
-    'sh': ('Bash', ['bash'], _directo),
-    'bash': ('Bash', ['bash'], _directo),
-    'zsh': ('Zsh', ['zsh'], _directo),
-    'fish': ('Fish', ['fish'], _directo),
-    'lua': ('Lua', ['lua'], _directo),
-    'r': ('R', ['Rscript'], _directo),
-    'jl': ('Julia', ['julia'], _directo),
-    'ex': ('Elixir', ['elixir'], _directo),
-    'exs': ('Elixir', ['elixir'], _directo),
-    'erl': ('Erlang', ['escript'], _directo),
-    'hs': ('Haskell', ['runghc'], _directo),
-    'rkt': ('Racket', ['racket'], _directo),
-    'scm': _interprete('Scheme', 'guile', ['-s']),
-    'lisp': _interprete('Common Lisp', 'sbcl', ['--script']),
-    'clj': ('Clojure', ['clojure'], _directo),
-    'tcl': ('Tcl', ['tclsh'], _directo),
-    'tk': ('Tk', ['wish'], _directo),
-    'awk': _interprete('AWK', 'awk', ['-f']),
-    'groovy': ('Groovy', ['groovy'], _directo),
-    'scala': ('Scala', ['scala'], _directo),
-    'kts': _interprete('Kotlin', 'kotlinc', ['-script']),
-    'swift': ('Swift', ['swift'], _directo),
-    'ml': ('OCaml', ['ocaml'], _directo),
-    'fsx': _interprete('F#', 'dotnet', ['fsi']),
-    'm': _interprete('Octave', 'octave', ['--no-gui']),
-    'ps1': _interprete('PowerShell', 'pwsh', ['-NoProfile', '-File']),
-    'pro': _interprete('Prolog', 'swipl', ['-q', '-g', 'main', '-t', 'halt']),
-    'nim': _interprete('Nim', 'nim', ['r', '--hints:off', '--nimcache:/tmp/nim']),
-    'cr': _interprete('Crystal', 'crystal', ['run']),
-    'v': _interprete('V', 'v', ['run']),
-    'zig': _interprete('Zig', 'zig', ['run', '--cache-dir', '/tmp/zig', '--global-cache-dir', '/cache/zig']),
-    'd': _interprete('D', 'rdmd'),
-    'sql': ('SQLite', ['sqlite3'], (e, a) => ['/bin/sh', '-c', r'exec "$0" -header -column < "$1"', e[0], a]),
-    'f90': _compila('Fortran', 'gfortran', const []),
-    'f95': _compila('Fortran', 'gfortran', const []),
-    'pas': _compila('Pascal', 'fpc', const ['-FU/tmp'], junto: true),
-    'cob': _compila('COBOL', 'cobc', const ['-x']),
-    'cbl': _compila('COBOL', 'cobc', const ['-x']),
-    'adb': _compila('Ada', 'gnatmake', const []),
-    'asm': ('Ensamblador', ['nasm', 'ld'], (e, a) => ['/bin/sh', '-c',
-      r'"$0" -felf64 -o /tmp/p.o "$2" && "$1" -o /tmp/programa /tmp/p.o && exec /tmp/programa', e[0], e[1], a]),
-  };
 
   static final _principal = RegExp(
       r'(^|/)(main|app|index|server|run|program|programa|principal|juego|game|manage|__main__)\.\w+$',
@@ -143,8 +77,7 @@ class Lanzador {
           return d != 0 ? d : a.compareTo(b);
         })),
       // Un proyecto de un solo archivo ejecutable no necesita llamarse main.
-      if (n.where((x) => _recetas.containsKey(_ext(x))).length == 1)
-        n.firstWhere((x) => _recetas.containsKey(_ext(x))),
+      if (n.where((x) => Lenguaje.de(x) != null && !Proteccion.esPrueba(x)).toList() case [final x]) x,
     ];
     for (final a in sueltos.toSet()) {
       if (_suelto(repo, h, a) case final x?) out.add(x);
@@ -158,9 +91,9 @@ class Lanzador {
     final h = _herramientas(repo);
     return {
       for (final n in {if (abierto != null) abierto, ...repo.files.names.where(_principal.hasMatch)})
-        if (_recetas[_ext(n)] case final r?)
-          for (final e in r.$2)
-            if (h.entorno(e) == null) 'Para ejecutar ${r.$1} instala «$e».'
+        if (Lenguaje.de(n, _lee(repo, n)) case final l?)
+          for (final e in l.exes)
+            if (h.entornoDe(e) == null) 'Para ejecutar ${l.nombre} instala «${e.split('|').first}».'
     }.toList();
   }
 
@@ -263,10 +196,12 @@ class Lanzador {
     }
     if (n.any((x) => x.endsWith('.csproj'))) {
       if (h.entorno('dotnet') case final e?) {
-        yield _arranque('.NET', [e], [e.exe, 'run'], variables: const {
-          'DOTNET_CLI_HOME': '/tmp', 'DOTNET_CLI_TELEMETRY_OPTOUT': '1', 'DOTNET_NOLOGO': '1',
-          'ASPNETCORE_URLS': 'http://127.0.0.1:8080'
-        });
+        for (final x in n.where((x) => x.endsWith('.csproj'))) {
+          if (!_lee(repo, x).contains(RegExp(r'<OutputType>(Win)?Exe|Sdk="Microsoft\.NET\.Sdk\.Web"', caseSensitive: false))) continue;
+          yield _arranque('.NET · $x', [e], [e.exe, 'run', '--project', x], variables: const {
+            'ASPNETCORE_URLS': 'http://127.0.0.1:8080'
+          });
+        }
       }
     }
     if (n.contains('index.php')) {
@@ -330,15 +265,16 @@ class Lanzador {
       return _arranque('Dart · $a', [e], [e.exe, a], archivo: a,
           variables: const {'DART_SUPPRESS_ANALYTICS': 'true'});
     }
-    final r = _recetas[ext];
-    if (r == null || a.endsWith('index.php')) return null;
-    final es = [for (final x in r.$2) h.entorno(x)];
+    final l = Lenguaje.de(a, texto);
+    if (l == null || a.endsWith('index.php')) return null;
+    final es = [for (final x in l.exes) h.entornoDe(x)];
     if (es.contains(null)) return null;
     final montajes = {
-      if (r.$2.first == 'node' && repo is DiskRepo && h.carpeta('node_modules'))
+      if (l.exes.first == 'node' && repo is DiskRepo && h.carpeta('node_modules'))
         p.join(h.root, 'node_modules'): '/work/node_modules'
     };
-    return _arranque('${r.$1} · $a', es.cast<Entorno>(), r.$3([for (final e in es) e!.exe], a),
+    return _arranque('${l.nombre} · $a', es.cast<Entorno>(),
+        l.orden([for (final e in es) e!.exe], a, h.companeros(l, a, n, repo.files.contents)),
         archivo: a, montajes: montajes);
   }
 
