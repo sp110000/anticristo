@@ -7,6 +7,36 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.12.0] · 2026-12-26
+
+### Seguridad (nuevo módulo)
+- Plataforma de ciberseguridad offline y local: detecta vulnerabilidades y propone el arreglo
+  sobre el código y los sistemas que el usuario posee o está autorizado a probar. Detector
+  SAST por CWE y secretos; verja de verificación (un fallo solo se confirma con un PoC que lo
+  dispara, y el arreglo solo es «verificado» si cierra el hueco y no rompe las pruebas);
+  dependencias/CVE offline con medida de alcance; hardening de configuración; reglas de
+  detección que se autoprueban; y banco de medida. Sin ataque autónomo ni pruebas contra
+  terceros. Ver `docs/28-seguridad.md`.
+
+### Anticristo Code
+- Más de 40 lenguajes nuevos con pruebas en Linux, de Ada a Zig (COBOL, Fortran, Swift,
+  Kotlin, Haskell, Verilog, VHDL…), si su compilador está instalado. El agente sabe cómo se
+  escribe una prueba en cada uno.
+- Ejecuta las pruebas de TypeScript, Java (Maven, Gradle, JUnit o sin nada), Kotlin con
+  Gradle, C y C++ (CMake o sueltos; en C/C++ sueltos también falla si la prueba pasa pero el
+  programa lee fuera de su memoria). C# de proyectos .NET en Linux. En Windows, también Jest,
+  Mocha, Go y TypeScript.
+- Comparador con OpenCode a igualdad de modelo y banco con proyectos reales.
+- Mejora recursiva: guía, CI y pruebas (`docs/25-mejora-recursiva.md`).
+
+### Multiplataforma e infraestructura
+- Teléfono: trabajo en segundo plano (servicio Android) y firma; comprobado en emulador.
+- Cuerpo (robots, autos, drones, planeadores): paquete `anticristo_cuerpo`, fuera de la app y
+  solo en simulador. El modelo nunca da órdenes: escribe un plan que una persona comprueba y
+  aprueba. Apagado (`docs/27-cuerpo.md`).
+- Enlace teléfono↔PC y servidor propio: infraestructura lista, apagada y documentada
+  (`docs/26-enlace-y-servidor.md`).
+
 ### Corregido
 - El modelo que se descarga por defecto se comprueba con su SHA-256, como los del catálogo.
 - Un archivo que no es un modelo (por ejemplo, una página de error guardada con ese nombre) ya
