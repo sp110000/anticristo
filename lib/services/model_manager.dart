@@ -340,9 +340,8 @@ class ModelManager extends ChangeNotifier {
   //   - editando este mapa, o
   //   - en runtime con configureModels() (p. ej. otra región/servidor espejo).
   //
-  // NOTA DE PRODUCCIÓN: rellena `sha256` con el checksum real de cada modelo
-  // para activar la verificación de integridad. Con `sha256: null` la descarga
-  // funciona pero NO se verifica (se registra un aviso por log).
+  // Con `sha256: null` la descarga funciona pero NO se verifica (se registra un
+  // aviso por log).
   static final Map<ModelId, ModelConfig> _defaultModels = {
     ModelId.general: const ModelConfig(
       id: ModelId.general,
@@ -355,8 +354,9 @@ class ModelManager extends ChangeNotifier {
       // el `.gguf` que trae el usuario.
       url:
           'https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf',
+      // El que publica Hugging Face (Git LFS); el mismo que lleva el catálogo.
       sha256:
-          null, // TODO(config): fijar el SHA-256 real para verificar integridad.
+          '6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e',
       displayName: 'Qwen2.5 1.5B Instruct',
       // Se mantiene un umbral bajo a propósito: `isDownloaded` solo lo usa como
       // suelo para descartar descargas truncadas; así acepta cualquier cuant.
@@ -760,7 +760,7 @@ class ModelManager extends ChangeNotifier {
     }
   }
 
-  /// ¿Está el modelo [id] descargado con tamaño suficiente? Usa el 95 % del
+  /// ¿Está el modelo [id] descargado, con tamaño suficiente y firma GGUF? Usa el 95 % del
   /// tamaño estimado como suelo para descartar descargas truncadas (así acepta
   /// cualquier cuantización ya presente por sideload). El acceso a ficheros lo
   /// resuelve el `_store` (disco en nativo).
