@@ -224,7 +224,8 @@ static std::atomic<bool> g_allow_gpu{false};
 
 static void quiet_log(enum ggml_log_level level, const char *text, void *) {
   // Solo errores: el resto del log de llama.cpp es ruido en la app.
-  if (level == GGML_LOG_LEVEL_ERROR) fputs(text, stderr);
+  static const bool todo = gpu_traza();
+  if (todo || level == GGML_LOG_LEVEL_ERROR) fputs(text, stderr);
 }
 
 static bool abort_cb(void *data) {
@@ -352,10 +353,13 @@ vllm_model *vllm_load(const char *path, vllm_params p, char *err,
 
   // Un modelo mayor que la memoria de la GPU se reparte, en vez de ir entero a
   // la CPU. Con un número de capas concreto manda quien lo pide.
-  if (p.n_gpu_layers < 0 && !repartir(path, mp, cp, m->sitio)) {
-    delete m;
-    set_err(err, err_len, "el modelo no cabe en la GPU");
-    return nullptr;
+  if (p.n_gpu_layers < 0) {
+    const std::string motivo = repartir(path, mp, cp, m->sitio);
+    if (!motivo.empty()) {
+      delete m;
+      set_err(err, err_len, motivo.c_str());
+      return nullptr;
+    }
   }
 
   llama_model *model = llama_model_load_from_file(path, mp);

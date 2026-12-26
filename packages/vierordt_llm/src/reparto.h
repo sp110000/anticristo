@@ -14,10 +14,13 @@ struct reparto {
   std::vector<llama_model_tensor_buft_override> sitios;
 };
 
-// Ajusta `mp` a la memoria libre de las GPU. `false`: no cabe nada útil o no se
-// pudo calcular, y hay que cargar en la CPU.
-bool repartir(const char *path, llama_model_params &mp, llama_context_params cp,
-              reparto &r);
+// VIERORDT_GPU_TRAZA=1: el motor cuenta por la consola qué ve en cada GPU.
+bool gpu_traza();
+
+// Ajusta `mp` a la memoria libre de las GPU. Devuelve por qué hay que cargar en la
+// CPU, o vacío si la GPU sirve.
+std::string repartir(const char *path, llama_model_params &mp, llama_context_params cp,
+                     reparto &r);
 
 // Megas en cada sitio, «GPU Vulkan0=14200;RAM Host=6100».
 std::string donde_esta(const llama_context *ctx);

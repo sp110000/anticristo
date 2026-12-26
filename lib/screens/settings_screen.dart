@@ -396,7 +396,7 @@ class _GpuSection extends StatelessWidget {
           estado = 'La app se cerró la última vez que usó la GPU, así que se '
               'ha desactivado. Anticristo usa el procesador.';
         } else if (gpu.activeThisRun && gpu.devices.isNotEmpty) {
-          estado = ['En uso: ${gpu.devices}.', if (gpu.reparto case final r?) '$r.'].join(' ');
+          estado = ['${gpu.enProcesador ? 'Detectada' : 'En uso'}: ${gpu.devices}.', if (gpu.reparto case final r?) '$r.'].join(' ');
         } else if (gpu.activeThisRun) {
           estado = 'No se detectó ninguna GPU compatible (Vulkan). Anticristo '
               'usa el procesador.';

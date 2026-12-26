@@ -49,10 +49,11 @@ class LlamaCppEngine implements InferenceEngine {
           gpu.memoria = model.memoria;
           _log.info('[MODEL] GPU: ${gpu.devices} · ${model.memoria}');
         } on LlamaException catch (e) {
-          // No cabe nada útil, o falla el driver sin cerrar la app: a CPU.
-          gpu.memoria = '';
+          // No cabe nada útil, la GPU no puede con él o falla el driver sin
+          // cerrar la app: a CPU.
           _log.warning('[MODEL] falló con GPU ($e); se reintenta en CPU');
           model = await LlamaModel.load(path, nCtx: ctx, nThreads: hilos);
+          gpu.memoria = model.memoria;
         }
         await gpu.markLoaded();
       } else {

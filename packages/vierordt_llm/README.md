@@ -83,6 +83,10 @@ quedó: `GPU Vulkan0=14200;RAM Host=6100`. De `common` solo se compilan `fit`, `
 `json`; lo que piden del resto está escrito en `reparto.cpp`. Al actualizar llama.cpp,
 si piden algo más, el enlazado falla. Probado solo con Mesa llvmpipe, no con una GPU real.
 
+También se carga en CPU si la GPU no puede con los pesos. Le pasa a la GPU virtual de los
+Mac de GitHub, que no multiplica matrices: la CI prueba allí ese aviso y las operaciones
+sueltas de Metal (`VIERORDT_TEST_GPU=debil`), no un modelo entero.
+
 
 ## Embeddings y GPU
 

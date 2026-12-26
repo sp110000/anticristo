@@ -25,6 +25,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ### GPU
 - Un modelo mayor que la memoria de la tarjeta se reparte entre la GPU y la RAM; antes iba
   entero a la CPU. Ajustes dice cuánto quedó en cada sitio. Sin probar en una GPU real.
+- Si la GPU no puede con un modelo, se carga en el procesador y Ajustes lo dice.
 - La terminal admite `--gpu`.
 
 ### Modelos
@@ -38,8 +39,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ### macOS
 - Motor propio con la GPU (Metal), pruebas de JavaScript y lectura de imágenes en los Mac
-  con Apple Silicon y macOS 13.3 o posterior. Probado en la CI con un modelo real; falta
-  probarlo en un Mac de una persona.
+  con Apple Silicon y macOS 13.3 o posterior. Probado en la CI con un modelo real, pero en
+  el procesador: la GPU de esas máquinas no puede con los pesos. Falta un Mac de verdad.
 
 ### Motor
 - llama.cpp va dentro del repositorio, sin cambios. Anticristo se compila aunque el oficial

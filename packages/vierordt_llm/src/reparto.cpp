@@ -42,14 +42,13 @@ llama_model *common_model_load(const std::vector<std::string> &rutas,
   return llama_model_load_from_file(rutas.at(0).c_str(), mp);
 }
 
-// VIERORDT_GPU_TRAZA=1: cuenta por stderr lo que ve cada GPU y cómo se decide.
-static bool traza() {
+bool gpu_traza() {
   const char *e = std::getenv("VIERORDT_GPU_TRAZA");
   return e && *e == '1';
 }
 
 static void traza_memoria(const char *cuando) {
-  if (!traza()) return;
+  if (!gpu_traza()) return;
   for (size_t i = 0; i < ggml_backend_dev_count(); ++i) {
     ggml_backend_dev_t d = ggml_backend_dev_get(i);
     if (ggml_backend_dev_type(d) == GGML_BACKEND_DEVICE_TYPE_CPU) continue;
@@ -60,10 +59,11 @@ static void traza_memoria(const char *cuando) {
   }
 }
 
-bool repartir(const char *path, llama_model_params &mp, llama_context_params cp,
-              reparto &r) {
+std::string repartir(const char *path, llama_model_params &mp, llama_context_params cp,
+                     reparto &r) {
   // El registro de common va a la consola.
-  common_log_set_verbosity_thold(traza() ? 10 : -1);
+  common_log_set_verbosity_thold(gpu_traza() ? 10 : -1);
+  const auto nivel = gpu_traza() ? GGML_LOG_LEVEL_DEBUG : GGML_LOG_LEVEL_ERROR;
   traza_memoria("antes de repartir");
   size_t reserva = 1024;               // MiB libres por GPU
   if (const char *e = std::getenv("VIERORDT_GPU_RESERVA_MB")) {
@@ -75,13 +75,21 @@ bool repartir(const char *path, llama_model_params &mp, llama_context_params cp,
   try {
     const auto estado = common_fit_params(
         {path}, &mp, &cp, r.split.data(), r.sitios.data(), margen.data(),
-        cp.n_ctx, nullptr, traza() ? GGML_LOG_LEVEL_DEBUG : GGML_LOG_LEVEL_ERROR);
+        cp.n_ctx, nullptr, nivel);
     traza_memoria("después de repartir");
     // Sin ninguna capa en la GPU solo quedarían allí los búferes de cálculo:
     // más lento que la CPU sola.
-    return estado == COMMON_PARAMS_FIT_STATUS_SUCCESS && mp.n_gpu_layers != 0;
-  } catch (const std::exception &) {
-    return false;
+    if (estado != COMMON_PARAMS_FIT_STATUS_SUCCESS || mp.n_gpu_layers == 0) {
+      return "el modelo no cabe en la GPU";
+    }
+    // Una GPU sin las operaciones que pide el modelo deja todos los pesos en la
+    // CPU y se queda con restos: también es más lento que la CPU sola.
+    for (const auto &f : common_fit_measure({path}, &mp, &cp, nullptr, nullptr, nivel)) {
+      if (f.kind == common_memory_breakdown_row::DEVICE && f.model > 0) return "";
+    }
+    return "esta GPU no puede con el modelo";
+  } catch (const std::exception &e) {
+    return std::string("no se pudo repartir el modelo: ") + e.what();
   }
 }
 

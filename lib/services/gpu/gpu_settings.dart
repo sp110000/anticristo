@@ -53,7 +53,7 @@ class GpuSettings extends ChangeNotifier {
   String get devices => _devices;
 
   /// Dónde quedó el último modelo cargado: `GPU Vulkan0=14200;RAM Host=6100`.
-  /// Vacío: entero en la CPU.
+  /// Vacío: todavía no se ha cargado ninguno con la GPU activada.
   String get memoria => _memoria;
   String _memoria = '';
   set memoria(String v) {
@@ -62,6 +62,8 @@ class GpuSettings extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool get enProcesador => _memoria.isNotEmpty && !_memoria.contains('GPU ');
+
   /// Lo mismo, para la persona: «14,2 GB en la GPU y 6,1 GB en la memoria».
   String? get reparto {
     var gpu = 0, ram = 0;
@@ -69,7 +71,8 @@ class GpuSettings extends ChangeNotifier {
       final n = int.tryParse(t.split('=').last) ?? 0;
       t.startsWith('GPU') ? gpu += n : ram += n;
     }
-    if (gpu == 0) return null;
+    if (_memoria.isEmpty) return null;
+    if (gpu == 0) return 'Este modelo va en el procesador: no cabe en la GPU o la GPU no puede con él';
     String g(int mb) => (mb / 1024).toStringAsFixed(1).replaceAll('.', ',');
     return ram < 512
         ? 'Modelo entero en la GPU (${g(gpu)} GB)'
