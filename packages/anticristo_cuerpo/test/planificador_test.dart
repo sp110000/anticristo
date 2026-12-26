@@ -87,6 +87,22 @@ void main() {
     expect(p.avisos, isEmpty);
   });
 
+  test('avisa si se pide algo que la máquina no hace, diga lo que diga el modelo', () async {
+    for (final e in ['Suelta la carga en x=10, y=10', 'Drop the box at 10, 10', 'Graba un vídeo a 10 metros',
+        'Persigue a esa persona']) {
+      expect((await con([bueno]).planea(e)).avisos, anyElement(contains('solo se mueve')), reason: e);
+    }
+    for (final e in ['Sube a 10 metros, espera y vuelve', 'Ve al norte 10 metros a dejarte ver y vuelve', 'Vuela hacia el este']) {
+      expect((await con([bueno]).planea(e)).avisos, isEmpty, reason: e);
+    }
+    const plan = '{"pasos":[{"accion":"despegar","altura":60},{"accion":"ir","x":100,"y":100},{"accion":"volver"}]}';
+    Future<Plan> planea(String e) => Planificador(ficha('planeador'), (_) async => plan).planea(e);
+    final p = await planea('Aterriza en x=100, y=100');
+    expect(p.mision, isNotNull, reason: '${p.errores}');
+    expect(p.avisos, anyElement(contains('en la base')));
+    expect((await planea('Pasa por x=100, y=100 y aterriza en la base')).avisos, isEmpty);
+  });
+
   test('si una zona prohibida corta el paso, dice por dónde rodearla, y vale', () async {
     String por(List<(int, int)> l) => jsonEncode({
           'pasos': [

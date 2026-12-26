@@ -73,6 +73,15 @@ La máquina solo se mueve. No coge, suelta, busca, sigue, graba ni ve nada${vuel
     };
   }
 
+  /// Lo que se pide a menudo y ningún paso hace. No lo puede olvidar un modelo: se mira aquí.
+  static final _imposible = RegExp(
+      r'\b(suelt|solt|lanz|dej[ae] caer|recog|recoj|cog|coj|agarr|empuj|abr[aei]|cierr|busc|busqu|encuentr|persig|persegu|'
+      r'sig(ue|a) a|rastre|grab|fotogra|film|foto|v[ií]deo|vigil|dispar|fumig|roc[ií]a|riega|'
+      r'drop|release|pick|grab|push|open|search|find|follow|chase|track|record|photo|video|shoot|spray|deliver)\w*',
+      caseSensitive: false);
+  static final _aterrizaEn = RegExp(
+      r'\b(aterri[zc]\w*|land)\s+(en|sobre|a|at|on|in)\s+(el\s+punto\s+|the\s+point\s+)?\(?\s*(x\s*=\s*)?-?\d', caseSensitive: false);
+
   /// Los números del encargo que no salen en el plan. No es un error, pero suele ser señal de
   /// que se ha hecho otra cosa.
   static List<String> _faltan(String encargo, Mision m) {
@@ -81,7 +90,11 @@ La máquina solo se mueve. No coge, suelta, busca, sigue, graba ni ve nada${vuel
         for (final v in p.json.values)
           if (v is num) v.abs().toDouble()
     };
+    final pide = _imposible.firstMatch(encargo)?[0];
     return [
+      if (pide != null) 'El encargo dice «$pide» y esta máquina solo se mueve: eso no lo hará.',
+      if (m.ficha.tipo == Tipo.planeador && _aterrizaEn.hasMatch(encargo))
+        'Solo aterriza en la base, no en el punto que dice el encargo.',
       for (final n in {for (final x in RegExp(r'(?<![\w.,])\d+(?:[.,]\d+)?').allMatches(encargo)) x[0]!})
         if (!salen.any((v) => (v - double.parse(n.replaceAll(',', '.'))).abs() < 0.051))
           'El encargo dice $n y ese número no está en el plan.'
