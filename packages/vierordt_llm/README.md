@@ -76,7 +76,8 @@ CPU (portable, `GGML_NATIVE=OFF`); para Vulkan compila con `-DGGML_VULKAN=ON`
 
 `nGpuLayers = -1` pone en la GPU lo que quepa y deja el resto en RAM
 (`src/reparto.cpp`, con el cálculo de `common/fit.cpp` de llama.cpp, que mide sin
-cargar los pesos). Deja 1 GB libre por GPU; `VIERORDT_GPU_RESERVA_MB` lo cambia. Si no
+cargar los pesos). Deja 1 GB libre por GPU; `VIERORDT_GPU_RESERVA_MB` lo cambia y
+`VIERORDT_GPU_TRAZA=1` cuenta por la consola qué memoria ve y cómo decide. Si no
 cabe ninguna capa, `load` falla y la app carga en CPU. `LlamaModel.memoria` dice dónde
 quedó: `GPU Vulkan0=14200;RAM Host=6100`. De `common` solo se compilan `fit`, `log` y
 `json`; lo que piden del resto está escrito en `reparto.cpp`. Al actualizar llama.cpp,

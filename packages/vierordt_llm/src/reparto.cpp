@@ -42,9 +42,29 @@ llama_model *common_model_load(const std::vector<std::string> &rutas,
   return llama_model_load_from_file(rutas.at(0).c_str(), mp);
 }
 
+// VIERORDT_GPU_TRAZA=1: cuenta por stderr lo que ve cada GPU y cómo se decide.
+static bool traza() {
+  const char *e = std::getenv("VIERORDT_GPU_TRAZA");
+  return e && *e == '1';
+}
+
+static void traza_memoria(const char *cuando) {
+  if (!traza()) return;
+  for (size_t i = 0; i < ggml_backend_dev_count(); ++i) {
+    ggml_backend_dev_t d = ggml_backend_dev_get(i);
+    if (ggml_backend_dev_type(d) == GGML_BACKEND_DEVICE_TYPE_CPU) continue;
+    size_t libre = 0, total = 0;
+    ggml_backend_dev_memory(d, &libre, &total);
+    fprintf(stderr, "[GPU] %s: %s, %zu MB libres de %zu\n", cuando, ggml_backend_dev_name(d),
+            libre / (1024 * 1024), total / (1024 * 1024));
+  }
+}
+
 bool repartir(const char *path, llama_model_params &mp, llama_context_params cp,
               reparto &r) {
-  common_log_set_verbosity_thold(-1);  // el registro de common va a la consola
+  // El registro de common va a la consola.
+  common_log_set_verbosity_thold(traza() ? 10 : -1);
+  traza_memoria("antes de repartir");
   size_t reserva = 1024;               // MiB libres por GPU
   if (const char *e = std::getenv("VIERORDT_GPU_RESERVA_MB")) {
     reserva = std::strtoull(e, nullptr, 10);
@@ -55,7 +75,8 @@ bool repartir(const char *path, llama_model_params &mp, llama_context_params cp,
   try {
     const auto estado = common_fit_params(
         {path}, &mp, &cp, r.split.data(), r.sitios.data(), margen.data(),
-        cp.n_ctx, nullptr, GGML_LOG_LEVEL_ERROR);
+        cp.n_ctx, nullptr, traza() ? GGML_LOG_LEVEL_DEBUG : GGML_LOG_LEVEL_ERROR);
+    traza_memoria("después de repartir");
     // Sin ninguna capa en la GPU solo quedarían allí los búferes de cálculo:
     // más lento que la CPU sola.
     return estado == COMMON_PARAMS_FIT_STATUS_SUCCESS && mp.n_gpu_layers != 0;

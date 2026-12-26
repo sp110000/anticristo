@@ -46,7 +46,7 @@ jobs:
           cp build/motor/bin/default.metallib "$(dirname "$(find "$FLUTTER_ROOT" -name flutter_tester -type f | head -1)")/"
           flutter test packages/vierordt_llm/test/llama_e2e_test.dart test/llama_cpp_engine_test.dart \
             test/device_info_test.dart test/js_local_test.dart
-          VIERORDT_TEST_GPU=1 flutter test packages/vierordt_llm/test/gpu_e2e_test.dart
+          VIERORDT_GPU_TRAZA=1 VIERORDT_TEST_GPU=1 flutter test packages/vierordt_llm/test/gpu_e2e_test.dart
       - name: Compilar la app
         run: bash scripts/build_macos.sh
       - name: La app se ve a los diez segundos

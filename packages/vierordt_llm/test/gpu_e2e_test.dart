@@ -90,6 +90,8 @@ void main() {
 
     final entero = (await con(256))!;
     final todo = mb(entero, 'GPU');
+    // ignore: avoid_print
+    print('entero: ${entero.memoria}');
     await entero.dispose();
     expect(todo, greaterThan(100));
     var cabe = 256, falta = 1 << 20;
