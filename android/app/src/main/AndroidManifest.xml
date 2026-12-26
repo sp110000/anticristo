@@ -17,7 +17,7 @@
          por sideload y los PDFs ya importados. Mismo criterio que
          `vierordt_v2.db` y `VierordtModels`. -->
     <application
-        android:label="Anticristo"
+        android:label="${nombreApp}"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false">

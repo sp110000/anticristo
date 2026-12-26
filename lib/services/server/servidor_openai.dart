@@ -42,6 +42,8 @@ class ServidorOpenAi {
 
   static final _log = Logger('LocalApiServer');
   HttpServer? _server;
+  /// Respuestas en marcha: el servidor ya no las lleva, y cerrarlo no las corta.
+  final _enMarcha = <Socket>{};
   int? get puerto => _server?.port;
 
   Future<void> abrir(int puerto) async {
@@ -54,6 +56,9 @@ class ServidorOpenAi {
   Future<void> cerrar() async {
     await _server?.close(force: true);
     _server = null;
+    for (final s in _enMarcha.toList()) {
+      s.destroy();
+    }
   }
 
   // ─────────────────────────────── Peticiones ──────────────────────────────
@@ -74,21 +79,7 @@ class ServidorOpenAi {
         return _error(res, 401, 'Token incorrecto. Cópialo de Ajustes.');
       }
 
-      final ruta = req.uri.path.replaceAll(RegExp(r'/+$'), '');
-      if (req.method == 'GET' && ruta == '/v1/models') {
-        return _json(res, 200, {
-          'object': 'list',
-          'data': [
-            {'id': 'vierordt', 'object': 'model', 'owned_by': 'local'},
-          ],
-        });
-      }
-      if (req.method == 'POST' && ruta == '/v1/chat/completions') {
-        final cuerpo = jsonDecode(await utf8.decodeStream(req));
-        return _chat(res, cuerpo as Map<String, dynamic>);
-      }
-      return _error(
-          res, 404, 'Ruta no encontrada: ${req.method} ${req.uri.path}');
+      return await despachar(req);
     } catch (e, st) {
       _log.warning('[API] fallo atendiendo ${req.uri}', e, st);
       try {
@@ -97,33 +88,63 @@ class ServidorOpenAi {
     }
   }
 
+  /// Atiende una petición ya comprobada. [ficha] solo la da el enlace entre equipos
+  /// (`services/enlace`): añade los datos del modelo y `/v1/completions`, que recibe el
+  /// texto ya con el formato del modelo.
+  Future<void> despachar(HttpRequest req, {Map<String, Object?>? ficha}) async {
+    final res = req.response;
+    final ruta = req.uri.path.replaceAll(RegExp(r'/+$'), '');
+    if (req.method == 'GET' && ruta == '/v1/models') {
+      return _json(res, 200, {
+        'object': 'list',
+        'data': [
+          {'id': 'vierordt', 'object': 'model', 'owned_by': 'local',
+            if (ficha != null) 'anticristo': ficha},
+        ],
+      });
+    }
+    if (req.method == 'POST' && ruta == '/v1/chat/completions') {
+      final cuerpo = jsonDecode(await utf8.decodeStream(req)) as Map<String, dynamic>;
+      final mensajes = ApiOpenAi.turnos(cuerpo);
+      if (mensajes.isEmpty) return _error(res, 400, 'Faltan mensajes.');
+      return _enTurno(res, cuerpo, (m) => formatChat(m.plantilla, mensajes));
+    }
+    if (ficha != null && req.method == 'POST' && ruta == '/v1/completions') {
+      final cuerpo = jsonDecode(await utf8.decodeStream(req)) as Map<String, dynamic>;
+      final prompt = cuerpo['prompt'];
+      if (prompt is! String || prompt.isEmpty) return _error(res, 400, 'Falta el texto.');
+      // El texto ya lleva el formato de un modelo: con otro no se entendería.
+      if (cuerpo['model'] != ficha['modelo']) {
+        return _error(res, 409, 'El PC ha cambiado de modelo. Vuelve a conectarte.');
+      }
+      return _enTurno(res, cuerpo, (_) => prompt, crudo: true);
+    }
+    return _error(res, 404, 'Ruta no encontrada: ${req.method} ${req.uri.path}');
+  }
+
   /// Una generación nueva aborta la anterior, y hay programas que piden dos a la
   /// vez (la respuesta y el título): aquí esperan su turno.
   Future<void> _turno = Future.value();
 
-  Future<void> _chat(HttpResponse res, Map<String, dynamic> cuerpo) async {
-    final mensajes = ApiOpenAi.turnos(cuerpo);
-    if (mensajes.isEmpty) {
-      return _error(res, 400, 'Faltan mensajes.');
-    }
+  Future<void> _enTurno(HttpResponse res, Map<String, dynamic> cuerpo,
+      String Function(Motor) prompt, {bool crudo = false}) async {
     final anterior = _turno;
     final fin = Completer<void>();
     _turno = fin.future;
     try {
       await anterior;
-      await _responder(res, cuerpo, mensajes);
+      await _responder(res, cuerpo, prompt, crudo);
     } finally {
       fin.complete();
     }
   }
 
   Future<void> _responder(HttpResponse res, Map<String, dynamic> cuerpo,
-      List<TemplateTurn> mensajes) async {
+      String Function(Motor) prompt, bool crudo) async {
     final m = await motor();
     if (m.aviso != null) return _error(res, 503, m.aviso!);
     final uso = GenerationUsage();
-    final stream = m.generar(
-        formatChat(m.plantilla, mensajes), ApiOpenAi.opciones(cuerpo, uso));
+    final stream = m.generar(prompt(m), ApiOpenAi.opciones(cuerpo, uso));
 
     final lector = LectorLlamadas(ApiOpenAi.herramientas(cuerpo));
     final id = 'chatcmpl-${DateTime.now().microsecondsSinceEpoch}';
@@ -151,25 +172,31 @@ class ServidorOpenAi {
         ..persistentConnection = false
         ..headers.chunkedTransferEncoding = false;
       final red = await res.detachSocket();
+      _enMarcha.add(red);
+      // Cada trozo sale en cuanto está, sin esperar a juntarse con el siguiente.
+      red.setOption(SocketOption.tcpNoDelay, true);
       final roto = Completer<void>();
       void seFue([Object? _]) => roto.isCompleted ? null : roto.complete();
       red.listen((_) {}, onDone: seFue, onError: seFue);
-      unawaited(red.done.then(seFue, onError: seFue));
+      unawaited(red.done.then(seFue, onError: seFue)
+          .whenComplete(() => _enMarcha.remove(red)));
       // `flush` no vuelve nunca si la conexión muere mientras espera.
       Future<void> vaciar() => Future.any([red.flush(), roto.future]);
       void enviar(Map<String, dynamic> delta, {String? fin}) {
         red.write('data: ${jsonEncode({
               'id': id,
-              'object': 'chat.completion.chunk',
+              'object': crudo ? 'text_completion' : 'chat.completion.chunk',
               'created': creado,
               'model': 'vierordt',
               'choices': [
-                {'index': 0, 'delta': delta, 'finish_reason': fin},
+                {'index': 0, if (crudo) 'text': delta['content'] ?? '' else 'delta': delta,
+                  'finish_reason': fin},
               ],
+              if (crudo && fin != null) 'usage': {'completion_tokens': uso.completionTokens},
             })}\n\n');
       }
 
-      enviar({'role': 'assistant'});
+      if (!crudo) enviar({'role': 'assistant'});
       try {
         await for (final trozo in stream) {
           final t = lector.leer(trozo);
@@ -202,13 +229,13 @@ class ServidorOpenAi {
     final conLlamadas = lector.llamadas.isNotEmpty;
     return _json(res, 200, {
       'id': id,
-      'object': 'chat.completion',
+      'object': crudo ? 'text_completion' : 'chat.completion',
       'created': creado,
       'model': 'vierordt',
       'choices': [
         {
           'index': 0,
-          'message': {
+          if (crudo) 'text': '$b' else 'message': {
             'role': 'assistant',
             'content': conLlamadas && b.toString().trim().isEmpty ? null : b.toString(),
             if (conLlamadas)

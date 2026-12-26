@@ -20,6 +20,7 @@ import '../catalog/catalog_persistence.dart';
 import '../chat_template.dart';
 import '../generation_coordinator.dart';
 import '../model_manager.dart';
+import '../uso_modelo.dart';
 import 'servidor_openai.dart';
 
 class LocalApiServer {
@@ -31,7 +32,7 @@ class LocalApiServer {
   static const _kActivo = 'api_local_activa';
   static const _kToken = 'api_local_token';
 
-  late final _servidor = ServidorOpenAi(token: () => _token, motor: _motor);
+  late final _servidor = ServidorOpenAi(token: () => _token, motor: motor);
   String _token = '';
   String? ultimoError;
 
@@ -86,7 +87,8 @@ class LocalApiServer {
   @visibleForTesting
   Stream<String> Function(String prompt, GenerationOptions opciones)? generador;
 
-  Future<Motor> _motor() async {
+  /// Con qué responde la app ahora mismo.
+  Future<Motor> motor() async {
     if (generador case final g?) {
       return (aviso: null, plantilla: ChatTemplate.chatml, generar: g);
     }
@@ -97,8 +99,15 @@ class LocalApiServer {
       aviso: ocupado ??
           (ctx == null ? 'No hay ningún modelo cargado en Anticristo.' : null),
       plantilla: m.activeTemplate,
-      generar: (String p, GenerationOptions o) =>
-          m.generateStream(contextId: ctx, prompt: p, options: o),
+      generar: (String p, GenerationOptions o) async* {
+        if (!m.uso.ocupar(UsuarioModelo.otro)) throw StateError(m.uso.impedimento(null)!);
+        try {
+          yield* m.generateStream(
+              contextId: ctx, prompt: p, options: o, usuario: UsuarioModelo.otro);
+        } finally {
+          m.uso.liberar(UsuarioModelo.otro);
+        }
+      },
     );
   }
 }

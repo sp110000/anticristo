@@ -7,6 +7,7 @@ import 'biblioteca/ajustes_motor.dart';
 import 'biblioteca/arquitecturas.dart';
 import 'biblioteca/ficha_modelo.dart';
 import 'chat_template.dart';
+import 'enlace/enlace.dart';
 import 'plantilla_jinja.dart';
 import 'engine/motor_info.dart';
 import 'uso_modelo.dart';
@@ -119,6 +120,10 @@ class ModelManager extends ChangeNotifier {
   /// Ventana en tokens: la elegida o la que corresponde a la memoria, sin pasar
   /// nunca de la que admite el modelo activo.
   int get contextSize {
+    final remota = _remota(_activeModel?.locator)?.ventana;
+    if (remota != null) {
+      return ajustes.contexto > 0 ? math.min(ajustes.contexto, remota) : remota;
+    }
     final pedido = ajustes.contexto > 0
         ? ajustes.contexto
         : ContextPolicy.window(
@@ -246,7 +251,10 @@ class ModelManager extends ChangeNotifier {
 
   /// Cambia de modelo. El anterior sigue en el dispositivo y el trabajo abierto
   /// en el chat y en Code no se toca. Si el nuevo no carga, vuelve el anterior.
-  Future<void> usarModelo(FichaModelo f) async {
+  Future<void> usarModelo(FichaModelo f) => _usar(
+      StoredModel(locator: f.locator, name: f.nombre, sizeBytes: f.bytes), f);
+
+  Future<void> _usar(StoredModel m, [FichaModelo? f]) async {
     const id = ModelId.general;
     if (_isGenerating[id] == true ||
         uso.titular != null ||
@@ -259,22 +267,39 @@ class ModelManager extends ChangeNotifier {
     if (getState(id) == ModelState.ready) await unloadModel(id, force: true);
     _setState(id, ModelState.loading);
     try {
-      await _loadFromLocator(id,
-          StoredModel(locator: f.locator, name: f.nombre, sizeBytes: f.bytes));
+      await _loadFromLocator(id, m);
     } catch (e) {
-      f.ultimoError = '$e';
-      _log.warning('[MODEL] "${f.nombre}" no carga: $e');
-      if (anterior != null && anterior.locator != f.locator) {
+      f?.ultimoError = '$e';
+      _log.warning('[MODEL] "${m.name}" no carga: $e');
+      if (anterior != null && anterior.locator != m.locator) {
         try {
           await _loadFromLocator(id, anterior);
         } catch (_) {
-          _setState(id, ModelState.error, error: 'No se pudo cargar ${f.nombre}: $e');
+          _setState(id, ModelState.error, error: 'No se pudo cargar ${m.name}: $e');
         }
       } else {
-        _setState(id, ModelState.error, error: 'No se pudo cargar ${f.nombre}: $e');
+        _setState(id, ModelState.error, error: 'No se pudo cargar ${m.name}: $e');
       }
-      throw StateError('No se pudo cargar ${f.nombre}: $e');
+      throw StateError('No se pudo cargar ${m.name}: $e');
     }
+  }
+
+  /// Responde con el modelo de otro equipo (docs/26). Con el enlace apagado, que es lo
+  /// de fábrica, no hay forma de llegar aquí con un motor que sepa hacerlo.
+  Future<void> usarRemoto(DestinoRemoto d) async {
+    final motor = _engine;
+    if (!enlaceHabilitado || motor is! ConRemotos) {
+      throw StateError('El enlace con otros equipos está apagado.');
+    }
+    final f = await (motor as ConRemotos).registrar(d);
+    await _usar(StoredModel(
+        locator: d.locator, name: '${f.modelo} · ${d.nombre}', sizeBytes: 0));
+  }
+
+  FichaRemota? _remota(String? locator) {
+    final motor = _engine;
+    return enlaceHabilitado && motor is ConRemotos
+        ? (motor as ConRemotos).fichaRemota(locator) : null;
   }
 
   /// Añade un GGUF sin cargarlo.
@@ -477,10 +502,13 @@ class ModelManager extends ChangeNotifier {
       _log.warning('No se pudo leer la plantilla de chat: $e');
     }
     activeLocator = path;
-    activeTemplate = resolveTemplate(jinja: jinja, name: name);
+    final remota = _remota(path);
+    activeTemplate = remota?.plantilla ?? resolveTemplate(jinja: jinja, name: name);
     PlantillaJinja.activa = null;
     if (activeTemplate == ChatTemplate.propia) {
-      final t = PlantillaJinja.tokens(await _store.cabecera(path));
+      final t = remota != null
+          ? (bos: remota.bos, eos: remota.eos)
+          : PlantillaJinja.tokens(await _store.cabecera(path));
       PlantillaJinja.activa =
           PlantillaJinja.compilar(jinja, bos: t.bos, eos: t.eos);
     }
@@ -1043,6 +1071,7 @@ class ModelManager extends ChangeNotifier {
   }
 
   Future<void> _trasCargar(StoredModel m, int ms) async {
+    if (DestinoRemoto.es(m.locator)) return;
     final f = await _registrar(m) ?? ficha(m.locator);
     if (f != null) {
       f
@@ -1058,7 +1087,9 @@ class ModelManager extends ChangeNotifier {
   /// Carga en memoria un modelo ya presente en el almacén.
   Future<void> _loadFromLocator(ModelId id, StoredModel stored) async {
     // La ficha primero: el contexto no puede pasar del que admite el modelo.
-    if (!stored.locator.startsWith('http')) await _registrar(stored);
+    if (!stored.locator.startsWith('http') && !DestinoRemoto.es(stored.locator)) {
+      await _registrar(stored);
+    }
     final previo = _activeModel;
     _activeModel = stored;
     final sw = Stopwatch()..start();

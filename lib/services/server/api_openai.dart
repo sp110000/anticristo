@@ -118,7 +118,7 @@ class ApiOpenAi {
       topP: n('top_p'),
       seed: (cuerpo['seed'] as num?)?.toInt(),
       // Repetir es normal en código y en los argumentos de una herramienta.
-      repeatPenalty: herramientas(cuerpo).isEmpty ? null : 1.0,
+      repeatPenalty: n('repeat_penalty') ?? (herramientas(cuerpo).isEmpty ? null : 1.0),
       stop: [
         // El resultado lo pone el programa conectado, no el modelo.
         if (herramientas(cuerpo).isNotEmpty) '<tool_response>',

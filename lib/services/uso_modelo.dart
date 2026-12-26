@@ -6,7 +6,11 @@
 /// Quién puede reservar el modelo cargado durante una tarea completa.
 enum UsuarioModelo {
   chat('El chat'),
-  code('Anticristo Code');
+  code('Anticristo Code'),
+
+  /// La API local o el enlace con otro equipo, mientras responden: sin reserva, escribir
+  /// en el chat cortaba su respuesta y el programa la daba por completa.
+  otro('Otro programa o equipo');
 
   const UsuarioModelo(this.nombre);
   final String nombre;
