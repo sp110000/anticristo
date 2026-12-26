@@ -476,7 +476,7 @@ class DiskRepo implements LocalRepo {
         for (final orden in c.ordenes) {
           final r = await _lanzar(tmp.path, orden, Herramienta(c.nombre, orden, RegExp(''),
               montajes: c.entorno.montajes, entorno: c.entorno.variables), 200000);
-          if (r.codigo == 0) continue;
+          if (r.codigo == 0 || Comprobacion.ajeno(r.salida)) continue;
           bien = false;
           salida.add(r.salida.trim().isEmpty ? '${c.nombre}: ${orden.last} no es válido' : r.salida.trim());
         }
@@ -575,7 +575,7 @@ class DiskRepo implements LocalRepo {
       final code = await proc.exitCode;
       await streams;
       if (_cancelled || timedOut) throw StateError('Cancelado o tiempo agotado');
-      if (code == 127 || output.contains('bwrap:') || output.contains('prlimit:')) {
+      if ((code == 127 && h == null) || output.contains('bwrap:') || output.contains('prlimit:')) {
         throw StateError(output);
       }
       return (codigo: code, salida: output, diagnostico: diagnostic);

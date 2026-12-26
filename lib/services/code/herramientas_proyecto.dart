@@ -87,6 +87,9 @@ class HerramientasProyecto {
       if (!f.existsSync()) continue;
       final real = f.resolveSymbolicLinksSync();
       if (real == root || p.isWithin(root, real)) continue;
+      // El driver de Swift decide qué hacer por el nombre con que se le llama.
+      final mismo = p.join(p.dirname(real), nombre);
+      if (nombre.startsWith('swift') && File(mismo).existsSync()) return mismo;
       return real;
     }
     return null;
@@ -259,6 +262,7 @@ class HerramientasProyecto {
         'ruby' => _entornoRuby(),
         'python3' => _entornoPython(),
         'dotnet' => _entornoDotnet(),
+        'pwsh' => _entornoPwsh(),
         'cc1obj' => _entornoObjC(),
         _ => _entornoSimple(nombre),
       };
@@ -423,19 +427,40 @@ class HerramientasProyecto {
 
   String get _nuget => env['NUGET_PACKAGES'] ?? '${env['HOME']}/.nuget/packages';
 
+  /// .NET deja sus cerrojos en la carpeta personal que diga este archivo. El de verdad no se
+  /// enseña: lleva los nombres de quienes usan el equipo.
+  String _usuario() {
+    final id = RegExp(r'^[UG]id:\s+(\d+)', multiLine: true)
+        .allMatches(File('/proc/self/status').readAsStringSync()).map((m) => m[1]).join(':');
+    return (File(p.join(cache().path, 'passwd'))
+          ..writeAsStringSync('anticristo:x:$id::/tmp:/bin/sh\n'))
+        .path;
+  }
+
+  /// PowerShell es un programa de .NET y tiene sus mismas necesidades.
+  Entorno? _entornoPwsh() {
+    final exe = buscar('pwsh');
+    if (exe == null || !Platform.isLinux) return null;
+    final base = p.dirname(exe);
+    if (base == '/' || base == env['HOME']) return null;
+    return (exe: exe, montajes: {
+      _usuario(): '/etc/passwd',
+      if (!p.isWithin('/usr', exe)) base: base,
+    }, variables: {
+      'PATH': '$base:/usr/bin:/bin',
+      'DOTNET_EnableWriteXorExecute': '0',
+      'POWERSHELL_TELEMETRY_OPTOUT': '1',
+      'POWERSHELL_UPDATECHECK': 'Off',
+    });
+  }
+
   Entorno? _entornoDotnet() {
     final exe = buscar('dotnet');
     if (exe == null || !Platform.isLinux) return null;
     final base = p.dirname(exe);
     if (base == '/' || base == env['HOME']) return null;
-    // .NET deja sus cerrojos en la carpeta personal que diga este archivo. El de verdad no se
-    // enseña: lleva los nombres de quienes usan el equipo.
-    final id = RegExp(r'^[UG]id:\s+(\d+)', multiLine: true)
-        .allMatches(File('/proc/self/status').readAsStringSync()).map((m) => m[1]).join(':');
-    final usuario = File(p.join(cache().path, 'passwd'))
-      ..writeAsStringSync('anticristo:x:$id::/tmp:/bin/sh\n');
     return (exe: exe, montajes: {
-      usuario.path: '/etc/passwd',
+      _usuario(): '/etc/passwd',
       if (!p.isWithin('/usr', exe)) base: base,
       if (Directory(_nuget).existsSync()) _nuget: '/nuget',
     }, variables: {
@@ -529,10 +554,17 @@ class HerramientasProyecto {
   List<String> companeros(Lenguaje l, String a, Iterable<String> n, String Function(String) texto) => [
         for (final x in n)
           if (x != a && !Lenguaje.esPrueba(x) && !Proteccion.esPrueba(x) &&
-              l.extensiones.contains(Lenguaje.extension(x)) &&
+              _mismo(l, x, texto) &&
               !(l.programa?.hasMatch(texto(x)) ?? false))
             x
       ]..sort();
+
+  static bool _mismo(Lenguaje l, String x, String Function(String) texto) {
+    final e = Lenguaje.extension(x);
+    return l.extensiones.contains(e) ||
+        // Extensiones que comparten dos lenguajes: decide el contenido.
+        (e == 'm' || e == 'v') && identical(Lenguaje.de(x, texto(x)), l);
+  }
 
   /// ¿Se podrían ejecutar pruebas de estos archivos cuando las haya?
   bool admitePruebas(Iterable<String> archivos) => archivos.any((n) =>

@@ -10,6 +10,7 @@
 import 'package:path/path.dart' as p;
 
 import 'herramientas_proyecto.dart';
+import 'lenguajes.dart';
 
 /// Una comprobación: [porArchivo] la repite con cada archivo cambiado.
 class Comprobacion {
@@ -18,11 +19,21 @@ class Comprobacion {
   final List<String> argumentos;
   final List<String> archivos;
   final bool porArchivo;
+
+  /// El resto del código, para los compiladores que lo necesitan a la vez.
+  final List<String> Function(String archivo)? junto;
   const Comprobacion(this.nombre, this.entorno, this.argumentos, this.archivos,
-      {this.porArchivo = true});
+      {this.porArchivo = true, this.junto});
+
+  /// Falta otra parte del proyecto que este compilador pide ya compilada: no
+  /// dice nada del archivo.
+  static final _falta = RegExp(
+      r'Cannot open module file|unit "\w+" not found in library|Could not find module|Unbound module|'
+      r"Can't find unit|cannot open file: \w+$", multiLine: true);
+  static bool ajeno(String salida) => _falta.hasMatch(salida);
 
   Iterable<List<String>> get ordenes => porArchivo
-      ? archivos.map((a) => [entorno.exe, ...argumentos, './$a'])
+      ? archivos.map((a) => [entorno.exe, ...argumentos, './$a', ...?junto?.call(a)])
       : [[entorno.exe, ...argumentos, ...archivos.map((a) => './$a')]];
 }
 
@@ -58,13 +69,12 @@ class Comprobador {
     'cc': ('g++', 'g++', ['-fsyntax-only', '-std=c++17', '-I.', '-Iinclude', '-Isrc']),
     'hs': ('ghc', 'ghc', ['-fno-code', '-isrc']),
     'f90': ('gfortran', 'gfortran', ['-fsyntax-only']),
-    'pas': ('fpc', 'fpc', ['-s', '-Cn', '-o/tmp/x']),
+    'pas': ('fpc', 'fpc', ['-s', '-Cn', '-o/tmp/x', '-FU/tmp', '-Fusrc', '-Fu.']),
     'swift': ('swiftc', 'swiftc', ['-parse']),
     'zig': ('zig ast-check', 'zig', ['ast-check']),
-    'nim': ('nim check', 'nim', ['check', '--hints:off']),
+    'nim': ('nim check', 'nim', ['check', '--hints:off', '--path:src', '--path:.', '--nimcache:/tmp/nim']),
     'ml': ('ocamlc', 'ocamlc', ['-i']),
     'erl': ('erlc', 'erlc', ['-o', '/tmp']),
-    'cob': ('cobc', 'cobc', ['-fsyntax-only']),
     'go': ('gofmt', 'gofmt', ['-e', '-l']),
     'd': ('dmd', 'ldmd2|dmd|gdmd', ['-o-', '-Isrc', '-I.']),
     'zsh': ('zsh -n', 'zsh', ['-n']),
@@ -122,9 +132,17 @@ class Comprobador {
               const ['-proc:none', '-encoding', 'UTF-8', '-Xmaxerrs', '400', '-d', '/tmp/clases'], java,
               porArchivo: false));
         }
+      } else if (ext == 'cob' || ext == 'cbl') {
+        if (h.entorno('cobc') case final e?) {
+          out.add(Comprobacion('cobc', (exe: '/bin/sh', montajes: e.montajes, variables: e.variables), [
+            '-c', '${Lenguaje.formatoCobol} exec "\$c" -fsyntax-only \$f "\$@"', 'sh', e.exe], lista));
+        }
       } else if (_sueltos[ext] case final s?) {
         if (h.entornoDe(s.$2) case final e?) {
-          out.add(Comprobacion(s.$1, e, s.$3, lista.take(12).toList()));
+          out.add(Comprobacion(s.$1, e, s.$3, lista.take(12).toList(),
+              junto: const {'sv', 'vala'}.contains(ext)
+                  ? (a) => h.companeros(Lenguaje.de(a)!, a, todos, h.lee)
+                  : null));
         }
       }
     }

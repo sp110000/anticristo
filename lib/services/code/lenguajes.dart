@@ -107,7 +107,8 @@ esac
   static Orden _ordenado(String modo) =>
       (e, a, otros) => ['/bin/sh', '-c', _porOrden, 'sh', modo, e[0], a, ...otros];
 
-  static const _objetivoC = Lenguaje('Objective-C', ['mm'], ['gcc', 'cc1obj'], _ordenObjC,
+  static final _objetivoC = Lenguaje('Objective-C', const ['mm'], const ['gcc', 'cc1obj'], _ordenObjC,
+      programa: RegExp(r'\bmain\s*\('),
       prueba: 'Es un programa con main que comprueba con assert de <assert.h>. ');
   static List<String> _ordenObjC(List<String> e, String a, List<String> otros) => [
         '/bin/sh', '-c', _yEjecuta, 'sh', e[0], '-I.', '-Isrc', a, ...otros, '-lobjc', '-o', '/tmp/programa'];
@@ -155,7 +156,7 @@ esac
         prueba: 'Carga el código con (load "ruta/desde/la/raíz.lisp") y comprueba con (assert …). '),
     Lenguaje('Emacs Lisp', ['el'], ['emacs'], _con(['--batch', '-Q', '-l']),
         prueba: 'Carga el código con (load-file "ruta/desde/la/raíz.el") y, si algo no coincide, (error …). '),
-    const Lenguaje('Clojure', ['clj'], ['clojure|clj'], _directo,
+    const Lenguaje('Clojure', ['clj'], ['clojure|clj', 'java'], _directo,
         prueba: 'Carga el código con (load-file "ruta/desde/la/raíz.clj") y comprueba con (assert …). '),
     const Lenguaje('Tcl', ['tcl'], ['tclsh'], _directo,
         prueba: 'Carga el código con «source ruta/desde/la/raíz.tcl» y, si algo no coincide, «error …». '),
@@ -163,9 +164,9 @@ esac
     Lenguaje('AWK', ['awk'], ['gawk|awk'], (e, a, otros) => [e[0], for (final o in otros) ...['-f', o], '-f', a],
         programa: RegExp(r'^\s*(BEGIN|END|/|\$|\{)', multiLine: true),
         prueba: 'Las funciones del proyecto ya están cargadas; en BEGIN hace exit 1 si algo no coincide. '),
-    const Lenguaje('Groovy', ['groovy'], ['groovy'], _directo,
+    const Lenguaje('Groovy', ['groovy'], ['groovy', 'java'], _directo,
         prueba: 'Carga el código con «def m = evaluate(new File("ruta/desde/la/raíz.groovy"))» y comprueba con assert. '),
-    const Lenguaje('OCaml', ['ml'], ['ocaml'], _directo,
+    Lenguaje('OCaml', ['ml'], ['ocaml'], _con(['-I', '/work']),
         prueba: 'Carga el código con «#use "ruta/desde/la/raíz.ml";;» y comprueba con assert. '),
     const Lenguaje('Standard ML', ['sml'], ['poly'], _ordenSml,
         prueba: 'Carga el código con «use "ruta/desde/la/raíz.sml";» y, si algo no coincide, '
@@ -238,7 +239,7 @@ esac
         programa: RegExp(r'^\s*(suspend\s+)?fun\s+main\s*\(', multiLine: true),
         prueba: 'Tiene fun main() y comprueba con check(…). Sin JUnit. '),
     Lenguaje('Kotlin', ['kts'], ['kotlinc'], _con(['-script'])),
-    Lenguaje('Scala', ['scala', 'sc'], ['scala', 'scalac'], (e, a, otros) => ['/bin/sh', '-c',
+    Lenguaje('Scala', ['scala', 'sc'], ['scala', 'scalac', 'java'], (e, a, otros) => ['/bin/sh', '-c',
         r's=$1; c=$2; m=$3; shift 3; mkdir -p /tmp/clases; "$c" -d /tmp/clases "$@" && exec "$s" -cp /tmp/clases "$m"',
         'sh', e[0], e[1], a.split('/').last.split('.').first, a, ...otros], archivo: 'tests/NuevaTest.scala',
         programa: RegExp(r'\bdef\s+main\s*\(|\bextends\s+App\b'),
@@ -260,9 +261,10 @@ esac
       ['/bin/sh', '-c', r'exec "$1" "./$2" -e bye', 'sh', e[0], a];
   static List<String> _ordenSql(List<String> e, String a, List<String> _) =>
       ['/bin/sh', '-c', r'exec "$0" -bail -header -column < "$1"', e[0], a];
+  /// Sin columnas fijas si el programa no las usa.
+  static const formatoCobol = r'''c=$1; shift; f=''; grep -qiE '^ {0,6}[a-z]' "$1" && f=-free;''';
   static List<String> _ordenCobol(List<String> e, String a, List<String> otros) => ['/bin/sh', '-c',
-      // Sin columnas fijas si el programa no las usa.
-      r'''c=$1; shift; f=''; grep -qiE '^ {0,6}[a-z]' "$1" && f=-free; "$c" -x $f -o /tmp/programa "$@" && exec /tmp/programa''',
+      '$formatoCobol "\$c" -x \$f -o /tmp/programa "\$@" && exec /tmp/programa',
       'sh', e[0], a, ...otros];
   static List<String> _ordenD(List<String> e, String a, List<String> otros) => ['/bin/sh', '-c',
       r'''c=$1; shift; case $c in *gdc*) s='-o /tmp/programa' ;; *) s='-of=/tmp/programa -od=/tmp' ;; esac
