@@ -47,6 +47,11 @@ void main() {
   });
 
   group('no molesta donde no toca', () {
+    test('en una prueba suele ser inventada', () {
+      final h = Secretos.enLinea('test/a_test.dart', 1, "const k = 'AKIA1234567890ABCDEF';").single;
+      expect(h.estado, EstadoHallazgo.duda);
+      expect(h.descripcion, contains('Está en una prueba'));
+    });
     test('línea comentada', () {
       expect(en('// const k = "AKIA1234567890ABCDEF";'), isEmpty);
     });
