@@ -64,7 +64,10 @@ jobs:
         env:
           PYTHON: /tmp/py/bin/python
           CUERPO: /tmp/cuerpo
-        run: bash ensayo/ensayo.sh ${{ matrix.tipo }} ${{ matrix.caso }} 3
+          TOPE: '480'
+        # En tiempo real: a ritmo 3, una pausa de 0,33 s del servidor ya es un segundo sin
+        # noticias de la máquina, y el guardián se retira (como debe).
+        run: bash ensayo/ensayo.sh ${{ matrix.tipo }} ${{ matrix.caso }} 1
 
   robot:
     name: robot (ROS 2) · ${{ matrix.caso }}

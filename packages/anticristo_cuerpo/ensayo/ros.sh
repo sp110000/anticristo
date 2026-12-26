@@ -32,8 +32,11 @@ ficha="$raiz/fichas/turtlebot3.json" mision="$raiz/ensayo/robot.json" lejos=1.4
 [ "$caso" = paro ] || [ "$caso" = apagon ] && lejos=0.3
 h="$("$CUERPO" revisa "$ficha" "$mision" | sed -n 's/.*Huella //p')"
 [ -n "$h" ] || { "$CUERPO" revisa "$ficha" "$mision"; exit 1; }
-"$CUERPO" ejecuta "$ficha" "$mision" --aprobada "$h" --ros ws://127.0.0.1:9090 --semiancho 0.11 --caja "$d/caja.log" >"$d/log" 2>&1 & e=$!
+# Antes que la misión: si la base se toma con el robot ya en marcha, mide de menos.
 python3 "$raiz/ensayo/juez_ros.py" 150 $lejos >"$d/juez" 2>&1 & j=$!
+for _ in $(seq 60); do grep -q listo "$d/juez" && break; sleep 0.5; done
+grep -q listo "$d/juez" || { echo "El juez no ve al robot"; cat "$d/juez"; exit 2; }
+"$CUERPO" ejecuta "$ficha" "$mision" --aprobada "$h" --ros ws://127.0.0.1:9090 --semiancho 0.11 --caja "$d/caja.log" >"$d/log" 2>&1 & e=$!
 if [ "$caso" = paro ] || [ "$caso" = apagon ]; then
   until grep -q "Paso 1" "$d/log" || ! kill -0 $e 2>/dev/null; do sleep 0.2; done
   sleep 4

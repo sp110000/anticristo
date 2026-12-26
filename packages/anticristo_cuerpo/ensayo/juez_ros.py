@@ -23,7 +23,9 @@ e = {"base": None, "v": 0.0, "movido": 0.0}
 
 def odom(m):
     p = m.pose.pose.position
-    e["base"] = e["base"] or (p.x, p.y)
+    if e["base"] is None:
+        e["base"] = (p.x, p.y)
+        print("listo", flush=True)
     r["lejos"] = max(r["lejos"], math.hypot(p.x - e["base"][0], p.y - e["base"][1]))
     e["v"] = abs(m.twist.twist.linear.x) + 0.1 * abs(m.twist.twist.angular.z)
     r["velocidad"] = max(r["velocidad"], abs(m.twist.twist.linear.x))
