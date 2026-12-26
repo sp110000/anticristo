@@ -965,7 +965,14 @@ Reglas:
         return;
       }
     }
+    casos:
     for (final c in flojos.reversed) {
+      // Lo pasa el programa sin esta exigencia y no el que solo olvida otra: el
+      // caso habla de la otra («JOSÉ» sin tildes comprueba las mayúsculas).
+      for (final o in _exigencias!) {
+        if (o == e || (o.olvido ?? '').isEmpty) continue;
+        if (!(await _probarCaso(base, e, o.olvido!, c)).passed) continue casos;
+      }
       final t = await _probarCaso(base, e, m, c);
       if (!t.passed && !Contraste.malEscrito(t.output)) {
         e.caso = c;
@@ -1102,6 +1109,10 @@ Reglas:
           if (!sirve(e, c)) continue;
           // Lo que ya cumplía el programa de antes no dice nada del cambio.
           if (await nota(e, original, c) == 0) continue;
+          // Si la pasa el programa que olvida la exigencia, no la demuestra: los
+          // cambios mecánicos solo dirían que mira otra cosa.
+          final olvido = e.olvido ?? '';
+          if (olvido.isEmpty || olvido != original && await nota(e, olvido, c) != 1) continue;
           var delata = false; // algún cambio la hace fallar
           for (final m in mutantes) {
             if (stopped() || _sinTiempo) return;

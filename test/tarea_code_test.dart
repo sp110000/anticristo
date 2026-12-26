@@ -162,9 +162,14 @@ void main() {
       expect(await con(bien), isFalse);
     });
 
-    // Medido con Gemma: el programa solo ignora las mayúsculas y salía verificado.
-    for (final consulta in ['josé', 'JOSÉ']) {
-      test('un «defecto» que añade lo que falta no demuestra nada ($consulta)', () async {
+    // Medido dos veces con Gemma: el programa solo ignora las mayúsculas y salía verificado.
+    // [torpe]: al pedirle solo las tildes, el modelo devuelve el programa sin tocar.
+    // [quita]: el «defecto» no añade nada; rompe las mayúsculas en vez de las tildes.
+    for (final (consulta, torpe, quita) in [
+      ('josé', false, false), ('JOSÉ', false, false), ('josé', true, false), ('JOSÉ', true, false),
+      ('josé', true, true), ('JOSÉ', true, true), ('JOSÉ', false, true),
+    ]) {
+      test('ignorar solo las mayúsculas no cumple lo de las tildes ($consulta, torpe: $torpe, quita: $quita)', () async {
         String agenda(String q, String n) => js('class Agenda {\n  constructor() {\n    this.contactos = [];\n  }\n\n'
             '  agregar(nombre) {\n    this.contactos.push({ nombre });\n  }\n\n  buscar(texto) {\n'
             '    const t = $q;\n    return this.contactos.filter((c) => $n.includes(t));\n  }\n}\n\n'
@@ -187,11 +192,14 @@ void main() {
           if (s == Contraste.sistema) return x.contains('«tildes') ? caso('José María', consulta) : caso('Marta Gil', 'marta');
           if (s == Contraste.sistemaOlvido) {
             if (x.contains('UN solo fallo')) {
-              return tildes
+              return tildes && quita
+                  ? agenda('texto', 'c.nombre.toLowerCase()')
+                  : tildes
                   ? agenda('texto$sinTildes', "c.nombre.toLowerCase().replace(/[\\u0300-\\u036f]/g, '')")
                   : agenda('texto', 'c.nombre');
             }
-            return x.contains('mayúsculas') ? soloMayusculas : agenda('texto$sinTildes', 'c.nombre$sinTildes');
+            return x.contains('mayúsculas') ? soloMayusculas : torpe ? agenda('texto', 'c.nombre')
+                : agenda('texto$sinTildes', 'c.nombre$sinTildes');
           }
           if (s == Contraste.sistemaCuenta) return '';
           return acciones++ == 0 ? 'plan' : acciones == 2 ? '{"tool":"write","file":"src/agenda.js"}\n$soloMayusculas' : '{"final":"hecho"}';
