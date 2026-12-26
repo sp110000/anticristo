@@ -1,0 +1,147 @@
+name: Banco de Code (medida)
+
+# Mide el agente con modelos reales repartiendo los encargos entre varias máquinas: lo que
+# en un equipo son horas, aquí son minutos. Qué se mide lo dice tool/banco_ci.json; con
+# «comparar_con» mide también esa versión, en la misma clase de máquina.
+# No publica nada. Se lanza a mano o al cambiar ese archivo en una rama de Code.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/code-*']
+    paths: ['tool/banco_ci.json']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: banco-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.38.10 # la de pubspec.lock (ver CLAUDE.md)
+
+jobs:
+  prepara:
+    name: Compilar
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    outputs:
+      matriz: ${{ steps.reparto.outputs.matriz }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Motor
+        run: |
+          cmake -S packages/vierordt_llm/src -B /tmp/native -DCMAKE_BUILD_TYPE=Release > /dev/null
+          cmake --build /tmp/native -j 4 > /dev/null
+          mkdir -p banco/lib
+          find /tmp/native -name '*.so' -exec cp -L {} banco/lib/ \;
+          cmake -S packages/anticristo_js/src -B /tmp/js -DCMAKE_BUILD_TYPE=Release > /dev/null
+          cmake --build /tmp/js -j 4 > /dev/null
+          cp "$(find /tmp/js -name 'libanticristo_js.so' | head -1)" banco/lib/
+          ls banco/lib
+      - name: El programa, y el de la versión con la que se compara
+        run: |
+          flutter pub get --enforce-lockfile > /dev/null
+          dart compile exe bin/anticristo_code.dart -o banco/ahora
+          antes=$(jq -r '.comparar_con // ""' tool/banco_ci.json)
+          if [ -n "$antes" ]; then
+            git worktree add -q /tmp/antes "$antes"
+            (cd /tmp/antes && flutter pub get --enforce-lockfile > /dev/null && dart compile exe bin/anticristo_code.dart -o "$GITHUB_WORKSPACE/banco/antes")
+          fi
+          cp tool/banco_code.py banco/
+      - id: reparto
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import json, sys
+          sys.path.insert(0, 'tool')
+          from banco_code import TAREAS
+          c = json.load(open('tool/banco_ci.json'))
+          todas = [t for t in (c.get('tareas') or '').split(',') if t] or list(TAREAS)
+          n = min(c['partes'], len(todas))
+          versiones = ['ahora'] + (['antes'] if c.get('comparar_con') else [])
+          print('matriz=' + json.dumps({'include': [
+              {**m, 'version': v, 'parte': i, 'tareas': ','.join(todas[i::n]), 'segundos': c['segundos']}
+              for m in c['modelos'] for v in versiones for i in range(n)]}))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: programa
+          path: banco
+          retention-days: 3
+
+  mide:
+    name: ${{ matrix.nombre }} · ${{ matrix.version }} · ${{ matrix.parte }}
+    needs: prepara
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepara.outputs.matriz) }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: programa
+          path: banco
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap > /dev/null
+      - name: Modelo
+        run: |
+          curl -fsSL --retry 5 -o "$NOMBRE.gguf" "$URL"
+          echo "$SHA  $NOMBRE.gguf" | sha256sum -c -
+        env:
+          NOMBRE: ${{ matrix.nombre }}
+          URL: ${{ matrix.url }}
+          SHA: ${{ matrix.sha256 }}
+      - name: Los lenguajes del banco funcionan aquí
+        run: node --version; python3 --version; go version; ruby --version; cargo --version; dart --version
+      - name: Medir, sin red
+        run: |
+          chmod +x "banco/$VERSION"
+          export VIERORDT_LLM_LIB="$PWD/banco/lib/libvierordt_llm.so" LD_LIBRARY_PATH="$PWD/banco/lib"
+          export DART_SDK="$FLUTTER_ROOT/bin/cache/dart-sdk" ANTICRISTO_TRACE="$PWD/res/traza-$PARTE.txt"
+          mkdir -p res
+          sudo unshare -n -- runuser -u "$(id -un)" -- env HOME="$HOME" PATH="$DART_SDK/bin:$PATH" \
+            LD_LIBRARY_PATH="$LD_LIBRARY_PATH" VIERORDT_LLM_LIB="$VIERORDT_LLM_LIB" \
+            DART_SDK="$DART_SDK" ANTICRISTO_TRACE="$ANTICRISTO_TRACE" \
+            ANTICRISTO_JS_LIB="$PWD/banco/lib/libanticristo_js.so" \
+            python3 banco/banco_code.py "banco/$VERSION" "res/p$PARTE.json" "$NOMBRE.gguf" \
+            --tareas "$TAREAS" --segundos "$SEGUNDOS"
+        env:
+          NOMBRE: ${{ matrix.nombre }}
+          VERSION: ${{ matrix.version }}
+          PARTE: ${{ matrix.parte }}
+          TAREAS: ${{ matrix.tareas }}
+          SEGUNDOS: ${{ matrix.segundos }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: res-${{ matrix.version }}-${{ matrix.nombre }}-${{ matrix.parte }}
+          path: res
+          retention-days: 30
+
+  resumen:
+    name: Resumen
+    needs: mide
+    if: always() && needs.mide.result != 'skipped'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: res-*
+          path: res
+      - run: |
+          mkdir -p v/ahora v/antes
+          for v in ahora antes; do for d in res/res-$v-*; do [ ! -d "$d" ] || cp -r "$d" v/$v/; done; done
+          python3 tool/banco_resumen.py antes=v/antes ahora=v/ahora --detalle | tee -a "$GITHUB_STEP_SUMMARY"

@@ -8,7 +8,7 @@ import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 
-const int expectedAbiVersion = 5;
+const int expectedAbiVersion = 6;
 
 final class VllmParams extends Struct {
   @Int32()
@@ -62,6 +62,8 @@ class VllmBindings {
             Pointer<Utf8> Function(Pointer<Void>)>('vllm_chat_template'),
         nCtx = lib.lookupFunction<Int32 Function(Pointer<Void>),
             int Function(Pointer<Void>)>('vllm_n_ctx'),
+        memory = lib.lookupFunction<Pointer<Utf8> Function(Pointer<Void>),
+            Pointer<Utf8> Function(Pointer<Void>)>('vllm_memory'),
         generate = lib.lookupFunction<
             Int32 Function(
                 Pointer<Void>,
@@ -130,6 +132,7 @@ class VllmBindings {
       load;
   final Pointer<Utf8> Function(Pointer<Void>) chatTemplate;
   final int Function(Pointer<Void>) nCtx;
+  final Pointer<Utf8> Function(Pointer<Void>) memory;
   final int Function(
       Pointer<Void>,
       Pointer<Utf8>,
@@ -164,7 +167,10 @@ class VllmBindings {
       lib = DynamicLibrary.open(override);
     } else if (Platform.isWindows) {
       lib = DynamicLibrary.open('vierordt_llm.dll');
-    } else if (Platform.isMacOS || Platform.isIOS) {
+    } else if (Platform.isMacOS) {
+      // En Contents/Frameworks (scripts/build_macos.sh).
+      lib = DynamicLibrary.open('@rpath/libvierordt_llm.dylib');
+    } else if (Platform.isIOS) {
       lib = DynamicLibrary.process();
     } else {
       lib = DynamicLibrary.open('libvierordt_llm.so');

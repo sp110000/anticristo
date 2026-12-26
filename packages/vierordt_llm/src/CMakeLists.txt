@@ -1,5 +1,5 @@
 # Librería nativa de Vierordt: interfaz estable (vierordt_llm.h) + llama.cpp
-# (submódulo `src/llama.cpp`, fijado a una versión) enlazado en ESTÁTICO, para
+# (copia oficial sin cambios en `src/llama.cpp`) enlazado en ESTÁTICO, para
 # distribuir un único binario por plataforma.
 cmake_minimum_required(VERSION 3.14)
 project(vierordt_llm_library VERSION 0.1.0 LANGUAGES C CXX)
@@ -9,7 +9,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 if (NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/llama.cpp/CMakeLists.txt")
   message(FATAL_ERROR
-    "Falta llama.cpp. Ejecuta: git submodule update --init --recursive")
+    "Falta packages/vierordt_llm/src/llama.cpp. Está en el repositorio: revisa tu copia.")
 endif()
 
 # Android arm64: variantes de CPU (armv8.0 … armv9.2 con dotprod, i8mm, SVE…)
@@ -154,15 +154,18 @@ if (VLLM_CPU_VARIANTS_DIR AND NOT WIN32)
   endforeach()
 endif()
 
-execute_process(
-  COMMAND git -C "${CMAKE_CURRENT_SOURCE_DIR}/llama.cpp" describe --tags --always
-  OUTPUT_VARIABLE VLLM_LLAMA_TAG OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-if (NOT VLLM_LLAMA_TAG)
-  set(VLLM_LLAMA_TAG "desconocida")
-endif()
+# Lo escribe scripts/actualizar_llama.sh.
+file(STRINGS "llama.cpp/VERSION_ANTICRISTO" VLLM_LLAMA_TAG LIMIT_COUNT 1)
 
-add_library(vierordt_llm SHARED "vierordt_llm.cpp")
+add_library(vierordt_llm SHARED "vierordt_llm.cpp" "reparto.cpp"
+  llama.cpp/common/fit.cpp llama.cpp/common/log.cpp llama.cpp/common/json.cpp)
+target_include_directories(vierordt_llm PRIVATE llama.cpp/common llama.cpp/vendor)
 target_link_libraries(vierordt_llm PRIVATE llama mtmd)
+if (UNIX AND NOT APPLE)
+  # `reparto.cpp` pone a mano lo que piden esos tres archivos de common: si una
+  # versión nueva de llama.cpp pide algo más, que falle aquí y no al usarlo.
+  target_link_options(vierordt_llm PRIVATE -Wl,--no-undefined)
+endif()
 if (VLLM_CPU_VARIANTS)
   target_compile_definitions(vierordt_llm PRIVATE VLLM_CPU_VARIANTS=1)
   target_link_libraries(vierordt_llm PRIVATE ggml dl)

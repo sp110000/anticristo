@@ -3,7 +3,7 @@
 //
 // lib/services/gpu/gpu_settings.dart
 //
-// Ajuste «Usar GPU (experimental)». DESACTIVADO por defecto: la aceleración
+// Ajuste «Usar GPU (experimental)». Salvo en macOS, DESACTIVADO por defecto: la aceleración
 // por Vulkan solo se ha probado con Vulkan por software (Mesa llvmpipe), no
 // en GPUs reales, y un driver defectuoso puede cerrar la app sin excepción
 // que capturar.
@@ -52,6 +52,33 @@ class GpuSettings extends ChangeNotifier {
   /// GPUs detectadas en esta ejecución (vacío si no se permitió o no hay).
   String get devices => _devices;
 
+  /// Dónde quedó el último modelo cargado: `GPU Vulkan0=14200;RAM Host=6100`.
+  /// Vacío: todavía no se ha cargado ninguno con la GPU activada.
+  String get memoria => _memoria;
+  String _memoria = '';
+  set memoria(String v) {
+    if (v == _memoria) return;
+    _memoria = v;
+    notifyListeners();
+  }
+
+  bool get enProcesador => _memoria.isNotEmpty && !_memoria.contains('GPU ');
+
+  /// Lo mismo, para la persona: «14,2 GB en la GPU y 6,1 GB en la memoria».
+  String? get reparto {
+    var gpu = 0, ram = 0;
+    for (final t in _memoria.split(';')) {
+      final n = int.tryParse(t.split('=').last) ?? 0;
+      t.startsWith('GPU') ? gpu += n : ram += n;
+    }
+    if (_memoria.isEmpty) return null;
+    if (gpu == 0) return 'Este modelo va en el procesador: no cabe en la GPU o la GPU no puede con él';
+    String g(int mb) => (mb / 1024).toStringAsFixed(1).replaceAll('.', ',');
+    return ram < 512
+        ? 'Modelo entero en la GPU (${g(gpu)} GB)'
+        : 'Modelo repartido: ${g(gpu)} GB en la GPU y ${g(ram)} GB en la memoria';
+  }
+
   /// ¿Se cargarán los modelos en GPU en esta ejecución?
   bool get useForThisRun => _activeThisRun && _devices.isNotEmpty;
 
@@ -59,7 +86,8 @@ class GpuSettings extends ChangeNotifier {
     if (_loaded) return;
     _loaded = true;
     if (!supported) return;
-    _enabled = await readCatalogFile(_kEnabled) == '1';
+    final elegido = await readCatalogFile(_kEnabled);
+    _enabled = elegido == null ? gpuPorDefecto() : elegido == '1';
     if (await readCatalogFile(_kPending) == '1') {
       _crashedLastTime = _enabled;
       _enabled = false;
@@ -70,7 +98,7 @@ class GpuSettings extends ChangeNotifier {
     if (_enabled) {
       await writeCatalogFile(_kPending, '1');
       _activeThisRun = true;
-      _devices = gpuDevices(); // primer contacto con el driver
+      _devices = await gpuDevices(); // primer contacto con el driver
       await writeCatalogFile(_kPending, '0');
     }
     notifyListeners();

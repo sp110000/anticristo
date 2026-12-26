@@ -80,7 +80,9 @@ class PrimerosPasos extends StatelessWidget {
 /// Un botón que descarga el modelo recomendado para este dispositivo. No
 /// ocupa nada si ya hay un modelo.
 class PrepararIA extends StatelessWidget {
-  const PrepararIA({super.key});
+  /// Ofrece el mejor para programar, no el mejor para conversar.
+  final bool codigo;
+  const PrepararIA({super.key, this.codigo = false});
 
   @override
   Widget build(BuildContext context) {
@@ -94,7 +96,7 @@ class PrepararIA extends StatelessWidget {
                 .contains(estado)) {
           return const SizedBox.shrink();
         }
-        final rec = mm.recommendedModel;
+        final rec = codigo ? mm.recomendadoCodigo : mm.recommendedModel;
         if (rec == null) return const SizedBox.shrink();
         final p = mm.getProgress(ModelId.general);
         final bajando = estado == ModelState.downloading || estado == ModelState.loading;
@@ -135,7 +137,9 @@ class PrepararIA extends StatelessWidget {
                       }
                     },
                     icon: const Icon(Icons.download_rounded, size: 18),
-                    label: Text('Descargar IA ($peso)')),
+                    label: Text(codigo
+                        ? 'Descargar ${rec.displayName} ($peso)'
+                        : 'Descargar IA ($peso)')),
                 TextButton(
                     onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
                         builder: (_) => const MisModelosScreen())),

@@ -15,7 +15,6 @@ import 'tools/herramientas.dart';
 import 'generation_coordinator.dart';
 import 'generation_trace.dart';
 import 'model_manager.dart';
-import 'code/context_policy.dart';
 import 'prompt_builder.dart';
 import 'uso_modelo.dart';
 
@@ -97,7 +96,7 @@ class LLMEngine {
       // previos, recortado por presupuesto en [PromptBuilder].
       // Historial a la medida del contexto real del modelo cargado.
       final system = systemPrompt + Memoria.instance.bloque();
-      final policy = ContextPolicy(manager.contextSize);
+      final policy = manager.politicaChat;
       final available = policy.remaining(system, userMessage);
       final fullMessage = _buildFullMessage(
           userMessage, ragContext, policy.documents(available), soloFuentes);
@@ -149,7 +148,7 @@ class LLMEngine {
 
   /// Letras de documentos que caben junto a [pregunta] en el modelo cargado.
   static int letrasDocumentos(String pregunta) {
-    final p = ContextPolicy(ModelManager.instance.contextSize);
+    final p = ModelManager.instance.politicaChat;
     return p.documents(p.remaining(
         systemPrompt + Memoria.instance.bloque(), pregunta));
   }

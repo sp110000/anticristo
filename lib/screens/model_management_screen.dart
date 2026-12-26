@@ -259,6 +259,7 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
         !const {ModelState.notDownloaded, ModelState.downloading, ModelState.error}
             .contains(mm.getState(ModelId.general));
     final recommended = mm.recommendedModel?.id == e.id;
+    final programar = mm.recomendadoCodigo?.id == e.id;
     final tooBig = e.minRamMb > (ram ?? DeviceProfile.assumedRamMb);
     final size = e.sizeMb >= 1024
         ? '${(e.sizeMb / 1024).toStringAsFixed(1)} GB'
@@ -271,6 +272,8 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
         subtitle: Text([
           size,
           'formato ${e.template.name}',
+          if (programar) 'el mejor para programar en este equipo'
+          else if (e.codigo > 0) 'sirve para programar',
           if (tooBig) 'puede ir lento o no caber en memoria',
         ].join(' · ')),
         leading: Icon(

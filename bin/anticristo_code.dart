@@ -52,6 +52,7 @@ anticristo-code serve <modelo.gguf> [puerto]    (API compatible con OpenAI, solo
 
 --patch <archivo>   guarda el parche revisable sin tocar el proyecto
 --stats <archivo>   guarda medidas en JSON (tiempo, tokens, memoria)
+--gpu               usa la GPU (Vulkan); lo que no quepa se queda en la RAM
 
 Ejecuta desde la raíz de un proyecto de confianza. ask solo lee.
 repair y team prueban copias aisladas. Para guardar escribe GUARDAR
@@ -157,6 +158,8 @@ Future<void> run(List<String> original) async {
   final args = [...original];
   final parche = _opcion(args, '--patch');
   final medidas = _opcion(args, '--stats');
+  final gpu = args.remove('--gpu');
+  llamaConfigure(allowGpu: gpu);
   final continuar = args.first == 'resume';
   final action = continuar ? 'task' : args.first;
   const arity = {'probe':2,'parallel':3,'test':1,'seguridad':1,'map':2,'search':2,'git':2,'ask':3,'repair':3,'team':3,'task':3,'plan':3,'serve':2};
@@ -221,7 +224,9 @@ Future<void> run(List<String> original) async {
   final hilos = int.tryParse(Platform.environment['ANTICRISTO_THREADS'] ?? '');
   final reloj = Stopwatch()..start();
   final model = await LlamaModel.load(path, nCtx: nCtx,
-      nThreads: hilos ?? (action == 'parallel' ? 2 : hilosRecomendados()));
+      nThreads: hilos ?? (action == 'parallel' ? 2 : hilosRecomendados()),
+      nGpuLayers: gpu ? -1 : 0);
+  if (gpu) report('Memoria (MB) · ${model.memoria}');
   final cargaMs = reloj.elapsedMilliseconds;
   var reusados = 0, copiados = 0;
   var llamadas = 0, tokens = 0, promptChars = 0, prefillMs = 0, genMs = 0;
@@ -340,6 +345,7 @@ Future<void> run(List<String> original) async {
         'prefillMs': prefillMs,
         'caracteresPrompt': promptChars,
         'ramMaxMb': _memoriaMaxMb(),
+        'memoria': model.memoria,
         'modificados': files.modified.toList(),
         'creados': files.created.toList(),
         'evidencia': tarea?.evidencia,

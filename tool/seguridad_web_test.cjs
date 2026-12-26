@@ -48,6 +48,10 @@ const archivos = {
     const tocar = async (re) => {
       const l = p.getByRole('button', { name: re }).or(p.getByText(re)).first();
       await l.waitFor({ state: 'attached' });
+      // Mientras se abre un proyecto los botones están desactivados.
+      for (let i = 0; i < 120 && await l.getAttribute('aria-disabled') === 'true'; i++) {
+        await p.waitForTimeout(100);
+      }
       const c = await l.boundingBox();
       await p.mouse.click(c.x + Math.min(c.width / 2, 200), c.y + Math.min(c.height / 2, 20));
       await p.waitForTimeout(600);

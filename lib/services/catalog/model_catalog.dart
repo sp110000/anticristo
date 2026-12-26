@@ -42,6 +42,10 @@ class CatalogEntry {
   /// dispositivo; no tiene por qué coincidir con el tamaño.
   final int quality;
 
+  /// Lo mismo, pero para programar con Anticristo Code; 0 = no se recomienda
+  /// para eso. Un modelo que conversa bien puede programar mal, y al revés.
+  final int codigo;
+
   /// Plataformas excluidas (p. ej. `web` para modelos que superan lo que un
   /// navegador gestiona con holgura).
   final Set<String> excludedPlatforms;
@@ -56,6 +60,7 @@ class CatalogEntry {
     this.partes = const [],
     required this.template,
     required this.quality,
+    this.codigo = 0,
     this.excludedPlatforms = const {},
   });
 
@@ -85,6 +90,7 @@ class CatalogEntry {
         if (partes.isEmpty) 'sha256': sha256 else 'partes': partes,
         'template': template.name,
         'quality': quality,
+        if (codigo > 0) 'codigo': codigo,
         if (excludedPlatforms.isNotEmpty)
           'excludedPlatforms': excludedPlatforms.toList()..sort(),
       };
@@ -100,6 +106,7 @@ class CatalogEntry {
         template:
             ChatTemplate.values.byName(j['template'] as String? ?? 'chatml'),
         quality: (j['quality'] as num?)?.toInt() ?? 0,
+        codigo: (j['codigo'] as num?)?.toInt() ?? 0,
         excludedPlatforms: {
           ...((j['excludedPlatforms'] as List?) ?? const []).cast<String>()
         },
@@ -165,10 +172,13 @@ class ModelCatalog {
   /// Recomienda el modelo de **mayor calidad** que el dispositivo soporta con
   /// holgura (`minRamMb`). Si ninguno cabe, devuelve el más pequeño compatible
   /// (mejor un modelo modesto que ninguno). `null` solo si no hay entradas para
-  /// la plataforma.
-  CatalogEntry? recommend(DeviceProfile device) {
+  /// la plataforma. Con [codigo], el mejor para programar.
+  CatalogEntry? recommend(DeviceProfile device, {bool codigo = false}) {
+    int nota(CatalogEntry e) => codigo ? e.codigo : e.quality;
     final candidates = entries
-        .where((e) => !e.excludedPlatforms.contains(device.platform))
+        .where((e) =>
+            !e.excludedPlatforms.contains(device.platform) &&
+            (!codigo || e.codigo > 0))
         .toList();
     if (candidates.isEmpty) return null;
     final ram = device.effectiveRamMb;
@@ -179,7 +189,7 @@ class ModelCatalog {
     final fitting = candidates
         .where((e) => e.minRamMb <= ram && e.sizeMb <= maxMb)
         .toList()
-      ..sort((a, b) => a.quality.compareTo(b.quality));
+      ..sort((a, b) => nota(a).compareTo(nota(b)));
     if (fitting.isNotEmpty) return fitting.last;
     candidates.sort((a, b) => a.sizeMb.compareTo(b.sizeMb));
     return candidates.first;
@@ -206,7 +216,7 @@ class ModelCatalog {
   /// Gemma 3 no está: el llama.cpp que trae `fllama` 0.0.1 no conoce la
   /// arquitectura `gemma3` (wllama sí). Añadirlo cuando se actualice el motor
   /// nativo.
-  static const bundled = ModelCatalog(version: 3, entries: [
+  static const bundled = ModelCatalog(version: 4, entries: [
     CatalogEntry(
       id: 'qwen2.5-0.5b-instruct-q4_k_m',
       displayName: 'Qwen2.5 0.5B Instruct',
@@ -341,6 +351,7 @@ class ModelCatalog {
       minRamMb: 49152,
       template: ChatTemplate.qwen4,
       quality: 80,
+      codigo: 92,
       excludedPlatforms: {'web', 'android', 'ios', 'macos'},
       url: 'https://huggingface.co/lmstudio-community/Qwen4-35B-A3B-GGUF/resolve/main/Qwen4-35B-A3B-Q4_K_M.gguf',
       sha256: 'f471cd0986419792f35f7f8459f710490375c91eec7960a3a72bbde8fd50b88b',
@@ -375,6 +386,94 @@ class ModelCatalog {
           'DeepSeek-V4.1-Flash-1017-Distill-Qwen-9B-Q4_K_M.gguf',
       sha256:
           'e03e985b82f5954daa27d8c5aff5293f649e1af4c571497028a82b40a3ec914b',
+    ),
+    // Para programar. Verificados contra Hugging Face el 2026-12-25. El orden
+    // entre 4B, Gemma y 9B sale de `tool/banco_code.py`; los de 27B y 35B no caben
+    // en el equipo de medida: su nota es la de pruebas ajenas. Fuera de la web
+    // (más de 2 GB) y de iOS (`fllama` no conoce `qwen35` ni `gemma4`).
+    // Qwen2.5-Coder 3B no está: su licencia no permite uso comercial.
+    CatalogEntry(
+      id: 'qwen2.5-coder-1.5b-instruct-q4_k_m',
+      displayName: 'Qwen2.5 Coder 1.5B',
+      sizeMb: 1065,
+      minRamMb: 3072,
+      template: ChatTemplate.chatml,
+      quality: 19,
+      codigo: 20,
+      url: 'https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/'
+          'qwen2.5-coder-1.5b-instruct-q4_k_m.gguf',
+      sha256:
+          'cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046',
+    ),
+    CatalogEntry(
+      id: 'gemma-4-e2b-it-q4_k_m',
+      displayName: 'Gemma 4 E2B',
+      sizeMb: 2962,
+      minRamMb: 7168,
+      template: ChatTemplate.gemma4,
+      quality: 39,
+      codigo: 45,
+      excludedPlatforms: {'web', 'ios'},
+      url: 'https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/main/'
+          'gemma-4-E2B-it-Q4_K_M.gguf',
+      sha256:
+          '740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8',
+    ),
+    CatalogEntry(
+      id: 'qwen3.5-4b-q4_k_m',
+      displayName: 'Qwen3.5 4B',
+      sizeMb: 2613,
+      minRamMb: 7168,
+      template: ChatTemplate.qwen3,
+      quality: 41,
+      codigo: 50,
+      excludedPlatforms: {'web', 'ios'},
+      url: 'https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/'
+          'Qwen3.5-4B-Q4_K_M.gguf',
+      sha256:
+          '00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4',
+    ),
+    CatalogEntry(
+      id: 'ornith-1.5-9b-q4_k_m',
+      displayName: 'Ornith 1.5 9B',
+      sizeMb: 5512,
+      minRamMb: 12288,
+      template: ChatTemplate.qwen3,
+      quality: 63,
+      codigo: 70,
+      excludedPlatforms: {'web', 'ios'},
+      url: 'https://huggingface.co/ornith-ai/Ornith-1.5-9B-GGUF/resolve/main/'
+          'Ornith-1.5-9B-Q4_K_M.gguf',
+      sha256:
+          '70c112196e0b7023803c9762752e46d29e612a92c83f995bc3ba1ceb07e8fab6',
+    ),
+    CatalogEntry(
+      id: 'qwen3.8-27b-ud-q4_k_m',
+      displayName: 'Qwen3.8 27B · para GPU de 24 GB',
+      sizeMb: 15796,
+      minRamMb: 24576,
+      template: ChatTemplate.qwen3,
+      quality: 62,
+      codigo: 60,
+      excludedPlatforms: {'web', 'android', 'ios', 'macos'},
+      url: 'https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/main/'
+          'Qwen3.8-27B-UD-Q4_K_M.gguf',
+      sha256:
+          '1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529',
+    ),
+    CatalogEntry(
+      id: 'ornith-1.5-35b-a3b-q4_k_m',
+      displayName: 'Ornith 1.5 35B A3B',
+      sizeMb: 20707,
+      minRamMb: 30720,
+      template: ChatTemplate.qwen3,
+      quality: 61,
+      codigo: 90,
+      excludedPlatforms: {'web', 'android', 'ios', 'macos'},
+      url: 'https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF/resolve/main/'
+          'Ornith-1.5-35B-Q4_K_M.gguf',
+      sha256:
+          '42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f',
     ),
     // DeepSeek V4.1 Flash 1214 Uncensored, las seis versiones de AtomicChat.
     // Verificadas contra Hugging Face el 2026-12-25. La calidad va por debajo de

@@ -44,7 +44,7 @@ void main() {
     final bundled = cat.entries.map((e) => e.template).toSet();
     const imported = {ChatTemplate.deepseek, ChatTemplate.zephyr,
       ChatTemplate.falcon, ChatTemplate.plain,
-      ChatTemplate.gemma4, ChatTemplate.propia};
+      ChatTemplate.propia};
     expect(bundled.intersection(imported), isEmpty);
     expect(bundled.union(imported), ChatTemplate.values.toSet());
     for (final e in cat.entries) {
@@ -112,6 +112,20 @@ void main() {
     expect(remote.newerThan(cat), isTrue);
     expect(remote.entries.single.template, ChatTemplate.chatml);
     expect(remote.recommend(const DeviceProfile(platform: 'web')), isNull);
+  });
+
+  test('para programar recomienda el mejor que cabe, y solo de los que sirven', () {
+    String? id(String p, int ram) =>
+        cat.recommend(DeviceProfile(platform: p, totalRamMb: ram), codigo: true)?.id;
+    expect(id('android', 3700), 'qwen2.5-coder-1.5b-instruct-q4_k_m');
+    expect(id('android', 7600), 'qwen3.5-4b-q4_k_m');
+    expect(id('windows', 15900), 'ornith-1.5-9b-q4_k_m');
+    expect(id('linux', 31800), 'ornith-1.5-35b-a3b-q4_k_m');
+    expect(id('linux', 64000), 'qwen4-35b-a3b-q4_k_m');
+    expect(id('web', 16000), 'qwen2.5-coder-1.5b-instruct-q4_k_m');
+    // La recomendación para conversar no cambia.
+    expect(cat.recommend(const DeviceProfile(platform: 'windows', totalRamMb: 15900))?.id,
+        'qwen2.5-7b-instruct-q4_k_m');
   });
 
   test('parseMemTotalMb lee /proc/meminfo', () {

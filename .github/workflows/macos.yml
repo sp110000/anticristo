@@ -1,0 +1,85 @@
+# macOS (Apple Silicon): compila el motor con Metal y la app, genera con un modelo real y
+# comprueba que la app arranca. No publica nada.
+name: macOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/macos]
+    paths: ['macos/**', 'lib/**', 'packages/**', 'scripts/build_macos.sh', '.github/workflows/macos.yml']
+  pull_request:
+    paths:
+      - 'macos/**'
+      - 'packages/vierordt_llm/**'
+      - 'packages/anticristo_js/**'
+      - 'scripts/build_macos.sh'
+      - '.github/workflows/macos.yml'
+permissions:
+  contents: read
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  app:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.38.10 # la de pubspec.lock (ver CLAUDE.md)
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - name: Motor y JavaScript
+        run: bash scripts/build_macos.sh solo-motor
+      - name: Modelo de prueba
+        run: |
+          curl -sfL --retry 3 -o /tmp/m.gguf https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf
+          echo "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db  /tmp/m.gguf" | shasum -a 256 -c
+      - name: Generar con un modelo real
+        env:
+          VIERORDT_LLM_LIB: ${{ github.workspace }}/build/motor/libvierordt_llm.dylib
+          ANTICRISTO_JS_LIB: ${{ github.workspace }}/build/js/libanticristo_js.dylib
+          VIERORDT_TEST_MODEL: /tmp/m.gguf
+        run: |
+          # Los programas de la GPU se buscan en la app o junto al ejecutable.
+          cp build/motor/bin/default.metallib "$(dirname "$(find "$FLUTTER_ROOT" -name flutter_tester -type f | head -1)")/"
+          flutter test packages/vierordt_llm/test/llama_e2e_test.dart test/llama_cpp_engine_test.dart \
+            test/device_info_test.dart test/js_local_test.dart
+          VIERORDT_GPU_TRAZA=1 VIERORDT_TEST_GPU=debil flutter test packages/vierordt_llm/test/gpu_e2e_test.dart
+      - name: Compilar la app
+        run: bash scripts/build_macos.sh
+      - name: La app se ve a los diez segundos
+        run: |
+          app=$(ls -d build/macos/Build/Products/Release/*.app)
+          open "$app"; sleep 10; screencapture -x -t bmp /tmp/app.bmp; sleep 15; screencapture -x /tmp/app.png
+          sips -s format png /tmp/app.bmp --out /tmp/app10.png > /dev/null
+          p=$(pgrep -x "$(basename "$app" .app)")
+          vmmap "$p" | grep -E "libvierordt_llm|default.metallib" | head -4
+          log show --last 1m --style compact --predicate "processID == $p" > /tmp/app.log
+          kill "$p"
+          # La pantalla de inicio es blanca. Una ventana negra es que la interfaz está parada.
+          python3 - <<'PY'
+          import struct
+          d = open('/tmp/app.bmp', 'rb').read()
+          ini, = struct.unpack_from('<I', d, 10)
+          ancho, alto = struct.unpack_from('<ii', d, 18)
+          bpp, = struct.unpack_from('<H', d, 28)
+          fila = (ancho * bpp // 8 + 3) // 4 * 4
+          alto = abs(alto)
+          pts = [sum(d[ini + y * fila + x * bpp // 8:][:3]) / 3 for y in range(alto // 4, alto * 3 // 4, 7)
+                 for x in range(ancho // 4, ancho * 3 // 4, 7)]
+          media = sum(pts) / len(pts)
+          print('claridad media en el centro:', round(media))
+          assert media > 150, 'la ventana está negra'
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos
+          path: |
+            build/macos/vierordt-macos-arm64.zip
+            /tmp/app.png
+            /tmp/app10.png
+            /tmp/app.log
+          if-no-files-found: ignore

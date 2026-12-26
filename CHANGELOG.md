@@ -22,6 +22,30 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ### Corregido
 - Cada arranque de Code en Linux dejaba una carpeta en `/tmp`.
 
+### GPU
+- Un modelo mayor que la memoria de la tarjeta se reparte entre la GPU y la RAM; antes iba
+  entero a la CPU. Ajustes dice cuánto quedó en cada sitio. Sin probar en una GPU real.
+- Si la GPU no puede con un modelo, se carga en el procesador y Ajustes lo dice.
+- La terminal admite `--gpu`.
+
+### Modelos
+- Windows no medía su memoria: todos los equipos recibían la ventana y las
+  recomendaciones de uno pequeño.
+- La ventana se elige según el modelo y la memoria del equipo. Un modelo de 1,5B en un
+  teléfono de 4 GB o más pasa de 2048 tokens a 8192, así que Code ve más archivos a la vez.
+- Catálogo v4, con modelos para programar en cada tipo de equipo: Qwen2.5 Coder 1.5B,
+  Gemma 4 E2B, Qwen3.5 4B, Ornith 1.5 9B, Qwen3.8 27B y Ornith 1.5 35B. Code ofrece el
+  mejor que cabe en tu dispositivo.
+
+### macOS
+- Motor propio con la GPU (Metal), pruebas de JavaScript y lectura de imágenes en los Mac
+  con Apple Silicon y macOS 13.3 o posterior. Probado en la CI con un modelo real, pero en
+  el procesador: la GPU de esas máquinas no puede con los pesos. Falta un Mac de verdad.
+
+### Motor
+- llama.cpp va dentro del repositorio, sin cambios. Anticristo se compila aunque el oficial
+  no esté. `scripts/actualizar_llama.sh` trae cada versión nueva.
+
 ## [1.12.0] · 2026-12-26
 
 ### Seguridad (nuevo módulo)

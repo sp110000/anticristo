@@ -32,7 +32,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          submodules: recursive   # llama.cpp (packages/vierordt_llm/src/llama.cpp)
           lfs: true               # assets/models/minilm.onnx (embeddings)
 
       # Misma versión que fija pubspec.lock (ver CLAUDE.md).

@@ -3,7 +3,27 @@ import 'dart:math' as math;
 /// One window for the engine, chat and tools. Character counts are estimates.
 class ContextPolicy {
   final int tokens;
-  const ContextPolicy(this.tokens);
+
+  /// Tope de letras de documentos. En un teléfono leer es lento: más texto
+  /// tarda minutos en dar la primera palabra, aunque quepa.
+  final int maxDocuments;
+  const ContextPolicy(this.tokens, {this.maxDocuments = 24000});
+
+  /// Con [bytes] y [kvPorToken] del modelo, la mayor ventana que cabe en la
+  /// memoria del equipo; sin ellos, por tramos.
+  static int elegir(String? platform, int? ramMb, {int? bytes, int? kvPorToken}) {
+    final movil = platform == 'android' || platform == 'ios';
+    final escritorio = platform == 'linux' || platform == 'windows' || platform == 'macos';
+    if (ramMb == null || bytes == null || kvPorToken == null || !movil && !escritorio) {
+      return window(platform, ramMb);
+    }
+    // Un teléfono cierra antes las apps que gastan mucho.
+    final libre = ramMb * (movil ? 0.5 : 0.75) - 350 - bytes / (1 << 20);
+    for (var n = movil ? 8192 : 32768; n > 2048; n ~/= 2) {
+      if (kvPorToken * n / (1 << 20) <= libre) return n;
+    }
+    return 2048;
+  }
 
   static int window(String? platform, int? ramMb) {
     final ram = ramMb ?? 0;
@@ -21,5 +41,5 @@ class ContextPolicy {
   int remaining(String system, String question) =>
       math.max(0, inputChars - system.length - question.length);
   int documents(int available) =>
-      math.min(tokens <= 2048 ? 2000 : 24000, available * 2 ~/ 3);
+      math.min(tokens <= 2048 ? 2000 : maxDocuments, available * 2 ~/ 3);
 }

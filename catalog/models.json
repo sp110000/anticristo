@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "models": [
     {
       "id": "qwen2.5-0.5b-instruct-q4_k_m",
@@ -125,6 +125,7 @@
       "sha256": "f471cd0986419792f35f7f8459f710490375c91eec7960a3a72bbde8fd50b88b",
       "template": "qwen4",
       "quality": 80,
+      "codigo": 92,
       "excludedPlatforms": [
         "android",
         "ios",
@@ -157,6 +158,96 @@
       "quality": 64,
       "excludedPlatforms": [
         "ios",
+        "web"
+      ]
+    },
+    {
+      "id": "qwen2.5-coder-1.5b-instruct-q4_k_m",
+      "displayName": "Qwen2.5 Coder 1.5B",
+      "sizeMb": 1065,
+      "minRamMb": 3072,
+      "url": "https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF/resolve/main/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf",
+      "sha256": "cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046",
+      "template": "chatml",
+      "quality": 19,
+      "codigo": 20
+    },
+    {
+      "id": "gemma-4-e2b-it-q4_k_m",
+      "displayName": "Gemma 4 E2B",
+      "sizeMb": 2962,
+      "minRamMb": 7168,
+      "url": "https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/main/gemma-4-E2B-it-Q4_K_M.gguf",
+      "sha256": "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8",
+      "template": "gemma4",
+      "quality": 39,
+      "codigo": 45,
+      "excludedPlatforms": [
+        "ios",
+        "web"
+      ]
+    },
+    {
+      "id": "qwen3.5-4b-q4_k_m",
+      "displayName": "Qwen3.5 4B",
+      "sizeMb": 2613,
+      "minRamMb": 7168,
+      "url": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf",
+      "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+      "template": "qwen3",
+      "quality": 41,
+      "codigo": 50,
+      "excludedPlatforms": [
+        "ios",
+        "web"
+      ]
+    },
+    {
+      "id": "ornith-1.5-9b-q4_k_m",
+      "displayName": "Ornith 1.5 9B",
+      "sizeMb": 5512,
+      "minRamMb": 12288,
+      "url": "https://huggingface.co/ornith-ai/Ornith-1.5-9B-GGUF/resolve/main/Ornith-1.5-9B-Q4_K_M.gguf",
+      "sha256": "70c112196e0b7023803c9762752e46d29e612a92c83f995bc3ba1ceb07e8fab6",
+      "template": "qwen3",
+      "quality": 63,
+      "codigo": 70,
+      "excludedPlatforms": [
+        "ios",
+        "web"
+      ]
+    },
+    {
+      "id": "qwen3.8-27b-ud-q4_k_m",
+      "displayName": "Qwen3.8 27B · para GPU de 24 GB",
+      "sizeMb": 15796,
+      "minRamMb": 24576,
+      "url": "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/main/Qwen3.8-27B-UD-Q4_K_M.gguf",
+      "sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
+      "template": "qwen3",
+      "quality": 62,
+      "codigo": 60,
+      "excludedPlatforms": [
+        "android",
+        "ios",
+        "macos",
+        "web"
+      ]
+    },
+    {
+      "id": "ornith-1.5-35b-a3b-q4_k_m",
+      "displayName": "Ornith 1.5 35B A3B",
+      "sizeMb": 20707,
+      "minRamMb": 30720,
+      "url": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF/resolve/main/Ornith-1.5-35B-Q4_K_M.gguf",
+      "sha256": "42739874cc2ccfdb8523b23fbe52e29b2a7555c8176737ca9ca0b5d59859d41f",
+      "template": "qwen3",
+      "quality": 61,
+      "codigo": 90,
+      "excludedPlatforms": [
+        "android",
+        "ios",
+        "macos",
         "web"
       ]
     },

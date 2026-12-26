@@ -2,8 +2,8 @@ name: Desktop project tests
 on:
   workflow_dispatch:
   push:
-    branches: [claude/lenguajes]
-    paths: ['lib/services/code/**', 'test/windows_aislado_test.dart', '.github/workflows/desktop-code.yml']
+    branches: [claude/gpu-y-modelos]
+    paths: ['lib/services/platform/device_info_io.dart', 'lib/services/code/**', 'test/windows_aislado_test.dart', '.github/workflows/desktop-code.yml']
   pull_request:
     paths:
       - 'test/project_storage_test.dart'
@@ -11,6 +11,7 @@ on:
       - 'lib/services/code/aislamiento_windows.dart'
       - 'lib/services/code/herramientas_proyecto.dart'
       - 'test/windows_aislado_test.dart'
+      - 'lib/services/platform/device_info_io.dart'
 permissions:
   contents: read
 jobs:
@@ -38,4 +39,4 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: if (-not (Test-Path "$env:ProgramFiles\Go\bin\go.exe")) { Copy-Item -Recurse (go env GOROOT) "$env:ProgramFiles\Go" }
-      - run: flutter test test/project_storage_test.dart test/code_v4_test.dart test/windows_aislado_test.dart
+      - run: flutter test test/project_storage_test.dart test/code_v4_test.dart test/windows_aislado_test.dart test/device_info_test.dart

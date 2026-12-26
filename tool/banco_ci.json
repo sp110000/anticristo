@@ -1,0 +1,23 @@
+{
+  "comparar_con": "58767ec075c8f144977eab9ffa05d9274d38130c",
+  "partes": 3,
+  "segundos": 900,
+  "tareas": "",
+  "modelos": [
+    {
+      "nombre": "qwen2.5-coder-3b-q4_k_m",
+      "url": "https://huggingface.co/bartowski/Qwen2.5-Coder-3B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-3B-Instruct-Q4_K_M.gguf",
+      "sha256": "3da3afe6cf5c674ac195803ea0dd6fee7e1c228c2105c1ce8c66890d1d4ab460"
+    },
+    {
+      "nombre": "gemma-4-e2b-q4_k_m",
+      "url": "https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/main/gemma-4-E2B-it-Q4_K_M.gguf",
+      "sha256": "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8"
+    },
+    {
+      "nombre": "qwen3.5-4b-q4_k_m",
+      "url": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf",
+      "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"
+    }
+  ]
+}
