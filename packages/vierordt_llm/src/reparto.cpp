@@ -82,12 +82,16 @@ std::string repartir(const char *path, llama_model_params &mp, llama_context_par
     if (estado != COMMON_PARAMS_FIT_STATUS_SUCCESS || mp.n_gpu_layers == 0) {
       return "el modelo no cabe en la GPU";
     }
-    // Una GPU sin las operaciones que pide el modelo deja todos los pesos en la
-    // CPU y se queda con restos: también es más lento que la CPU sola.
+    // Una GPU que no multiplica matrices se queda solo con las normas (del 0,02 al
+    // 0,1 % del modelo; una capa es más del 0,7 %) y todo lo demás va en la CPU:
+    // también es más lento que la CPU sola.
+    size_t en_gpu = 0, total = 0;
     for (const auto &f : common_fit_measure({path}, &mp, &cp, nullptr, nullptr, nivel)) {
-      if (f.kind == common_memory_breakdown_row::DEVICE && f.model > 0) return "";
+      total += f.model;
+      if (f.kind == common_memory_breakdown_row::DEVICE) en_gpu += f.model;
     }
-    return "esta GPU no puede con el modelo";
+    if (gpu_traza()) fprintf(stderr, "[GPU] pesos: %zu KB de %zu\n", en_gpu / 1024, total / 1024);
+    return en_gpu < total / 400 ? "esta GPU no puede con el modelo" : "";
   } catch (const std::exception &e) {
     return std::string("no se pudo repartir el modelo: ") + e.what();
   }

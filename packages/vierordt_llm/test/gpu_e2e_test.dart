@@ -94,7 +94,7 @@ void main() {
       try {
         return await LlamaModel.load(model!, nCtx: 1024, nGpuLayers: -1);
       } on LlamaException catch (e) {
-        expect('$e', contains('no cabe'));
+        expect('$e', anyOf(contains('no cabe'), contains('no puede')));
         return null;
       }
     }
