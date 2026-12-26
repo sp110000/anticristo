@@ -36,6 +36,7 @@ class TrabajoEnCurso {
   static String? motivo(UsuarioModelo? titular, ModelState estado) => switch (titular) {
         UsuarioModelo.code => 'Anticristo Code está trabajando',
         UsuarioModelo.chat => 'Escribiendo la respuesta',
+        UsuarioModelo.otro => 'Respondiendo a otro programa',
         null => estado == ModelState.downloading ? 'Descargando el modelo' : null,
       };
 
