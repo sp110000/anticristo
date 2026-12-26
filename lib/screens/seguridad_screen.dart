@@ -316,9 +316,11 @@ class _SeguridadScreenState extends State<SeguridadScreen> {
               ? TextButton(
                   onPressed: e.bloqueado ? null : () => _elegir(h, arreglar: true),
                   child: const Text('Arreglar'))
-              : const Tooltip(
-                  message: 'Code no cambia este archivo: es una prueba o configuración. Edítalo tú.',
-                  child: Icon(Icons.lock_outline, size: 18, color: AppColors.textMuted)),
+              : Tooltip(
+                  message: abierto || h.cwe != 'CWE-798'
+                      ? 'Code no cambia este archivo: es una prueba o configuración. Edítalo tú.'
+                      : 'Code no abre archivos con credenciales. Edítalo tú.',
+                  child: const Icon(Icons.lock_outline, size: 18, color: AppColors.textMuted)),
     );
   }
 }

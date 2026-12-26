@@ -11,7 +11,7 @@ const testigoJs = r'''
 const test = require('node:test');
 const assert = require('node:assert/strict');
 test('testigo', async () => {
-  const [FICHA, CASOS, FUENTES] = JSON.parse(__DATOS__);
+  const [FICHA, CASOS, FUENTES, SIN_LINEAS] = JSON.parse(__DATOS__);
   const Fn = Function, decir = console.log, HUECO = 20000;
   const M = 'anticristo7f3a';
   const CARGAS = {
@@ -43,8 +43,45 @@ test('testigo', async () => {
     }
     return false;
   }
+  // El motor del navegador no da la línea en una función de una sola línea ni al
+  // asignar innerHTML: ahí cada llamada deja apuntada la suya (`marcar`).
+  const LINEAS = !SIN_LINEAS && (() => {
+    let pila = '';
+    Fn('g', '\n'.repeat(HUECO) + '\nreturn (t) => g(t);')(() => { pila = new Error('x').stack; })(1);
+    return new RegExp(':' + String(HUECO).slice(0, -1) + '\\d\\b').test(pila);
+  })();
+  const METODO = /(\?\.|\.)\s*(innerHTML|outerHTML)(?=\s*\+?=(?!=))|(\?\.|\.)\s*([A-Za-z_$][\w$]*)\s*\(|(new\s+)?(?<![\w$])(eval|Function|exec|execSync|execFile|execFileSync|spawn|spawnSync|fork|query|setTimeout|setInterval)\s*\(/g;
+  function marcar(t, base) {
+    if (LINEAS) return t;
+    return t.split('\n').map((l, i) => {
+      const n = base + i + 3; // la función añade dos líneas delante
+      // Dentro de comillas o de un comentario no hay llamadas.
+      const fuera_ = [];
+      for (let k = 0, q = ''; k < l.length; k++) {
+        fuera_[k] = !q;
+        if (l[k] === '\\') fuera_[++k] = false;
+        else if (q) { if (l[k] === q) q = ''; }
+        else if (l[k] === '"' || l[k] === "'") q = l[k];
+        else if (l.startsWith('//', k) && l[k - 1] !== ':') q = '\n';
+      }
+      return l.replace(METODO, (m, p1, html, p2, metodo, nuevo, suelta, donde) => {
+        if (!fuera_[donde]) return m;
+        const antes = l.slice(0, donde);
+        if (html) return (p1 === '?.' ? '?.' : '') + "[(__l=" + n + ",'" + html + "')]";
+        if (metodo) return antes.endsWith('.') ? m : (p2 === '?.' ? '?.' : '') + "[(__l=" + n + ",'" + metodo + "')](";
+        if (nuevo) return 'new (__l=' + n + ',' + suelta + ')(';
+        // `function exec(…)` y `query(sql) {` la declaran, no la llaman.
+        if (/(\.|\bfunction\*?\s*)$/.test(antes) || /^\s*((static|async|get|set)\s+)*\*?\s*$/.test(antes) && /^[^()]*\)\s*\{/.test(l.slice(donde + m.length))) return m;
+        return suelta + "[(__l=" + n + ",'call')](undefined,";
+      });
+    }).join('\n');
+  }
   // Qué archivo y qué línea del proyecto han llamado al punto peligroso.
   function sitio() {
+    if (!LINEAS) {
+      const n = globalThis.__l, k = Math.floor(n / HUECO);
+      return k > 0 && ORDEN[k - 1] ? [ORDEN[k - 1], n - k * HUECO - 2] : ['', 0];
+    }
     for (const m of new Error('x').stack.matchAll(/:(\d+)(?::\d+)?\)?$/gm)) {
       const n = Number(m[1]), k = Math.floor(n / HUECO);
       if (k > 0 && ORDEN[k - 1]) return [ORDEN[k - 1], n - k * HUECO - 2];
@@ -87,6 +124,7 @@ test('testigo', async () => {
     });
   }
   function usar(nombre, a) {
+    if (nombre === 'call') a = a.slice(1);
     if (typeof a[0] === 'string' && SQL.test(a[0])) sumidero('CWE-89', a[0]);
     if (nombre === 'write' || nombre === 'writeln') sumidero('CWE-79', a[0]);
     if (nombre === 'insertAdjacentHTML') sumidero('CWE-79', a[1]);
@@ -170,8 +208,11 @@ test('testigo', async () => {
     // Lo declarado arriba del todo también se llama, se exporte o no.
     const nombres = [...new Set([...t.matchAll(/^(?:async\s+)?(?:function\s*\*?|class|const|let|var)\s+([\w$]+)/gm)].map((x) => x[1]))];
     const cola = '\n;__expone({' + nombres.map((n) => n + ':typeof ' + n + "==='undefined'?undefined:" + n).join(',') + '});';
-    const f = Fn('module', 'exports', 'require', '__filename', '__dirname', '__expone', '__def',
-      '\n'.repeat(HUECO * (ORDEN.indexOf(ruta) + 1)) + t + cola);
+    const base = HUECO * (ORDEN.indexOf(ruta) + 1);
+    const crear = (x) => Fn('module', 'exports', 'require', '__filename', '__dirname', '__expone', '__def',
+      '\n'.repeat(base) + x + cola);
+    let f;
+    try { f = crear(marcar(t, base)); } catch (e) { f = crear(t); }
     f(m, m.exports, req, ruta, ruta.split('/').slice(0, -1).join('/'),
       (o) => { m.sueltos = o; }, (x) => (x && x.default !== undefined && !esU(x) ? x.default : x));
     return m.exports;
@@ -201,6 +242,7 @@ test('testigo', async () => {
   }
 
   const g = globalThis;
+  g.__l = 0;
   g.eval = (s) => { sumidero('CWE-95', s); return 1; };
   g.Function = new Proxy(Fn, {
     apply(t, _, a) { sumidero('CWE-95', a[a.length - 1]); return () => 1; },

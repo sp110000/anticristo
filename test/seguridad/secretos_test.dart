@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vierordt/services/code/filtro_fuentes.dart';
+import 'package:vierordt/services/seguridad/auditor.dart';
 import 'package:vierordt/services/seguridad/hallazgo.dart';
 import 'package:vierordt/services/seguridad/secretos.dart';
 
@@ -47,6 +49,26 @@ void main() {
   group('no molesta donde no toca', () {
     test('línea comentada', () {
       expect(en('// const k = "AKIA1234567890ABCDEF";'), isEmpty);
+    });
+  });
+
+  test('una credencial tapada se sigue detectando, y no se lee', () {
+    const partes = {
+      'aws-access-key': 'AKIA' 'Q7ZK2LW9XC4VB8NM',
+      'github-token': 'ghp_' 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8',
+      'clave-sk': 'sk-' 'proj-a1B2c3D4e5F6g7H8i9J0k1L2m3N4',
+      'clave-privada': '-----BEGIN RSA PRIVATE KEY-----\nMIIEabc+/=\n-----END RSA PRIVATE KEY-----',
+    };
+    partes.forEach((regla, valor) {
+      final texto = 'a = 1\nk = """$valor"""\nb = 2\n';
+      expect(FiltroFuentes.contieneSecreto(texto), isTrue);
+      final tapado = FiltroFuentes.sinSecretos(texto);
+      final secreto = regla == 'clave-privada' ? 'MIIE' : valor.substring(8);
+      expect(tapado, isNot(contains(secreto)), reason: regla);
+      expect(tapado.split('\n').length, texto.split('\n').length);
+      expect(tapado, endsWith('b = 2\n'));
+      final h = Auditor().auditarArchivo('k.py', tapado);
+      expect(h.map((x) => (x.regla, x.linea)), contains((regla, 2)));
     });
   });
 

@@ -78,7 +78,10 @@ class Demostracion {
 
 class Demostrador {
   final LocalRepo repo;
-  Demostrador(this.repo);
+
+  /// Solo para las pruebas: como en el navegador, cuyo motor no da la línea.
+  final bool sinLineas;
+  Demostrador(this.repo, {this.sinLineas = false});
 
   static final _js = RegExp(r'\.[cm]?js$');
   static const _porLengua = {
@@ -229,7 +232,7 @@ class Demostrador {
           if (l.startsWith(ficha)) anotar(jsonDecode(l.substring(ficha.length)) as List);
         }
       } else if (JsLocal.disponible) {
-        final datos = jsonEncode(jsonEncode([ficha, filas, _fuentes(casos, archivos)]));
+        final datos = jsonEncode(jsonEncode([ficha, filas, _fuentes(casos, archivos), sinLineas]));
         final r = await JsLocal.probar({
           'testigo.test.js': testigoJs.replaceFirst('__DATOS__', datos)
         });

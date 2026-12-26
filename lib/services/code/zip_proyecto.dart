@@ -116,6 +116,7 @@ class ZipProyecto {
       }
       if (FiltroFuentes.contieneSecreto(texto)) {
         secretos++;
+        revisables[n] = FiltroFuentes.sinSecretos(texto);
         continue;
       }
       total += datos.length;

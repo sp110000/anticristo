@@ -261,6 +261,7 @@ class DiskRepo implements LocalRepo {
       }
       if (FiltroFuentes.contieneSecreto(text)) {
         secretos++;
+        _conSecretos[name] = FiltroFuentes.sinSecretos(text);
         continue;
       }
       _bytes += size;
@@ -400,6 +401,9 @@ class DiskRepo implements LocalRepo {
   }
   static const _guion = 'anticristo_testigo.py';
 
+  /// Archivos que Code no abre por llevar credenciales, con ellas tapadas.
+  final Map<String, String> _conSecretos = {};
+
   @override
   Future<Map<String, String>> paraRevisar() async {
     final flujos = Directory(p.join(root, '.github', 'workflows'));
@@ -410,7 +414,7 @@ class DiskRepo implements LocalRepo {
           if (f is File && FiltroFuentes.paraRevisar('.github/workflows/${p.basename(f.path)}'))
             '.github/workflows/${p.basename(f.path)}',
     ];
-    final out = <String, String>{};
+    final out = {..._conSecretos};
     for (final n in rutas) {
       final f = File(p.join(root, n));
       if (await f.length() > maxBytesBloqueo) continue;

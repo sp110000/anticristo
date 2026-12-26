@@ -35,6 +35,8 @@ class Secretos {
         'clave privada'),
     _Patron('google-api-key', RegExp(r'\bAIza[0-9A-Za-z_\-]{35}\b'),
         'clave de API de Google'),
+    _Patron('clave-sk', RegExp(r'\bsk-[A-Za-z0-9_-]{32,}'),
+        'clave de API secreta (sk-…)'),
   ];
 
   /// Asignación de algo con pinta de secreto a una cadena entre comillas.

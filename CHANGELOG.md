@@ -8,9 +8,19 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ## [Sin publicar]
 
 ### Añadido
-- Revisión de seguridad en Anticristo Code: con un proyecto abierto, el escudo de la barra
-  busca errores conocidos sin conexión, los agrupa por problema, abre el sitio en el editor
-  y prepara el encargo para que Code lo arregle.
+- Revisión de seguridad en Anticristo Code (el escudo de la barra), sin conexión y sin modelo:
+  busca errores conocidos y **demuestra** los de Python y JavaScript llamando a la función con
+  un dato de prueba, sin ejecutar nunca la orden, la consulta ni el código que recibiría.
+- Los arreglos habituales (inyección de comandos, SQL, `eval`, `innerHTML`, `yaml.load`) los
+  escribe Anticristo sin modelo. Se dan por verificados solo si el fallo se disparaba, ya no se
+  dispara y las pruebas del proyecto pasan por esa línea.
+- Dependencias de npm, PyPI y Pub comparadas con 17 000 avisos de OSV que van dentro de la app.
+- Avisa de las credenciales de archivos que Code no abre, sin guardar su valor.
+- Copia una regla Sigma para detectar intentos en los registros de tu servidor.
+- En la terminal: `anticristo-code seguridad`.
+
+### Corregido
+- Cada arranque de Code en Linux dejaba una carpeta en `/tmp`.
 
 ## [1.12.0] · 2026-12-26
 

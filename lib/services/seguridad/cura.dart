@@ -61,6 +61,8 @@ class Cura {
   static final _llamadaJs = RegExp(r'\b(?:exec|execSync)\s*\(');
 
   String? _shell() {
+    // Estas comillas son de la shell de Linux y macOS: `cmd` no las respeta.
+    if (RegExp(r'\bcmd(?:\.exe)?\b|\bpowershell\b|\bwin32\b', caseSensitive: false).hasMatch(t)) return null;
     // Puede haber varias en la línea: de una en una hasta que no quede ninguna.
     for (var n = 0; n < 5; n++) {
       final sitio = _argumento(py ? _llamadaPy : _llamadaJs, salto: n);

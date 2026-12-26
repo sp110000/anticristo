@@ -1664,8 +1664,9 @@ Reglas:
       'arreglo: revisa el cambio.';
 
   String get _cierre => '${_fallos.length == 1 ? 'El fallo está demostrado y cerrado' : 'Los fallos están demostrados y cerrados'}: '
-      'antes, ${_fallos.map((d) => '${d.explicacion[0].toLowerCase()}${d.explicacion.substring(1)}').join(' ')} '
-      'Ahora ese dato ya no llega.';
+      'antes, ${_fallos.map((d) => '${d.explicacion[0].toLowerCase()}${d.explicacion.substring(1)}'.replaceFirst(' es vulnerable: ', ' era vulnerable: ')).join(' ')} '
+      'Ahora ese dato ya no llega.'
+      '${_curado && _hallazgo?.cwe == 'CWE-78' ? ' Vale para la shell de Linux y macOS. Si el programa corre en Windows, pasa los datos en una lista y sin shell.' : ''}';
 
   /// ¿Pasa alguna prueba del proyecto por la línea del fallo? Se estropea esa
   /// línea en el original: si nada falla, nadie comprueba que siga haciendo lo mismo.

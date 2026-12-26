@@ -4,6 +4,7 @@
 // Revisión de seguridad desde Code: encuentra, agrupa y prepara el encargo.
 import 'dart:io';
 
+import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,13 +29,19 @@ void main() {
       .load());
 
   Future<Estudio> abrir(WidgetTester t, Map<String, String> archivos,
-      {Size s = const Size(360, 740)}) async {
+      {Size s = const Size(360, 740), bool zip = false}) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = s;
     addTearDown(t.view.reset);
     final e = Estudio(almacen: _Memoria());
     addTearDown(e.dispose);
-    await e.abrirArchivos(archivos);
+    if (zip) {
+      final z = Archive();
+      archivos.forEach((n, t) => z.addFile(ArchiveFile.string(n, t)));
+      await e.abrirZip(ZipEncoder().encodeBytes(z), 'p.zip');
+    } else {
+      await e.abrirArchivos(archivos);
+    }
     await t.pumpWidget(MaterialApp(home: CodeScreen(estudio: e)));
     await t.pump();
     await t.tap(find.byTooltip('Revisar la seguridad del proyecto'));
@@ -98,6 +105,18 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Credencial oculta'), findsOneWidget);
     expect(find.textContaining('q7Zk2Lw9'), findsNothing);
+  });
+
+  testWidgets('avisa de la credencial de un archivo que Code no abre', (t) async {
+    const clave = 'AKIA${'Q7ZK2LW9XC4VB8NM'}';
+    final e = await abrir(t, {'src/a.js': 'let x;\n', 'src/nube.js': "\nconst k = '$clave';\n"}, zip: true);
+    expect(e.files!.names, ['a.js']); // el ZIP quita la carpeta común
+    expect((await e.repo!.paraRevisar()).values.join(), isNot(contains(clave)));
+    await t.tap(find.textContaining('clave de acceso de AWS'));
+    await t.pumpAndSettle();
+    expect(find.text('nube.js:2'), findsOneWidget);
+    expect(find.text('Credencial oculta'), findsOneWidget);
+    expect(find.byIcon(Icons.lock_outline), findsOneWidget);
   });
 
   testWidgets('dependencias: dice cuál, a qué versión y de cuándo son los avisos', (t) async {

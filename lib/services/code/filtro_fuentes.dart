@@ -70,6 +70,15 @@ class FiltroFuentes {
       _secreto.hasMatch(p.posix.basename(nombre));
   static bool contieneSecreto(String texto) => _contenidoSecreto.hasMatch(texto);
 
+  /// El mismo texto con las credenciales tapadas: la revisión de seguridad dice
+  /// dónde están sin que nadie más guarde su valor.
+  static String sinSecretos(String texto) => texto
+      .replaceAllMapped(
+          RegExp(r'(-----BEGIN [A-Z ]*PRIVATE KEY-----)([\s\S]*?)(-----END|$)'),
+          (m) => '${m[1]}${m[2]!.replaceAll(RegExp(r'[^\s\\]'), 'X')}${m[3]}')
+      .replaceAllMapped(RegExp(r'\b(AKIA|gh[pousr]_|sk-)([A-Za-z0-9_-]{16,})'),
+          (m) => '${m[1]}${'X' * m[2]!.length}');
+
   /// Ruta relativa segura para usarla dentro de un proyecto.
   static bool rutaValida(String ruta) =>
       ruta.isNotEmpty &&

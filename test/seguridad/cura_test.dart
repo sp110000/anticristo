@@ -110,6 +110,7 @@ void main() {
       'subprocess.run("echo \\"\$HOME " + x + "\\"", shell=True)',
       'subprocess.run("echo \'" + x, shell=True)',
       'subprocess.run("ls -la", shell=True)',
+      'subprocess.run("cmd /c dir " + x, shell=True)',
     ]) {
       expect(cura(py(x)), isNull, reason: x);
     }

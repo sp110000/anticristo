@@ -234,27 +234,29 @@ void main() {
     });
   }, skip: Platform.isLinux && !File('/usr/bin/bwrap').existsSync() ? 'Sin aislamiento' : false);
 
-  group('JavaScript', () {
+  // El motor del navegador no da siempre la línea: las dos formas de saberla.
+  for (final sinLineas in [false, true]) {
+  group('JavaScript${sinLineas ? ' sin líneas' : ''}', () {
     test('distingue lo vulnerable de lo protegido', () async {
       final repo = MemoryRepo({'src/app.js': _js, 'src/db.js': 'module.exports = { query: () => 1 };\n'});
       final hs = Auditor().auditarArchivo('src/app.js', _js).where(Demostrador.sabe).toList();
       expect(hs.length, greaterThan(6));
       // db.js es del proyecto y no consulta nada: con él no hay fallo que ver.
       final sinDb = MemoryRepo({'src/app.js': _js.replaceFirst('./db', 'pg')});
-      await comparar(hs, await Demostrador(sinDb).probar(hs), _js);
-      final conDb = await Demostrador(repo).probar(hs);
+      await comparar(hs, await Demostrador(sinDb, sinLineas: sinLineas).probar(hs), _js);
+      final conDb = await Demostrador(repo, sinLineas: sinLineas).probar(hs);
       expect(conDb.whereType<Demostracion>().where((d) => d.cwe == 'CWE-89' && d.dispara), isEmpty);
     });
 
     test('el arreglo mecánico cierra lo que se demuestra', () async {
       final t = _js.replaceFirst('./db', 'pg');
-      expect(await curar(Demostrador(MemoryRepo({'src/app.js': t})), 'src/app.js', t), isEmpty);
+      expect(await curar(Demostrador(MemoryRepo({'src/app.js': t}), sinLineas: sinLineas), 'src/app.js', t), isEmpty);
     });
 
     test('módulos ES y arreglos falsos', () async {
       const t = "import { exec as lanza } from 'node:child_process';\n"
           "export default function ver(ruta) {\n  return exec('cat ' + ruta);\n}\nconst exec = lanza;\n";
-      final demo = Demostrador(MemoryRepo({'a.mjs': t, 'b.js': 'module.exports = (t) => eval(t);\n'}));
+      final demo = Demostrador(MemoryRepo({'a.mjs': t, 'b.js': 'module.exports = (t) => eval(t);\n'}), sinLineas: sinLineas);
       final hs = [
         ...Auditor().auditarArchivo('a.mjs', t),
         ...Auditor().auditarArchivo('b.js', 'module.exports = (t) => eval(t);\n'),
@@ -277,7 +279,7 @@ void main() {
       ];
       final t = lineas.join('\n');
       final hs = Auditor().auditarArchivo('a.js', t);
-      final demo = Demostrador(MemoryRepo({'a.js': t}));
+      final demo = Demostrador(MemoryRepo({'a.js': t}), sinLineas: sinLineas);
       final ds = await demo.probar(hs);
       expect(ds.map((d) => d!.dispara), [true, true]);
       for (final (i, h) in hs.indexed) {
@@ -294,11 +296,12 @@ void main() {
     test('un bucle sin fin no se lleva a los demás', () async {
       const t = 'function a(t) { while (true) {} return eval(t); }\nfunction b(t) { return eval(t); }\n';
       final hs = Auditor().auditarArchivo('a.js', t);
-      final ds = await Demostrador(MemoryRepo({'a.js': t, 'b.js': 'module.exports = (t) => eval(t);'})).probar([
+      final ds = await Demostrador(MemoryRepo({'a.js': t, 'b.js': 'module.exports = (t) => eval(t);'}), sinLineas: sinLineas).probar([
         ...hs,
         ...Auditor().auditarArchivo('b.js', 'module.exports = (t) => eval(t);'),
       ]);
       expect(ds.last!.dispara, isTrue);
     });
   }, skip: JsLocal.disponible ? false : 'Sin QuickJS');
+  }
 }
