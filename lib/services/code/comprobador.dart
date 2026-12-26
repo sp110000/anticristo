@@ -29,7 +29,9 @@ class Comprobacion {
   /// dice nada del archivo.
   static final _falta = RegExp(
       r'Cannot open module file|unit "\w+" not found in library|Could not find module|Unbound module|'
-      r"Can't find unit|cannot open file: \w+$", multiLine: true);
+      r"Can't find unit|cannot open file: \w+$|"
+      // «#use» solo lo entiende el intérprete de OCaml, no ocamlc.
+      r'^\s*\d+ \| #use ".*\n[\s^]*\nError: Syntax error', multiLine: true);
   static bool ajeno(String salida) => _falta.hasMatch(salida);
 
   Iterable<List<String>> get ordenes => porArchivo
