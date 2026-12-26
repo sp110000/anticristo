@@ -7,6 +7,11 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Añadido
+- Revisión de seguridad en Anticristo Code: con un proyecto abierto, el escudo de la barra
+  busca errores conocidos sin conexión, los agrupa por problema, abre el sitio en el editor
+  y prepara el encargo para que Code lo arregle.
+
 ## [1.12.0] · 2026-12-26
 
 ### Seguridad (nuevo módulo)

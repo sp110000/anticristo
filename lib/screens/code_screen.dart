@@ -19,6 +19,7 @@ import 'package:flutter/services.dart';
 import '../app_colors.dart';
 import '../services/code/browser_stub.dart'
     if (dart.library.js_interop) '../services/code/browser_api.dart' as nav;
+import '../services/code/code_agent.dart' show ModoCode;
 import '../services/code/estudio.dart';
 import '../services/code/filtro_fuentes.dart';
 import '../services/code/memory_repo.dart';
@@ -34,6 +35,7 @@ import '../widgets/code/panel_proyecto.dart';
 import '../widgets/code/panel_vista.dart';
 import '../widgets/pedir_texto.dart';
 import 'mis_modelos_screen.dart';
+import 'seguridad_screen.dart';
 import 'sin_conexion_screen.dart';
 
 class CodeScreen extends StatefulWidget {
@@ -315,6 +317,18 @@ class _CodeScreenState extends State<CodeScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _foco.requestFocus());
   }
 
+  /// Revisa el proyecto; lo elegido se abre en el editor o pasa a ser el encargo.
+  Future<void> _seguridad() async {
+    final r = await Navigator.push(context,
+        MaterialPageRoute<EleccionSeguridad>(builder: (_) => SeguridadScreen(estudio: e)));
+    if (r == null || !mounted) return;
+    _abrir(r.archivo, r.linea);
+    if (r.encargo case final t?) {
+      e.modo = ModoCode.programar;
+      _arreglar(t);
+    }
+  }
+
   void _modelos() => Navigator.push(context,
       MaterialPageRoute<void>(builder: (_) => const MisModelosScreen()));
 
@@ -368,6 +382,10 @@ class _CodeScreenState extends State<CodeScreen> {
                     tooltip: 'Ejecutar pruebas',
                     onPressed: e.bloqueado ? null : _probar,
                     icon: const Icon(Icons.play_arrow)),
+          IconButton(
+              tooltip: 'Revisar la seguridad del proyecto',
+              onPressed: e.abriendo ? null : _seguridad,
+              icon: const Icon(Icons.shield_outlined, size: 20)),
         ],
         IconButton(
             tooltip: 'Preparar para trabajar sin internet',

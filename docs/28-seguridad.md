@@ -5,7 +5,7 @@ arreglo demostrado**, 100 % offline y local, sobre el código y los sistemas que
 el usuario **posee o está autorizado a probar**. Se apoya en la misma disciplina
 de Anticristo Code: no dar nada por bueno sin prueba.
 
-> Estado: en construcción en la rama `claude/seguridad`. Este documento distingue
+> Estado: en construcción. Este documento distingue
 > lo **hecho y probado** de lo **pendiente**, con el mismo criterio que
 > `docs/09-known-issues.md`.
 
@@ -35,6 +35,18 @@ Una coincidencia estática **nunca** sale «confirmada» sola.
 | — · Medida | `banco_seguridad.dart` | Recall y precisión del detector sobre un corpus etiquetado. Prueba de regresión: hoy acierta el corpus al 100 %. | `banco_seguridad_test.dart` |
 | — · Fachada | `auditoria.dart` | Une SAST + SCA + hardening en un informe agregado (por estado y gravedad). Entrada para app y CLI. | `auditoria_test.dart` |
 
+## En la app
+
+En Code, con un proyecto abierto, el escudo de la barra abre `SeguridadScreen`
+(`lib/screens/seguridad_screen.dart`). Agrupa lo encontrado por problema, abre el
+sitio en el editor y, con «Arreglar», deja escrito el encargo para Anticristo Code,
+que lo hace con sus pruebas y su revisión. No usa todavía la verja: que Code dé el
+cambio por verificado no demuestra que el hueco exista ni que quede cerrado.
+
+Solo ve lo que Code abre: quedan fuera los archivos con credenciales y lo que
+empieza por punto (`.env`, `.github`), así que en la app las reglas de CI no
+llegan a aplicarse. Las dependencias tampoco, hasta que haya paquete de CVE.
+
 El motor de inferencia (`generate` del `LLMEngine`) se usará solo para **triar,
 explicar y proponer el arreglo**; la detección base es determinista y funciona
 con cualquier GGUF, por pequeño que sea.
@@ -44,7 +56,6 @@ con cualquier GGUF, por pequeño que sea.
 - **Motor real de la verja**: hoy la lógica se prueba con un motor simulado; falta
   conectarla al modelo y a la ejecución aislada de Code (`lanzador`, `repository`)
   para generar PoC y arreglos de verdad y medirlos con modelos reales.
-- **UI**: un modo de seguridad en la app (aún no existe pantalla).
 - **Paquete de CVE**: formato definido; falta el paquete descargable firmado y su
   workflow de generación (como el de modelos).
 - **Fase 5 — pruebas sobre activos propios/autorizados**: asistente que *sugiere y
