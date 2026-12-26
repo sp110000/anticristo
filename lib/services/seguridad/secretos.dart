@@ -5,12 +5,13 @@
 //
 // Detección de secretos en claro. Dos niveles honestos de certeza:
 //   · formato inequívoco (clave AWS, token de GitHub, bloque de clave privada)
-//     → confirmada;
+//     → confirmada (en un archivo de prueba, duda: suele ser inventada);
 //   · cadena larga de alta entropía asignada a algo que parece clave
 //     → duda (puede ser un identificador o un hash cualquiera).
 
 import 'dart:math';
 
+import '../code/repository.dart' show Proteccion;
 import 'hallazgo.dart';
 
 class _Patron {
@@ -35,11 +36,13 @@ class Secretos {
         'clave privada'),
     _Patron('google-api-key', RegExp(r'\bAIza[0-9A-Za-z_\-]{35}\b'),
         'clave de API de Google'),
+    _Patron('clave-sk', RegExp(r'\bsk-[A-Za-z0-9_-]{32,}'),
+        'clave de API secreta (sk-…)'),
   ];
 
   /// Asignación de algo con pinta de secreto a una cadena entre comillas.
   static final RegExp _asignacion = RegExp(
-      r'''(pass(word)?|secret|api[_-]?key|token|auth)\w*\s*[:=]\s*["']([^"']{12,})["']''',
+      r'''(pass(word)?|secret|api[_-]?key|token|auth)(?!ize|or\b|ent)\w*["']?\s*[:=]\s*["']([^"']{12,})["']''',
       caseSensitive: false);
 
   /// Entropía de Shannon por carácter (bits). Una clave aleatoria larga pasa de 3,5.
@@ -62,6 +65,7 @@ class Secretos {
     final t = texto.trimLeft();
     if (t.startsWith('//') || t.startsWith('#') || t.startsWith('*')) return;
 
+    final prueba = Proteccion.esPrueba(archivo);
     for (final p in _exactos) {
       final m = p.re.firstMatch(texto);
       if (m != null) {
@@ -69,11 +73,13 @@ class Secretos {
           regla: p.id,
           cwe: 'CWE-798',
           severidad: Severidad.critica,
-          estado: EstadoHallazgo.confirmada,
+          // En una prueba suele ser inventada.
+          estado: prueba ? EstadoHallazgo.duda : EstadoHallazgo.confirmada,
           archivo: archivo,
           linea: linea,
           fragmento: _recorta(m.group(0)!),
-          descripcion: 'Hay una ${p.que} escrita en el código (CWE-798).',
+          descripcion: 'Hay una credencial escrita en el código: ${p.que} (CWE-798).'
+              '${prueba ? ' Está en una prueba: si es inventada, ignórala.' : ''}',
           arreglo: 'Saca el secreto del código: cárgalo de una variable de entorno '
               'o de un gestor de secretos, y rótalo porque ya quedó expuesto.',
         );
@@ -84,7 +90,9 @@ class Secretos {
     final a = _asignacion.firstMatch(texto);
     if (a != null) {
       final valor = a.group(3)!;
-      if (entropia(valor) >= 3.5 && !_marcador(valor)) {
+      // Una frase, una ruta o una plantilla no son una clave.
+      if (entropia(valor) >= 3.5 && !_marcador(valor) &&
+          !RegExp(r'\s|\$\{|\{\{|\w\(|^<.*>$').hasMatch(valor)) {
         yield Hallazgo(
           regla: 'secreto-entropia',
           cwe: 'CWE-798',

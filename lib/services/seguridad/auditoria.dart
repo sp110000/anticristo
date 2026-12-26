@@ -5,8 +5,8 @@
 //
 // Fachada de la auditoría estática: une el detector de código (SAST), la
 // revisión de dependencias (SCA) y la de configuración (hardening) en una sola
-// llamada, y devuelve un informe agregado. Es lo que usarán la app y el CLI. No
-// hace red; el paquete de CVE es opcional (si no hay, no se revisan dependencias).
+// llamada, y devuelve un informe agregado. Es lo que usan la app y la CLI. No hace
+// red; sin paquete de vulnerabilidades no se revisan las dependencias.
 
 import 'auditor.dart';
 import 'cve.dart';
@@ -72,12 +72,7 @@ class AuditoriaSeguridad {
   String _fuente(Map<String, String> archivos) {
     final sb = StringBuffer();
     archivos.forEach((ruta, cont) {
-      final f = ruta.split('/').last;
-      if (f == 'package.json' ||
-          f == 'requirements.txt' ||
-          f == 'pubspec.lock') {
-        return;
-      }
+      if (RevisorDependencias.ecosistema(ruta).isNotEmpty) return;
       if (auditor.auditable(ruta)) sb.writeln(cont);
     });
     return sb.toString();

@@ -261,6 +261,7 @@ class DiskRepo implements LocalRepo {
       }
       if (FiltroFuentes.contieneSecreto(text)) {
         secretos++;
+        _conSecretos[name] = FiltroFuentes.sinSecretos(text);
         continue;
       }
       _bytes += size;
@@ -384,6 +385,43 @@ class DiskRepo implements LocalRepo {
     } finally {
       await tmp.delete(recursive: true);
     }
+  }
+
+  @override
+  Future<String?> guionPython(String guion, Map<String, String> contenidos) async {
+    if (sinSdk || !_python) return null;
+    _cancelled = false;
+    final tmp = await copiar({...contenidos, _guion: guion});
+    try {
+      return (await _lanzar(tmp.path,
+          [AislamientoWindows.python ?? '/usr/bin/python3', '-B', _guion], null, 200000)).salida;
+    } finally {
+      await tmp.delete(recursive: true);
+    }
+  }
+  static const _guion = 'anticristo_testigo.py';
+
+  /// Archivos que Code no abre por llevar credenciales, con ellas tapadas.
+  final Map<String, String> _conSecretos = {};
+
+  @override
+  Future<Map<String, String>> paraRevisar() async {
+    final flujos = Directory(p.join(root, '.github', 'workflows'));
+    final rutas = [
+      ..._auxiliares.where((n) => FiltroFuentes.paraRevisar(n)),
+      if (flujos.existsSync())
+        for (final f in flujos.listSync(followLinks: false))
+          if (f is File && FiltroFuentes.paraRevisar('.github/workflows/${p.basename(f.path)}'))
+            '.github/workflows/${p.basename(f.path)}',
+    ];
+    final out = {..._conSecretos};
+    for (final n in rutas) {
+      final f = File(p.join(root, n));
+      if (await f.length() > maxBytesBloqueo) continue;
+      final t = ZipProyecto.decodificar(await f.readAsBytes());
+      if (t != null) out[n] = t;
+    }
+    return out;
   }
 
   /// `node_modules` del proyecto si en Windows hay que copiarla para Jest o Mocha.

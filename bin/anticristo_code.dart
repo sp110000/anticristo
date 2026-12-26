@@ -22,11 +22,15 @@ import 'package:vierordt/services/code/repository.dart';
 import 'package:vierordt/services/code/memory_repo.dart';
 import 'package:vierordt/services/code/tarea_code.dart';
 import 'package:vierordt/services/prompt_builder.dart';
+import 'package:vierordt/services/seguridad/cve.dart';
+import 'package:vierordt/services/seguridad/informe.dart';
 import 'package:vierordt_llm/vierordt_llm.dart';
 
 const usage = '''
 Anticristo Code $kAppVersion · Linux
 anticristo-code test
+anticristo-code seguridad                       (busca fallos de seguridad, los
+    demuestra y revisa las dependencias; sin modelo. Sale con 1 si confirma alguno)
 anticristo-code probe <modelo.gguf>
 anticristo-code parallel <modelo.gguf> <objetivo>
 ANTICRISTO_TEMPLATE admite chatml, llama3, gemma, mistral, qwen4, phi3, deepseek, deepseek4,
@@ -137,13 +141,25 @@ class SesionCli {
   }
 }
 
+/// Va dentro de la app: junto al ejecutable o, desde el código, en `assets/`.
+CvePack? _avisosConocidos() {
+  for (final f in [
+    p.join(p.dirname(Platform.resolvedExecutable), 'data', 'flutter_assets', CvePack.recurso),
+    if (Platform.script.isScheme('file'))
+      p.join(p.dirname(p.dirname(Platform.script.toFilePath())), CvePack.recurso),
+  ]) {
+    if (File(f).existsSync()) return CvePack.deBytes(File(f).readAsBytesSync());
+  }
+  return null;
+}
+
 Future<void> run(List<String> original) async {
   final args = [...original];
   final parche = _opcion(args, '--patch');
   final medidas = _opcion(args, '--stats');
   final continuar = args.first == 'resume';
   final action = continuar ? 'task' : args.first;
-  const arity = {'probe':2,'parallel':3,'test':1,'map':2,'search':2,'git':2,'ask':3,'repair':3,'team':3,'task':3,'plan':3,'serve':2};
+  const arity = {'probe':2,'parallel':3,'test':1,'seguridad':1,'map':2,'search':2,'git':2,'ask':3,'repair':3,'team':3,'task':3,'plan':3,'serve':2};
   if (!Platform.isLinux || args.length < (continuar ? 2 : arity[action] ?? 999)) {
     throw ArgumentError(usage);
   }
@@ -171,6 +187,13 @@ Future<void> run(List<String> original) async {
     final result = await repo.test();
     report(result.output);
     if (!result.passed) exitCode = 1;
+    return;
+  }
+  if (action == 'seguridad') {
+    final (texto, confirmados) = await InformeTexto.de(repo, _avisosConocidos(),
+        avance: (i, n) => report('Comprobando si se pueden aprovechar: $i de $n'));
+    stdout.writeln(plain(texto));
+    if (confirmados > 0) exitCode = 1;
     return;
   }
   if (action == 'git') {

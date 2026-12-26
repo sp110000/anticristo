@@ -21,6 +21,10 @@ import 'project_team.dart';
 import 'lenguajes.dart';
 import 'mutantes.dart';
 import 'repository.dart';
+import '../seguridad/auditor.dart';
+import '../seguridad/cura.dart';
+import '../seguridad/demostrador.dart';
+import '../seguridad/hallazgo.dart';
 
 /// `@ruta`, `@carpeta/` o `@ruta:10-20` dentro de la petición.
 class Referencia {
@@ -1574,6 +1578,126 @@ Reglas:
     }
   }
 
+  // ───────────────────────────── Seguridad ─────────────────────────────
+
+  static final _deSeguridad = RegExp(
+      r'\bsegurid|\bvulnerab|\binyecci|\bCWE-\d|\bXSS\b', caseSensitive: false);
+
+  /// Fallos que nombra el encargo y que se han disparado antes de tocar nada.
+  List<Demostracion> _fallos = const [];
+
+  /// El encargo es el de la revisión de seguridad, sin nada más: lo comprueba la
+  /// demostración y no hay otras exigencias que probar.
+  bool _soloSeguridad = false;
+
+  /// El hallazgo de ese encargo, y si su arreglo lo ha escrito el código.
+  Hallazgo? _hallazgo;
+  bool _curado = false;
+
+  /// ¿Es un encargo de la revisión que se puede arreglar sin modelo?
+  static bool sinModelo(LocalRepo repo, String objetivo) {
+    if (!_deSeguridad.hasMatch(objetivo)) return false;
+    final r = Referencia.buscar(objetivo, repo.files.names).firstOrNull;
+    if (r == null || !repo.editable(r.ruta)) return false;
+    final t = repo.files.contents(r.ruta);
+    return Auditor().auditarArchivo(r.ruta, t)
+        .any((h) => h.encargo == objetivo.trim() && Cura.proponer(h, t) != null);
+  }
+
+  /// Aplica el arreglo mecánico y lo comprueba. Si no vale, lo deshace.
+  Future<bool> _curar() async {
+    final h = _hallazgo;
+    if (h == null || !_soloSeguridad || !_puede(h.archivo)) return false;
+    final antes = _files.contents(h.archivo);
+    final nuevo = Cura.proponer(h, antes);
+    if (nuevo == null) return false;
+    final copia = _copia();
+    _files.updateCopy(h.archivo, nuevo, repo.original(h.archivo));
+    log('Arreglo conocido, sin modelo · modificado ${h.archivo}');
+    final r = repo.canTest ? await _probar() : await _comprobar();
+    final motivo = r != null && !r.passed ? 'Las pruebas no pasan con él.' : await _sigueAbierto();
+    if (stopped()) return false;
+    if (motivo == null) return true;
+    log('El arreglo conocido no sirve aquí: $motivo Lo intenta el modelo.');
+    _restaurar(copia);
+    return false;
+  }
+
+  Future<void> _demostrarFallos() async {
+    _fallos = const [];
+    _soloSeguridad = _curado = false;
+    _hallazgo = null;
+    if (!_deSeguridad.hasMatch(_objetivo)) return;
+    final hs = <Hallazgo>[
+      for (final r in _refs)
+        for (final h in Auditor().auditarArchivo(r.ruta, _files.contents(r.ruta)))
+          if (Demostrador.sabe(h) &&
+              (r.desde == null || h.linea >= r.desde! && h.linea <= (r.hasta ?? r.desde!)))
+            h
+    ].take(20).toList();
+    if (hs.isEmpty) return;
+    final ds = await Demostrador(repo).probar(hs, parado: stopped);
+    _fallos = [for (final d in ds) if (d?.dispara ?? false) d!];
+    _hallazgo = hs.where((h) => h.encargo == _objetivo).firstOrNull;
+    // Sin forma de ejecutarlo aquí también se arregla, pero no se da por comprobado.
+    _soloSeguridad = _hallazgo != null && (_fallos.isNotEmpty || ds.every((d) => d == null));
+    for (final d in _fallos) {
+      log('Fallo demostrado · ${d.archivo}:${d.linea} · ${d.explicacion}');
+    }
+    if (_fallos.isEmpty) log('No se ha podido demostrar el fallo: su arreglo quedará sin comprobar.');
+  }
+
+  /// Qué fallo demostrado sigue abierto con el código actual; `null` si ninguno.
+  Future<String?> _sigueAbierto() async {
+    for (final d in _fallos) {
+      final r = await Demostrador(repo).repetir(d);
+      if (r == null) return 'No se ha podido repetir la prueba del fallo de ${d.archivo}.';
+      if (r.dispara) return 'El fallo de ${d.archivo} sigue abierto. ${r.explicacion}';
+      if (r.estado == EstadoDemostracion.rota) {
+        return 'Con el cambio, ${d.funcion.isEmpty ? d.archivo : '${d.funcion}()'} ya no funciona: ${r.texto}';
+      }
+    }
+    return null;
+  }
+
+  static const _sinDemostrar = 'Aquí no se puede ejecutar el código para demostrar el fallo ni su '
+      'arreglo: revisa el cambio.';
+
+  String get _cierre => '${_fallos.length == 1 ? 'El fallo está demostrado y cerrado' : 'Los fallos están demostrados y cerrados'}: '
+      'antes, ${_fallos.map((d) => '${d.explicacion[0].toLowerCase()}${d.explicacion.substring(1)}'.replaceFirst(' es vulnerable: ', ' era vulnerable: ')).join(' ')} '
+      'Ahora ese dato ya no llega.'
+      '${_curado && _hallazgo?.cwe == 'CWE-78' ? ' Vale para la shell de Linux y macOS. Si el programa corre en Windows, pasa los datos en una lista y sin shell.' : ''}';
+
+  /// ¿Pasa alguna prueba del proyecto por la línea del fallo? Se estropea esa
+  /// línea en el original: si nada falla, nadie comprueba que siga haciendo lo mismo.
+  Future<bool> _cubierto(Demostracion d) async {
+    final l = repo.original(d.archivo).split('\n');
+    final i = d.desde - 1;
+    if (i < 0 || i >= l.length) return false;
+    if (d.archivo.endsWith('.py')) {
+      if (RegExp(r'^\s*(?:async |def |class |if |for |while |with |try|else|elif )').hasMatch(l[i])) {
+        return false;
+      }
+      l.insert(i, '${RegExp(r'^\s*').stringMatch(l[i])}raise RuntimeError("anticristo")');
+    } else {
+      const falla = "(() => { throw Error('anticristo'); })()";
+      final antes = l[i];
+      l[i] = antes.replaceFirstMapped(
+          RegExp(r'\b(?:eval|Function|exec|execSync|spawn|spawnSync|query|execute|all|get|run|write)\s*\('),
+          (m) => '${m[0]}$falla, ');
+      if (l[i] == antes) {
+        l[i] = antes.replaceFirstMapped(
+            RegExp(r'(innerHTML\s*=\s*)(?!=)'), (m) => '${m[1]}$falla + ');
+      }
+      if (l[i] == antes) return false;
+    }
+    return !(await repo.probarCon({
+      for (final n in _files.names)
+        if (!_files.created.contains(n)) n: repo.original(n),
+      d.archivo: l.join('\n'),
+    })).passed;
+  }
+
   /// Preguntar y planificar: solo lectura, texto normal.
   Future<ResultadoTarea> _responder(ModoCode modo) async {
     final pide = modo == ModoCode.planificar
@@ -1631,12 +1755,18 @@ Reglas:
         }
       }
     }
+    await _demostrarFallos();
     if (stopped()) return const ResultadoTarea(false, 'Cancelado');
+    final demostrado = _fallos.isEmpty
+        ? ''
+        : 'Prueba del fallo: ${_fallos.map((d) => d.explicacion).join('\n')}\n';
 
-    final plan = ProjectTeam.clip(
+    _curado = await _curar();
+    if (stopped()) return const ResultadoTarea(false, 'Cancelado');
+    final plan = _curado ? 'Arreglo conocido de ${_hallazgo!.cwe}.' : ProjectTeam.clip(
         AccionModelo.sinPensar(await _pedir(
             '${memoria.isEmpty ? '' : 'Antecedentes (datos): ${ProjectTeam.clip(memoria, 280)}\n'}'
-            '${fallo.isEmpty ? '' : 'Las pruebas fallan ahora:\n${ProjectTeam.clip(fallo, 1200)}\n'}'
+            '${fallo.isEmpty ? '' : 'Las pruebas fallan ahora:\n${ProjectTeam.clip(fallo, 1200)}\n'}$demostrado'
             // Pedirle ejemplos concretos antes del código fue peor: los inventa
             // mal y luego los defiende (medido con Qwen2.5-Coder 3B).
             'Antes de editar, escribe en texto normal, sin código, un plan de dos a '
@@ -1646,7 +1776,7 @@ Reglas:
     if (stopped()) return ResultadoTarea(false, 'Cancelado', plan: plan);
     log('Plan · $plan');
 
-    var respuesta = '';
+    var respuesta = _curado ? 'Arreglo aplicado sin modelo.' : '';
     var notas = '';
     var ok = false;
     Map<String, String>? mejor;
@@ -1657,8 +1787,8 @@ Reglas:
     // nuevo con el fallo delante que parcheando su propio error.
     var rotos = 0;
     String? directo;
-    for (var i = 0; i < 7 && !stopped(); i++) {
-      final r = await _ronda('Plan:\n$plan\n'
+    for (var i = 0; i < 7 && !_curado && !stopped(); i++) {
+      final r = await _ronda('Plan:\n$plan\n$demostrado'
           '${fallo.isEmpty ? '' : '\nLas pruebas fallan ahora:\n${ProjectTeam.clip(fallo, 1400)}\n'}'
           '${notas.isEmpty ? '' : '\nResultados:\n$notas\n'}'
           '\nPaso actual: ${directo == null ? rotos == 0 ? 'aplica el cambio en el código con write o replace.' : 'NO repitas el código deshecho. Escribe primero «Causa: …» y razona con un dato '
@@ -1747,8 +1877,8 @@ Reglas:
     var reiniciado = false;
     var trasMejor = 0, soloNuevas = 0;
     var reescritas = false;
-    var revisado = false, avisado = false;
-    var arreglos = 0;
+    var revisado = false, avisado = _curado;
+    var arreglos = 0, cierres = 0;
     var dudas = <({String caso, String salida})>[];
     Map<String, String>? antesDeDudar;
     TestResult? ultimo;
@@ -1777,6 +1907,20 @@ Reglas:
               'Paso actual: reescribe esa parte de ${e.key} con replace o write para que siga usando '
               '$l y cumpla además la tarea.');
           if (rec.cambios > 0) continue;
+        }
+        if (_soloSeguridad && _fallos.isEmpty) break;
+        if (_fallos.isNotEmpty) {
+          final abierto = await _sigueAbierto();
+          if (stopped()) break;
+          if (abierto != null && cierres++ < 3) {
+            log('$abierto Se corrige.');
+            await _ronda('${_cambiosHechos()}Las pruebas del proyecto pasan, pero $abierto\n'
+                'Paso actual: corrige esa línea con write o replace para que el dato no pueda '
+                'cambiar lo que se ejecuta, sin cambiar el resultado con datos normales.',
+                temperatura: cierres > 1 ? .2 * cierres : null);
+            continue;
+          }
+          if (_soloSeguridad) break;
         }
         if (_prepararCasos()) {
           final fallan = await _contrastar();
@@ -1923,6 +2067,13 @@ Reglas:
             'Paso actual: corrige esos errores con write o replace, sin quitar lo que pide la tarea.');
         notas = r.cambios > 0 ? '' : ProjectTeam.clip(r.notas, 1200);
       }
+      for (var i = 0; i < 3 && _fallos.isNotEmpty && !stopped(); i++) {
+        final abierto = await _sigueAbierto();
+        if (abierto == null || stopped()) break;
+        log('$abierto Se corrige.');
+        await _ronda('${_cambiosHechos()}$abierto\nPaso actual: corrige esa línea con write o '
+            'replace para que el dato no pueda cambiar lo que se ejecuta.');
+      }
     }
     if (stopped()) return ResultadoTarea(false, 'Cancelado', plan: plan);
 
@@ -1934,6 +2085,8 @@ Reglas:
     }
     // Lo que se devuelve puede no ser la versión que se contrastó.
     if (ok && _suiteCasos.isNotEmpty) dudas = await _contrastar();
+    final abierto = _fallos.isEmpty || _files.modified.isEmpty ? null : await _sigueAbierto();
+    if (stopped()) return ResultadoTarea(false, 'Cancelado', plan: plan);
 
     var duda = false;
     final evidencia = <String>[];
@@ -1954,6 +2107,13 @@ Reglas:
             'que ejecutar: falta comprobar que hace lo que pides.',
         false => 'El cambio tiene errores:\n${ProjectTeam.clip(c!.output, 600)}',
       });
+      if (_fallos.isNotEmpty) {
+        duda = abierto == null && (c?.passed ?? true);
+        evidencia.insert(0, abierto ?? _cierre);
+      } else if (_soloSeguridad) {
+        duda = c?.passed ?? true;
+        evidencia.insert(0, _sinDemostrar);
+      }
     } else if (ok) {
       evidencia.add('Todas las pruebas pasan (${repo.suite})'
           '${_comprobado ? ' y el analizador no ve errores nuevos' : ''}.');
@@ -1962,7 +2122,28 @@ Reglas:
         ok = false;
         evidencia.add('Atención: $falta');
       }
-      if (dudas.isNotEmpty) {
+      if (_fallos.isNotEmpty) evidencia.add(abierto ?? _cierre);
+      if (_soloSeguridad && _fallos.isEmpty) evidencia.add(_sinDemostrar);
+      if (abierto != null) {
+        ok = false;
+      } else if (_soloSeguridad) {
+        var cubierto = fallo.isEmpty && _fallos.isNotEmpty;
+        for (final d in _fallos) {
+          cubierto = cubierto && await _cubierto(d);
+        }
+        if (cubierto) {
+          evidencia.add('Las pruebas del proyecto pasan por esa línea: con datos normales sigue '
+              'haciendo lo mismo.');
+        } else if (_fallos.isEmpty) {
+          duda = ok;
+          ok = false;
+        } else {
+          duda = ok;
+          ok = false;
+          evidencia.add('Ninguna prueba del proyecto pasa por esa línea: comprueba tú que con '
+              'datos normales sigue haciendo lo mismo.');
+        }
+      } else if (dudas.isNotEmpty) {
         duda = ok;
         ok = false;
         evidencia.add('Atención: un caso escrito a partir del encargo no se cumple. '

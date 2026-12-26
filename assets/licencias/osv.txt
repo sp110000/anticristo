@@ -1,0 +1,14 @@
+Known vulnerabilities (assets/seguridad/vulnerabilidades.json.gz)
+
+Derived from OSV (https://osv.dev), restricted to npm, PyPI and Pub, from:
+
+- GitHub Advisory Database, https://github.com/advisories
+  Copyright GitHub, Inc. Licensed under Creative Commons Attribution 4.0
+  International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+
+- Python Packaging Advisory Database, https://github.com/pypa/advisory-database
+  Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0).
+
+Changes made: only identifiers, severity, CWE, a shortened summary and the
+affected version ranges are kept; withdrawn entries and malicious packages are
+left out.

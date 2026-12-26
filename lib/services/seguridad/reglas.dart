@@ -18,6 +18,14 @@ class Reglas {
     return !t.startsWith('//') && !t.startsWith('#') && !t.startsWith('*');
   }
 
+  /// Tubería, redirección, comodín o varias órdenes: sin shell no funcionaría.
+  static final _usaShell = RegExp(r'''["'`][^"'`\n]*(?:[|<>;*~]|&&|\$\()''');
+
+  static String? _conShlex(String t) => _usaShell.hasMatch(t)
+      ? 'La orden necesita la shell: déjala como está y envuelve cada dato con '
+          'shlex.quote(dato). Añade import shlex arriba.'
+      : null;
+
   static final List<ReglaSeguridad> todas = [
     // ── JavaScript / TypeScript ───────────────────────────────────────────
     ReglaSeguridad(
@@ -25,7 +33,7 @@ class Reglas {
       cwe: 'CWE-95',
       severidad: Severidad.alta,
       extensiones: {'js', 'ts', 'mjs', 'cjs', 'jsx', 'tsx'},
-      patron: RegExp(r'\beval\s*\('),
+      patron: RegExp(r'\beval\s*\(|\bnew\s+Function\s*\('),
       cuando: _noComentada,
       descripcion: 'eval() ejecuta como código cualquier cadena; si parte del '
           'dato viene del usuario, es ejecución arbitraria.',
@@ -44,6 +52,11 @@ class Reglas {
           'inyección de comandos (CWE-78).',
       arreglo: 'Usa execFile()/spawn() con el ejecutable y un array de argumentos; '
           'no pases la orden por una shell ni concatenes datos del usuario.',
+      arregloPara: (t) => _usaShell.hasMatch(t.split('\n').last)
+          ? 'La orden necesita la shell: déjala y mete cada dato entre comillas '
+              'simples con una función como '
+              r"""const q = (s) => "'" + String(s).replace(/'/g, "'\\''") + "'";"""
+          : null,
     ),
     ReglaSeguridad(
       id: 'js-innerhtml',
@@ -78,8 +91,22 @@ class Reglas {
       cuando: _noComentada,
       descripcion: 'subprocess con shell=True y datos variables permite inyección '
           'de comandos (CWE-78).',
-      arreglo: 'Quita shell=True y pasa los argumentos como lista: '
-          'subprocess.run([prog, arg1, arg2]).',
+      arreglo: 'Quita shell=True y pasa la orden como lista, con cada argumento '
+          'aparte: subprocess.run(["programa", "-opcion", dato]).',
+      arregloPara: _conShlex,
+    ),
+    ReglaSeguridad(
+      id: 'py-os-system',
+      cwe: 'CWE-78',
+      severidad: Severidad.critica,
+      extensiones: {'py'},
+      patron: RegExp(r'''\bos\.(?:system|popen)\s*\(\s*(?!["'][^"'%{]*["']\s*\))|\bsubprocess\.get(?:status)?output\s*\('''),
+      cuando: _noComentada,
+      descripcion: 'La orden pasa por una shell: con datos variables permite '
+          'inyección de comandos (CWE-78).',
+      arreglo: 'Usa subprocess.run() con la orden como lista, con cada argumento '
+          'aparte: subprocess.run(["programa", "-opcion", dato]).',
+      arregloPara: _conShlex,
     ),
     ReglaSeguridad(
       id: 'py-yaml-load',
@@ -127,8 +154,13 @@ class Reglas {
       cwe: 'CWE-327',
       severidad: Severidad.media,
       extensiones: {},
-      patron: RegExp(r'\b(md5|sha1)\b', caseSensitive: false),
-      cuando: _noComentada,
+      // Solo donde se calcula: nombrarlo (`--build-id=sha1`) no es un fallo.
+      patron: RegExp(
+          r'''\b(?:md5|sha1)\s*(?:\(|\.(?:new|create|hexdigest|convert)\b)|'''
+          r'''(?:createHash|getInstance|hashlib\.new)\s*\(\s*["'](?:md5|sha-?1)["']|'''
+          r'''\b(?:md5|sha1)CryptoServiceProvider\b|\bDigest::(?:MD5|SHA1)\b''',
+          caseSensitive: false),
+      cuando: (l) => _noComentada(l) && !l.contains('usedforsecurity=False'),
       descripcion: 'MD5/SHA-1 están rotos para firmas y contraseñas (CWE-327).',
       arreglo: 'Para contraseñas usa bcrypt/argon2/scrypt; para integridad, SHA-256 '
           'o superior.',

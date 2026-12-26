@@ -62,4 +62,26 @@ void main() {
       expect(const Condicion('ausente', Operador.igual, 'x').casa(e), isFalse);
     });
   });
+
+  group('reglas que da la app', () {
+    const ataques = {
+      'CWE-78': ['host=8.8.8.8; cat /etc/passwd', r'f=a.txt$(curl http://x)', 'f=a|/bin/bash -i', 'f=a`id`'],
+      'CWE-89': ["id=1' OR '1'='1", 'id=1 UNION ALL SELECT clave FROM u', "n=a'; DROP TABLE u", 'id=1 AND sleep(5)'],
+      'CWE-79': ['q=<script>alert(1)</script>', 'q=<img src=x onerror=alert(1)>', 'u=javascript:alert(1)'],
+      'CWE-95': ["e=__import__('os').system('id')", "e=require('child_process').exec('id')", 'e=process.env'],
+    };
+    const normales = [
+      'q=gatos y perros&pagina=2', 'nombre=O\'Brien', 'q=select a chair&sort=asc', 'a=1&id=3&ls=2',
+      'q=union de trabajadores', 'q=a < b', 'fecha=2026-12-26T10:00:00', 'q=rock & roll', 'proceso=env',
+      'q=\'el quijote\' or \'don juan\'', 'texto=script de instalación', 'sh=1&cmd=2', '',
+    ];
+    ReglaDeteccion.porCwe.forEach((cwe, regla) => test(cwe, () {
+          final v = Detector.verificar(regla,
+              ataques: [for (final a in ataques[cwe]!) {'cs-uri-query': a}],
+              benignos: [for (final n in normales) {'cs-uri-query': n}]);
+          expect(v.ok, isTrue, reason: v.fallos.join('\n'));
+          expect(regla.sigma, contains("cs-uri-query|re: '(?i)"));
+          expect(regla.sigma, contains('level: '));
+        }));
+  });
 }

@@ -45,6 +45,12 @@ este equipo (carpeta y orden, sin shell). Corre sin internet, ve una copia del p
 que no puede cambiar y pide permiso en cada llamada. Nunca se leen servidores del
 propio proyecto. Un servidor que necesite internet no funcionará.
 
+### Revisión de seguridad
+
+El escudo de la barra busca fallos conocidos, los demuestra y prepara su arreglo. En
+Linux también desde la terminal: `anticristo-code seguridad`. Cómo funciona, medidas y
+límites: `docs/28-seguridad.md`.
+
 ### Pruebas en Windows
 
 JavaScript y TypeScript con Node, Python con unittest y Go, en un AppContainer sin red. El

@@ -3,104 +3,106 @@
 //
 // lib/services/seguridad/cve.dart
 //
-// Paquete de CVE offline: lista de vulnerabilidades conocidas por dependencia.
-// Se descarga bajo demanda (como los modelos), lleva fecha y se avisa de su
-// antigüedad; nunca se finge que los datos estén frescos. No hay red en vivo.
+// Vulnerabilidades conocidas de paquetes de npm, PyPI y Pub. El paquete va
+// dentro de la app (assets/seguridad/, lo genera tool/paquete_cve.py), así que no
+// hace falta red. Lleva fecha, y se enseña: lo publicado después no está.
 
 import 'dart:convert';
 
+import 'package:archive/archive.dart';
+
 import 'hallazgo.dart';
 
-/// Una vulnerabilidad conocida de un paquete, en un rango de versiones.
+/// Un fallo conocido de un paquete y las versiones a las que afecta.
 class Vulnerabilidad {
-  final String id; // p. ej. CVE-2021-23337 o GHSA-xxxx
-  final String paquete;
-  final String ecosistema; // npm | pip | pub
-  final String introducida; // primera versión afectada (incluida)
-  final String? corregida; // primera versión segura (excluida); null = sin arreglo
+  final String id; // CVE-2021-23337 o, si no tiene, GHSA-…
   final Severidad severidad;
   final String? cwe;
-  final String descripcion;
 
-  const Vulnerabilidad({
-    required this.id,
-    required this.paquete,
-    required this.ecosistema,
-    required this.introducida,
-    required this.severidad,
-    required this.descripcion,
-    this.corregida,
-    this.cwe,
-  });
+  /// En el idioma de la base de datos (inglés).
+  final String resumen;
 
-  /// ¿Afecta la versión [v]? Rango [introducida, corregida).
-  bool afecta(String v) {
-    if (Version.comparar(v, introducida) < 0) return false;
-    if (corregida != null && Version.comparar(v, corregida!) >= 0) return false;
-    return true;
+  /// `[desde, corregida (excluida), última afectada (incluida)]`.
+  final List<(String, String?, String?)> rangos;
+
+  const Vulnerabilidad(this.id, this.severidad, this.cwe, this.resumen, this.rangos);
+
+  /// El rango que contiene [v], o `null` si no le afecta.
+  (String, String?, String?)? rango(String v) {
+    for (final r in rangos) {
+      if (Version.comparar(v, r.$1) < 0) continue;
+      if (r.$2 != null && Version.comparar(v, r.$2!) >= 0) continue;
+      if (r.$3 != null && Version.comparar(v, r.$3!) > 0) continue;
+      return r;
+    }
+    return null;
   }
 
-  factory Vulnerabilidad.deJson(Map<String, dynamic> j) => Vulnerabilidad(
-        id: j['id'] as String,
-        paquete: j['paquete'] as String,
-        ecosistema: j['ecosistema'] as String,
-        introducida: j['introducida'] as String? ?? '0.0.0',
-        corregida: j['corregida'] as String?,
-        severidad: Severidad.values.firstWhere(
-            (s) => s.name == (j['severidad'] as String? ?? 'media'),
-            orElse: () => Severidad.media),
-        cwe: j['cwe'] as String?,
-        descripcion: j['descripcion'] as String? ?? '',
-      );
+  bool afecta(String v) => rango(v) != null;
 }
 
-/// El paquete completo de CVE, con fecha de corte.
 class CvePack {
-  final String version;
   final DateTime fecha;
-  final List<Vulnerabilidad> entradas;
+  final Map<String, dynamic> _ecos;
+  CvePack._(this.fecha, this._ecos);
 
-  const CvePack(
-      {required this.version, required this.fecha, required this.entradas});
+  static const recurso = 'assets/seguridad/vulnerabilidades.json.gz';
 
-  /// Días desde la fecha de corte hasta [ahora]. Para avisar de la antigüedad.
-  int antiguedadDias(DateTime ahora) => ahora.difference(fecha).inDays;
-
-  Iterable<Vulnerabilidad> paraPaquete(String eco, String nombre) => entradas
-      .where((e) => e.ecosistema == eco && e.paquete == nombre.toLowerCase());
+  factory CvePack.deBytes(List<int> gz) =>
+      CvePack.deJson(utf8.decode(const GZipDecoder().decodeBytes(gz)));
 
   factory CvePack.deJson(String texto) {
     final j = jsonDecode(texto) as Map<String, dynamic>;
-    return CvePack(
-      version: j['version'] as String? ?? '0',
-      fecha: DateTime.parse(j['fecha'] as String),
-      entradas: [
-        for (final e in (j['entradas'] as List? ?? []))
-          Vulnerabilidad.deJson(e as Map<String, dynamic>)
-      ],
-    );
+    return CvePack._(DateTime.parse(j['fecha'] as String),
+        j['ecosistemas'] as Map<String, dynamic>);
   }
+
+  int antiguedadDias(DateTime ahora) => ahora.difference(fecha).inDays;
+
+  /// Nombre como lo escribe el registro: PyPI no distingue `_`, `-` y `.`.
+  static String normal(String eco, String n) => eco == 'pip'
+      ? n.toLowerCase().replaceAll(RegExp(r'[-_.]+'), '-')
+      : n.toLowerCase();
+
+  List<Vulnerabilidad> paraPaquete(String eco, String nombre) => [
+        for (final v in ((_ecos[eco] as Map?)?[normal(eco, nombre)] as List? ?? const []))
+          Vulnerabilidad(
+              v[0] as String,
+              Severidad.values[v[1] as int],
+              v[2] == '' ? null : v[2] as String,
+              v[3] as String,
+              [for (final r in v[4] as List) ('${r[0]}', r[1] as String?, r[2] as String?)])
+      ];
 }
 
-/// Comparación de versiones estilo semver (mayor.menor.parche). Ignora las
-/// etiquetas de prelanzamiento; suficiente para rangos de CVE.
+/// Comparación de versiones de semver y de Python (`1.0rc1`, `2.0.post1`).
 class Version {
-  static List<int> _partes(String v) {
-    final limpio = v.split(RegExp(r'[-+]')).first;
-    return [
-      for (final p in limpio.split('.'))
-        int.tryParse(p.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0
-    ];
+  static final _forma = RegExp(r'^[v=]?(?:\d+!)?(\d+(?:\.\d+)*)(.*)$');
+
+  static (List<int>, String) _leer(String v) {
+    final m = _forma.firstMatch(v.trim().split('+').first);
+    if (m == null) return (const [0], '');
+    return ([for (final p in m[1]!.split('.')) int.tryParse(p) ?? 0], m[2]!.toLowerCase());
   }
 
   /// <0 si a<b, 0 si iguales, >0 si a>b.
   static int comparar(String a, String b) {
-    final pa = _partes(a), pb = _partes(b);
-    for (var i = 0; i < pa.length || i < pb.length; i++) {
-      final x = i < pa.length ? pa[i] : 0;
-      final y = i < pb.length ? pb[i] : 0;
+    final (na, ca) = _leer(a);
+    final (nb, cb) = _leer(b);
+    for (var i = 0; i < na.length || i < nb.length; i++) {
+      final x = i < na.length ? na[i] : 0, y = i < nb.length ? nb[i] : 0;
       if (x != y) return x.compareTo(y);
     }
-    return 0;
+    // `-beta` y `rc1` van antes que la versión final; `.post1`, después.
+    int orden(String c) => c.isEmpty ? 1 : c.contains('post') ? 2 : 0;
+    if (orden(ca) != orden(cb)) return orden(ca).compareTo(orden(cb));
+    final pa = RegExp(r'\d+|[a-z]+').allMatches(ca).map((m) => m[0]!).toList();
+    final pb = RegExp(r'\d+|[a-z]+').allMatches(cb).map((m) => m[0]!).toList();
+    for (var i = 0; i < pa.length && i < pb.length; i++) {
+      final x = int.tryParse(pa[i]), y = int.tryParse(pb[i]);
+      final c = x != null && y != null ? x.compareTo(y) : pa[i].compareTo(pb[i]);
+      if (c != 0) return c;
+    }
+    return pa.length.compareTo(pb.length);
   }
 }

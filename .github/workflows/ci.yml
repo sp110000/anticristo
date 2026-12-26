@@ -75,6 +75,7 @@ jobs:
           trap 'kill "$server"' EXIT
           node tool/code_web_test.cjs
           node tool/documentos_web_test.cjs
+          node tool/seguridad_web_test.cjs
       - name: Vista previa aislada en Chromium
         run: bash scripts/vista_web_test.sh
       - name: Modelos de prueba (caché)
@@ -105,6 +106,7 @@ jobs:
           /tmp/anticristo-code map lib/services/code/code_agent.dart 2>&1 | grep -F 'CodeAgent:'
           /tmp/anticristo-code git status
           /tmp/anticristo-code search 'class CodeWorkspace' 2>&1 | grep -F 'lib/services/code/code_agent.dart'
+          /tmp/anticristo-code seguridad | grep -F 'Fallos confirmados: 0'
           git diff --exit-code
       - run: python3 -m unittest discover -s tool -p '*_test.py'
       - name: VM de JavaScript nativa
@@ -125,7 +127,8 @@ jobs:
           test/aislamiento_test.dart test/git_local_test.dart
           test/herramientas_proyecto_test.dart test/js_local_test.dart
           test/tarea_code_test.dart test/estudio_test.dart test/lanzador_test.dart
-          test/comprobador_test.dart test/mcp_test.dart test/panel_vista_test.dart --timeout 6m
+          test/comprobador_test.dart test/mcp_test.dart test/panel_vista_test.dart
+          test/seguridad test/seguridad_screen_test.dart --timeout 6m
         env:
           ANTICRISTO_BWRAP_TEST: '1'
           ANTICRISTO_JS_LIB: /tmp/js/libanticristo_js.so

@@ -26,8 +26,12 @@ class MemoryRepo implements LocalRepo {
   /// Imágenes, fuentes y sonidos: no se editan.
   final Map<String, Uint8List> recursos;
 
+  /// Archivos `.lock` y flujos de CI: solo los lee la revisión de seguridad.
+  final Map<String, String> revisables;
+
   MemoryRepo(this._base,
-      {this.nombre = 'Proyecto', this.avisos = const [], this.recursos = const {}}) {
+      {this.nombre = 'Proyecto', this.avisos = const [], this.recursos = const {},
+      this.revisables = const {}}) {
     for (final e in _base.entries) {
       files.add(e.key, e.value);
     }
@@ -36,7 +40,8 @@ class MemoryRepo implements LocalRepo {
   factory MemoryRepo.zip(Uint8List bytes, {required String nombre}) {
     final leido = ZipProyecto.leer(bytes);
     return MemoryRepo(leido.archivos,
-        nombre: nombre, avisos: leido.avisos, recursos: leido.recursos);
+        nombre: nombre, avisos: leido.avisos, recursos: leido.recursos,
+        revisables: leido.revisables);
   }
 
   /// Proyecto nuevo de JavaScript con una prueba que ya se puede ejecutar.
@@ -97,6 +102,10 @@ class MemoryRepo implements LocalRepo {
   @override
   Future<TestResult> probarCon(Map<String, String> contenidos) =>
       JsLocal.probar(contenidos);
+  @override
+  Future<String?> guionPython(String guion, Map<String, String> contenidos) async => null;
+  @override
+  Future<Map<String, String>> paraRevisar() async => revisables;
   @override
   void cancel() => JsLocal.detener();
   @override

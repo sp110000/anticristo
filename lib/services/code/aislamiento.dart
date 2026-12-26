@@ -91,10 +91,18 @@ exit $codigo
 
   /// Solo `localhost`: muchos servidores lo piden por su nombre. No se enseña
   /// el archivo del sistema, que puede llevar nombres de otros equipos.
-  static final String _hosts = (File(
-          '${Directory.systemTemp.createTempSync('anticristo-red-').path}/hosts')
-        ..writeAsStringSync('127.0.0.1 localhost\n'))
-      .path;
+  static final String _hosts = () {
+    final casa = Platform.environment['XDG_CACHE_HOME'] ??
+        '${Platform.environment['HOME'] ?? Directory.systemTemp.createTempSync('anticristo-').path}/.cache';
+    final f = File('$casa/anticristo/hosts');
+    const texto = '127.0.0.1 localhost\n';
+    if (!f.existsSync() || f.readAsStringSync() != texto) {
+      f
+        ..createSync(recursive: true)
+        ..writeAsStringSync(texto);
+    }
+    return f.path;
+  }();
 
   static const entorno = {'PATH': '/usr/bin:/bin', 'HOME': '/tmp', 'LANG': 'C.UTF-8'};
 }

@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/services/seguridad/banco_seguridad.dart';
+
+import 'banco_seguridad.dart';
 
 void main() {
   // Corpus pequeño y controlado: cada caso vulnerable espera una regla concreta;
@@ -19,6 +20,21 @@ void main() {
         {'aws-access-key'}),
     const CasoSeguridad('limpio-js', {'ok.js': 'function s(a,b){return a+b;}\n'}, {}),
     const CasoSeguridad('limpio-py', {'ok.py': 'def add(a, b):\n    return a + b\n'}, {}),
+    const CasoSeguridad('py-system', {'d.py': 'os.system("ls " + ruta)\n'}, {'py-os-system'}),
+    const CasoSeguridad('js-function', {'f.js': 'const g = new Function(entrada);\n'}, {'js-eval'}),
+    const CasoSeguridad('md5', {'h.py': 'h = hashlib.md5(clave).hexdigest()\n'}, {'crypto-debil'}),
+    const CasoSeguridad('sha1-node', {'h.js': "crypto.createHash('sha1')\n"}, {'crypto-debil'}),
+    const CasoSeguridad('clave-json', {'c.json': '{"password": "q7Zk2Lw9Xc4Vb8Nm1Rt6"}\n'},
+        {'secreto-entropia'}),
+    // Ruido visto en proyectos reales.
+    const CasoSeguridad('build-id', {'CMakeLists.txt': 'add_link_options(-Wl,--build-id=sha1)\n'}, {}),
+    const CasoSeguridad('sha1-de-git', {'x.md': 'El sha1 del commit es otro.\n'}, {}),
+    const CasoSeguridad('md5-no-seguridad',
+        {'h.py': 'h = hashlib.md5(t, usedforsecurity=False)\n'}, {}),
+    const CasoSeguridad('fts', {'t.dart': 'content="docs", tokenize="unicode61 remove_diacritics 2"\n'}, {}),
+    const CasoSeguridad('texto-largo',
+        {'t.js': "const authError = 'La contraseña no es correcta, prueba otra vez';\n"}, {}),
+    const CasoSeguridad('plantilla', {'t.js': r"const token = '${process.env.TOKEN_SECRETO}';" '\n'}, {}),
     const CasoSeguridad('yaml-safe', {'s.py': 'data = yaml.safe_load(t)\n'}, {}),
   ];
 

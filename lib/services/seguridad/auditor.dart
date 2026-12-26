@@ -8,9 +8,7 @@
 // secretos. NO hace red: trabaja sobre el contenido que recibe.
 //
 // Importante y honesto: una coincidencia estática se marca «sinProbar», no
-// «confirmada». Demostrarla (generar un PoC y dispararla) es trabajo de la verja
-// de verificación, que se apoya en el motor de Anticristo Code. Así evitamos el
-// ruido de falsos positivos que ahoga a los analizadores al uso.
+// «confirmada». Demostrarla es trabajo de demostrador.dart.
 
 import 'package:path/path.dart' as p;
 
@@ -52,7 +50,9 @@ class Auditor {
           linea: i + 1,
           fragmento: frag.trim(),
           descripcion: r.descripcion,
-          arreglo: r.arreglo,
+          arreglo: r.arregloPara?.call(
+                  lineas.sublist(i < 4 ? 0 : i - 4, i + 1).join('\n')) ??
+              r.arreglo,
         ));
       }
       out.addAll(Secretos.enLinea(ruta, i + 1, linea));

@@ -30,6 +30,7 @@
 | 24 | [API local](24-api-local.md) | Prestar el modelo a otros programas del mismo equipo |
 | 26 | [Usar el modelo de otro equipo](26-enlace-y-servidor.md) | Teléfono con PC y servidor propio: apagado, cómo probarlo y qué falta |
 | 27 | [Cuerpo](27-cuerpo.md) | Robots, autos, drones y planeadores: arquitectura, medidas y cómo encenderlo. Apagado |
+| 28 | [Seguridad](28-seguridad.md) | Revisión de seguridad: buscar, demostrar y arreglar fallos del código propio |
 
 Ver también [`../CLAUDE.md`](../CLAUDE.md) para la guía de comportamiento de Claude Code en este repositorio.
 
