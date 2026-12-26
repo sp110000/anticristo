@@ -15,6 +15,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ## [1.11.0] · 2026-12-25
 
 ### Anticristo Code
+- Mejora recursiva: Code propone un cambio de su propio código, se mide con encargos que no
+  ha visto y decides tú. Es una herramienta de desarrollo (`docs/25-mejora-recursiva.md`).
 - «Verificado» exige más: Code comprueba con cambios mecánicos del programa que las
   pruebas notarían el fallo, y dice qué exigencia queda sin demostrar.
 - A cambio confirma menos. Con modelos pequeños lo habitual es «las pruebas pasan, con esta
