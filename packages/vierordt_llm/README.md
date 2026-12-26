@@ -65,7 +65,7 @@ modelo real: `test/vision_e2e_test.dart`.
 
 ## Clonar
 
-Con `git clone` basta. Si tu copia es de antes de la 1.12, llama.cpp era un submódulo:
+Con `git clone` basta. Si tu copia es de la 1.12 o anterior, llama.cpp era un submódulo:
 `git submodule deinit -f packages/vierordt_llm/src/llama.cpp` y después `git pull`.
 
 ## GPU

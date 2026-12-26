@@ -59,6 +59,21 @@ Contenedor Linux de 4 vCPU y 15 GB, sin GPU y sin red. Encargos de
 `tool/banco_code.py`, juzgados con pruebas reservadas que el modelo no ve. Una
 pasada por tarea: una diferencia de una o dos tareas no es concluyente.
 
+### Descartado tras la 1.11.0: comprobar cambios en varios archivos
+
+La rama `claude/code-reconoce` demostraba cambios repartidos en varios archivos, comprobaba
+Rust y leía las pruebas de Go. Medida en GitHub (`.github/workflows/banco.yml`), con las dos
+versiones en la misma clase de máquina:
+
+| Modelo | Resueltos | Verificados | Falso «verificado» |
+|---|---|---|---|
+| Qwen2.5-Coder 3B Q4_K_M | 6 → 7 | 1 → 0 | 0 → 0 |
+| Gemma 4 E2B Q4_K_M | 15 → 13 | 1 → 2 | 1 → 1 |
+| Qwen3.5 4B Q4_K_M | 19 → 18 | 1 → 2 | 0 → 0 |
+| **Total (66)** | 40 → 38 | 3 → 4 | 1 → 1 |
+
+Tarda un 7 % más y no confirma bastante más: no se fusionó.
+
 ### Versión 1.11.0: «verificado» más exigente
 
 Los 16 encargos de la 1.8.0 y 6 nuevos (`js-duracion`, `js-contactos`, `py-carrito`,

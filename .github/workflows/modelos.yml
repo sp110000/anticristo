@@ -3,7 +3,7 @@
 #
 #   multilingual-e5-small-q5_0.gguf  embeddings de la búsqueda por significado
 #
-# Se convierten aquí, con el llama.cpp del submódulo, en vez de usar un GGUF de
+# Se convierten aquí, con el llama.cpp del repositorio, en vez de usar un GGUF de
 # terceros: los publicados en Hugging Face (probados el 2026-11-30) traían el
 # tokenizador equivocado (WordPiece en vez del SentencePiece de XLM-R) y daban
 # vectores sin sentido. Verificado contra transformers: coseno 0,821/0,726 frente
