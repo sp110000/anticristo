@@ -5,12 +5,13 @@
 //
 // Detección de secretos en claro. Dos niveles honestos de certeza:
 //   · formato inequívoco (clave AWS, token de GitHub, bloque de clave privada)
-//     → confirmada;
+//     → confirmada (en un archivo de prueba, duda: suele ser inventada);
 //   · cadena larga de alta entropía asignada a algo que parece clave
 //     → duda (puede ser un identificador o un hash cualquiera).
 
 import 'dart:math';
 
+import '../code/repository.dart' show Proteccion;
 import 'hallazgo.dart';
 
 class _Patron {
@@ -64,6 +65,7 @@ class Secretos {
     final t = texto.trimLeft();
     if (t.startsWith('//') || t.startsWith('#') || t.startsWith('*')) return;
 
+    final prueba = Proteccion.esPrueba(archivo);
     for (final p in _exactos) {
       final m = p.re.firstMatch(texto);
       if (m != null) {
@@ -71,11 +73,13 @@ class Secretos {
           regla: p.id,
           cwe: 'CWE-798',
           severidad: Severidad.critica,
-          estado: EstadoHallazgo.confirmada,
+          // En una prueba suele ser inventada.
+          estado: prueba ? EstadoHallazgo.duda : EstadoHallazgo.confirmada,
           archivo: archivo,
           linea: linea,
           fragmento: _recorta(m.group(0)!),
-          descripcion: 'Hay una ${p.que} escrita en el código (CWE-798).',
+          descripcion: 'Hay una credencial escrita en el código: ${p.que} (CWE-798).'
+              '${prueba ? ' Está en una prueba: si es inventada, ignórala.' : ''}',
           arreglo: 'Saca el secreto del código: cárgalo de una variable de entorno '
               'o de un gestor de secretos, y rótalo porque ya quedó expuesto.',
         );

@@ -78,7 +78,7 @@ python3 tool/paquete_cve.py
   `eval` y SQL quedan verificados sin modelo, en 1-2 s cada uno. Con Qwen2.5-Coder 3B
   Q4_K_M y sin el arreglo mecánico, la de comandos no salía en ninguno de los tres
   intentos; las otras dos, sí.
-- **Sobre el propio Anticristo** (377 archivos): 0 confirmados y 26 por mirar, casi
+- **Sobre el propio Anticristo** (383 archivos): 0 confirmados y 39 por mirar, casi
   todos muestras de las pruebas de este módulo.
 
 ## Qué falta (no presentar como hecho)
