@@ -294,6 +294,21 @@ def sentencia(arbol, linea):
     return mejor
 
 
+def variables(arbol, desde):
+    """Nombres que recibe la sentencia que empieza en esa línea (`sql = …`)."""
+    out = set()
+    for n in ast.walk(arbol):
+        if isinstance(n, (ast.Assign, ast.AugAssign, ast.AnnAssign)) and n.lineno == desde:
+            for t in getattr(n, 'targets', None) or [n.target]:
+                out |= {x.id for x in ast.walk(t) if isinstance(x, ast.Name)}
+    return out
+
+
+def usa(arbol, linea, nombres):
+    a, b = sentencia(arbol, linea)
+    return any(isinstance(n, ast.Name) and n.id in nombres and a <= n.lineno <= b for n in ast.walk(arbol))
+
+
 modulos = {}
 
 
@@ -376,7 +391,8 @@ def probar(caso):
         return {'estado': 'rota', 'texto': str(e)[:200]}
     nombre = caso['funcion'] if caso['funcion'] is not None else caminar(arbol.body, linea)
     desde, hasta = sentencia(arbol, linea) if linea else (0, 10 ** 9)
-    visto, error = None, None
+    nombres = variables(arbol, desde) if linea else set()
+    visto, error, todos = None, None, []
     for carga in CARGAS[cwe]:
         golpes, caja = [], []
         modulos.clear()
@@ -386,14 +402,20 @@ def probar(caso):
         if h.is_alive():
             caja.append(TimeoutError('no termina'))
         for l, mal, texto, dato in golpes:
-            if not desde <= l <= hasta:
+            if not desde <= l <= hasta and not (l > hasta and nombres and usa(arbol, l, nombres)):
+                continue
+            if mal and not linea:
+                if [l, texto, dato] not in todos and len(todos) < 60:
+                    todos.append([l, texto, dato])
                 continue
             if mal:
                 return {'estado': 'dispara', 'funcion': nombre, 'linea': l, 'texto': texto, 'dato': dato,
-                        'desde': desde}
+                        'desde': desde, 'hasta': hasta}
             visto = {'estado': 'protegida', 'funcion': nombre, 'linea': l, 'texto': texto, 'dato': dato,
                      'desde': desde}
         error = caja[0] if caja else error
+    if todos:
+        return {'estado': 'dispara', 'funcion': nombre, 'golpes': todos}
     if isinstance(error, (NameError, ImportError)) or (
             linea == 0 and isinstance(error, (AttributeError, TimeoutError))):
         return {'estado': 'rota', 'funcion': nombre, 'texto': '%s: %s' % (type(error).__name__, str(error)[:200])}

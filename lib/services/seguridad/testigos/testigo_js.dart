@@ -218,8 +218,14 @@ test('testigo', async () => {
   const salida = [];
   for (const [i, caso] of CASOS.entries()) {
     let r = null, visto = null;
+    const todos = [];
     ultimo = null;
     ({ cwe, archivo: activo } = caso);
+    // `sql = …` y, más abajo, `db.query(sql)`: también es este fallo.
+    const lineas = (FUENTES[activo] || '').split('\n');
+    const nombre_ = caso.linea ? (lineas[caso.linea - 1] || '').match(/^\s*(?:const\s+|let\s+|var\s+)?([\w$]+)\s*\+?=(?![=>])/) : null;
+    const suya = (l) => l >= caso.linea && l <= caso.hasta || nombre_ && l > caso.hasta &&
+      lineas.slice(l - 1, l + 3).join('\n').split(/[^\w$]+/).includes(nombre_[1]);
     try {
       for (carga of CARGAS[cwe]) {
         // Al cargar el archivo también puede ejecutarse la línea.
@@ -228,7 +234,12 @@ test('testigo', async () => {
           hacer();
           for (let k = 0; k < 20; k++) await null;
           for (const [linea, mal, texto, dato] of golpes) {
-            if (caso.linea && (linea < caso.linea || linea > caso.hasta)) continue;
+            if (caso.linea && !suya(linea)) continue;
+            if (mal && !caso.linea) {
+              const x = [linea, texto.slice(0, 160), dato];
+              if (todos.length < 60 && !todos.some((y) => y[0] === x[0] && y[1] === x[1])) todos.push(x);
+              continue;
+            }
             const x = { estado: mal ? 'dispara' : 'protegida', funcion: nombre, linea, texto, dato };
             if (mal) { r = x; return; }
             visto = visto || x;
@@ -246,9 +257,10 @@ test('testigo', async () => {
         if (r) break;
       }
     } catch (e) { r = { estado: 'rota', texto: String(e && e.name) + ': ' + String(e && e.message).slice(0, 200) }; }
+    if (!r && todos.length) r = { estado: 'dispara', funcion: caso.funcion, golpes: todos };
     if (!r && ultimo && !caso.linea && ultimo.name === 'ReferenceError') r = { estado: 'rota', texto: ultimo.name + ': ' + ultimo.message };
     r = r || visto || { estado: 'noLlega', texto: ultimo ? String(ultimo.message).slice(0, 200) : '' };
-    salida.push([i, { ...r, texto: (r.texto || '').slice(0, 160) }]);
+    salida.push([i, { ...r, hasta: caso.hasta, texto: (r.texto || '').slice(0, 160) }]);
   }
   // La consola de la VM recorta cada línea: va en trozos.
   const todo = JSON.stringify(salida);

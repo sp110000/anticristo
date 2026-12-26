@@ -42,8 +42,22 @@ class Demostracion {
 
   /// Lo que se le ha pasado y lo que ha llegado al punto peligroso.
   final String dato, texto;
-  const Demostracion(this.archivo, this.cwe, this.linea, this.estado,
+
+  /// El archivo tal como estaba y las líneas del hallazgo, para saber al repetir
+  /// la prueba qué es este fallo y qué es otro parecido del mismo archivo.
+  final String _fuente;
+  final int _primera, _ultima;
+
+  /// Todo lo que ha disparado (solo al repetir): línea, texto y dato.
+  final List<(int, String, String)> _golpes;
+
+  const Demostracion._(this.archivo, this.cwe, this.linea, this.estado, this._fuente,
+      this._primera, this._ultima, this._golpes,
       {int? desde, this.funcion = '', this.dato = '', this.texto = ''}) : desde = desde ?? linea;
+
+  Demostracion _como(EstadoDemostracion e, [(int, String, String)? g]) => Demostracion._(
+      archivo, cwe, g?.$1 ?? linea, e, _fuente, _primera, _ultima, const [],
+      funcion: funcion, texto: g?.$2 ?? '', dato: g?.$3 ?? '');
 
   bool get dispara => estado == EstadoDemostracion.dispara;
 
@@ -115,10 +129,34 @@ class Demostrador {
   static const _maximo = 200;
 
   /// Repite una demostración con [archivos] (la copia actual si no se dan). Vale
-  /// cualquier línea del archivo: el arreglo puede haberla movido.
-  Future<Demostracion?> repetir(Demostracion d, [Map<String, String>? archivos]) async =>
-      (await _lanzar([(archivo: d.archivo, linea: 0, cwe: d.cwe, funcion: d.funcion)],
-              archivos ?? _actual, null)).single;
+  /// cualquier línea: el arreglo puede haberla movido. Lo que ya disparaba en otro
+  /// sitio del original es otro fallo y no cuenta.
+  Future<Demostracion?> repetir(Demostracion d, [Map<String, String>? archivos]) async {
+    final nuevos = archivos ?? _actual;
+    Future<Demostracion?> todo(Map<String, String> a) async =>
+        (await _lanzar([(archivo: d.archivo, linea: 0, cwe: d.cwe, funcion: d.funcion)], a, null)).single;
+    final r = await todo(nuevos);
+    if (r == null || !r.dispara && r.estado != EstadoDemostracion.rota) return r;
+    final antes = await todo({...nuevos, d.archivo: d._fuente});
+    if (antes == null) return null;
+    if (!r.dispara) {
+      // Ya fallaba igual por otra cosa.
+      return antes.texto == r.texto ? r._como(EstadoDemostracion.noLlega) : r;
+    }
+    String clave(String fuente, (int, String, String) g) =>
+        '${fuente.split('\n').elementAtOrNull(g.$1 - 1)?.trim()}\n${g.$2}';
+    final otros = <String, int>{};
+    for (final g in antes._golpes) {
+      if (g.$1 == d.linea || g.$1 >= d._primera && g.$1 <= d._ultima) continue;
+      otros.update(clave(d._fuente, g), (n) => n + 1, ifAbsent: () => 1);
+    }
+    for (final g in r._golpes) {
+      final k = clave(nuevos[d.archivo] ?? '', g), n = otros[k] ?? 0;
+      if (n == 0) return r._como(EstadoDemostracion.dispara, g);
+      otros[k] = n - 1;
+    }
+    return r._como(EstadoDemostracion.protegida);
+  }
 
   Future<List<Demostracion?>> _lanzar(
       List<({String archivo, int linea, String cwe, String? funcion})?> casos,
@@ -150,7 +188,10 @@ class Demostrador {
               c.linea > 0) {
             e = EstadoDemostracion.noLlega;
           }
-          out[k] = Demostracion(c.archivo, c.cwe, m['linea'] as int? ?? c.linea, e,
+          final primera = m['desde'] as int? ?? c.linea;
+          out[k] = Demostracion._(c.archivo, c.cwe, m['linea'] as int? ?? c.linea, e,
+              archivos[c.archivo] ?? '', primera, m['hasta'] as int? ?? primera,
+              [for (final g in m['golpes'] as List? ?? const []) (g[0] as int, '${g[1]}', '${g[2]}')],
               desde: m['desde'] as int?,
               funcion: '${m['funcion'] ?? c.funcion ?? ''}',
               dato: '${m['dato'] ?? ''}', texto: '${m['texto'] ?? ''}');

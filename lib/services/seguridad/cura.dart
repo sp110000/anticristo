@@ -61,10 +61,25 @@ class Cura {
   static final _llamadaJs = RegExp(r'\b(?:exec|execSync)\s*\(');
 
   String? _shell() {
-    final sitio = _argumento(py ? _llamadaPy : _llamadaJs);
-    if (sitio == null) return null;
-    final trozos = _leer(sitio.$1, sitio.$2);
-    if (trozos == null || !trozos.any((x) => x.dato)) return null;
+    // Puede haber varias en la línea: de una en una hasta que no quede ninguna.
+    for (var n = 0; n < 5; n++) {
+      final sitio = _argumento(py ? _llamadaPy : _llamadaJs, salto: n);
+      if (sitio == null) return null;
+      final trozos = _leer(sitio.$1, sitio.$2);
+      if (trozos == null || trozos.every((x) => !x.dato || _protegido.hasMatch(x.texto))) continue;
+      final r = _protegerOrden(sitio, trozos);
+      if (r == null) return null;
+      final movidas = _saltos(r.$1) - _saltos(r.$2);
+      return Cura._(r.$1, linea + movidas, py)._shell() ?? r.$1;
+    }
+    return null;
+  }
+
+  static final _protegido = RegExp(r'^(?:shlex\.quote|entreComillas|int|Number)\(.*\)$');
+  static int _saltos(String s) => '\n'.allMatches(s).length;
+
+  /// El archivo arreglado, y el mismo sin las líneas añadidas arriba.
+  (String, String)? _protegerOrden((int, int, int) sitio, List<_Trozo> trozos) {
     final out = <_Trozo>[];
     final bien = _porComillas(trozos, out, escapes: true, (partes, entrecomillado) {
       if (entrecomillado && partes.any((p) => !p.dato && RegExp(r'[$`\\]').hasMatch(p.texto))) {
@@ -75,10 +90,13 @@ class Cura {
     });
     if (!bien) return null;
     final nuevo = t.replaceRange(sitio.$1, sitio.$2, _escribir(out, t.substring(sitio.$1, sitio.$2)));
-    return py
-        ? _importar(nuevo, 'shlex')
-        : _ayuda(nuevo, 'entreComillas',
-            r"""const entreComillas = (s) => "'" + String(s).replace(/'/g, "'\\''") + "'";""");
+    return (
+      py
+          ? _importar(nuevo, 'shlex')
+          : _ayuda(nuevo, 'entreComillas',
+              r"""const entreComillas = (s) => "'" + String(s).replace(/'/g, "'\\''") + "'";"""),
+      nuevo
+    );
   }
 
   String? _html() {
@@ -176,7 +194,7 @@ class Cura {
 
   /// Tramo de la expresión que se le pasa a la llamada, y dónde acaba su primer
   /// argumento. Si es una variable, el tramo es lo que se le asignó.
-  (int, int, int)? _argumento(RegExp llamada, {bool porVariable = false}) {
+  (int, int, int)? _argumento(RegExp llamada, {bool porVariable = false, int salto = 0}) {
     // La llamada que contiene la línea: puede empezar antes.
     final cerca = t.lastIndexOf('\n', _ini - 2 < 0 ? 0 : _ini - 2);
     var desdeBusca = cerca < 0 ? 0 : cerca;
@@ -187,8 +205,8 @@ class Cura {
     for (final m in llamada.allMatches(t.substring(desdeBusca, _fin)).toList().reversed) {
       final abre = desdeBusca + m.end;
       final cierra = _cierre(abre);
-      if (cierra == null || cierra < _ini) continue;
-      return _resolver(abre, abre);
+      if (cierra == null || cierra < _ini || salto-- > 0) continue;
+      return _resolver(abre);
     }
     if (!porVariable) return null;
     // `sql = "…" + x` y, más abajo, `con.execute(sql)`.
@@ -201,10 +219,10 @@ class Cura {
     if (usos.isEmpty) return null;
     final abre = usos.first.end;
     if ('\n'.allMatches(t.substring(_fin, abre)).length > 40) return null;
-    return _resolver(abre, abre);
+    return _resolver(abre);
   }
 
-  (int, int, int)? _resolver(int abre, int desde) {
+  (int, int, int)? _resolver(int abre) {
     final fin = _finArgumento(abre);
     if (fin == null) return null;
     final arg = t.substring(abre, fin).trim();

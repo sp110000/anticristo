@@ -12,6 +12,7 @@ import 'package:vierordt/services/code/js_local.dart';
 import 'package:vierordt/services/code/memory_repo.dart';
 import 'package:vierordt/services/code/repository_io.dart';
 import 'package:vierordt/services/seguridad/auditor.dart';
+import 'package:vierordt/services/seguridad/cura.dart';
 import 'package:vierordt/services/seguridad/demostrador.dart';
 import 'package:vierordt/services/seguridad/hallazgo.dart';
 
@@ -71,6 +72,11 @@ class Repo:
     def v_sql_numero(self, n):
         return self.con.execute("SELECT id FROM u LIMIT " + str(n)).fetchall()
 
+    def v_sql_variable(self, nombre):
+        sql = "SELECT id FROM u WHERE nombre = '" + nombre + "'"
+        cur = self.con.cursor()
+        return cur.execute(sql).fetchall()
+
     def p_sql(self, orden):
         if orden not in ("id", "nombre"):
             raise ValueError(orden)
@@ -116,6 +122,10 @@ app.get('/v_ruta', (req, res) => {
 function v_eval(t) { return eval(t); }
 const v_exec = (ruta) => execSync('cat "' + ruta + '"').toString();
 const v_sql = async (nombre) => db.query("SELECT * FROM u WHERE n = '" + nombre + "'");
+function v_sql_variable(nombre) {
+  const sql = `SELECT * FROM u WHERE n = '${nombre}'`;
+  return db.query(sql);
+}
 function p_sql(orden) {
   if (!['id', 'n'].includes(orden)) throw Error('no');
   return db.query('SELECT * FROM u ORDER BY ' + orden + ' LIMIT 3');
@@ -150,6 +160,28 @@ void main() {
     expect(malas, isEmpty, reason: malas.join('\n'));
   }
 
+  /// Arregla uno a uno los fallos que se demuestran y repite su prueba. Devuelve
+  /// los que no tienen arreglo mecánico.
+  Future<List<String>> curar(Demostrador demo, String ruta, String texto) async {
+    final hs = Auditor().auditarArchivo(ruta, texto).where(Demostrador.sabe).toList();
+    final ds = await demo.probar(hs);
+    final sin = <String>[], malas = <String>[];
+    for (final (i, h) in hs.indexed) {
+      if (!(ds[i]?.dispara ?? false)) continue;
+      final nuevo = Cura.proponer(h, texto);
+      if (nuevo == null) {
+        sin.add(ds[i]!.funcion);
+        continue;
+      }
+      final r = await demo.repetir(ds[i]!, {ruta: nuevo});
+      if (r == null || r.dispara || r.estado == EstadoDemostracion.rota) {
+        malas.add('${h.linea}: ${r?.estado.name} ${r?.texto}');
+      }
+    }
+    expect(malas, isEmpty, reason: malas.join('\n'));
+    return sin;
+  }
+
   group('Python', () {
     late Directory dir;
     late DiskRepo repo;
@@ -167,6 +199,10 @@ void main() {
       final hs = Auditor().auditarArchivo('src/app.py', _py).where(Demostrador.sabe).toList();
       expect(hs.length, greaterThan(14));
       await comparar(hs, await Demostrador(repo).probar(hs), _py);
+    });
+
+    test('el arreglo mecánico cierra lo que se demuestra', () async {
+      expect(await curar(Demostrador(repo), 'src/app.py', _py), ['v_pickle']);
     });
 
     test('el arreglo se comprueba con la misma prueba', () async {
@@ -210,6 +246,11 @@ void main() {
       expect(conDb.whereType<Demostracion>().where((d) => d.cwe == 'CWE-89' && d.dispara), isEmpty);
     });
 
+    test('el arreglo mecánico cierra lo que se demuestra', () async {
+      final t = _js.replaceFirst('./db', 'pg');
+      expect(await curar(Demostrador(MemoryRepo({'src/app.js': t})), 'src/app.js', t), isEmpty);
+    });
+
     test('módulos ES y arreglos falsos', () async {
       const t = "import { exec as lanza } from 'node:child_process';\n"
           "export default function ver(ruta) {\n  return exec('cat ' + ruta);\n}\nconst exec = lanza;\n";
@@ -225,6 +266,29 @@ void main() {
       expect(await con('JSON.parse(t)'), EstadoDemostracion.noLlega);
       expect(await con("new Function('return ' + t)()"), EstadoDemostracion.dispara);
       expect(await con('noExiste(t)'), EstadoDemostracion.rota);
+    });
+
+    test('dos fallos iguales en un archivo no se confunden', () async {
+      const lineas = [
+        "const { exec } = require('child_process');",
+        "const app = require('express')();",
+        "app.get('/a', (q, r) => exec('cat ' + q.query.a));",
+        "app.get('/b', (q, r) => exec('cat ' + q.query.b));",
+      ];
+      final t = lineas.join('\n');
+      final hs = Auditor().auditarArchivo('a.js', t);
+      final demo = Demostrador(MemoryRepo({'a.js': t}));
+      final ds = await demo.probar(hs);
+      expect(ds.map((d) => d!.dispara), [true, true]);
+      for (final (i, h) in hs.indexed) {
+        Future<bool> sigue(String x) async => (await demo.repetir(ds[i]!, {'a.js': x}))!.dispara;
+        expect(await sigue(Cura.proponer(h, t)!), isFalse);
+        // Sin tocar esa línea, o si solo se lleva a otro sitio, sigue abierto.
+        expect(await sigue('$t\n// nada'), isTrue);
+        final otra = [...lineas, 'function lanza(x) { exec(x); }'];
+        otra[h.linea - 1] = otra[h.linea - 1].replaceFirst('exec(', 'lanza(');
+        expect(await sigue(otra.join('\n')), isTrue);
+      }
     });
 
     test('un bucle sin fin no se lleva a los demás', () async {

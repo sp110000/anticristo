@@ -32,6 +32,11 @@ void main() {
           expect(cura(py(antes)), py(despues, 'import shlex\nimport subprocess\n'));
         }));
 
+    test('dos llamadas en la misma línea', () {
+      expect(cura(py('return os.popen("a " + x).read() + subprocess.getoutput("b " + y)')),
+          py('return os.popen("a " + shlex.quote(x)).read() + subprocess.getoutput("b " + shlex.quote(y))',
+              'import shlex\nimport subprocess\n'));
+    });
     test('varias líneas y una variable', () {
       expect(cura(py('orden = "wc -l < " + x\n    r = subprocess.run(\n        orden,\n        shell=True,\n    )')),
           py('orden = "wc -l < " + shlex.quote(x)\n    r = subprocess.run(\n        orden,\n        shell=True,\n    )',
