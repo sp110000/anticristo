@@ -76,7 +76,7 @@ void main() {
       await t.pump(const Duration(seconds: 1));
       expect(e.activo, 'src/a.js');
       expect(e.modo, ModoCode.programar);
-      expect(find.textContaining('@src/a.js:2 Corrige este problema'), findsOneWidget);
+      expect(find.textContaining('@src/a.js:2 Corrige el fallo de seguridad CWE-95'), findsOneWidget);
       // Solo se prepara: lo manda la persona.
       expect(e.ocupado, isFalse);
       expect(e.mensajes, isEmpty);
