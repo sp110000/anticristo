@@ -25,12 +25,6 @@ class SeguridadScreen extends StatefulWidget {
   final Estudio estudio;
   const SeguridadScreen({super.key, required this.estudio});
 
-  /// Encargo para Code. Sin el fragmento, que podría ser una credencial, ni la
-  /// explicación: Code toma cada frase por una exigencia que hay que demostrar.
-  static String encargo(Hallazgo h) =>
-      '@${h.archivo}:${h.linea} Corrige el fallo de seguridad ${h.cwe ?? h.regla} de esta '
-      'línea sin cambiar lo que hace con datos normales. ${h.arreglo}';
-
   @override
   State<SeguridadScreen> createState() => _SeguridadScreenState();
 }
@@ -94,7 +88,7 @@ class _SeguridadScreenState extends State<SeguridadScreen> {
       Navigator.pop<EleccionSeguridad>(context, (
         archivo: h.archivo,
         linea: h.linea,
-        encargo: arreglar ? SeguridadScreen.encargo(h) : null,
+        encargo: arreglar ? h.encargo : null,
       ));
 
   @override

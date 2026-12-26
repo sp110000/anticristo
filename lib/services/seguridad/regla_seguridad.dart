@@ -28,6 +28,9 @@ class ReglaSeguridad {
   final String descripcion;
   final String arreglo;
 
+  /// Arreglo según lo que se ve en la sentencia, si depende de ella.
+  final String? Function(String trozo)? arregloPara;
+
   const ReglaSeguridad({
     required this.id,
     required this.severidad,
@@ -37,6 +40,7 @@ class ReglaSeguridad {
     required this.arreglo,
     this.cwe,
     this.cuando,
+    this.arregloPara,
   });
 
   bool aplicaA(String extension) =>

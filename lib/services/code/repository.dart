@@ -54,6 +54,14 @@ abstract class LocalRepo {
   /// copia. Sirve para saber si unas pruebas nuevas detectan el cambio.
   Future<TestResult> probarCon(Map<String, String> contenidos);
 
+  /// Ejecuta [guion] en Python dentro de una copia aislada con [contenidos] y
+  /// devuelve lo que escribe; `null` si aquí no se puede.
+  Future<String?> guionPython(String guion, Map<String, String> contenidos);
+
+  /// Lo que solo mira la revisión de seguridad y Code no abre: los .lock y los
+  /// flujos de `.github`.
+  Future<Map<String, String>> paraRevisar();
+
   /// Escribe los cambios en el proyecto. Sin suite verificable exige que quien
   /// llama lo pida expresamente con [sinPruebas].
   Future<void> save({bool sinPruebas = false});

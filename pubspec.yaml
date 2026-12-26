@@ -114,6 +114,7 @@ flutter:
   assets:
     - assets/logo.png
     - assets/licencias/
+    - assets/seguridad/
     - assets/fonts/OFL-InstrumentSans.txt
     - assets/fonts/LICENSE-Roboto.txt
     - assets/fonts/OFL-JetBrainsMono.txt

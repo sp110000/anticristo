@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 //
-// lib/services/seguridad/banco_seguridad.dart
+// test/seguridad/banco_seguridad.dart
 //
 // La ventaja con cifras: igual que tool/banco_code.py mide al agente, esto mide
 // al detector sobre un corpus etiquetado (casos con la lista de reglas que DEBEN
@@ -9,7 +9,7 @@
 // modelo y offline. Vale como prueba de regresión y, más adelante, para comparar
 // qué modelo tría mejor.
 
-import 'auditor.dart';
+import 'package:vierordt/services/seguridad/auditor.dart';
 
 /// Un caso del banco: unos archivos y las reglas que se espera detectar.
 class CasoSeguridad {

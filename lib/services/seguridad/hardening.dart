@@ -61,7 +61,8 @@ class RevisorConfig {
         'CWE-94',
         Severidad.alta,
         _esWorkflow,
-        RegExp(r'\$\{\{\s*github\.event\.(issue|pull_request|comment|head)'),
+        // Lo que escribe cualquiera (título, rama, mensaje); un número no.
+        RegExp(r'\$\{\{[^}]*github\.(head_ref|event\.[\w.\[\]*]*(title|body|ref|message|name|email|label))\b'),
         'Interpolar datos del evento de GitHub dentro de un run: permite '
             'inyección de scripts en la CI (CWE-94).',
         'Pasa el valor por una variable de entorno (env:) y úsala entre comillas, '
@@ -98,12 +99,17 @@ class RevisorConfig {
     final out = <Hallazgo>[];
     archivos.forEach((ruta, cont) {
       final lineas = cont.split('\n');
+      int? guion; // sangría del `run:` en el que estamos
       for (var i = 0; i < lineas.length; i++) {
         final l = lineas[i];
         final t = l.trimLeft();
+        final sangria = l.length - t.length;
+        if (t.isNotEmpty && guion != null && sangria <= guion) guion = null;
+        if (RegExp(r'^(- )?run\s*:').hasMatch(t)) guion = sangria;
         if (t.startsWith('#')) continue;
         for (final c in _lineas) {
           if (!c.aplica(ruta) || !c.patron.hasMatch(l)) continue;
+          if (c.id == 'ci-script-injection' && guion == null) continue;
           out.add(Hallazgo(
             regla: c.id,
             cwe: c.cwe,

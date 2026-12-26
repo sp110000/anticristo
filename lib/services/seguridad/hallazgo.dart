@@ -6,8 +6,7 @@
 // Un hallazgo de seguridad y su estado. El estado es lo que diferencia a
 // Anticristo de los analizadores que ahogan en falsos positivos: una coincidencia
 // estática NO es una vulnerabilidad confirmada. Solo se marca «confirmada» cuando
-// hay una prueba que la demuestra (eso lo añade la verja de verificación, que se
-// apoya en el motor de Anticristo Code). Mientras tanto es «sinProbar».
+// hay una prueba que la demuestra (demostrador.dart). Mientras tanto es «sinProbar».
 
 /// Gravedad orientativa de un hallazgo (escala CVSS simplificada).
 enum Severidad { info, baja, media, alta, critica }
@@ -63,7 +62,12 @@ class Hallazgo {
     this.cwe,
   });
 
-  /// Copia cambiando solo el estado (lo usa la verja de verificación).
+  /// Encargo para Anticristo Code. Sin el fragmento, que podría ser una
+  /// credencial, ni la explicación: Code toma cada frase por una exigencia.
+  String get encargo => '@$archivo:$linea Corrige el fallo de seguridad ${cwe ?? regla} de esta '
+      'línea sin cambiar lo que hace con datos normales. $arreglo';
+
+  /// Copia cambiando solo el estado, tras intentar demostrarlo.
   Hallazgo con(EstadoHallazgo nuevo) => Hallazgo(
         regla: regla,
         severidad: severidad,

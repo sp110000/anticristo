@@ -252,6 +252,7 @@ class Estudio extends ChangeNotifier {
     await almacen.escribir('sesion', null);
     await almacen.escribir('base', null);
     await almacen.escribir('recursos', null);
+    await almacen.escribir('revisables', null);
     avisar(false);
   }
 
@@ -949,6 +950,7 @@ class Estudio extends ChangeNotifier {
     await almacen.escribir('base', jsonEncode(r.base));
     await almacen.escribir('recursos', r.recursos.isEmpty ? null : jsonEncode(
         {for (final e in r.recursos.entries) e.key: base64Encode(e.value)}));
+    await almacen.escribir('revisables', r.revisables.isEmpty ? null : jsonEncode(r.revisables));
   }
 
   Future<void> guardarSesion() async {
@@ -1001,9 +1003,13 @@ class Estudio extends ChangeNotifier {
           for (final e in (jsonDecode(await almacen.leer('recursos') ?? '{}') as Map).entries)
             '${e.key}': base64Decode('${e.value}')
         };
+        final revisables = (jsonDecode(await almacen.leer('revisables') ?? '{}') as Map)
+            .cast<String, String>();
         r = kIsWeb
-            ? BrowserProject(base.cast<String, String>(), nombre: '${j['nombre']}', recursos: recursos)
-            : MemoryRepo(base.cast<String, String>(), nombre: '${j['nombre']}', recursos: recursos);
+            ? BrowserProject(base.cast<String, String>(), nombre: '${j['nombre']}', recursos: recursos,
+                revisables: revisables)
+            : MemoryRepo(base.cast<String, String>(), nombre: '${j['nombre']}', recursos: recursos,
+                revisables: revisables);
       }
       if (repo != null || _cerrado) return false;
       _poner(r, carpeta);
