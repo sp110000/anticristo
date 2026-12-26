@@ -73,6 +73,7 @@ class DiskRepo implements LocalRepo {
   /// Bubblewrap y prlimit: sin ellos no se ejecuta código del proyecto fuera
   /// de la VM de JavaScript.
   static final bool _aislamiento = Aislamiento.disponible;
+  static final bool _aislado = _aislamiento || AislamientoWindows.disponible;
   bool get _python => AislamientoWindows.python != null ||
       _aislamiento && File('/usr/bin/python3').existsSync();
   bool get _nodeReal => AislamientoWindows.node != null ||
@@ -96,7 +97,8 @@ class DiskRepo implements LocalRepo {
   @override
   bool get puedeProbar => canTest || (!sinSdk && sdk == null && files.names.any((n) =>
       (n.endsWith('.py') && _python) ||
-      (RegExp(r'\.c?js$').hasMatch(n) && (_nodeReal || _quickjs))));
+      (RegExp(r'\.c?js$').hasMatch(n) && (_nodeReal || _quickjs))) ||
+      _aislado && herramientas.admitePruebas(files.names));
 
   Future<File> _memory() async {
     final home = Platform.environment['HOME'];
@@ -167,7 +169,34 @@ class DiskRepo implements LocalRepo {
   static const _maxAuxiliares = 200 * 1024 * 1024;
   HerramientasProyecto? _herramientas;
   List<Herramienta> get _ejecutores =>
-      _aislamiento && sdk == null ? _herramientas?.lista ?? const [] : const [];
+      _aislado && sdk == null ? _alDia()?.lista ?? const [] : const [];
+
+  /// El agente puede crear el `go.mod` o la primera prueba: entonces hay que
+  /// volver a mirar con qué se prueba.
+  HerramientasProyecto? _alDia() {
+    final ahora = files.created.join('\n');
+    if (_herramientas != null && ahora != _creados) {
+      _creados = ahora;
+      _herramientas = _detectar();
+    }
+    return _herramientas;
+  }
+
+  String _creados = '';
+  HerramientasProyecto _detectar() => HerramientasProyecto(
+      root, null, (n) => files.names.contains(n) ? files.contents(n) : null)
+    ..detectar(files.names);
+
+  /// Con qué se prueban exactamente estos archivos, que pueden no ser los del
+  /// proyecto (una prueba más, o el código de antes). En C, Java y TypeScript la
+  /// orden lleva los nombres de las pruebas.
+  List<Herramienta> _ejecutoresDe(Map<String, String> contenidos) {
+    if (!_aislado || sdk != null) return const [];
+    final n = files.names;
+    if (contenidos.length == n.length && n.every(contenidos.containsKey)) return _ejecutores;
+    return (HerramientasProyecto(root, null, (x) => contenidos[x])
+          ..detectar(contenidos.keys)).lista;
+  }
 
   @override
   String get suite => !canTest ? 'Copias locales' : [
@@ -232,14 +261,15 @@ class DiskRepo implements LocalRepo {
       }
       if (FiltroFuentes.contieneSecreto(text)) {
         secretos++;
+        _conSecretos[name] = FiltroFuentes.sinSecretos(text);
         continue;
       }
       _bytes += size;
       files.add(name, text);
       _baseline[name] = text;
     }
-    if (sdk == null && _aislamiento) {
-      final h = _herramientas = HerramientasProyecto(root)..detectar(files.names);
+    if (sdk == null && _aislado) {
+      final h = _herramientas = _detectar();
       if (!python && !node || h.lista.isNotEmpty) avisos.addAll(h.faltan);
     }
     if (omitidos > 0) avisos.add('$omitidos archivo(s) grandes o no legibles no se han indexado: el modelo no los verá.');
@@ -268,6 +298,11 @@ class DiskRepo implements LocalRepo {
         continue;
       }
       if (entry is Directory) {
+        // Lo que compila .NET: traería código generado y rutas del equipo.
+        if (const {'bin', 'obj'}.contains(p.basename(name)) &&
+            dir.listSync().any((e) => e.path.endsWith('.csproj'))) {
+          continue;
+        }
         if (_filtro.carpeta(name)) await _recorrer(entry, rutas);
       } else if (entry is File && _filtro.fichero(name) &&
           (sdk == null || name.endsWith('.dart'))) {
@@ -291,7 +326,8 @@ class DiskRepo implements LocalRepo {
 
   @override
   Future<TestResult> probarCon(Map<String, String> contenidos) async {
-    if (!canTest) {
+    final ejecutores = _ejecutoresDe(contenidos);
+    if (!canTest && ejecutores.isEmpty) {
       if (puedeProbar) {
         return (passed: false, output: 'Todavía no hay pruebas en el proyecto.');
       }
@@ -299,7 +335,7 @@ class DiskRepo implements LocalRepo {
     }
     final conNode = _nodeTestPropio && contenidos.keys.any(_nodeTest.hasMatch);
     final conPython = _unittest;
-    if (sdk == null && !conPython && _ejecutores.isEmpty && _quickjs) {
+    if (sdk == null && !conPython && ejecutores.isEmpty && _quickjs) {
       _cancelled = false;
       return JsLocal.probar(contenidos);
     }
@@ -307,7 +343,7 @@ class DiskRepo implements LocalRepo {
     final tmp = await copiar(contenidos);
     try {
       final logs = <String>[];
-      for (final h in _ejecutores) {
+      for (final h in ejecutores) {
         if (_cancelled) throw StateError('Cancelado');
         final r = await _run(tmp.path, h.comando, h);
         logs.add(r.output);
@@ -319,13 +355,8 @@ class DiskRepo implements LocalRepo {
         if (sdk != null && _foco.isNotEmpty) [...sdk!.command, ..._foco],
         if (sdk != null) sdk!.command,
         if (sdk == null && conPython) [AislamientoWindows.python ?? '/usr/bin/python3', '-B', '-m', 'unittest', 'discover', '-s', 'tests'],
-        // En un AppContainer Node no puede abrir las tuberías de `--test`.
-        if (sdk == null && conNode && AislamientoWindows.node != null) AislamientoWindows.ordenNode([
-          '--test-reporter=tap', '-e',
-          "(async()=>{for(const f of process.argv.slice(1))await import(require('url').pathToFileURL(f).href)})()"
-              ".catch(e=>{console.error(e);process.exitCode=1})",
-          ...contenidos.keys.where(_nodeTest.hasMatch),
-        ]) else if (sdk == null && conNode && _nodeReal) ['/usr/bin/node', '--test',
+        if (sdk == null && conNode && AislamientoWindows.node != null) AislamientoWindows.ordenNode(
+          AislamientoWindows.pruebasNode(contenidos.keys.where(_nodeTest.hasMatch))) else if (sdk == null && conNode && _nodeReal) ['/usr/bin/node', '--test',
           ...contenidos.keys.where(_nodeTest.hasMatch).map((n) => './$n')],
       ]) {
         if (_cancelled) throw StateError('Cancelado');
@@ -349,16 +380,64 @@ class DiskRepo implements LocalRepo {
         logs.add(result.output);
         if (!result.passed) return (passed: false, output: logs.join('\n'));
       }
+      if (logs.isEmpty) return (passed: false, output: 'Todavía no hay pruebas en el proyecto.');
       return (passed: true, output: logs.join('\n'));
     } finally {
       await tmp.delete(recursive: true);
     }
   }
 
+  @override
+  Future<String?> guionPython(String guion, Map<String, String> contenidos) async {
+    if (sinSdk || !_python) return null;
+    _cancelled = false;
+    final tmp = await copiar({...contenidos, _guion: guion});
+    try {
+      return (await _lanzar(tmp.path,
+          [AislamientoWindows.python ?? '/usr/bin/python3', '-B', _guion], null, 200000)).salida;
+    } finally {
+      await tmp.delete(recursive: true);
+    }
+  }
+  static const _guion = 'anticristo_testigo.py';
+
+  /// Archivos que Code no abre por llevar credenciales, con ellas tapadas.
+  final Map<String, String> _conSecretos = {};
+
+  @override
+  Future<Map<String, String>> paraRevisar() async {
+    final flujos = Directory(p.join(root, '.github', 'workflows'));
+    final rutas = [
+      ..._auxiliares.where((n) => FiltroFuentes.paraRevisar(n)),
+      if (flujos.existsSync())
+        for (final f in flujos.listSync(followLinks: false))
+          if (f is File && FiltroFuentes.paraRevisar('.github/workflows/${p.basename(f.path)}'))
+            '.github/workflows/${p.basename(f.path)}',
+    ];
+    final out = {..._conSecretos};
+    for (final n in rutas) {
+      final f = File(p.join(root, n));
+      if (await f.length() > maxBytesBloqueo) continue;
+      final t = ZipProyecto.decodificar(await f.readAsBytes());
+      if (t != null) out[n] = t;
+    }
+    return out;
+  }
+
+  /// `node_modules` del proyecto si en Windows hay que copiarla para Jest o Mocha.
+  String? get _modulosWindows => !Platform.isWindows ? null : _ejecutores
+      .expand((h) => h.montajes.entries)
+      .where((m) => m.value == '/work/node_modules')
+      .firstOrNull?.key;
+
   /// Copia desechable con [contenidos] y los archivos auxiliares del proyecto.
   /// [completa]: con lo que hace falta para compilar la app, no solo probarla.
   Future<Directory> copiar(Map<String, String> contenidos, {bool completa = false}) async {
-    final tmp = await Directory.systemTemp.createTemp('anticristo-');
+    // En Windows, junto a la copia de node_modules: Node la encuentra al subir de carpeta.
+    final base = _modulosWindows == null
+        ? Directory.systemTemp
+        : await Directory(p.join(herramientas.cache().path, 'copia')).create(recursive: true);
+    final tmp = await base.createTemp('anticristo-');
     try {
       for (final entry in contenidos.entries) {
         if (_cancelled) throw StateError('Cancelado');
@@ -435,7 +514,7 @@ class DiskRepo implements LocalRepo {
         for (final orden in c.ordenes) {
           final r = await _lanzar(tmp.path, orden, Herramienta(c.nombre, orden, RegExp(''),
               montajes: c.entorno.montajes, entorno: c.entorno.variables), 200000);
-          if (r.codigo == 0) continue;
+          if (r.codigo == 0 || Comprobacion.ajeno(r.salida)) continue;
           bien = false;
           salida.add(r.salida.trim().isEmpty ? '${c.nombre}: ${orden.last} no es válido' : r.salida.trim());
         }
@@ -465,7 +544,16 @@ class DiskRepo implements LocalRepo {
   Future<({int codigo, String salida, String diagnostico})> _lanzar(String dir, List<String> command,
       [Herramienta? h, int maximo = 6000]) async {
     if (AislamientoWindows.disponible) {
-      final r = await AislamientoWindows.ejecutar(dir, command, cancelado: () => _cancelled);
+      final modulos = h == null ? null : _modulosWindows;
+      if (modulos != null) {
+        await AislamientoWindows.copiarModulos(modulos, p.join(herramientas.cache().path, 'node_modules'));
+      }
+      final r = h == null
+          ? await AislamientoWindows.ejecutar(dir, command, cancelado: () => _cancelled)
+          : command.first == AislamientoWindows.go
+              ? await AislamientoWindows.probarGo(dir, h.entorno, cancelado: () => _cancelled)
+              : await AislamientoWindows.ejecutar(dir, command, cancelado: () => _cancelled,
+                  maximo: Duration(seconds: modulos == null ? 40 : 420), variables: h.entorno);
       final s = r.salida;
       return (
         codigo: r.codigo,
@@ -525,7 +613,7 @@ class DiskRepo implements LocalRepo {
       final code = await proc.exitCode;
       await streams;
       if (_cancelled || timedOut) throw StateError('Cancelado o tiempo agotado');
-      if (code == 127 || output.contains('bwrap:') || output.contains('prlimit:')) {
+      if ((code == 127 && h == null) || output.contains('bwrap:') || output.contains('prlimit:')) {
         throw StateError(output);
       }
       return (codigo: code, salida: output, diagnostico: diagnostic);

@@ -51,6 +51,10 @@ android {
         targetSdkVersion 36
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
+        // La compilación de prueba del enlace (docs/26) se instala al lado de la publicada.
+        def enlace = System.getenv('ANTICRISTO_ENLACE') == '1'
+        if (enlace) applicationIdSuffix '.enlace'
+        manifestPlaceholders += [nombreApp: enlace ? 'Anticristo (enlace)' : 'Anticristo']
         ndk {
             // Modificado: ahora incluye arm64-v8a y x86_64
             abiFilters "arm64-v8a", "x86_64"

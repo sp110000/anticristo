@@ -7,12 +7,20 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
-### Anticristo Code
-- «Verificado» exige más: Code comprueba con cambios mecánicos del programa que las
-  pruebas notarían el fallo, y dice qué exigencia queda sin demostrar.
-- Reconoce mucho más código correcto con modelos pequeños.
-- Rechazaba soluciones correctas en JavaScript al confundir un `if` con una función
-  perdida, y descartaba los ejemplos sueltos del encargo.
+### Añadido
+- Revisión de seguridad en Anticristo Code (el escudo de la barra), sin conexión y sin modelo:
+  busca errores conocidos y **demuestra** los de Python y JavaScript llamando a la función con
+  un dato de prueba, sin ejecutar nunca la orden, la consulta ni el código que recibiría.
+- Los arreglos habituales (inyección de comandos, SQL, `eval`, `innerHTML`, `yaml.load`) los
+  escribe Anticristo sin modelo. Se dan por verificados solo si el fallo se disparaba, ya no se
+  dispara y las pruebas del proyecto pasan por esa línea.
+- Dependencias de npm, PyPI y Pub comparadas con 17 000 avisos de OSV que van dentro de la app.
+- Avisa de las credenciales de archivos que Code no abre, sin guardar su valor.
+- Copia una regla Sigma para detectar intentos en los registros de tu servidor.
+- En la terminal: `anticristo-code seguridad`.
+
+### Corregido
+- Cada arranque de Code en Linux dejaba una carpeta en `/tmp`.
 
 ### GPU
 - Un modelo mayor que la memoria de la tarjeta se reparte entre la GPU y la RAM; antes iba
@@ -27,6 +35,67 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Catálogo v4, con modelos para programar en cada tipo de equipo: Qwen2.5 Coder 1.5B,
   Gemma 4 E2B, Qwen3.5 4B, Ornith 1.5 9B, Qwen3.8 27B y Ornith 1.5 35B. Code ofrece el
   mejor que cabe en tu dispositivo.
+
+## [1.12.0] · 2026-12-26
+
+### Seguridad (nuevo módulo)
+- Plataforma de ciberseguridad offline y local: detecta vulnerabilidades y propone el arreglo
+  sobre el código y los sistemas que el usuario posee o está autorizado a probar. Detector
+  SAST por CWE y secretos; verja de verificación (un fallo solo se confirma con un PoC que lo
+  dispara, y el arreglo solo es «verificado» si cierra el hueco y no rompe las pruebas);
+  dependencias/CVE offline con medida de alcance; hardening de configuración; reglas de
+  detección que se autoprueban; y banco de medida. Sin ataque autónomo ni pruebas contra
+  terceros. Ver `docs/28-seguridad.md`.
+
+### Anticristo Code
+- Más de 40 lenguajes nuevos con pruebas en Linux, de Ada a Zig (COBOL, Fortran, Swift,
+  Kotlin, Haskell, Verilog, VHDL…), si su compilador está instalado. El agente sabe cómo se
+  escribe una prueba en cada uno.
+- Ejecuta las pruebas de TypeScript, Java (Maven, Gradle, JUnit o sin nada), Kotlin con
+  Gradle, C y C++ (CMake o sueltos; en C/C++ sueltos también falla si la prueba pasa pero el
+  programa lee fuera de su memoria). C# de proyectos .NET en Linux. En Windows, también Jest,
+  Mocha, Go y TypeScript.
+- Comparador con OpenCode a igualdad de modelo y banco con proyectos reales.
+- Mejora recursiva: guía, CI y pruebas (`docs/25-mejora-recursiva.md`).
+
+### Multiplataforma e infraestructura
+- Teléfono: trabajo en segundo plano (servicio Android) y firma; comprobado en emulador.
+- Cuerpo (robots, autos, drones, planeadores): paquete `anticristo_cuerpo`, fuera de la app y
+  solo en simulador. El modelo nunca da órdenes: escribe un plan que una persona comprueba y
+  aprueba. Apagado (`docs/27-cuerpo.md`).
+- Enlace teléfono↔PC y servidor propio: infraestructura lista, apagada y documentada
+  (`docs/26-enlace-y-servidor.md`).
+
+### Corregido
+- El modelo que se descarga por defecto se comprueba con su SHA-256, como los del catálogo.
+- Un archivo que no es un modelo (por ejemplo, una página de error guardada con ese nombre) ya
+  no se da por descargado.
+
+## [1.11.0] · 2026-12-25
+
+### Anticristo Code
+- Mejora recursiva: Code propone un cambio de su propio código, se mide con encargos que no
+  ha visto y decides tú. Es una herramienta de desarrollo (`docs/25-mejora-recursiva.md`).
+- «Verificado» exige más: Code comprueba con cambios mecánicos del programa que las
+  pruebas notarían el fallo, y dice qué exigencia queda sin demostrar.
+- A cambio confirma menos. Con modelos pequeños lo habitual es «las pruebas pasan, con esta
+  duda», aunque el código esté bien. Medidas en `docs/23-continuar-code.md`.
+- Podía dar por verificado un programa al que le faltaba parte del encargo, si al
+  «estropearlo» para comprobarlo el modelo añadía justo lo que faltaba.
+- Una prueba o compilación larga podía morir al azar y contarse como fallida. Pasaba en
+  Linux, al reciclar Dart el hilo que la había lanzado.
+- Rechazaba soluciones correctas en JavaScript al confundir un `if` con una función
+  perdida, y descartaba los ejemplos sueltos del encargo.
+
+### Teléfono
+- Android: una tarea de Code, una respuesta o la descarga de un modelo siguen al salir
+  de la app o apagar la pantalla, con un aviso mientras dura. Antes se soltaba el modelo
+  al salir y el sistema podía cerrar la app. Comprobado con una respuesta en Android 14
+  emulado; algunos fabricantes cierran apps por su cuenta, y falta un teléfono de verdad.
+
+### Modelos
+- La app ya no descarga un modelo por su cuenta al abrirla en Android, Windows y Linux
+  (unos 2 GB): espera a que pulses «Descargar IA».
 - Catálogo v3: DeepSeek V4.1 Flash 1214 Uncensored en sus seis versiones (de 223 a
   304 GB, en 7 partes), solo en Linux y Windows y con 224 GB de memoria o más. Los
   pesos reales no se han podido cargar aquí.

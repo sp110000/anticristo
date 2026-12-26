@@ -1,0 +1,225 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
+// lib/services/server/api_openai.dart
+//
+// Traducción entre la API de OpenAI y el texto que entiende un modelo local:
+// parámetros, herramientas (`tools`) y sus llamadas. Lógica pura.
+//
+// La API NO ejecuta herramientas: el modelo pide una llamada y la ejecuta el
+// programa que se ha conectado (Cline, Continue, OpenCode…), con sus permisos.
+
+import 'dart:convert';
+
+import '../chat_template.dart';
+import '../generation_coordinator.dart';
+
+class ApiOpenAi {
+  /// Texto de un mensaje: cadena o lista de partes `{type:text, text}`.
+  static String texto(Object? content) {
+    if (content is String) return content;
+    if (content is List) {
+      return content
+          .whereType<Map>()
+          .where((p) => p['type'] == 'text')
+          .map((p) => '${p['text'] ?? ''}')
+          .join('\n');
+    }
+    return '';
+  }
+
+  /// Herramientas que se ofrecen al modelo (ninguna con `tool_choice: none`).
+  static List<Map> herramientas(Map<String, dynamic> cuerpo) =>
+      cuerpo['tool_choice'] == 'none'
+          ? const []
+          : [
+              for (final t in (cuerpo['tools'] as List? ?? const []).whereType<Map>())
+                if (t['function'] case final Map f when f['name'] is String) f
+            ];
+
+  static List<TemplateTurn> turnos(Map<String, dynamic> cuerpo) {
+    final out = <TemplateTurn>[];
+    void anade(String rol, String t) {
+      if (t.trim().isEmpty) return;
+      // Varias respuestas de herramientas seguidas forman un solo turno: hay
+      // plantillas que exigen alternar persona y asistente.
+      if (rol == 'user' && out.isNotEmpty && out.last.role == 'user') {
+        out.last = TemplateTurn('user', '${out.last.content}\n$t');
+      } else {
+        out.add(TemplateTurn(rol, t));
+      }
+    }
+
+    for (final m in (cuerpo['messages'] as List? ?? const []).whereType<Map>()) {
+      switch (m['role']) {
+        case 'system' || 'developer':
+          anade('system', texto(m['content']));
+        case 'assistant':
+          anade('assistant', [
+            texto(m['content']),
+            for (final c in (m['tool_calls'] as List? ?? const []).whereType<Map>())
+              if (c['function'] case final Map f)
+                '<tool_call>\n${jsonEncode({'name': f['name'], 'arguments': _objeto(f['arguments'])})}\n</tool_call>'
+          ].where((t) => t.trim().isNotEmpty).join('\n'));
+        case 'tool' || 'function':
+          anade('user', '<tool_response>\n${texto(m['content'])}\n</tool_response>');
+        default:
+          anade('user', texto(m['content']));
+      }
+    }
+    final h = herramientas(cuerpo);
+    final json = (cuerpo['response_format'] as Map?)?['type'];
+    final extra = [
+      if (h.isNotEmpty) _instrucciones(h, cuerpo['tool_choice']),
+      if (json == 'json_object' || json == 'json_schema')
+        'Reply with a single valid JSON value and nothing else.'
+            '${json == 'json_schema' ? '\nIt must follow this JSON Schema: ${jsonEncode(((cuerpo['response_format'] as Map)['json_schema'] as Map?)?['schema'])}' : ''}',
+    ].join('\n\n');
+    if (extra.isNotEmpty && out.isNotEmpty) {
+      out.first.role == 'system'
+          ? out.first = TemplateTurn('system', '${out.first.content}\n\n$extra')
+          : out.insert(0, TemplateTurn('system', extra));
+    }
+    return out;
+  }
+
+  static Object? _objeto(Object? argumentos) {
+    if (argumentos is! String) return argumentos ?? const {};
+    try {
+      return jsonDecode(argumentos);
+    } on FormatException {
+      return argumentos;
+    }
+  }
+
+  // Formato de Hermes, con el que se han entrenado Qwen y otras familias.
+  static String _instrucciones(List<Map> h, Object? eleccion) {
+    final obligada = switch (eleccion) {
+      {'function': {'name': final String n}} => n,
+      _ => null,
+    };
+    return '# Tools\n\nYou may call one or more functions to assist with the user query.\n\n'
+        'You are provided with function signatures within <tools></tools> XML tags:\n<tools>\n'
+        '${h.map((f) => jsonEncode({'type': 'function', 'function': f})).join('\n')}\n</tools>\n\n'
+        'For each function call, return a json object with function name and arguments within '
+        '<tool_call></tool_call> XML tags:\n<tool_call>\n'
+        '{"name": <function-name>, "arguments": <args-json-object>}\n</tool_call>'
+        '${obligada != null ? '\n\nYou must call the function $obligada.' : eleccion == 'required' ? '\n\nYou must call at least one function.' : ''}';
+  }
+
+  static GenerationOptions opciones(Map<String, dynamic> cuerpo, GenerationUsage uso) {
+    double? n(String k) => (cuerpo[k] as num?)?.toDouble();
+    final parada = cuerpo['stop'];
+    return GenerationOptions(
+      // Sin tope pedido, hasta que el modelo acabe (el motor lo ajusta a la
+      // ventana): con el tope del chat, un archivo largo quedaría a medias.
+      maxTokens: ((cuerpo['max_completion_tokens'] ?? cuerpo['max_tokens']) as num?)?.toInt() ?? 8192,
+      temperature: n('temperature'),
+      topP: n('top_p'),
+      seed: (cuerpo['seed'] as num?)?.toInt(),
+      // Repetir es normal en código y en los argumentos de una herramienta.
+      repeatPenalty: n('repeat_penalty') ?? (herramientas(cuerpo).isEmpty ? null : 1.0),
+      stop: [
+        // El resultado lo pone el programa conectado, no el modelo.
+        if (herramientas(cuerpo).isNotEmpty) '<tool_response>',
+        if (parada is String && parada.isNotEmpty) parada,
+        if (parada is List) ...parada.whereType<String>().where((s) => s.isNotEmpty),
+      ],
+      usage: uso,
+    );
+  }
+}
+
+/// Separa el texto de las llamadas a herramientas mientras se genera.
+class LectorLlamadas {
+  /// Nombres ofrecidos y sus parámetros (JSON Schema).
+  final Map<String, Map> _ofrecidas;
+  LectorLlamadas(List<Map> herramientas)
+      : _ofrecidas = {
+          for (final h in herramientas)
+            h['name'] as String: ((h['parameters'] as Map?)?['properties'] as Map?) ?? const {}
+        };
+
+  static const _abre = '<tool_call>', _cierra = '</tool_call>';
+  var _pendiente = '';
+  final llamadas = <({String nombre, String argumentos})>[];
+
+  /// Añade [trozo] y devuelve el texto que ya se puede enseñar.
+  String leer(String trozo) {
+    if (_ofrecidas.isEmpty) return trozo;
+    _pendiente += trozo;
+    final salida = StringBuffer();
+    while (true) {
+      final i = _pendiente.indexOf(_abre);
+      if (i < 0) {
+        // Lo que podría ser el principio de la marca se retiene.
+        var n = _abre.length - 1;
+        while (n > 0 && !_pendiente.endsWith(_abre.substring(0, n))) {
+          n--;
+        }
+        final corte = _pendiente.length - n;
+        salida.write(_pendiente.substring(0, corte));
+        _pendiente = _pendiente.substring(corte);
+        return '$salida';
+      }
+      final f = _pendiente.indexOf(_cierra, i);
+      if (f < 0) {
+        salida.write(_pendiente.substring(0, i));
+        _pendiente = _pendiente.substring(i);
+        return '$salida';
+      }
+      final bloque = _pendiente.substring(i + _abre.length, f);
+      salida.write(_pendiente.substring(0, i));
+      // Lo que no se entiende se devuelve tal cual: ocultarlo sería peor.
+      if (!_llamada(bloque)) salida.write('$_abre$bloque$_cierra');
+      _pendiente = _pendiente.substring(f + _cierra.length);
+    }
+  }
+
+  /// Lo que quedaba al terminar. Un modelo pequeño puede no cerrar la última
+  /// marca.
+  String terminar() {
+    final p = _pendiente;
+    _pendiente = '';
+    if (p.startsWith(_abre) && _llamada(p.substring(_abre.length))) return '';
+    return p;
+  }
+
+  bool _llamada(String bloque) {
+    final b = bloque.trim();
+    // Qwen3.5 y posteriores: <function=x><parameter=y>valor</parameter></function>
+    final f = RegExp(r'^<function=([^>\s]+)>').firstMatch(b);
+    if (f != null) {
+      final tipos = _ofrecidas[f[1]];
+      if (tipos == null) return false;
+      return _guardar(f[1]!, {
+        for (final m in RegExp(r'<parameter=([^>\s]+)>\n?([\s\S]*?)\n?</parameter>').allMatches(b))
+          m[1]!: _valor(m[2]!, (tipos[m[1]] as Map?)?['type'])
+      });
+    }
+    try {
+      final j = jsonDecode(b);
+      if (j is! Map || !_ofrecidas.containsKey(j['name'])) return false;
+      final a = j['arguments'] ?? j['parameters'] ?? const {};
+      final args = a is String ? jsonDecode(a) : a;
+      return args is Map && _guardar(j['name'] as String, args);
+    } on FormatException {
+      return false;
+    }
+  }
+
+  bool _guardar(String nombre, Map argumentos) {
+    llamadas.add((nombre: nombre, argumentos: jsonEncode(argumentos)));
+    return true;
+  }
+
+  /// En ese formato todo llega como texto: se convierte según el esquema.
+  static Object? _valor(String t, Object? tipo) {
+    if (tipo == null || tipo == 'string') return t;
+    try {
+      return jsonDecode(t.trim());
+    } on FormatException {
+      return t;
+    }
+  }
+}

@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show Random;
 
 import 'package:vierordt/app_version.dart';
 import 'package:vierordt/services/gguf_file.dart';
@@ -9,6 +11,8 @@ import 'package:vierordt/services/chat_template.dart';
 import 'package:vierordt/services/plantilla_jinja.dart';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
+import 'package:vierordt/services/generation_coordinator.dart';
+import 'package:vierordt/services/server/servidor_openai.dart';
 import 'package:vierordt/services/code/accion_modelo.dart';
 import 'package:vierordt/services/engine/hilos.dart';
 import 'package:vierordt/services/code/code_agent.dart';
@@ -18,11 +22,15 @@ import 'package:vierordt/services/code/repository.dart';
 import 'package:vierordt/services/code/memory_repo.dart';
 import 'package:vierordt/services/code/tarea_code.dart';
 import 'package:vierordt/services/prompt_builder.dart';
+import 'package:vierordt/services/seguridad/cve.dart';
+import 'package:vierordt/services/seguridad/informe.dart';
 import 'package:vierordt_llm/vierordt_llm.dart';
 
 const usage = '''
 Anticristo Code $kAppVersion · Linux
 anticristo-code test
+anticristo-code seguridad                       (busca fallos de seguridad, los
+    demuestra y revisa las dependencias; sin modelo. Sale con 1 si confirma alguno)
 anticristo-code probe <modelo.gguf>
 anticristo-code parallel <modelo.gguf> <objetivo>
 ANTICRISTO_TEMPLATE admite chatml, llama3, gemma, mistral, qwen4, phi3, deepseek, deepseek4,
@@ -39,6 +47,8 @@ anticristo-code plan <modelo.gguf> <objetivo>   (solo lee)
 
 anticristo-code resume <modelo.gguf>            (sigue la última tarea
     interrumpida de este proyecto, también con otro modelo)
+anticristo-code serve <modelo.gguf> [puerto]    (API compatible con OpenAI, solo
+    para este equipo; la clave sale en pantalla o se fija con ANTICRISTO_TOKEN)
 
 --patch <archivo>   guarda el parche revisable sin tocar el proyecto
 --stats <archivo>   guarda medidas en JSON (tiempo, tokens, memoria)
@@ -132,6 +142,18 @@ class SesionCli {
   }
 }
 
+/// Va dentro de la app: junto al ejecutable o, desde el código, en `assets/`.
+CvePack? _avisosConocidos() {
+  for (final f in [
+    p.join(p.dirname(Platform.resolvedExecutable), 'data', 'flutter_assets', CvePack.recurso),
+    if (Platform.script.isScheme('file'))
+      p.join(p.dirname(p.dirname(Platform.script.toFilePath())), CvePack.recurso),
+  ]) {
+    if (File(f).existsSync()) return CvePack.deBytes(File(f).readAsBytesSync());
+  }
+  return null;
+}
+
 Future<void> run(List<String> original) async {
   final args = [...original];
   final parche = _opcion(args, '--patch');
@@ -140,7 +162,7 @@ Future<void> run(List<String> original) async {
   llamaConfigure(allowGpu: gpu);
   final continuar = args.first == 'resume';
   final action = continuar ? 'task' : args.first;
-  const arity = {'probe':2,'parallel':3,'test':1,'map':2,'search':2,'git':2,'ask':3,'repair':3,'team':3,'task':3,'plan':3};
+  const arity = {'probe':2,'parallel':3,'test':1,'seguridad':1,'map':2,'search':2,'git':2,'ask':3,'repair':3,'team':3,'task':3,'plan':3,'serve':2};
   if (!Platform.isLinux || args.length < (continuar ? 2 : arity[action] ?? 999)) {
     throw ArgumentError(usage);
   }
@@ -160,6 +182,7 @@ Future<void> run(List<String> original) async {
     }
     return;
   }
+  if (action == 'serve') return _servir(args[1], int.tryParse(args.elementAtOrNull(2) ?? '') ?? 8765);
   final repo = await LocalRepo.open(Directory.current.path);
   final files = repo.files;
   repo.avisos.forEach(report);
@@ -167,6 +190,13 @@ Future<void> run(List<String> original) async {
     final result = await repo.test();
     report(result.output);
     if (!result.passed) exitCode = 1;
+    return;
+  }
+  if (action == 'seguridad') {
+    final (texto, confirmados) = await InformeTexto.de(repo, _avisosConocidos(),
+        avance: (i, n) => report('Comprobando si se pueden aprovechar: $i de $n'));
+    stdout.writeln(plain(texto));
+    if (confirmados > 0) exitCode = 1;
     return;
   }
   if (action == 'git') {
@@ -356,6 +386,57 @@ Future<void> run(List<String> original) async {
 }
 
 /// Plantilla del GGUF; si su familia es desconocida se interpreta su Jinja.
+/// El mismo servidor que la app, para usar el modelo desde un editor o desde otro
+/// agente sin abrirla. No toca archivos ni ejecuta nada.
+Future<void> _servir(String gguf, int puerto) async {
+  final ruta = (await GgufFile.inspect(File(gguf).absolute.path)).path;
+  final entorno = Platform.environment;
+  final azar = Random.secure();
+  final token = entorno['ANTICRISTO_TOKEN'] ??
+      base64UrlEncode([for (var i = 0; i < 24; i++) azar.nextInt(256)]);
+  final model = await LlamaModel.load(ruta,
+      nCtx: int.tryParse(entorno['ANTICRISTO_CTX'] ?? '') ?? 16384,
+      nThreads: int.tryParse(entorno['ANTICRISTO_THREADS'] ?? '') ?? hilosRecomendados());
+  final pedida = entorno['ANTICRISTO_TEMPLATE'];
+  final plantilla = pedida == null
+      ? _plantilla(model.chatTemplate, ruta)
+      : ChatTemplate.values.byName(pedida);
+  final servidor = ServidorOpenAi(
+      token: () => token,
+      motor: () async => (
+            aviso: null,
+            plantilla: plantilla,
+            generar: (String prompt, GenerationOptions o) async* {
+              yield* model.generate(prompt,
+                  sampling: LlamaSampling(
+                      nPredict: o.maxTokens ?? 8192,
+                      temperature: o.temperature ?? 0.3,
+                      topP: o.topP ?? 0.95,
+                      repeatPenalty: o.repeatPenalty ?? 1.1,
+                      seed: o.seed ?? 0xC0FFEE),
+                  stops: [...allStopSequences, ...o.stop]);
+              o.usage
+                ?..completionTokens = model.lastGeneratedTokens
+                ..truncated = model.lastGeneratedTokens >= (o.maxTokens ?? 8192);
+            },
+          ));
+  await servidor.abrir(puerto);
+  report('Dirección: http://127.0.0.1:${servidor.puerto}/v1\n'
+      'Clave: $token\nModelo: vierordt · ventana de ${model.nCtx} tokens\n'
+      'Ctrl+C para cerrar.');
+  final fin = Completer<void>();
+  final avisos = [
+    for (final s in [ProcessSignal.sigint, ProcessSignal.sigterm])
+      s.watch().listen((_) => fin.isCompleted ? null : fin.complete())
+  ];
+  await fin.future;
+  // Con uno abierto, el programa no terminaría.
+  await Future.wait([for (final a in avisos) a.cancel()]);
+  await servidor.cerrar();
+  model.stop();
+  await model.dispose();
+}
+
 ChatTemplate _plantilla(String? jinja, String path) {
   final t = resolveTemplate(jinja: jinja, name: path.split('/').last);
   if (t == ChatTemplate.propia) {

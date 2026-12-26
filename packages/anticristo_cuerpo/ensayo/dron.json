@@ -1,0 +1,1 @@
+{"motivo":"Vuelta de prueba","pasos":[{"accion":"despegar","altura":10},{"accion":"ir","x":20,"y":30,"altura":12},{"accion":"esperar","segundos":3},{"accion":"ir","x":-20,"y":10},{"accion":"volver"}]}

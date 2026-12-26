@@ -19,6 +19,7 @@ import 'filtro_fuentes.dart';
 typedef ProyectoLeido = ({
   Map<String, String> archivos,
   Map<String, Uint8List> recursos,
+  Map<String, String> revisables,
   List<String> avisos
 });
 
@@ -69,7 +70,15 @@ class ZipProyecto {
     final archivos = <String, String>{};
     final recursos = <String, Uint8List>{};
     var total = 0, secretos = 0, grandes = 0, binarios = 0, bytesRecursos = 0;
+    final revisables = <String, String>{};
     for (final n in orden) {
+      if (FiltroFuentes.paraRevisar(n) && entradas[n]!.tamano <= maxBytesBloqueo &&
+          (!filtro.fichero(n) || entradas[n]!.tamano > maxBytesArchivo)) {
+        final datos = entradas[n]!.leer();
+        final texto = datos.length > maxBytesBloqueo ? null : decodificar(datos);
+        if (texto != null) revisables[n] = texto;
+        continue;
+      }
       if (FiltroFuentes.esSecreto(n)) {
         secretos++;
         continue;
@@ -107,6 +116,7 @@ class ZipProyecto {
       }
       if (FiltroFuentes.contieneSecreto(texto)) {
         secretos++;
+        revisables[n] = FiltroFuentes.sinSecretos(texto);
         continue;
       }
       total += datos.length;
@@ -125,7 +135,7 @@ class ZipProyecto {
     }
     if (grandes > 0) avisos.add('$grandes archivo(s) demasiado grandes omitidos.');
     if (binarios > 0) avisos.add('$binarios archivo(s) que no son UTF-8 omitidos.');
-    return (archivos: archivos, recursos: recursos, avisos: avisos);
+    return (archivos: archivos, recursos: recursos, revisables: revisables, avisos: avisos);
   }
 
   /// Texto UTF-8 sin bytes nulos, o `null` si no lo es. La marca BOM (habitual

@@ -22,6 +22,7 @@
 | `ModelDownloader` | Descarga reanudable + checksum | `model_downloader.dart` |
 | `LLMEngine` | Clase con miembros `static` | `llm_engine.dart` |
 | `PDFProcessor` | Clase con miembros `static` | `pdf_processor.dart` |
+| `TrabajoEnCurso` | Singleton; Android: mantiene viva una tarea larga | `platform/trabajo_en_curso.dart` |
 
 ## Responsabilidades
 
@@ -36,6 +37,14 @@ Fachada sobre Drift. Métodos principales:
 
 ### `RagService`
 - `init` (carga ONNX), `retrieve` (híbrido + RRF), `_retrieveOnnx`, `encodeText`, `migrateEmbeddings`, `buildContext`, `getSources`, `engineLabel`, `isOnnxActive`.
+
+### `TrabajoEnCurso`
+Al salir de la app se suelta el modelo (`main.dart`, `didChangeAppLifecycleState`) para que
+Android no la cierre por memoria. Mientras hay una tarea de Code, una respuesta o la descarga
+del modelo, `TrabajoService.kt` (servicio en primer plano) la mantiene viva con un aviso y el
+modelo no se suelta. El aviso no lleva texto de la persona: se ve con el teléfono bloqueado.
+Sin permiso de avisos o sin servicio, funciona como antes. Pruebas en
+`test/trabajo_en_curso_test.dart`; **sin verificar en un teléfono**.
 
 ### `OnnxEmbedder` / `OnnxTokenizer` / `UnigramTokenizer`
 - `OnnxEmbedder.encode(text)` → 384-dim (mean pooling + L2).

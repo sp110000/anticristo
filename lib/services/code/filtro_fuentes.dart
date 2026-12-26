@@ -22,7 +22,18 @@ const int maxBytesEscritorio = 40000000;
 const int maxBytesRecurso = 4000000;
 const int maxBytesRecursos = 30000000;
 
+/// Un `package-lock.json` real pasa de 1 MB.
+const int maxBytesBloqueo = 8000000;
+
 class FiltroFuentes {
+  static final _revisar = RegExp(
+      r'^\.github/workflows/[^/]+\.ya?ml$|'
+      r'^(?!.*(^|/)(node_modules|vendor|venv|build)/)([^.][^/]*/)*'
+      r'(pubspec\.lock|package-lock\.json|yarn\.lock|poetry\.lock|uv\.lock)$');
+
+  /// Lo que la revisión de seguridad lee aunque no sea una fuente de Code.
+  static bool paraRevisar(String ruta) => _revisar.hasMatch(ruta);
+
   static final _recurso = RegExp(
       r'\.(png|jpe?g|gif|webp|bmp|ico|avif|mp[34]|m4a|wav|ogg|webm|ttf|otf|woff2?|wasm)$',
       caseSensitive: false);
@@ -58,6 +69,15 @@ class FiltroFuentes {
   static bool esSecreto(String nombre) =>
       _secreto.hasMatch(p.posix.basename(nombre));
   static bool contieneSecreto(String texto) => _contenidoSecreto.hasMatch(texto);
+
+  /// El mismo texto con las credenciales tapadas: la revisión de seguridad dice
+  /// dónde están sin que nadie más guarde su valor.
+  static String sinSecretos(String texto) => texto
+      .replaceAllMapped(
+          RegExp(r'(-----BEGIN [A-Z ]*PRIVATE KEY-----)([\s\S]*?)(-----END|$)'),
+          (m) => '${m[1]}${m[2]!.replaceAll(RegExp(r'[^\s\\]'), 'X')}${m[3]}')
+      .replaceAllMapped(RegExp(r'\b(AKIA|gh[pousr]_|sk-)([A-Za-z0-9_-]{16,})'),
+          (m) => '${m[1]}${'X' * m[2]!.length}');
 
   /// Ruta relativa segura para usarla dentro de un proyecto.
   static bool rutaValida(String ruta) =>

@@ -12,6 +12,8 @@ import '../widgets/marca_autor.dart';
 import '../app_state.dart';
 import '../app_version.dart';
 import 'model_management_screen.dart';
+import '../services/enlace/enlace.dart';
+import 'enlace_section.dart';
 import '../services/internet/busqueda_internet.dart';
 import '../services/gpu/gpu_settings.dart';
 import '../services/server/local_api_server.dart';
@@ -58,6 +60,12 @@ class SettingsScreen extends StatelessWidget {
             if (LocalApiServer.instance.supported) ...[
               const _SectionHeader(label: 'SERVIDOR LOCAL (PROGRAMACIÓN)'),
               const _ApiSection(),
+              const SizedBox(height: 20),
+            ],
+
+            if (enlaceHabilitado) ...[
+              const _SectionHeader(label: 'OTRO EQUIPO'),
+              const EnlaceSection(),
               const SizedBox(height: 20),
             ],
 

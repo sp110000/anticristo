@@ -1,0 +1,9 @@
+{
+  "version": 1, "nombre": "Auto de ensayo", "tipo": "auto", "nivel": "simulador",
+  "velocidad_max": 4, "velocidad": 2.5,
+  "frenada": 1.5, "reaccion": 0.6, "margen": 3, "cerca": 2.5,
+  "bateria_min": 0.2, "bateria_por_km": 0.05, "duracion_max": 600,
+  "velocidad_sin_sensor": 3,
+  "zona": [[-30, -30], [60, -30], [60, 60], [-30, 60]],
+  "prohibidas": [[25, 25, 6]]
+}

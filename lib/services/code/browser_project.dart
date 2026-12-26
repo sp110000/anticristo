@@ -7,7 +7,7 @@ import 'zip_proyecto.dart';
 
 /// Proyecto abierto en el navegador: copia en memoria y descarga del resultado.
 class BrowserProject extends MemoryRepo {
-  BrowserProject(super.base, {super.nombre, super.avisos, super.recursos});
+  BrowserProject(super.base, {super.nombre, super.avisos, super.recursos, super.revisables});
 
   /// El navegador siempre trae su motor de JavaScript.
   @override
@@ -20,7 +20,8 @@ class BrowserProject extends MemoryRepo {
     final leido = ZipProyecto.reunir({
       for (final e in data.entries) e.key: (tamano: e.value.length, leer: () => e.value)
     });
-    return BrowserProject(leido.archivos, avisos: leido.avisos, recursos: leido.recursos);
+    return BrowserProject(leido.archivos, avisos: leido.avisos, recursos: leido.recursos,
+        revisables: leido.revisables);
   }
   factory BrowserProject.example() => BrowserProject({
     'src/suma.js': 'module.exports = (a, b) => a - b;\n',

@@ -6,7 +6,11 @@
 /// Quién puede reservar el modelo cargado durante una tarea completa.
 enum UsuarioModelo {
   chat('El chat'),
-  code('Anticristo Code');
+  code('Anticristo Code'),
+
+  /// La API local o el enlace con otro equipo, mientras responden: sin reserva, escribir
+  /// en el chat cortaba su respuesta y el programa la daba por completa.
+  otro('Otro programa o equipo');
 
   const UsuarioModelo(this.nombre);
   final String nombre;
@@ -22,17 +26,24 @@ class UsoModelo {
   UsuarioModelo? _titular;
   UsuarioModelo? get titular => _titular;
 
+  /// Se llama al empezar y al terminar cada reserva. En Android mantiene viva
+  /// la tarea con la app en segundo plano (`TrabajoEnCurso`).
+  void Function(UsuarioModelo? titular)? alCambiar;
+
   /// `false` si ya está reservado, aunque sea por el mismo usuario: puede haber
   /// dos pantallas de Code abiertas (la pestaña y la del chat).
   bool ocupar(UsuarioModelo quien) {
     if (_titular != null) return false;
     _titular = quien;
+    alCambiar?.call(quien);
     return true;
   }
 
   /// Sin efecto si el titular es otro.
   void liberar(UsuarioModelo quien) {
-    if (_titular == quien) _titular = null;
+    if (_titular != quien) return;
+    _titular = null;
+    alCambiar?.call(null);
   }
 
   /// Aviso para [quien] si el modelo lo tiene otro; `null` si puede generar.

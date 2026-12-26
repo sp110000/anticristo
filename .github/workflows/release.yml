@@ -103,6 +103,11 @@ jobs:
       - run: flutter build linux --release
         env:
           VLLM_VULKAN: '1' # módulo ggml-vulkan (opcional en ejecución)
+      - name: El enlace con otros equipos sigue apagado (docs/26)
+        run: |
+          if grep -qa "enlace/emparejar" build/linux/x64/release/bundle/lib/libapp.so; then
+            echo "::error::Esta versión lleva el enlace encendido"; exit 1
+          fi
       - name: Terminal local de Anticristo Code
         run: |
           bundle=build/linux/x64/release/bundle
@@ -119,6 +124,7 @@ jobs:
           test -s "$bundle/lib/libvierordt_llm.so"
           test -s "$bundle/lib/libanticristo_js.so"
           "$bundle/anticristo-code" --help
+          test -s "$bundle/data/flutter_assets/assets/seguridad/vulnerabilidades.json.gz"
       - name: Glibc que exige el paquete (máximo 2.39, la de Ubuntu 24.04)
         run: |
           set -eu

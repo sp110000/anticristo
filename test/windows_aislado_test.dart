@@ -87,6 +87,75 @@ s.on('error', (e) => { console.log('red cerrado', e.code); process.exit(3); });
     final t = await r.test();
     expect(t.passed, isTrue, reason: t.output);
   }, skip: python == null ? 'requiere Python en Archivos de programa' : false);
+
+  for (final (nombre, version) in [('jest', '29'), ('jest', '30'), ('mocha', '11')]) {
+    test('$nombre $version, sin tocar node_modules', () async {
+      void escribe(String n, String t) => (File('${dir.path}\\$n')..parent.createSync(recursive: true)).writeAsStringSync(t);
+      escribe('package.json', '{"name":"ejemplo","version":"1.0.0"}');
+      final baja = await Process.run('npm.cmd', ['install', '--no-audit', '--no-fund', '-D', '$nombre@$version'],
+          workingDirectory: dir.path, runInShell: true);
+      expect(baja.exitCode, 0, reason: '${baja.stderr}');
+      escribe('suma.js', 'module.exports = (a, b) => a - b;\n');
+      escribe('test/suma.test.js', "const suma = require('../suma');\nconst fs = require('fs'), path = require('path');\n"
+          "it('suma', () => { require('assert').equal(suma(1, 2), 3); });\n"
+          // La copia no se puede cambiar, ni la de la persona leer.
+          "it('sin permiso', () => {\n"
+          "  const m = path.dirname(require.resolve('$nombre/package.json'));\n"
+          "  require('assert').throws(() => fs.writeFileSync(path.join(m, 'x.js'), ''));\n"
+          "  require('assert').throws(() => fs.readFileSync(${_js('${dir.path}\\package.json')}));\n});\n"
+          "it('otro programa', () => {\n"
+          "  require('assert').throws(() => require('child_process').execSync('dir'), /otros programas/);\n});\n");
+      final antes = (await Process.run('icacls', ['${dir.path}\\node_modules'])).stdout;
+      final r = await LocalRepo.open(dir.path);
+      expect(r.suite, nombre, reason: r.avisos.join());
+      final mal = await r.test();
+      expect(mal.passed, isFalse);
+      expect(mal.output, contains('suma'));
+      expect(mal.output, matches(RegExp('1 fail(ed|ing)')), reason: mal.output);
+      r.files.updateCopy('suma.js', r.original('suma.js').replaceFirst('a - b', 'a + b'), r.original('suma.js'));
+      final reloj = Stopwatch()..start();
+      final bien = await r.test();
+      expect(bien.passed, isTrue, reason: bien.output);
+      printOnFailure('${reloj.elapsed}');
+      expect((await Process.run('icacls', ['${dir.path}\\node_modules'])).stdout, antes);
+    }, skip: node == null ? 'requiere Node en Archivos de programa' : false,
+        timeout: const Timeout(Duration(minutes: 5)));
+  }
+
+  test('Go, con una dependencia ya descargada', () async {
+    void escribe(String n, String t) => File('${dir.path}\\$n').writeAsStringSync(t);
+    escribe('suma.go', 'package suma\n\nimport "github.com/google/go-cmp/cmp"\n\n'
+        'func Suma(a, b int) int { return a - b }\n\n'
+        'func Igual(a, b []int) bool { return cmp.Equal(a, b) }\n');
+    escribe('suma_test.go', 'package suma\n\nimport "testing"\n\nfunc TestSuma(t *testing.T) {\n'
+        '\tif Suma(1, 2) != 3 || !Igual([]int{1}, []int{1}) {\n\t\tt.Fatal("suma")\n\t}\n}\n');
+    escribe('go.mod', 'module ejemplo\n\ngo 1.21\n\nrequire github.com/google/go-cmp v0.6.0\n');
+    final baja = await Process.run(AislamientoWindows.go!, ['mod', 'tidy'], workingDirectory: dir.path);
+    expect(baja.exitCode, 0, reason: '${baja.stderr}');
+    final r = await LocalRepo.open(dir.path);
+    expect(r.suite, 'go test');
+    final mal = await r.test();
+    expect(mal.passed, isFalse);
+    expect(mal.output, contains('TestSuma'));
+    r.files.updateCopy('suma.go', r.original('suma.go').replaceFirst('a - b', 'a + b'), r.original('suma.go'));
+    final bien = await r.test();
+    expect(bien.passed, isTrue, reason: bien.output);
+  }, skip: AislamientoWindows.go == null ? 'requiere Go en Archivos de programa' : false,
+      timeout: const Timeout(Duration(minutes: 8)));
+
+  test('TypeScript sin compilar', () async {
+    File('${dir.path}\\suma.ts').writeAsStringSync('export const suma = (a: number, b: number): number => a - b;\n');
+    File('${dir.path}\\suma.test.ts').writeAsStringSync("import test from 'node:test';\n"
+        "import assert from 'node:assert/strict';\nimport { suma } from './suma.ts';\n"
+        "test('suma', () => assert.equal(suma(1, 2), 3));\n");
+    File('${dir.path}\\package.json').writeAsStringSync('{"type":"module"}');
+    final r = await LocalRepo.open(dir.path);
+    expect(r.canTest, isTrue, reason: r.avisos.join());
+    expect((await r.test()).passed, isFalse);
+    r.files.updateCopy('suma.ts', r.original('suma.ts').replaceFirst('a - b', 'a + b'), r.original('suma.ts'));
+    final bien = await r.test();
+    expect(bien.passed, isTrue, reason: bien.output);
+  }, skip: node == null ? 'requiere Node en Archivos de programa' : false);
 }
 
 String _js(String s) => "'${s.replaceAll(r'\', r'\\')}'";

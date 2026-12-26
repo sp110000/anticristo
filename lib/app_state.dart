@@ -167,8 +167,8 @@ class AppState extends ChangeNotifier {
 
     if (!AppState.testMode) {
       _log.info('Inicializando ModelManager...');
-      // Escuchar ANTES de inicializar: la descarga automática del modelo
-      // recomendado puede terminar mientras el usuario ya está en el chat.
+      // Escuchar ANTES de inicializar: el modelo puede quedar listo mientras la
+      // persona ya está en el chat.
       ModelManager.instance.addListener(_onModelManagerChanged);
       await ModelManager.instance.initialize();
       nativeModelAvailable = _computeModelAvailable();

@@ -50,13 +50,34 @@ class Aislamiento {
     return tope != null && int.parse(m![2]!) > tope ? '--${m[1]}=$tope' : limite;
   }
 
+  /// `--die-with-parent` mata el aislamiento cuando muere el HILO que lo creó, y
+  /// Dart recicla sus hilos: una prueba larga moría al azar con la señal 9. Aquí
+  /// el padre es un `sh` de un solo hilo, que dura lo que la prueba; si se mata
+  /// ese `sh` o desaparece la app, el aislamiento muere con ellos. El vigilante
+  /// no hereda la salida: la dejaría abierta después de terminar.
+  static const _vigilado = r'''
+app=$PPID
+exec 3<&0
+"$@" <&3 3<&- &
+hijo=$!
+(exec </dev/null >/dev/null 2>&1 3<&-
+ while [ -d /proc/$app ] && [ -d /proc/$hijo ]; do sleep 1; done
+ kill -9 $hijo) &
+vigia=$!
+exec 3<&-
+wait $hijo; codigo=$?
+kill $vigia 2>/dev/null
+exit $codigo
+''';
+
   /// Argumentos de `prlimit` para ejecutar [comando] con [dir] en /work.
   static List<String> argumentos(String dir, List<String> comando,
           {required List<String> limites,
           bool escribir = false,
           List<String> extra = const []}) =>
       [
-        ...limites.map(_posible), '--', '/usr/bin/bwrap', '--unshare-all', '--die-with-parent',
+        ...limites.map(_posible), '--', '/bin/sh', '-c', _vigilado, 'sh',
+        '/usr/bin/bwrap', '--unshare-all', '--die-with-parent',
         '--new-session', '--cap-drop', 'ALL', '--ro-bind', '/usr', '/usr',
         // /etc/alternatives: solo enlaces; en Debian, python3 puede ser uno.
         for (final path in ['/lib', '/lib64', '/bin', '/etc/alternatives'])
@@ -70,10 +91,18 @@ class Aislamiento {
 
   /// Solo `localhost`: muchos servidores lo piden por su nombre. No se enseña
   /// el archivo del sistema, que puede llevar nombres de otros equipos.
-  static final String _hosts = (File(
-          '${Directory.systemTemp.createTempSync('anticristo-red-').path}/hosts')
-        ..writeAsStringSync('127.0.0.1 localhost\n'))
-      .path;
+  static final String _hosts = () {
+    final casa = Platform.environment['XDG_CACHE_HOME'] ??
+        '${Platform.environment['HOME'] ?? Directory.systemTemp.createTempSync('anticristo-').path}/.cache';
+    final f = File('$casa/anticristo/hosts');
+    const texto = '127.0.0.1 localhost\n';
+    if (!f.existsSync() || f.readAsStringSync() != texto) {
+      f
+        ..createSync(recursive: true)
+        ..writeAsStringSync(texto);
+    }
+    return f.path;
+  }();
 
   static const entorno = {'PATH': '/usr/bin:/bin', 'HOME': '/tmp', 'LANG': 'C.UTF-8'};
 }
