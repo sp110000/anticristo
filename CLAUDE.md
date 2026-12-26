@@ -33,6 +33,7 @@ Guía para Claude Code al trabajar en el repositorio **Anticristo** (`sp110000/a
   - `docs/19-vision.md` · **visión del proyecto**: Anticristo como sustrato de la inteligencia electrónica (léela antes de decisiones de arquitectura)
   - `docs/21-evaluacion-rag.md` · medidas de la búsqueda en documentos y cómo repetirlas
   - `docs/anticristo-code.md` y `docs/23-continuar-code.md` · **Anticristo Code**: uso, mapa de archivos, medidas y pendientes
+  - `docs/24-api-local.md` · API local compatible con OpenAI y `anticristo-code serve`
   - `docs/17-plan-dropgguf.md` · **léelo primero**: análisis de acoplamiento, defectos verificados de la ruta web, diseño de interfaces y plan por fases de la transición a dropGGUF
 
 ## Pruebas
@@ -133,6 +134,7 @@ Claves para leer la traza (detalle y árbol de decisión en `docs/14` §6.2):
 - **T5 resuelto:** memoria conversacional. `PromptBuilder` (`lib/services/prompt_builder.dart`) mete el historial en el prompt ChatML, recortado por presupuesto (2400 chars, los turnos más antiguos salen primero); tests en `test/prompt_builder_test.dart`.
 - Identidad: el prompt de sistema (`LLMEngine.systemPrompt`) presenta al asistente como **Vierordt**.
 - **Multi-familia:** no asumas ChatML. El formato lo decide `ModelManager.activeTemplate` (detectado al cargar: Jinja del GGUF → nombre → ChatML) y lo aplica `formatChat` en `lib/services/chat_template.dart`. Para una familia nueva: añade el valor a `ChatTemplate`, su rama en `formatChat`, su detección y sus fines de turno en `allStopSequences`, con tests.
+- **Lenguajes de Code:** la tabla está en `lib/services/code/lenguajes.dart`. Cada lenguaje con `prueba` necesita su caso real en `test/lenguajes_test.dart` y su paquete en `.github/workflows/lenguajes.yml`.
 - **Anticristo Code:** la app y `bin/anticristo_code.dart` comparten `TareaCode` (`lib/services/code/tarea_code.dart`). El modelo solo propone archivos: las órdenes de prueba son fijas (`herramientas_proyecto.dart`) y las pruebas existentes están protegidas. Si tocas el agente, mide con `tool/banco_code.py` antes y después: varias ideas razonables empeoraron los modelos pequeños (están anotadas en el código).
 - ⚠️ **Fusionar un cambio de `lib/app_version.dart` en `main` publica** la release y la web.
 - **Catálogo:** `ModelCatalog.bundled` (`lib/services/catalog/model_catalog.dart`). Toda entrada nueva lleva URL, tamaño y SHA-256 verificados y una arquitectura que el llama.cpp de **ambos** motores soporte (hoy `fllama` 0.0.1 no tiene `gemma3`).

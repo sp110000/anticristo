@@ -10,6 +10,7 @@
 import 'package:path/path.dart' as p;
 
 import 'herramientas_proyecto.dart';
+import 'lenguajes.dart';
 
 /// Una comprobación: [porArchivo] la repite con cada archivo cambiado.
 class Comprobacion {
@@ -18,11 +19,23 @@ class Comprobacion {
   final List<String> argumentos;
   final List<String> archivos;
   final bool porArchivo;
+
+  /// El resto del código, para los compiladores que lo necesitan a la vez.
+  final List<String> Function(String archivo)? junto;
   const Comprobacion(this.nombre, this.entorno, this.argumentos, this.archivos,
-      {this.porArchivo = true});
+      {this.porArchivo = true, this.junto});
+
+  /// Falta otra parte del proyecto que este compilador pide ya compilada: no
+  /// dice nada del archivo.
+  static final _falta = RegExp(
+      r'Cannot open module file|unit "\w+" not found in library|Could not find module|Unbound module|'
+      r"Can't find unit|cannot open file: \w+$|"
+      // «#use» solo lo entiende el intérprete de OCaml, no ocamlc.
+      r'^\s*\d+ \| #use ".*\n[\s^]*\nError: Syntax error', multiLine: true);
+  static bool ajeno(String salida) => _falta.hasMatch(salida);
 
   Iterable<List<String>> get ordenes => porArchivo
-      ? archivos.map((a) => [entorno.exe, ...argumentos, './$a'])
+      ? archivos.map((a) => [entorno.exe, ...argumentos, './$a', ...?junto?.call(a)])
       : [[entorno.exe, ...argumentos, ...archivos.map((a) => './$a')]];
 }
 
@@ -36,6 +49,12 @@ class Comprobador {
       '        malo = 1\n'
       "        print(f'{f}:{e.lineno}: {type(e).__name__}: {e.msg}: {(e.text or str()).strip()}')\n"
       'sys.exit(malo)\n';
+
+  static const _json = 'import json, sys\n'
+      'try:\n'
+      "    json.load(open(sys.argv[1], encoding='utf-8-sig'))\n"
+      'except ValueError as e:\n'
+      "    sys.exit(f'{sys.argv[1]}: {e}')\n";
 
   /// Extensión → (nombre, ejecutable, argumentos antes del archivo).
   static const _sueltos = <String, (String, String, List<String>)>{
@@ -52,15 +71,35 @@ class Comprobador {
     'cc': ('g++', 'g++', ['-fsyntax-only', '-std=c++17', '-I.', '-Iinclude', '-Isrc']),
     'hs': ('ghc', 'ghc', ['-fno-code', '-isrc']),
     'f90': ('gfortran', 'gfortran', ['-fsyntax-only']),
-    'pas': ('fpc', 'fpc', ['-s', '-Cn', '-o/tmp/x']),
+    'pas': ('fpc', 'fpc', ['-s', '-Cn', '-o/tmp/x', '-FU/tmp', '-Fusrc', '-Fu.']),
     'swift': ('swiftc', 'swiftc', ['-parse']),
     'zig': ('zig ast-check', 'zig', ['ast-check']),
-    'nim': ('nim check', 'nim', ['check', '--hints:off']),
+    'nim': ('nim check', 'nim', ['check', '--hints:off', '--path:src', '--path:.', '--nimcache:/tmp/nim']),
     'ml': ('ocamlc', 'ocamlc', ['-i']),
     'erl': ('erlc', 'erlc', ['-o', '/tmp']),
-    'cob': ('cobc', 'cobc', ['-fsyntax-only']),
     'go': ('gofmt', 'gofmt', ['-e', '-l']),
-    'd': ('dmd', 'dmd', ['-o-']),
+    'd': ('dmd', 'ldmd2|dmd|gdmd', ['-o-', '-Isrc', '-I.']),
+    'zsh': ('zsh -n', 'zsh', ['-n']),
+    'fish': ('fish -n', 'fish', ['-n']),
+    'raku': ('raku -c', 'raku', ['-c']),
+    'r': ('R', 'Rscript', ['-e', 'invisible(parse(commandArgs(TRUE)[1]))']),
+    'jl': ('Julia', 'julia', ['-e', 'e = Meta.parseall(read(ARGS[1], String)); '
+        'for x in e.args; x isa Expr && x.head in (:error, :incomplete) && (println(x); exit(1)); end']),
+    'ex': ('Elixir', 'elixir', ['-e', 'Code.string_to_quoted!(File.read!(hd(System.argv())))']),
+    'exs': ('Elixir', 'elixir', ['-e', 'Code.string_to_quoted!(File.read!(hd(System.argv())))']),
+    'cr': ('crystal', 'crystal', ['tool', 'format', '--check']),
+    'adb': ('gnat', 'gnatgcc|gcc', ['-c', '-gnats', '-Isrc']),
+    'vala': ('valac', 'valac', ['-C', '-d', '/tmp']),
+    'sv': ('iverilog', 'iverilog', ['-g2012', '-t', 'null']),
+    'vhd': ('ghdl', 'ghdl', ['-s', '--std=08']),
+    'wat': ('wat2wasm', 'wat2wasm', ['-o', '/dev/null']),
+    'coffee': ('coffee', 'coffee', ['-p']),
+    'v': ('v', 'v', ['-check']),
+    'ps1': ('PowerShell', 'pwsh', ['-NoProfile', '-NonInteractive', '-Command',
+        r'& { $e = $null; [void][Management.Automation.Language.Parser]::ParseFile((Resolve-Path $args[0]), '
+        r'[ref]$null, [ref]$e); $e | % { "$($_.Extent.StartLineNumber): $($_.Message)" }; exit [int]($e.Count -gt 0) }']),
+    'json': ('JSON', 'python3', ['-I', '-c', _json]),
+    'xml': ('xmllint', 'xmllint', ['--noout', '--nonet']),
   };
 
   /// Qué se puede comprobar de [cambiados]. No incluye Dart (lo lleva el SDK).
@@ -95,9 +134,17 @@ class Comprobador {
               const ['-proc:none', '-encoding', 'UTF-8', '-Xmaxerrs', '400', '-d', '/tmp/clases'], java,
               porArchivo: false));
         }
+      } else if (ext == 'cob' || ext == 'cbl') {
+        if (h.entorno('cobc') case final e?) {
+          out.add(Comprobacion('cobc', (exe: '/bin/sh', montajes: e.montajes, variables: e.variables), [
+            '-c', '${Lenguaje.formatoCobol} exec "\$c" -fsyntax-only \$f "\$@"', 'sh', e.exe], lista));
+        }
       } else if (_sueltos[ext] case final s?) {
-        if (h.entorno(s.$2) case final e?) {
-          out.add(Comprobacion(s.$1, e, s.$3, lista.take(12).toList()));
+        if (h.entornoDe(s.$2) case final e?) {
+          out.add(Comprobacion(s.$1, e, s.$3, lista.take(12).toList(),
+              junto: const {'sv', 'vala'}.contains(ext)
+                  ? (a) => h.companeros(Lenguaje.de(a)!, a, todos, h.lee)
+                  : null));
         }
       }
     }
