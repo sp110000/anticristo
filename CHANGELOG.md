@@ -7,6 +7,17 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Seguridad (nuevo módulo, en construcción)
+- Plataforma de ciberseguridad offline y local: detecta vulnerabilidades y propone
+  el arreglo sobre el código y los sistemas que el usuario posee o está autorizado
+  a probar. Hechos y probados en verde: detector SAST por CWE y secretos, verja de
+  verificación (un fallo solo se confirma con un PoC que lo dispara; el arreglo solo
+  es «verificado» si cierra el hueco y no rompe las pruebas), revisión de
+  dependencias con CVE offline y alcance, hardening de configuración, reglas de
+  detección que se autoprueban, y banco de medida (recall/precisión). Ver `docs/28-seguridad.md`.
+- Sin ataque autónomo ni pruebas contra terceros sin permiso: la app no es una
+  herramienta de ataque.
+
 ### Anticristo Code
 - «Verificado» exige más: Code comprueba con cambios mecánicos del programa que las
   pruebas notarían el fallo, y dice qué exigencia queda sin demostrar.
