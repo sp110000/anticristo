@@ -5,6 +5,7 @@
 //
 // Compartir el modelo de este PC, y usar desde aquí el de otro equipo.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -26,11 +27,26 @@ class _EnlaceSectionState extends State<EnlaceSection> {
   var _destinos = <DestinoRemoto>[], _direcciones = <String>[];
   String? _codigo, _aviso;
   var _ocupado = false;
+  Timer? _actualizar;
+  String _estado = '';
+
+  @override
+  void dispose() {
+    _actualizar?.cancel();
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
     _hacer(() async {});
+    _actualizar = Timer.periodic(const Duration(seconds: 2), (_) {
+      final s = _app.servidor;
+      if (!mounted || s == null || s.puerto == null) return;
+      final nuevo = [s.emparejador.abierto,
+        for (final e in s.equipos.todos) '${e.id}:${s.autorizado(e.id)}'].join(',');
+      if (nuevo != _estado) setState(() => _estado = nuevo);
+    });
   }
 
   /// Hace [f], y enseña lo que haya fallado sin tecnicismos.
@@ -138,11 +154,23 @@ class _EnlaceSectionState extends State<EnlaceSection> {
                 onPressed: si(() => setState(() => _codigo = s!.emparejador.abrir())),
                 child: const Text('Emparejar un teléfono'),
               ),
-              for (final e in s!.equipos.todos)
+              for (final e in s!.equipos.todos) ...[
                 Row(children: [
-                  Expanded(child: Text(e.nombre)),
+                  Expanded(child: Text('${e.nombre} · ${e.id.substring(0, 6)}')),
                   TextButton(onPressed: si(() => _hacer(() => s.retirar(e.id))), child: const Text('Quitar')),
                 ]),
+                if (s.admitePruebas)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Autorizar una prueba de Code'),
+                    subtitle: const Text('QuickJS · un uso · caduca en 5 minutos'),
+                    value: s.autorizado(e.id),
+                    onChanged: _ocupado ? null :
+                        (v) => setState(() => s.permitirPrueba(e.id, v)),
+                  )
+                else
+                  const Text('QuickJS no está disponible en este PC.'),
+              ],
             ]),
           ),
         for (final d in _destinos)

@@ -42,6 +42,30 @@ Los dos en el mismo wifi.
 Fuera de casa, con una red privada virtual como Tailscale en los dos equipos. No hay que
 abrir puertos en el router: las direcciones de internet se rechazan.
 
+## Pruebas privadas de Code (1.23)
+
+Solo en la edición Enlace, con la misma versión en ambos extremos.
+
+1. En el PC comparte el modelo y empareja el teléfono. Si el teléfono ya está
+   emparejado, no hace falta repetir el proceso.
+2. Bajo el dispositivo en Ajustes → Otro equipo, activa **Autorizar una prueba
+   de Code**. Caduca a los cinco minutos, al usarlo o al dejar de compartir.
+3. En el teléfono abre Code → Terminal → **Probar en mi PC**. Revisa los nombres,
+   el tamaño y el destino. Pulsa **Enviar y probar** solo si quieres transferir
+   todos los archivos enumerados. El filtro de credenciales es parcial.
+4. El resultado aparece en la consola. Detener corta la espera del cliente.
+   La VM del PC tiene un límite de cinco segundos y 64 MiB. Quitar el dispositivo
+   o dejar de compartir cancela la ejecución en el PC.
+
+Solo se envían las fuentes .js y .cjs y los .json de la copia abierta
+(hasta 100 archivos y 1 MiB en JSON UTF-8). Se necesita al menos una prueba
+.test.js o .test.cjs. Se usa el entorno QuickJS CommonJS integrado, sin
+instalación de paquetes, terminal de sistema ni escritura de archivos en el PC.
+No incluye compilación remota de Flutter, Python ni acceso a otros repositorios.
+El permiso no sirve para un servidor genérico compatible con OpenAI.
+El informe de la consola no se guarda en la sesión ni sustituye las pruebas
+locales. Si lo copias al borrador, ese texto sí pasa a la conversación.
+
 ## Prueba 2: servidor propio
 
 Hace falta una máquina con un dominio. En ella, el `llama-server` oficial de llama.cpp:

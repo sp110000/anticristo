@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 
 import '../../app_colors.dart';
 import '../../services/code/estudio.dart';
+import '../../services/enlace/enlace.dart';
 import '../movimiento.dart';
+import 'prueba_pc_stub.dart' if (dart.library.io) 'prueba_pc_io.dart';
 
 class TerminalCode extends StatefulWidget {
   final Estudio estudio;
@@ -107,6 +109,7 @@ class _TerminalCodeState extends State<TerminalCode> {
               ),
             ),
           )),
+          if (enlaceHabilitado) BotonPruebaPc(estudio: e),
           if (ultima.isNotEmpty && !e.bloqueado)
             IconButton(tooltip: 'Preparar consulta al agente',
                 icon: const Icon(Icons.chat_bubble_outline, size: 18),

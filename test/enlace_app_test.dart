@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:vierordt/app_state.dart';
+import 'package:vierordt/services/code/estudio.dart';
+import 'package:vierordt/widgets/code/terminal_code.dart';
 import 'package:vierordt/screens/settings_screen.dart';
 import 'package:vierordt/services/chat_template.dart';
 import 'package:vierordt/services/enlace/cliente_enlace.dart';
@@ -39,6 +41,14 @@ void main() {
     expect(find.text('OTRO EQUIPO'), enlaceHabilitado ? findsOneWidget : findsNothing);
     expect(find.textContaining('Conectar con mi PC'), enlaceHabilitado ? findsOneWidget : findsNothing);
     expect(find.textContaining('servidor propio'), enlaceHabilitado ? findsOneWidget : findsNothing);
+  });
+
+  testWidgets('Code solo ofrece el PC en la edición Enlace', (t) async {
+    final estudio = Estudio();
+    addTearDown(estudio.dispose);
+    await t.pumpWidget(MaterialApp(home: Scaffold(body:
+        TerminalCode(estudio: estudio, alPreparar: (_) {}))));
+    expect(find.byTooltip('Probar en mi PC'), enlaceHabilitado ? findsOneWidget : findsNothing);
   });
 
   final m = ModelManager.instance;
