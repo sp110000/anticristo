@@ -19,7 +19,8 @@ Future<void> main(List<String> args) async {
     final original = await File(name).readAsString();
     final source = File('${dir.path}/$name');
     await source.parent.create(recursive: true);
-    await source.writeAsString(original.replaceFirst('32768', '12345'));
+    await source.writeAsString(original.replaceFirst(
+        'if (ram >= 30000) return 32768;', 'if (ram >= 30000) return 12345;'));
     await File('${dir.path}/pubspec.yaml').writeAsString('name: regression\n');
     await Directory('${dir.path}/test').create();
     await File('${dir.path}/test/run.dart').writeAsString("""
@@ -31,11 +32,15 @@ void main() {
 }
 """);
     final repo = await LocalRepo.open(dir.path);
+    final baseline = await repo.test();
+    if (baseline.passed || !baseline.output.contains('expected 32768, got 12345')) {
+      throw StateError('No se reprodujo el fallo Linux. ${baseline.output}');
+    }
     final agent = CodeAgent(repo.files, const ContextPolicy(4096), runTests: repo.test);
     var calls = 0;
     final result = await agent.run(
         'Corrige la constante incorrecta de Linux en $name según la prueba. '
-        'Usa read y luego replace con el valor numérico exacto.',
+        'En window, revisa la rama if (ram >= 30000). Usa read y luego replace solo del número incorrecto según el error.',
         generate: (system, input) async {
           final prompt = const PromptBuilder().build(systemPrompt: system,
               history: const [], userMessage: input);

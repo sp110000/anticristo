@@ -759,11 +759,13 @@ class _CodeScreenState extends State<CodeScreen> {
             ]),
           ),
         ),
-        if (_consola)
-          Container(
+        AnimatedSize(duration: ritmo(context), alignment: Alignment.topCenter,
+          child: !_consola ? const SizedBox.shrink() : Container(
             height: (alto * .25).clamp(90, 260),
             width: double.infinity,
-            color: AppColors.sidebarRaised,
+            margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.line)),
             child: SingleChildScrollView(
               reverse: true,
               padding: const EdgeInsets.all(12),
@@ -771,12 +773,9 @@ class _CodeScreenState extends State<CodeScreen> {
                   e.consola.isEmpty
                       ? 'Aquí sale la salida de las pruebas y de Git.'
                       : e.consola.join('\n\n'),
-                  style: const TextStyle(
-                      fontFamily: 'JetBrainsMono',
-                      fontSize: 12,
-                      height: 1.5,
-                      color: AppColors.onBlackText)),
+                  style: TextStyle(fontFamily: 'JetBrainsMono', fontSize: 12,
+                    height: 1.5, color: AppColors.text)),
             ),
-          ),
+          )),
       ]);
 }

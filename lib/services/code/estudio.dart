@@ -651,6 +651,7 @@ class Estudio extends ChangeNotifier {
     proyecto.files.dePersona.clear();
     detenido = false;
     if (modoReal == ModoCode.programar) {
+      ultimaPrueba = null;
       verificado = duda = false;
       evidencia = const [];
     }

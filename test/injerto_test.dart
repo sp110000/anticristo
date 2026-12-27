@@ -56,7 +56,7 @@ void main() {
   test('replace con un solo bloque no se come el de la acción siguiente', () {
     final a = AccionModelo.leerTodas('{"tool":"replace","file":"a.js"}\n```\nuno\n```\n'
         '{"tool":"write","file":"b.js"}\n```\ndos\n```\n');
-    expect(a[0], {'tool': 'write', 'file': 'a.js', 'content': 'uno\n'});
+    expect(a[0], {'tool': 'replace', 'file': 'a.js'});
     expect(a[1]['content'], 'dos\n');
   });
 }

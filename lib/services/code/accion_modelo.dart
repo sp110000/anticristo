@@ -123,13 +123,8 @@ class AccionModelo {
         .take(cuantos)
         .toList();
     if (bloques.isEmpty) return (a, desde);
-    if (bloques.length < cuantos) {
-      // `replace` con un solo bloque: es el archivo o la función ya cambiados.
-      return (
-        {...a, 'tool': 'write', 'content': '${bloques[0][1]}\n'},
-        bloques[0].end
-      );
-    }
+    // Una sustitución truncada no autoriza reescribir el fichero.
+    if (bloques.length < cuantos) return (a, bloques.last.end);
     return cuantos == 1
         ? ({...a, 'content': '${bloques[0][1]}\n'}, bloques[0].end)
         : ({...a, 'old': bloques[0][1], 'new': bloques[1][1]}, bloques[1].end);

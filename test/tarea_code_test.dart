@@ -55,6 +55,14 @@ void main() {
   }
 
   group('acciones', () {
+    test('replace truncado nunca se convierte en write', () {
+      final a = AccionModelo.leerTodas(
+          '{"tool":"replace","file":"a.js"}\n$_f\nrecorte\n$_f\n'
+          '{"tool":"read","file":"b.js","line":1}');
+      expect(a.first['tool'], 'replace');
+      expect(a.first.containsKey('content'), isFalse);
+      expect(a.last['tool'], 'read');
+    });
     test('varias acciones con sus bloques', () {
       final a = AccionModelo.leerTodas(
           '${write('a.js', '1')}${write('b.js', '{"tool":"write"}')}');
@@ -193,6 +201,21 @@ void main() {
   });
 
   group('con pruebas reales', skip: sinMotor, () {
+    test('regresión Firefox: mantiene la exportación y las dos aserciones', () async {
+      final repo = MemoryRepo({
+        'src/suma.js': 'module.exports = (a, b) => a - b;\n',
+        'test/suma.test.js': "const assert = require('node:assert/strict');\n"
+            "const suma = require('../src/suma');\n"
+            "assert.strictEqual(suma(2, 3), 5);\nassert.strictEqual(suma(-1, 1), 0);\n",
+      });
+      expect((await repo.test()).passed, isFalse);
+      await correr(repo, 'Corrige la suma en src/suma.js y verifica las pruebas.', [
+        'plan', write('src/suma.js', 'function suma(a, b) {\n  return a + b;\n}'),
+      ]);
+      expect(repo.files.contents('src/suma.js'), 'module.exports = (a, b) => a + b;\n');
+      expect((await repo.test()).passed, isTrue);
+      expect(repo.files.modified, {'src/suma.js'});
+    });
     const bien = 'module.exports = (a, b) => {\n  return a + b;\n};';
     String js(String c) => '${_f}js\n$c\n$_f';
     final casoSuma = js("const s = require('../src/suma');\ntest('suma', () => a.equal(s(3, 4), 7));");

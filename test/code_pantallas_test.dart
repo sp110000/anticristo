@@ -53,7 +53,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 300));
     expect(t.takeException(), isNull);
     expect(t.getRect(campo).bottom, lessThanOrEqualTo(740 - 320));
-    expect(t.getRect(find.text('Ejecutar agente')).bottom, lessThanOrEqualTo(740 - 320));
+    expect(t.getRect(find.byTooltip('Ejecutar agente')).bottom, lessThanOrEqualTo(740 - 320));
     await t.pump(const Duration(seconds: 1));
   });
 
@@ -90,7 +90,7 @@ void main() {
     await montar(t, const Size(820, 1180));
     await t.tap(find.text('Editor').first);
     await t.pump(const Duration(milliseconds: 300));
-    expect(find.text('Ejecutar agente'), findsOneWidget);
+    expect(find.byTooltip('Ejecutar agente'), findsOneWidget);
     expect(find.byType(EditableText), findsAtLeastNWidgets(2));
     expect(t.takeException(), isNull);
     await t.pump(const Duration(seconds: 1)); // vence el guardado diferido
