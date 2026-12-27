@@ -14,6 +14,12 @@ class ContextPolicy {
   static int elegir(String? platform, int? ramMb, {int? bytes, int? kvPorToken}) {
     final movil = platform == 'android' || platform == 'ios';
     final escritorio = platform == 'linux' || platform == 'windows' || platform == 'macos';
+    // Firefox y Safari no dicen la memoria: si el modelo es pequeño, 4096 cuesta
+    // unos 60 MB más y con 2048 Code casi no ve el proyecto.
+    if (platform == 'web' && bytes != null && kvPorToken != null &&
+        bytes < 1600 << 20 && kvPorToken * 2048 <= 100 << 20) {
+      return math.max(4096, window(platform, ramMb));
+    }
     if (ramMb == null || bytes == null || kvPorToken == null || !movil && !escritorio) {
       return window(platform, ramMb);
     }

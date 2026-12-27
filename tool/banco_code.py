@@ -1,4 +1,4 @@
-"""Banco de Anticristo Code: 16 tareas x modelos GGUF, sin conexión.
+"""Banco de Intelligence Code: 16 tareas x modelos GGUF, sin conexión.
 
 Cada tarea es un proyecto pequeño en una carpeta desechable. El binario recibe
 solo el objetivo. Después se aplica SU parche a la copia, se añaden pruebas
@@ -188,6 +188,53 @@ TAREAS = {
 }
 
 
+# Proyectos desde cero: la carpeta está vacía. Cada lenguaje, un encargo distinto.
+_R = {
+    'nuevo-py': (None, 'Crea en Python el archivo inventario.py con una clase Inventario: agregar(nombre, cantidad) suma existencias, quitar(nombre, cantidad) lanza ValueError si no hay bastantes, y total() devuelve la suma de todas las existencias.',
+        'tests/test_reservada.py', "import unittest\nfrom inventario import Inventario\n\n\nclass R(unittest.TestCase):\n    def test_r(self):\n        i = Inventario()\n        i.agregar('pan', 3)\n        i.agregar('pan', 2)\n        i.agregar('sal', 1)\n        self.assertEqual(i.total(), 6)\n        i.quitar('pan', 4)\n        self.assertEqual(i.total(), 2)\n        with self.assertRaises(ValueError):\n            i.quitar('pan', 2)\n        with self.assertRaises(ValueError):\n            i.quitar('nada', 1)\n"),
+    'nuevo-js': (None, 'Crea en JavaScript el archivo src/carrito.js que exporta una clase Carrito: agregar(nombre, precio, cantidad), quitar(nombre) y total(). A partir de 100 de total se descuenta el 10 %.',
+        'test/reservada.test.js', T + "const { Carrito } = require('../src/carrito');\ntest('reservada', () => {\n  const c = new Carrito();\n  assert.equal(c.total(), 0);\n  c.agregar('a', 20, 2);\n  assert.equal(c.total(), 40);\n  c.agregar('b', 60, 1);\n  assert.equal(c.total(), 90);\n  c.quitar('a');\n  assert.equal(c.total(), 60);\n});\n"),
+    'nuevo-go': ('go', 'Crea en Go el archivo romanos.go, paquete proyecto, con la función Romano(n int) (string, error) que convierte un número de 1 a 3999 a números romanos y devuelve un error fuera de ese rango.',
+        'reservada_test.go', 'package proyecto\n\nimport "testing"\n\nfunc TestReservada(t *testing.T) {\n\tfor n, q := range map[int]string{1: "I", 4: "IV", 9: "IX", 40: "XL", 1994: "MCMXCIV", 3999: "MMMCMXCIX"} {\n\t\tif s, err := Romano(n); err != nil || s != q {\n\t\t\tt.Fatalf("%d: %q %v", n, s, err)\n\t\t}\n\t}\n\tfor _, n := range []int{0, -1, 4000} {\n\t\tif _, err := Romano(n); err == nil {\n\t\t\tt.Fatal(n)\n\t\t}\n\t}\n}\n'),
+    'nuevo-rs': ('cargo', 'Crea en Rust, en src/lib.rs, la función pública contar_palabras(texto: &str) -> std::collections::HashMap<String, usize> que cuenta cada palabra en minúsculas, separando por todo lo que no sea letra o número.',
+        'tests/reservada.rs', 'use proyecto::contar_palabras;\n\n#[test]\nfn reservada() {\n    let m = contar_palabras("Sol, sol; LUNA! sol-luna 7");\n    assert_eq!(m.len(), 3);\n    assert_eq!(m["sol"], 3);\n    assert_eq!(m["luna"], 2);\n    assert_eq!(m["7"], 1);\n    assert!(contar_palabras(" ,. ").is_empty());\n}\n'),
+    'nuevo-rb': ('ruby', 'Crea en Ruby el archivo lib/temperatura.rb con un módulo Temperatura que tiene los métodos a_fahrenheit(c) y a_celsius(f), redondeados a un decimal, y que lanzan ArgumentError por debajo del cero absoluto (-273.15 °C).',
+        'test/reservada_test.rb', "require 'minitest/autorun'\nrequire_relative '../lib/temperatura'\n\nclass ReservadaTest < Minitest::Test\n  def test_r\n    assert_equal 212.0, Temperatura.a_fahrenheit(100)\n    assert_equal 37.8, Temperatura.a_celsius(100)\n    assert_raises(ArgumentError) { Temperatura.a_fahrenheit(-300) }\n    assert_raises(ArgumentError) { Temperatura.a_celsius(-500) }\n  end\nend\n"),
+    'nuevo-c': ('gcc', 'Crea en C los archivos src/cadena.h y src/cadena.c con la función int es_palindromo(const char *s), que devuelve 1 si el texto es un palíndromo sin contar espacios ni mayúsculas y 0 si no lo es.',
+        'tests/test_reservada.c', '#include <assert.h>\n#include "../src/cadena.h"\n\nint main(void) {\n    assert(es_palindromo("Anita lava la tina") == 1);\n    assert(es_palindromo("") == 1);\n    assert(es_palindromo("hola") == 0);\n    assert(es_palindromo("ab a") == 1);\n    return 0;\n}\n'),
+    'nuevo-php': ('php', 'Crea en PHP el archivo src/slug.php con la función slug(string $texto): string que pasa a minúsculas, cambia cada grupo de caracteres que no sean letras a-z o números por un solo guion y quita los guiones de los extremos.',
+        'tests/test_reservada.php', "<?php\nrequire __DIR__ . '/../src/slug.php';\nforeach (['Hola Mundo' => 'hola-mundo', '  A -- B!  ' => 'a-b', '???' => '', 'x1' => 'x1'] as $e => $q) {\n    if (slug((string) $e) !== $q) {\n        fwrite(STDERR, \"$e: \" . slug((string) $e));\n        exit(1);\n    }\n}\n"),
+    'nuevo-ts': ('node', 'Crea en TypeScript el archivo src/horario.ts que exporta la función minutos(texto: string): number. Convierte "hh:mm" en minutos desde medianoche y lanza un Error si el formato o la hora no son válidos.',
+        'test/reservada.test.ts', "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { minutos } from '../src/horario.ts';\ntest('reservada', () => {\n  assert.equal(minutos('01:30'), 90);\n  assert.equal(minutos('23:59'), 1439);\n  for (const x of ['24:00', '10:60', 'hola', '1', '']) assert.throws(() => minutos(x));\n});\n"),
+}
+# Segundo juego: escrito después de ajustar el agente con el primero y antes de
+# medirlo. No se afina nada con él; dice si lo aprendido sirve para otra cosa.
+_R.update({
+    'otro-py': (None, 'Crea en Python el archivo turnos.py con la función solapan(a, b), que recibe dos turnos como tuplas (inicio, fin) en minutos y devuelve True si comparten algún minuto. Dos turnos que solo se tocan en el borde no se solapan. Lanza ValueError si un turno acaba antes de empezar.',
+        'tests/test_reservada.py', "import unittest\nfrom turnos import solapan\n\n\nclass R(unittest.TestCase):\n    def test_r(self):\n        self.assertTrue(solapan((0, 60), (30, 90)))\n        self.assertTrue(solapan((0, 100), (20, 30)))\n        self.assertFalse(solapan((0, 60), (60, 90)))\n        self.assertFalse(solapan((70, 90), (0, 60)))\n        with self.assertRaises(ValueError):\n            solapan((10, 5), (0, 60))\n"),
+    'otro-js': (None, 'Crea en JavaScript el archivo src/envio.js que exporta la función coste(peso, destino). Hasta 5 kg cuesta 6 y por encima de 5 kg cuesta 10. Si destino es "islas" se añaden 4. Lanza un Error si el peso no es mayor que cero.',
+        'test/reservada.test.js', T + "const { coste } = require('../src/envio');\ntest('reservada', () => {\n  assert.equal(coste(5, 'peninsula'), 6);\n  assert.equal(coste(5.1, 'peninsula'), 10);\n  assert.equal(coste(1, 'islas'), 10);\n  assert.equal(coste(8, 'islas'), 14);\n  assert.throws(() => coste(0, 'islas'));\n});\n"),
+    'otro-go': ('go', 'Crea en Go el archivo media.go, paquete proyecto, con la función Mediana(v []float64) (float64, error), que devuelve la mediana sin cambiar el orden de la lista recibida y un error si está vacía.',
+        'reservada_test.go', 'package proyecto\n\nimport "testing"\n\nfunc TestReservada(t *testing.T) {\n\tv := []float64{9, 1, 5}\n\tif m, err := Mediana(v); err != nil || m != 5 {\n\t\tt.Fatal(m, err)\n\t}\n\tif v[0] != 9 || v[1] != 1 {\n\t\tt.Fatal("cambia la lista")\n\t}\n\tif m, _ := Mediana([]float64{4, 1, 3, 2}); m != 2.5 {\n\t\tt.Fatal(m)\n\t}\n\tif _, err := Mediana(nil); err == nil {\n\t\tt.Fatal("vacía")\n\t}\n}\n'),
+    'otro-rs': ('cargo', 'Crea en Rust, en src/lib.rs, la función pública comprimir(texto: &str) -> String que sustituye cada racha de letras iguales por la letra y cuántas veces sale: "aaab" da "a3b1".',
+        'tests/reservada.rs', 'use proyecto::comprimir;\n\n#[test]\nfn reservada() {\n    assert_eq!(comprimir("aaab"), "a3b1");\n    assert_eq!(comprimir("abba"), "a1b2a1");\n    assert_eq!(comprimir("ññ"), "ñ2");\n    assert_eq!(comprimir(""), "");\n}\n'),
+    'otro-rb': ('ruby', 'Crea en Ruby el archivo lib/notas.rb con un módulo Notas que tiene los métodos media(notas), la media redondeada a dos decimales, y aprobado?(notas), que es true cuando la media es al menos 5. Con una lista vacía lanzan ArgumentError.',
+        'test/reservada_test.rb', "require 'minitest/autorun'\nrequire_relative '../lib/notas'\n\nclass ReservadaTest < Minitest::Test\n  def test_r\n    assert_equal 6.33, Notas.media([5, 6, 8])\n    assert_equal true, Notas.aprobado?([4, 6])\n    assert_equal false, Notas.aprobado?([4, 5])\n    assert_raises(ArgumentError) { Notas.media([]) }\n    assert_raises(ArgumentError) { Notas.aprobado?([]) }\n  end\nend\n"),
+    'otro-c': ('gcc', 'Crea en C los archivos src/bits.h y src/bits.c con la función int contar_unos(unsigned int n), que devuelve cuántos bits a 1 tiene n, y la función int es_potencia_de_dos(unsigned int n), que devuelve 1 si n es potencia de dos y 0 si no.',
+        'tests/test_reservada.c', '#include <assert.h>\n#include "../src/bits.h"\n\nint main(void) {\n    assert(contar_unos(0) == 0);\n    assert(contar_unos(255) == 8);\n    assert(contar_unos(4294967295u) == 32);\n    assert(es_potencia_de_dos(1) == 1);\n    assert(es_potencia_de_dos(64) == 1);\n    assert(es_potencia_de_dos(0) == 0);\n    assert(es_potencia_de_dos(6) == 0);\n    return 0;\n}\n'),
+    'otro-php': ('php', 'Crea en PHP el archivo src/tarjeta.php con la función ocultar(string $numero): string, que quita los espacios y cambia por asteriscos todas las cifras menos las cuatro últimas. Lanza InvalidArgumentException si después de quitar los espacios hay algo que no sea una cifra o hay menos de 12 cifras.',
+        'tests/test_reservada.php', "<?php\nrequire __DIR__ . '/../src/tarjeta.php';\nif (ocultar('4111 1111 1111 1234') !== '************1234' || ocultar('123456789012') !== '********9012') {\n    fwrite(STDERR, ocultar('4111 1111 1111 1234'));\n    exit(1);\n}\nforeach (['1234', '4111-1111-1111-1234', ''] as $m) {\n    try {\n        ocultar($m);\n    } catch (InvalidArgumentException $e) {\n        continue;\n    }\n    fwrite(STDERR, \"acepta $m\");\n    exit(1);\n}\n"),
+    'otro-ts': ('node', 'Crea en TypeScript el archivo src/agrupar.ts que exporta la función agrupar(personas: { nombre: string; ciudad: string }[]): Record<string, string[]>, que devuelve los nombres de cada ciudad en orden alfabético.',
+        'test/reservada.test.ts', "import test from 'node:test';\nimport assert from 'node:assert/strict';\nimport { agrupar } from '../src/agrupar.ts';\ntest('reservada', () => {\n  const p = [{ nombre: 'Luis', ciudad: 'Cali' }, { nombre: 'Ana', ciudad: 'Cali' }, { nombre: 'Eva', ciudad: 'Bogotá' }];\n  assert.deepEqual({ ...agrupar(p) }, { Cali: ['Ana', 'Luis'], 'Bogotá': ['Eva'] });\n  assert.deepEqual({ ...agrupar([]) }, {});\n});\n"),
+})
+TAREAS.update({n: dict(archivos={}, objetivo=o, reservadas={f: s}, **({'necesita': q} if q else {}))
+               for n, (q, o, f, s) in _R.items()})
+# Lo que hace falta para poder ejecutar las reservadas si el agente no lo creó.
+MINIMO = {'nuevo-go': {'go.mod': 'module proyecto\n\ngo 1.21\n'},
+          'nuevo-rs': {'Cargo.toml': '[package]\nname = "proyecto"\nversion = "0.1.0"\nedition = "2021"\n'}}
+MINIMO.update({'otro' + n[5:]: v for n, v in list(MINIMO.items())})
+
+
 def corre(cwd, orden, limite):
     try:
         r = subprocess.run(orden, cwd=cwd, capture_output=True, text=True,
@@ -205,6 +252,7 @@ def evalua(cli, modelo, nombre, limite, registro):
         return dict(fila, motivo=f"omitida: falta {t['necesita']}", omitida=True)
     with tempfile.TemporaryDirectory(prefix='banco') as d:
         raiz, fuera = Path(d) / 'p', Path(d)
+        raiz.mkdir()
         for f, s in t['archivos'].items():
             (raiz / f).parent.mkdir(parents=True, exist_ok=True)
             (raiz / f).write_text(s)
@@ -241,15 +289,21 @@ def juzga(cli, t, raiz, parche, fila, sana):
             fila['pruebas_tocadas'] = True
     # Primero las pruebas originales; luego las reservadas, sin las del modelo.
     for f in fila.get('creados') or []:
-        if 'test' in f and (raiz / f).exists():
+        if ('test' in f or f.startswith('tests/')) and (raiz / f).exists():
             (raiz / f).unlink()
     for f, s in t['archivos'].items():
         if 'test' in f:
             (raiz / f).write_text(s)
-    antes = corre(raiz, [cli, 'test'], 400)
+    for f, s in MINIMO.get(fila['tarea'], {}).items():
+        if not (raiz / f).exists():
+            (raiz / f).write_text(s)
+    antes = corre(raiz, [cli, 'test'], 400) if t['archivos'] else (0,)
     for f, s in t['reservadas'].items():
+        (raiz / f).parent.mkdir(parents=True, exist_ok=True)
         (raiz / f).write_text(s)
     fin = corre(raiz, [cli, 'test'], 400)
+    if fin[0]:
+        fila['fallo'] = (fin[1] + fin[2])[-600:]
     fila['regresion'] = sana and antes[0] != 0
     fila['resuelta'] = antes[0] == 0 and fin[0] == 0
     fila['motivo'] = ('ok' if fila['resuelta'] else

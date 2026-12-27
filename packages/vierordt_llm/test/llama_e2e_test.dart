@@ -143,4 +143,15 @@ void main() {
     expect(m.lastReusedTokens, greaterThan(900));
     expect(tercera.trim(), isNotEmpty);
   }, skip: skip, timeout: const Timeout(Duration(minutes: 3)));
+
+  test('una gramática obliga al formato y no se queda puesta', () async {
+    Future<String> con(String g) => m.generate(prompt,
+        sampling: LlamaSampling(temperature: 0, nPredict: 24, repeatPenalty: 1, gramatica: g),
+        stops: const ['<|im_end|>']).join();
+    final libre = await con('');
+    expect(await con('root ::= "Respuesta: " ("Roma" | "París") "."'), 'Respuesta: París.');
+    expect(await con(''), libre);
+    await expectLater(con('root ::= ('), throwsA(isA<LlamaException>()));
+    expect(await con(''), libre);
+  }, skip: skip, timeout: const Timeout(Duration(minutes: 2)));
 }

@@ -576,6 +576,7 @@ class HerramientasProyecto {
         '.java' => entorno('java') != null && entorno('javac') != null,
         '.c' => entorno('gcc') != null,
         '.cc' || '.cpp' || '.cxx' => entorno('g++') != null,
+        '.rb' => entorno('ruby') != null,
         _ => !archivos.any(_conSuite.hasMatch) && !archivos.any(_conJvm.hasMatch) &&
             switch (Lenguaje.de(n, lee(n))) {
               final l? when l.prueba != null => l.exes.every((x) => entornoDe(x) != null),

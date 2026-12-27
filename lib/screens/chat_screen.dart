@@ -4,7 +4,11 @@
 // lib/screens/chat_screen.dart
 import 'dart:async';
 
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../services/code/estudio.dart';
 import 'code_screen.dart';
@@ -21,7 +25,9 @@ import '../services/uso_modelo.dart';
 import '../widgets/dialogo_internet.dart';
 import '../widgets/elegir_fuentes.dart';
 import '../widgets/message_bubble.dart';
-import '../widgets/vierordt_logo.dart';
+import '../services/voz/voz.dart';
+import '../widgets/cara_viva.dart';
+import '../widgets/logo_intelligence.dart';
 
 class ChatScreen extends StatefulWidget {
   final String conversationId;
@@ -92,14 +98,63 @@ class _ChatScreenState extends State<ChatScreen> {
     // Cancelar generación activa al salir
     state.resetGeneration();
     _controller.dispose();
+    _lejos.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
+  /// Lejos del final: quien ha subido a leer no debe perder el sitio porque
+  /// llegue texto nuevo. Un botón lo lleva de vuelta.
+  final _lejos = ValueNotifier(false);
+
+  bool _alDesplazar(ScrollNotification n) {
+    if (n.metrics.axis == Axis.vertical && n.depth == 0) {
+      _lejos.value = n.metrics.maxScrollExtent - n.metrics.pixels > 120;
+    }
+    return false;
+  }
+
   void _onStateChange() {
-    if (mounted) {
+    if (mounted && !_lejos.value) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollBottom());
     }
+  }
+
+  /// Lo que hace la IA, para la cara del logo.
+  EstadoCara _cara() {
+    if (_state.isLoading) {
+      final t = _state.streamingText.value;
+      // «_Leyendo tus fuentes…_» es un aviso de progreso, no la respuesta.
+      return t.isEmpty || (t.startsWith('_') && t.endsWith('_'))
+          ? EstadoCara.pensando
+          : EstadoCara.respondiendo;
+    }
+    if (textoLeyendo.value != null) return EstadoCara.respondiendo;
+    return _controller.text.trim().isEmpty
+        ? EstadoCara.espera
+        : EstadoCara.escuchando;
+  }
+
+  late final _senales = Listenable.merge(
+      [_state, _state.streamingText, _controller, textoLeyendo]);
+
+  /// Con teclado físico, Intro envía y Mayús+Intro cambia de línea.
+  static final _conTeclado = const {
+    TargetPlatform.windows,
+    TargetPlatform.linux,
+    TargetPlatform.macOS
+  }.contains(defaultTargetPlatform);
+
+  KeyEventResult _tecla(FocusNode _, KeyEvent e) {
+    if (!_conTeclado ||
+        e is! KeyDownEvent ||
+        e.logicalKey != LogicalKeyboardKey.enter ||
+        HardwareKeyboard.instance.isShiftPressed ||
+        _controller.value.composing.isValid) {
+      return KeyEventResult.ignored;
+    }
+    _send();
+    return KeyEventResult.handled;
   }
 
   void _scrollBottom() {
@@ -124,6 +179,7 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _send({List<KnowledgeChunk> internet = const []}) async {
     final state = Provider.of<AppState>(context, listen: false);
     final text = _controller.text.trim();
+    _lejos.value = false;
     // Bloqueamos si el texto está vacío o si el motor ya está trabajando
     if (text.isEmpty || state.isLoading) return;
     if (await _enviar(text, internet: internet)) _controller.clear();
@@ -157,8 +213,8 @@ class _ChatScreenState extends State<ChatScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Padding(
-              padding: EdgeInsets.all(16),
+            Padding(
+              padding: const EdgeInsets.all(16),
               child: Text('Exportar conversación',
                   style: TextStyle(
                       color: AppColors.text,
@@ -167,8 +223,8 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.picture_as_pdf_rounded,
-                  color: AppColors.teal),
-              title: const Text('Exportar a PDF',
+                  color: AppColors.orange),
+              title: Text('Exportar a PDF',
                   style: TextStyle(color: AppColors.text)),
               onTap: () {
                 Navigator.pop(sheetCtx);
@@ -177,8 +233,8 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
             ListTile(
               leading:
-                  const Icon(Icons.description_rounded, color: AppColors.teal),
-              title: const Text('Exportar a texto',
+                  const Icon(Icons.description_rounded, color: AppColors.orange),
+              title: Text('Exportar a texto',
                   style: TextStyle(color: AppColors.text)),
               onTap: () {
                 Navigator.pop(sheetCtx);
@@ -270,12 +326,20 @@ class _ChatScreenState extends State<ChatScreen> {
                   if (context.mounted) Navigator.of(context).pop();
                 },
               ),
-              title: Column(
+              titleSpacing: 0,
+              title: Row(children: [
+                // Con el chat vacío la cara ya está en grande en el centro.
+                if (state.activeMessages.isNotEmpty) ...[
+                  CaraViva(cambios: _senales, estado: _cara, size: 40),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                    child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     conv?.title ?? 'Conversación',
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
                         color: AppColors.text),
@@ -288,21 +352,26 @@ class _ChatScreenState extends State<ChatScreen> {
                         width: 6,
                         height: 6,
                         margin: const EdgeInsets.only(right: 4),
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                             color: AppColors.success, shape: BoxShape.circle),
                       ),
-                      Text(
-                        state.engineLabel,
-                        style: const TextStyle(
-                            fontSize: 11, color: AppColors.textMuted),
+                      Flexible(
+                        child: Text(
+                          state.engineLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 12, color: AppColors.textMuted),
+                        ),
                       ),
                     ],
                   ),
                 ],
-              ),
+              )),
+              ]),
               actions: [
                 IconButton(
-                  tooltip: 'Anticristo Code',
+                  tooltip: 'Intelligence Code',
                   icon: const Icon(Icons.code, size: 20),
                   onPressed: state.isLoading || state.isLoadingModel
                       ? null
@@ -329,16 +398,33 @@ class _ChatScreenState extends State<ChatScreen> {
             body: Column(
               children: [
                 Expanded(
-                  child: ListenableBuilder(
-                    listenable: state,
-                    builder: (_, __) => _buildMessages(state),
-                  ),
+                  child: Stack(children: [
+                    ListenableBuilder(
+                      listenable: state,
+                      builder: (_, __) => _buildMessages(state),
+                    ),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 8,
+                      child: Center(
+                        child: ValueListenableBuilder(
+                          valueListenable: _lejos,
+                          builder: (_, lejos, __) => !lejos
+                              ? const SizedBox.shrink()
+                              : IconButton.outlined(
+                                  tooltip: 'Ir al final',
+                                  style: IconButton.styleFrom(
+                                      backgroundColor: AppColors.surface2),
+                                  onPressed: _scrollBottom,
+                                  icon: const Icon(
+                                      Icons.arrow_downward_rounded,
+                                      size: 20)),
+                        ),
+                      ),
+                    ),
+                  ]),
                 ),
-                ElegirFuentes(
-                    state: state,
-                    conversationId: widget.conversationId,
-                    aFondo: _aFondo,
-                    alCambiar: (v) => setState(() => _aFondo = v)),
                 _buildInput(state),
               ],
             ),
@@ -364,7 +450,7 @@ class _ChatScreenState extends State<ChatScreen> {
       return const Padding(
         padding: EdgeInsets.only(right: 8.0),
         child:
-            Icon(Icons.library_books_rounded, color: AppColors.teal, size: 20),
+            Icon(Icons.library_books_rounded, color: AppColors.orange, size: 20),
       );
     }
 
@@ -378,9 +464,14 @@ class _ChatScreenState extends State<ChatScreen> {
 
     if (msgs.isEmpty) return _buildWelcome(state);
 
-    return ListView.builder(
+    return NotificationListener<ScrollNotification>(
+        onNotification: _alDesplazar,
+        child: LayoutBuilder(builder: (_, caja) => ListView.builder(
       controller: _scroll,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+      // Columna de lectura: en una pantalla ancha, el texto no se estira.
+      padding: EdgeInsets.symmetric(
+          horizontal: math.max(16, (caja.maxWidth - _columna) / 2),
+          vertical: 20),
       itemCount: msgs.length,
       itemBuilder: (_, i) {
         final m = msgs[i];
@@ -398,8 +489,10 @@ class _ChatScreenState extends State<ChatScreen> {
         }
         return MessageBubble(message: m);
       },
-    );
+    )));
   }
+
+  static const _columna = 760.0;
 
   /// Zona prominente para aportar el modelo. En web y escritorio invita a
   /// arrastrar el fichero (los listeners de drop los instala el propio puente
@@ -424,7 +517,7 @@ class _ChatScreenState extends State<ChatScreen> {
               canDrag
                   ? Icons.file_download_outlined
                   : Icons.upload_file_rounded,
-              color: AppColors.teal,
+              color: AppColors.orange,
               size: 34,
             ),
             const SizedBox(height: 12),
@@ -432,7 +525,7 @@ class _ChatScreenState extends State<ChatScreen> {
               canDrag
                   ? 'Arrastra aquí un archivo .gguf'
                   : 'Selecciona un archivo .gguf',
-              style: const TextStyle(
+              style: TextStyle(
                   color: AppColors.text,
                   fontSize: 15,
                   fontWeight: FontWeight.w600),
@@ -444,7 +537,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       'no se sube a ningún servidor'
                   : 'se queda en tu dispositivo, no se sube a ningún servidor',
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                   color: AppColors.textMuted, fontSize: 12, height: 1.4),
             ),
           ],
@@ -470,7 +563,7 @@ class _ChatScreenState extends State<ChatScreen> {
         children: [
           Text(
             'Preparando ${state.loadingModelName ?? 'el modelo'}…',
-            style: const TextStyle(
+            style: TextStyle(
                 color: AppColors.text,
                 fontSize: 14,
                 fontWeight: FontWeight.w600),
@@ -484,7 +577,7 @@ class _ChatScreenState extends State<ChatScreen> {
               value: progress, // null → indeterminada
               minHeight: 6,
               backgroundColor: AppColors.surface2,
-              valueColor: const AlwaysStoppedAnimation(AppColors.teal),
+              valueColor: const AlwaysStoppedAnimation(AppColors.orange),
             ),
           ),
           const SizedBox(height: 8),
@@ -492,7 +585,7 @@ class _ChatScreenState extends State<ChatScreen> {
             progress == null
                 ? 'Cargando en memoria…'
                 : '${(progress * 100).round()} % copiado',
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 12),
           ),
         ],
       ),
@@ -504,42 +597,37 @@ class _ChatScreenState extends State<ChatScreen> {
     // cargado el usuario ni sobre qué quiere preguntar. Antes eran consultas
     // clínicas concretas (sepsis, malaria, dosis pediátricas), que en un cliente
     // GGUF genérico desorientan.
-    final suggestions = [
-      'Explícame un concepto complicado de forma sencilla',
-      'Resume las ideas principales de mis documentos',
-      'Ayúdame a redactar y revisar un texto',
-      'Escribe y explica un fragmento de código',
+    const sugerencias = [
+      (Icons.lightbulb_outline_rounded, 'Explícame un concepto complicado de forma sencilla'),
+      (Icons.article_outlined, 'Resume las ideas principales de mis documentos'),
+      (Icons.edit_outlined, 'Ayúdame a redactar y revisar un texto'),
+      (Icons.code_rounded, 'Escribe y explica un fragmento de código'),
     ];
 
-    return SingleChildScrollView(
+    return Center(
+        child: SingleChildScrollView(
       padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 640),
+        child: Column(
         children: [
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              const VierordtLogo(size: 50),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Anticristo',
-                      style: TextStyle(
-                          color: AppColors.text,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700)),
-                  Text(
-                      BusquedaInternet.instance.activo
-                          ? 'IA local · solo salen las búsquedas que apruebas'
-                          : 'IA local · nada sale de tu dispositivo',
-                      style: const
-                          TextStyle(color: AppColors.textMuted, fontSize: 13)),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
+          CaraViva(cambios: _senales, estado: _cara, size: 132),
+          const SizedBox(height: 18),
+          Text('¿En qué te ayudo?',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  color: AppColors.text,
+                  fontSize: 26,
+                  letterSpacing: -0.6,
+                  fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          Text(
+              BusquedaInternet.instance.activo
+                  ? 'IA local · solo salen las búsquedas que apruebas'
+                  : 'IA local · nada sale de tu dispositivo',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.textMuted, fontSize: 14)),
+          const SizedBox(height: 24),
           // Sin modelo, lo prominente es la zona de carga; con modelo, una nota
           // breve sobre cómo usarlo.
           if (state.isLoadingModel)
@@ -547,132 +635,141 @@ class _ChatScreenState extends State<ChatScreen> {
           else if (!state.nativeModelAvailable)
             _buildModelDropZone(state)
           else
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.divider),
-              ),
-              child: const Text(
-                'Escribe lo que quieras: el modelo responde en tu dispositivo, '
-                'sin conexión.\n\nAñade PDF, Word, Excel, imágenes o libros en la '
-                'pestaña Fuentes y responderá con ellos.',
-                style: TextStyle(
-                    color: AppColors.textMuted, fontSize: 13, height: 1.5),
-              ),
-            ),
-          const SizedBox(height: 20),
-          const Text('Sugerencias rápidas',
+            Text(
+              'Añade PDF, Word, Excel, imágenes o libros en Fuentes y '
+              'responderá con ellos.',
+              textAlign: TextAlign.center,
               style: TextStyle(
-                  color: AppColors.textMuted,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.5)),
-          const SizedBox(height: 10),
-          ...suggestions.map((s) => Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: InkWell(
-                  onTap: () {
-                    // Evitamos enviar si el motor está ocupado
-                    if (state.isLoading) return;
-                    _controller.text = s;
-                    _send();
-                  },
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppColors.divider),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.arrow_forward_ios_rounded,
-                            size: 12, color: AppColors.teal),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(s,
-                              style: const TextStyle(
-                                  color: AppColors.text, fontSize: 13)),
-                        ),
-                      ],
+                  color: AppColors.textMuted, fontSize: 13, height: 1.5),
+            ),
+          const SizedBox(height: 24),
+          LayoutBuilder(builder: (context, caja) {
+            final dos = caja.maxWidth >= 460;
+            return Wrap(spacing: 10, runSpacing: 10, children: [
+              for (final (icono, texto) in sugerencias)
+                SizedBox(
+                  width: dos ? (caja.maxWidth - 10) / 2 : caja.maxWidth,
+                  child: Material(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () {
+                        // Evitamos enviar si el motor está ocupado
+                        if (state.isLoading) return;
+                        _controller.text = texto;
+                        _send();
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Row(children: [
+                          Icon(icono, size: 20, color: AppColors.orange),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(texto,
+                                style: TextStyle(
+                                    color: AppColors.text,
+                                    fontSize: 14,
+                                    height: 1.35)),
+                          ),
+                        ]),
+                      ),
                     ),
                   ),
                 ),
-              )),
+            ]);
+          }),
         ],
       ),
-    );
+      ),
+    ));
   }
 
   Widget _buildInput(AppState state) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(top: BorderSide(color: AppColors.divider)),
-      ),
-      padding: EdgeInsets.fromLTRB(
-          12, 10, 12, 10 + MediaQuery.of(context).padding.bottom),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          IconButton(
-            tooltip: 'Buscar en internet',
-            onPressed: state.isLoading ? null : _buscar,
-            icon: const Icon(Icons.travel_explore_rounded,
-                color: AppColors.textMuted),
-          ),
-          Expanded(
-            child: Container(
-              constraints: const BoxConstraints(maxHeight: 120),
-              decoration: BoxDecoration(
-                color: AppColors.surface2,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.divider),
-              ),
+    return Center(
+      heightFactor: 1,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: _columna + 24),
+        margin: EdgeInsets.fromLTRB(
+            12, 4, 12, 12 + MediaQuery.of(context).padding.bottom),
+        padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
+        decoration: BoxDecoration(
+          color: AppColors.surface2,
+          borderRadius: BorderRadius.circular(26),
+          border: Border.all(color: AppColors.lineStrong),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withValues(alpha: 0.06),
+                blurRadius: 18,
+                offset: const Offset(0, 4))
+          ],
+        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 180),
+            child: Focus(
+              onKeyEvent: _tecla,
+              canRequestFocus: false,
               child: TextField(
                 controller: _controller,
                 maxLines: null,
-                style: const TextStyle(color: AppColors.text, fontSize: 14),
-                decoration: const InputDecoration(
+                autofocus: _conTeclado,
+                style: TextStyle(color: AppColors.text, fontSize: 16),
+                decoration: InputDecoration(
                   hintText: 'Escribe tu mensaje…',
                   hintStyle:
-                      TextStyle(color: AppColors.textMuted, fontSize: 14),
-                  contentPadding:
-                      EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      TextStyle(color: AppColors.placeholder, fontSize: 16),
+                  filled: false,
+                  contentPadding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
                   border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
                 ),
                 textInputAction: TextInputAction.newline,
               ),
             ),
           ),
-          const SizedBox(width: 8),
-          GestureDetector(
-            // Mientras genera, el botón DETIENE (antes mostraba un indicador de
-            // carga y el toque no hacía nada: `_send` sale si `isLoading`).
-            onTap: state.isLoading ? state.stopGeneration : _send,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 44,
-              height: 44,
-              decoration: const BoxDecoration(
-                color: AppColors.orange,
-                shape: BoxShape.circle,
-              ),
-              child: state.isLoading
-                  ? const Tooltip(
-                      message: 'Detener',
-                      child: Icon(Icons.stop_rounded,
-                          color: AppColors.black, size: 22),
-                    )
-                  : const Icon(Icons.arrow_upward_rounded,
-                      color: AppColors.onOrange, size: 22),
+          Row(children: [
+            IconButton(
+              tooltip: 'Buscar en internet',
+              onPressed: state.isLoading ? null : _buscar,
+              icon: Icon(Icons.travel_explore_rounded,
+                  size: 22, color: AppColors.textMuted),
             ),
-          ),
-        ],
+            Expanded(
+              child: ElegirFuentes(
+                  state: state,
+                  conversationId: widget.conversationId,
+                  aFondo: _aFondo,
+                  alCambiar: (v) => setState(() => _aFondo = v)),
+            ),
+            const SizedBox(width: 6),
+            // Mientras genera, el botón detiene. Sin texto se ve apagado.
+            ValueListenableBuilder(
+              valueListenable: _controller,
+              builder: (_, valor, __) => IconButton.filled(
+                tooltip: state.isLoading ? 'Detener' : 'Enviar',
+                style: IconButton.styleFrom(
+                  fixedSize: const Size(44, 44),
+                  backgroundColor:
+                      state.isLoading || valor.text.trim().isNotEmpty
+                          ? AppColors.orange
+                          : AppColors.surfaceGrey,
+                  foregroundColor:
+                      state.isLoading || valor.text.trim().isNotEmpty
+                          ? AppColors.onOrange
+                          : AppColors.placeholder,
+                ),
+                onPressed: state.isLoading ? state.stopGeneration : _send,
+                icon: Icon(
+                    state.isLoading
+                        ? Icons.stop_rounded
+                        : Icons.arrow_upward_rounded,
+                    size: 22),
+              ),
+            ),
+          ]),
+        ]),
       ),
     );
   }

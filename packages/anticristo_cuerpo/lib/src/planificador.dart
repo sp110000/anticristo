@@ -203,8 +203,8 @@ La máquina solo se mueve. No coge, suelta, busca, sigue, graba ni ve nada${vuel
   }
 }
 
-/// Un modelo servido en este mismo equipo con la API compatible con OpenAI: la de Anticristo
-/// (`anticristo-code serve`) o cualquier otra. Va en otro proceso: si se cae, no se lleva nada.
+/// Un modelo servido en este mismo equipo con la API compatible con OpenAI: la de Intelligence
+/// (`intelligence-code serve`) o cualquier otra. Va en otro proceso: si se cae, no se lleva nada.
 Modelo modeloLocal(Uri base, {String? clave, String modelo = 'anticristo'}) {
   if (!(InternetAddress.tryParse(base.host)?.isLoopback ?? base.host == 'localhost')) {
     throw ArgumentError('El modelo tiene que estar en este equipo.');

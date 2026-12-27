@@ -7,7 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../app_colors.dart';
 import '../widgets/primeros_pasos.dart';
-import '../widgets/vierordt_logo.dart';
+import '../widgets/logo_intelligence.dart';
 import '../app_state.dart';
 import '../app_version.dart';
 import '../models/conversation.dart';
@@ -44,13 +44,16 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        title: const Row(children: [
-          VierordtLogo(size: 32),
-          SizedBox(width: 10),
+        // En el ordenador, el logo ya está en el menú lateral.
+        title: MediaQuery.sizeOf(context).width >= 900
+            ? const Text('Chat', style: TextStyle(fontWeight: FontWeight.w700))
+            : Row(children: [
+          const LogoIntelligence(size: 40),
+          const SizedBox(width: 10),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Anticristo',
+              Text('Intelligence',
                   style: TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 17,
@@ -61,10 +64,14 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
           ),
         ]),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.add_rounded, color: AppColors.teal),
-            onPressed: () => _newChat(context),
-          ),
+          if (MediaQuery.sizeOf(context).width < 900) ...[
+            IconButton.filled(
+              tooltip: 'Chat nuevo',
+              icon: const Icon(Icons.add_rounded, size: 22),
+              onPressed: () => _newChat(context),
+            ),
+            const SizedBox(width: 10),
+          ],
         ],
       ),
       body: state.conversations.isEmpty
@@ -78,7 +85,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                 _buildSearchField(),
                 Expanded(
                   child: items.isEmpty
-                      ? const Center(
+                      ? Center(
                           child: Text('Sin resultados',
                               style: TextStyle(color: AppColors.textMuted)),
                         )
@@ -111,16 +118,16 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
       child: TextField(
         controller: _searchController,
         onChanged: (v) => setState(() => _query = v),
-        style: const TextStyle(color: AppColors.text, fontSize: 14),
+        style: TextStyle(color: AppColors.text, fontSize: 14),
         decoration: InputDecoration(
           hintText: 'Buscar conversaciones…',
-          hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 14),
-          prefixIcon: const Icon(Icons.search_rounded,
+          hintStyle: TextStyle(color: AppColors.textMuted, fontSize: 14),
+          prefixIcon: Icon(Icons.search_rounded,
               color: AppColors.textMuted, size: 20),
           suffixIcon: _query.isEmpty
               ? null
               : IconButton(
-                  icon: const Icon(Icons.close_rounded,
+                  icon: Icon(Icons.close_rounded,
                       color: AppColors.textMuted, size: 18),
                   onPressed: () {
                     _searchController.clear();
@@ -132,7 +139,11 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
           contentPadding:
               const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide.none,
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
             borderSide: BorderSide.none,
           ),
         ),
@@ -174,18 +185,18 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
             ListTile(
               leading: Icon(
                   isFav ? Icons.star_rounded : Icons.star_border_rounded,
-                  color: AppColors.teal),
+                  color: AppColors.orange),
               title: Text(
                   isFav ? 'Quitar de favoritos' : 'Marcar como favorito',
-                  style: const TextStyle(color: AppColors.text)),
+                  style: TextStyle(color: AppColors.text)),
               onTap: () {
                 Navigator.pop(ctx);
                 state.toggleFavorite(conv.id);
               },
             ),
             ListTile(
-              leading: const Icon(Icons.edit_rounded, color: AppColors.teal),
-              title: const Text('Renombrar',
+              leading: const Icon(Icons.edit_rounded, color: AppColors.orange),
+              title: Text('Renombrar',
                   style: TextStyle(color: AppColors.text)),
               onTap: () {
                 Navigator.pop(ctx);
@@ -193,9 +204,9 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.delete_outline_rounded,
+              leading: Icon(Icons.delete_outline_rounded,
                   color: AppColors.danger),
-              title: const Text('Eliminar',
+              title: Text('Eliminar',
                   style: TextStyle(color: AppColors.danger)),
               onTap: () {
                 Navigator.pop(ctx);
@@ -216,13 +227,13 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface2,
-        title: const Text('Renombrar conversación',
+        title: Text('Renombrar conversación',
             style: TextStyle(color: AppColors.text)),
         content: TextField(
           controller: controller,
           autofocus: true,
-          style: const TextStyle(color: AppColors.text),
-          decoration: const InputDecoration(
+          style: TextStyle(color: AppColors.text),
+          decoration: InputDecoration(
             hintText: 'Nuevo nombre',
             hintStyle: TextStyle(color: AppColors.textMuted),
           ),
@@ -230,11 +241,11 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar',
+            child: Text('Cancelar',
                 style: TextStyle(color: AppColors.textMuted)),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.teal),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.orange),
             onPressed: () {
               state.renameConversation(conv.id, controller.text);
               Navigator.pop(ctx);
@@ -253,11 +264,11 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
         builder: (c) => SafeArea(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 ListTile(
-                    leading: const Icon(Icons.folder_outlined, color: AppColors.teal),
+                    leading: const Icon(Icons.folder_outlined, color: AppColors.orange),
                     title: const Text('En mis documentos'),
                     onTap: () => Navigator.pop(c, false)),
                 ListTile(
-                    leading: const Icon(Icons.travel_explore_rounded, color: AppColors.teal),
+                    leading: const Icon(Icons.travel_explore_rounded, color: AppColors.orange),
                     title: const Text('En internet'),
                     subtitle: const Text('Apruebas cada búsqueda antes de que salga'),
                     onTap: () => Navigator.pop(c, true)),
@@ -303,7 +314,7 @@ class _ConvTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
         ),
         child:
-            const Icon(Icons.delete_outline_rounded, color: AppColors.danger),
+            Icon(Icons.delete_outline_rounded, color: AppColors.danger),
       ),
       onDismissed: (_) => onDelete(),
       child: InkWell(
@@ -318,17 +329,6 @@ class _ConvTile extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: AppColors.tealDark.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.chat_bubble_rounded,
-                    size: 18, color: AppColors.teal),
-              ),
-              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -336,15 +336,15 @@ class _ConvTile extends StatelessWidget {
                     Row(
                       children: [
                         if (isFavorite)
-                          const Padding(
-                            padding: EdgeInsets.only(right: 4),
+                          Padding(
+                            padding: const EdgeInsets.only(right: 4),
                             child: Icon(Icons.star_rounded,
                                 size: 13, color: AppColors.warning),
                           ),
                         Expanded(
                           child: Text(
                             conversation.title,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 color: AppColors.text,
                                 fontWeight: FontWeight.w500,
                                 fontSize: 14),
@@ -357,7 +357,7 @@ class _ConvTile extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       '${conversation.messageCount} mensajes',
-                      style: const TextStyle(
+                      style: TextStyle(
                           color: AppColors.textMuted, fontSize: 12),
                     ),
                   ],
@@ -366,7 +366,7 @@ class _ConvTile extends StatelessWidget {
               Text(
                 _formatTime(conversation.updatedAt),
                 style:
-                    const TextStyle(color: AppColors.textMuted, fontSize: 11),
+                    TextStyle(color: AppColors.textMuted, fontSize: 11),
               ),
             ],
           ),

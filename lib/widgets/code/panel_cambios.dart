@@ -36,8 +36,8 @@ class PanelCambios extends StatelessWidget {
         child: ListView(padding: const EdgeInsets.all(12), children: [
           for (final c in e.conflictos.entries) _conflicto(c.key),
           if (rutas.isEmpty && e.conflictos.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(16),
+            Padding(
+              padding: const EdgeInsets.all(16),
               child: Text(
                   'Sin cambios. Lo que edites tú o el agente aparece aquí antes '
                   'de tocar tu proyecto.',
@@ -76,7 +76,9 @@ class PanelCambios extends StatelessWidget {
             ? (Icons.error, AppColors.danger, 'Las pruebas fallan')
             : e.duda
                 ? (Icons.help_outline, AppColors.warning, 'Las pruebas pasan, pero falta comprobar el encargo')
-                : (Icons.help_outline, AppColors.warning, 'Sin verificar: ejecuta las pruebas');
+                : (Icons.help_outline, AppColors.warning, e.repo?.canTest ?? false
+                    ? 'Sin verificar: ejecuta las pruebas'
+                    : 'Sin verificar: este proyecto no tiene pruebas que se puedan ejecutar aquí');
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -86,7 +88,7 @@ class PanelCambios extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(texto, style: TextStyle(color: color, fontWeight: FontWeight.w600)),
             for (final t in e.evidencia)
-              Text(t, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+              Text(t, style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
           ]),
         ),
       ]),
@@ -96,7 +98,7 @@ class PanelCambios extends StatelessWidget {
   Widget _conflicto(String n) => Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(12),
-        color: const Color(0xFFFFFBEB),
+        color: AppColors.fondoAviso,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('$n cambió en disco', style: const TextStyle(fontWeight: FontWeight.w600)),
           const Text('Tu copia anterior está guardada, pero no se ha aplicado.',
@@ -139,7 +141,7 @@ class PanelCambios extends StatelessWidget {
               ),
             ),
             Text(nuevo ? 'nuevo · +$mas' : '+$mas −$menos',
-                style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
             IconButton(
                 tooltip: nuevo ? 'Quitar archivo nuevo' : 'Descartar cambios del archivo',
                 visualDensity: VisualDensity.compact,
@@ -166,7 +168,7 @@ class PanelCambios extends StatelessWidget {
               child: InkWell(
                 onTap: () => abrir(n, desde + 1),
                 child: Text('Línea ${desde + 1}',
-                    style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                    style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
               ),
             ),
             TextButton(
@@ -198,8 +200,8 @@ class PanelCambios extends StatelessWidget {
 
   static Widget _linea(String signo, String t) => Container(
         color: switch (signo) {
-          '+' => const Color(0xFFE9F7EE),
-          '−' => const Color(0xFFFDECEC),
+          '+' => AppColors.fondoAnadido,
+          '−' => AppColors.fondoQuitado,
           _ => null,
         },
         padding: const EdgeInsets.symmetric(horizontal: 12),

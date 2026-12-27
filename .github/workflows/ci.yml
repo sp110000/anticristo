@@ -40,7 +40,14 @@ jobs:
           cache: true
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
+      - name: QuickJS para las pruebas del agente en memoria
+        run: |
+          cmake -S packages/anticristo_js/src -B /tmp/js -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/js -j 3
+          test -s /tmp/js/libanticristo_js.so
       - run: flutter test
+        env:
+          ANTICRISTO_JS_LIB: /tmp/js/libanticristo_js.so
 
   web:
     name: Web y motor (e2e)
@@ -87,7 +94,7 @@ jobs:
         run: bash scripts/e2e_web.sh
 
   anticristo-linux:
-    name: Anticristo Code (Bubblewrap + unittest)
+    name: Intelligence Code (Bubblewrap + unittest)
     runs-on: ubuntu-22.04
     timeout-minutes: 12
     steps:
@@ -125,7 +132,7 @@ jobs:
       - run: >
           flutter test test/local_repo_test.dart test/sdk_repo_test.dart
           test/aislamiento_test.dart test/git_local_test.dart
-          test/herramientas_proyecto_test.dart test/js_local_test.dart
+          test/herramientas_proyecto_test.dart test/js_local_test.dart test/casos_test.dart test/equipo_code_test.dart
           test/tarea_code_test.dart test/estudio_test.dart test/lanzador_test.dart
           test/comprobador_test.dart test/mcp_test.dart test/panel_vista_test.dart
           test/seguridad test/seguridad_screen_test.dart --timeout 6m
@@ -143,7 +150,7 @@ jobs:
             digest: 6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e
           - size: 3
             digest: 626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d
-    name: Anticristo Code (Qwen2.5 ${{ matrix.size }}B real)
+    name: Intelligence Code (Qwen2.5 ${{ matrix.size }}B real)
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     steps:

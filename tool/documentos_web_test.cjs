@@ -56,9 +56,12 @@ const casos = [
       console.log('importado ' + n);
     }
     for (const [n, re] of casos) {
+      // Esperar a que el navegador anidado reconstruya la lista antes
+      // de elegir entre etiquetas ARIA y nodos de texto.
+      await esperar(new RegExp(n.replace('.', '\\.')), 'fila de ' + n);
       const fila = p.locator('flt-semantics', { hasText: n }).last();
       const conEtiqueta = p.locator(`flt-semantics[aria-label*="${n}"]`).last();
-      await ((await conEtiqueta.count()) ? conEtiqueta : fila).click({ force: true });
+      await conEtiqueta.or(fila).last().click({ force: true });
       await p.waitForTimeout(1200);
       const t = (await texto()).replaceAll(n, '');
       assert.match(t, re, `el contenido de ${n} no se ve`);
@@ -66,9 +69,9 @@ const casos = [
       if (process.env.CAPTURA && n.endsWith('.pdf')) {
         await p.screenshot({ path: `${process.env.CAPTURA}.${n}.png` });
       }
-      // La flecha de volver es el primer botón de la pantalla.
-      await p.locator('flt-semantics[role="button"]').first().click({ force: true });
-      await p.waitForTimeout(600);
+      // El panel lateral también tiene botones antes del visor.
+      await p.getByRole('button', { name: /^(Back|Atrás|Volver|Regresar)$/i }).last().click();
+      await esperar(n === casos[0][0] ? /contrato\.docx/ : /inventario\.xlsx/, 'lista tras cerrar ' + n);
     }
     if (process.env.CAPTURA) await p.screenshot({ path: process.env.CAPTURA });
     assert.deepEqual(errores, []);

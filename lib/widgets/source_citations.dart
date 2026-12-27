@@ -54,12 +54,12 @@ class _SourceCitationsState extends State<SourceCitations> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Icon(Icons.menu_book_rounded,
-                      size: 12, color: AppColors.teal),
+                      size: 12, color: AppColors.orange),
                   const SizedBox(width: 4),
                   Flexible(
                     child: Text(
                       'Fuentes: ${docs.join(', ')}',
-                      style: const TextStyle(
+                      style: TextStyle(
                           color: AppColors.textMuted, fontSize: 10),
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -92,8 +92,8 @@ class _SourceCitationsState extends State<SourceCitations> {
       future: _future,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Padding(
-            padding: EdgeInsets.all(8),
+          return Padding(
+            padding: const EdgeInsets.all(8),
             child: SizedBox(
               width: 14,
               height: 14,
@@ -112,7 +112,7 @@ class _SourceCitationsState extends State<SourceCitations> {
             padding: const EdgeInsets.only(top: 2, bottom: 4),
             child: Text(
               'Documentos: ${docsFallback.join(', ')}',
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 10),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 10),
             ),
           );
         }
@@ -145,21 +145,21 @@ class _SourceCitationsState extends State<SourceCitations> {
           collapsedIconColor: AppColors.textMuted,
           title: Text(
             '${c.numero == null ? '' : '${c.numero}. '}${c.documentName}',
-            style: const TextStyle(
+            style: TextStyle(
                 color: AppColors.text,
                 fontSize: 12,
                 fontWeight: FontWeight.w600),
           ),
           subtitle: Text(
             c.ubicacion ?? 'Fragmento $shortId…',
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 10),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 10),
           ),
           children: [
             Align(
               alignment: Alignment.centerLeft,
               child: Text(
                 c.content,
-                style: const TextStyle(
+                style: TextStyle(
                     color: AppColors.textMuted, fontSize: 12, height: 1.4),
               ),
             ),

@@ -16,6 +16,7 @@ import '../services/enlace/enlace.dart';
 import 'enlace_section.dart';
 import '../services/internet/busqueda_internet.dart';
 import '../services/gpu/gpu_settings.dart';
+import '../services/tema_app.dart';
 import '../services/server/local_api_server.dart';
 import '../services/diagnostico/diagnostico_navegador.dart';
 import 'aviso_legal_screen.dart';
@@ -29,15 +30,20 @@ class SettingsScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        title: const Text('Ajustes',
+        title: Text('Ajustes',
             style:
                 TextStyle(color: AppColors.text, fontWeight: FontWeight.w700)),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
-        child: Column(
+        child: Center(child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const _SectionHeader(label: 'APARIENCIA'),
+            const _Apariencia(),
+            const SizedBox(height: 20),
             const _SectionHeader(label: 'MOTOR IA ACTIVO'),
             // Usamos ListenableBuilder para reconstruir solo este widget
             // cuando cambie `nativeModelAvailable` en AppState.
@@ -76,9 +82,10 @@ class SettingsScreen extends StatelessWidget {
             const _SectionHeader(label: 'MEMORIA, LEGAL Y SOPORTE'),
             const _LegalSection(),
             const SizedBox(height: 16),
-            const MarcaAutor(color: AppColors.muted),
+            MarcaAutor(color: AppColors.muted),
           ],
         ),
+        )),
       ),
     );
   }
@@ -128,7 +135,7 @@ class SettingsScreen extends StatelessWidget {
                         fontWeight: FontWeight.w600)),
                 Text(label,
                     style:
-                        const TextStyle(color: AppColors.text, fontSize: 13)),
+                        TextStyle(color: AppColors.text, fontSize: 13)),
               ],
             ),
           ),
@@ -146,7 +153,7 @@ class SettingsScreen extends StatelessWidget {
       ),
       child: Column(
         children: [
-          const Text(
+          Text(
             'Elige el modelo de IA del catálogo según la memoria de tu equipo, '
             'activa la búsqueda por significado en tus documentos o libera '
             'espacio.',
@@ -165,7 +172,7 @@ class SettingsScreen extends StatelessWidget {
                 ));
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.teal,
+                backgroundColor: AppColors.orange,
                 foregroundColor: AppColors.onOrange,
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10)),
@@ -213,7 +220,7 @@ class _ApiSectionState extends State<_ApiSection> {
               SizedBox(
                 width: 90,
                 child: Text(etiqueta,
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: AppColors.textMuted, fontSize: 12)),
               ),
               Expanded(
@@ -257,7 +264,7 @@ class _ApiSectionState extends State<_ApiSection> {
               padding: const EdgeInsets.only(left: 16),
               child: Text(_api.ultimoError!,
                   style:
-                      const TextStyle(color: AppColors.danger, fontSize: 12)),
+                      TextStyle(color: AppColors.danger, fontSize: 12)),
             ),
           if (_api.running)
             Padding(
@@ -295,10 +302,10 @@ class _LegalSection extends StatelessWidget {
         ListTile(
           leading: Icon(icono, color: AppColors.text),
           title: Text(titulo,
-              style: const TextStyle(color: AppColors.text, fontSize: 14)),
+              style: TextStyle(color: AppColors.text, fontSize: 14)),
           subtitle: Text(sub,
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
-          trailing: const Icon(Icons.chevron_right, color: AppColors.textMuted),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+          trailing: Icon(Icons.chevron_right, color: AppColors.textMuted),
           onTap: onTap,
         );
     return Container(
@@ -309,7 +316,7 @@ class _LegalSection extends StatelessWidget {
       child: Column(
         children: [
           fila(Icons.psychology_outlined, 'Memoria',
-              'Lo que Anticristo recuerda en todas las conversaciones', () {
+              'Lo que Intelligence recuerda en todas las conversaciones', () {
             Navigator.push(context,
                 MaterialPageRoute(builder: (_) => const MemoriaScreen()));
           }),
@@ -322,7 +329,7 @@ class _LegalSection extends StatelessWidget {
               'llama.cpp, wllama, pdf.js, tesseract.js, Flutter…', () {
             showLicensePage(
               context: context,
-              applicationName: 'Anticristo',
+              applicationName: 'Intelligence',
               applicationVersion: 'v$kAppVersion',
               applicationLegalese:
                   '© 2026 Santiago Polo Ballesteros. Todos los derechos reservados.',
@@ -342,6 +349,37 @@ class _LegalSection extends StatelessWidget {
   }
 }
 
+class _Apariencia extends StatelessWidget {
+  const _Apariencia();
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: TemaApp.instance,
+        builder: (_, __) => SizedBox(
+          width: double.infinity,
+          child: SegmentedButton<ThemeMode>(
+            segments: const [
+              ButtonSegment(
+                  value: ThemeMode.system,
+                  icon: Icon(Icons.brightness_auto_outlined),
+                  label: Text('Sistema')),
+              ButtonSegment(
+                  value: ThemeMode.light,
+                  icon: Icon(Icons.light_mode_outlined),
+                  label: Text('Claro')),
+              ButtonSegment(
+                  value: ThemeMode.dark,
+                  icon: Icon(Icons.dark_mode_outlined),
+                  label: Text('Oscuro')),
+            ],
+            showSelectedIcon: false,
+            selected: {TemaApp.instance.modo},
+            onSelectionChanged: (s) => TemaApp.instance.cambiar(s.first),
+          ),
+        ),
+      );
+}
+
 class _SectionHeader extends StatelessWidget {
   final String label;
   const _SectionHeader({required this.label});
@@ -350,7 +388,7 @@ class _SectionHeader extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(label,
-          style: const TextStyle(
+          style: TextStyle(
               color: AppColors.textMuted,
               fontSize: 11,
               fontWeight: FontWeight.w600,
@@ -370,9 +408,9 @@ class _InternetSection extends StatelessWidget {
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(12),
           child: SwitchListTile(
-            title: const Text('Buscar en internet',
+            title: Text('Buscar en internet',
                 style: TextStyle(color: AppColors.text)),
-            subtitle: const Text(
+            subtitle: Text(
                 'Apruebas cada búsqueda antes de que salga. Solo se envía ese texto.',
                 style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
             value: BusquedaInternet.instance.activo,
@@ -394,16 +432,16 @@ class _GpuSection extends StatelessWidget {
         final String estado;
         if (gpu.crashedLastTime) {
           estado = 'La app se cerró la última vez que usó la GPU, así que se '
-              'ha desactivado. Anticristo usa el procesador.';
+              'ha desactivado. Intelligence usa el procesador.';
         } else if (gpu.activeThisRun && gpu.devices.isNotEmpty) {
           estado = ['${gpu.enProcesador ? 'Detectada' : 'En uso'}: ${gpu.devices}.', if (gpu.reparto case final r?) '$r.'].join(' ');
         } else if (gpu.activeThisRun) {
-          estado = 'No se detectó ninguna GPU compatible (Vulkan). Anticristo '
+          estado = 'No se detectó ninguna GPU compatible (Vulkan). Intelligence '
               'usa el procesador.';
         } else if (gpu.enabled) {
           estado = 'Se aplicará al reiniciar la app.';
         } else {
-          estado = 'Anticristo usa el procesador.';
+          estado = 'Intelligence usa el procesador.';
         }
         final pendiente = gpu.enabled != gpu.activeThisRun;
         return Container(
@@ -417,7 +455,7 @@ class _GpuSection extends StatelessWidget {
             children: [
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Usar GPU (experimental)',
+                title: Text('Usar GPU (experimental)',
                     style: TextStyle(color: AppColors.text)),
                 subtitle: Text(estado,
                     style: TextStyle(
@@ -432,8 +470,8 @@ class _GpuSection extends StatelessWidget {
                 'Con una tarjeta gráfica compatible con Vulkan las respuestas '
                 'pueden ser varias veces más rápidas. Aún no se ha probado en '
                 'muchos equipos: si la app se cierra, se desactiva sola.'
-                '${pendiente ? ' Cierra y vuelve a abrir Anticristo para aplicar el cambio.' : ''}',
-                style: const TextStyle(
+                '${pendiente ? ' Cierra y vuelve a abrir Intelligence para aplicar el cambio.' : ''}',
+                style: TextStyle(
                     color: AppColors.textMuted, fontSize: 12, height: 1.5),
               ),
             ],

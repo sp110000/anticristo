@@ -3,7 +3,7 @@
 //
 // lib/screens/code_screen.dart
 //
-// Anticristo Code: estudio de programación local.
+// Intelligence Code: estudio de programación local.
 //   ≥960 px  explorador | editor y cambios | agente, consola abajo
 //   700–960  vista dividida con separador ajustable
 //   <700      Proyecto · Editor · Agente · Cambios
@@ -28,6 +28,8 @@ import '../services/code/repository.dart';
 import '../widgets/code/editor_codigo.dart';
 import '../widgets/code/panel_agente.dart';
 import '../widgets/code/marco_vista.dart';
+import '../widgets/cara_viva.dart';
+import '../widgets/logo_intelligence.dart';
 import '../widgets/code/dialogo_mcp.dart';
 import '../widgets/code/panel_cambios.dart';
 import '../services/ruta_local.dart';
@@ -339,9 +341,23 @@ class _CodeScreenState extends State<CodeScreen> {
           final ancho = box.maxWidth;
           return Scaffold(
             appBar: AppBar(
-              title: Text(ancho < 700 && e.repo != null
-                  ? e.repo!.nombre
-                  : 'Anticristo Code'),
+              title: Row(children: [
+                CaraViva(
+                    cambios: e,
+                    size: 38,
+                    estado: () => e.ocupado
+                        ? EstadoCara.pensando
+                        : EstadoCara.espera,
+                    salioBien: () => e.verificado && !e.detenido),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text(
+                      ancho < 700 && e.repo != null
+                          ? e.repo!.nombre
+                          : 'Intelligence Code',
+                      overflow: TextOverflow.ellipsis),
+                ),
+              ]),
               actions: _acciones(ancho),
             ),
             body: SafeArea(
@@ -473,7 +489,7 @@ class _CodeScreenState extends State<CodeScreen> {
   Widget _pestanas(List<_Panel> que, _Panel actual) {
     final n = e.files?.modified.length ?? 0;
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
           border: Border(bottom: BorderSide(color: AppColors.line))),
       child: Row(children: [
         for (final p in que)
@@ -522,7 +538,7 @@ class _CodeScreenState extends State<CodeScreen> {
     final n = e.files!.modified.length + e.conflictos.length;
     return Column(children: [
       Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
             border: Border(bottom: BorderSide(color: AppColors.line))),
         padding: const EdgeInsets.symmetric(horizontal: 8),
         child: Row(children: [
@@ -552,7 +568,7 @@ class _CodeScreenState extends State<CodeScreen> {
     final f = e.files!;
     final n = e.activo;
     if (n == null || !f.names.contains(n)) {
-      return const Center(
+      return Center(
           child: Text('Abre un archivo del proyecto.',
               style: TextStyle(color: AppColors.textMuted)));
     }
@@ -644,7 +660,7 @@ class _CodeScreenState extends State<CodeScreen> {
                     'pruebas y te enseña las diferencias. Tu proyecto no cambia hasta que aceptes.'
                 : 'Puedes editar, preguntar y pedir cambios. Este dispositivo no puede '
                     'ejecutar las pruebas de este proyecto, así que quedarán sin comprobar.',
-            style: const TextStyle(color: AppColors.textMuted, height: 1.45)),
+            style: TextStyle(color: AppColors.textMuted, height: 1.45)),
       );
 
   Widget _inicio() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -652,7 +668,7 @@ class _CodeScreenState extends State<CodeScreen> {
         const Text('Abre un proyecto',
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
-        const Text(
+        Text(
             'Todo ocurre en este dispositivo. Se trabaja sobre una copia; tu '
             'proyecto no cambia hasta que lo aceptes.',
             style: TextStyle(color: AppColors.textMuted, height: 1.45)),
@@ -702,7 +718,7 @@ class _CodeScreenState extends State<CodeScreen> {
                 child: Text(
                     e.ultimaPrueba == null ? e.repo!.suite : e.consola.lastOrNull?.split('\n').first ?? '',
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                    style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
               ),
             ]),
           ),

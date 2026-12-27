@@ -111,7 +111,7 @@ class _PanelVistaState extends State<PanelVista> {
                       isExpanded: true,
                       isDense: true,
                       value: actual!.titulo,
-                      style: const TextStyle(fontSize: 13, color: AppColors.black),
+                      style: TextStyle(fontSize: 13, color: AppColors.text),
                       onChanged: (v) => setState(() => _elegido = v),
                       items: [
                         for (final t in {for (final a in opciones) a.titulo})
@@ -150,11 +150,11 @@ class _PanelVistaState extends State<PanelVista> {
                         'principal y vuelve aquí.'
                     : 'En este dispositivo se pueden ver páginas web, JavaScript, SVG y Markdown. '
                         'Los programas en otros lenguajes se editan aquí y se ejecutan en Linux.',
-            style: const TextStyle(color: AppColors.textMuted, height: 1.45)),
+            style: TextStyle(color: AppColors.textMuted, height: 1.45)),
         for (final f in e.faltaParaVer)
           Padding(
               padding: const EdgeInsets.only(top: 10),
-              child: Text(f, style: const TextStyle(fontSize: 13, color: AppColors.warning))),
+              child: Text(f, style: TextStyle(fontSize: 13, color: AppColors.warning))),
       ]);
 
   Widget _cuerpo(Ejecucion x) {

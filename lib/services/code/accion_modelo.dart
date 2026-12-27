@@ -16,6 +16,8 @@ import 'dart:math' as math;
 class AccionModelo {
   static final _pensamiento = RegExp(
       r'<think>[\s\S]*?</think>|<\|channel>[\s\S]*?<channel\|>');
+  static final _imitada =
+      RegExp(r'^write ([\w./-]+\.\w+) ?(?:→|->|:)?[ \t]*\n(?=```)', multiLine: true);
   static final _bloque = RegExp(r'```[^\n`]*\n([\s\S]*?)\n?```');
 
   /// Texto visible, sin el razonamiento interno del modelo.
@@ -68,7 +70,9 @@ class AccionModelo {
 
   /// Acciones de [texto] en orden, cada una validada por separado.
   static List<Map<String, dynamic>> leerTodas(String texto, {int max = 12}) {
-    final limpio = sinPensar(texto);
+    // Un modelo pequeño imita las notas («write ruta →») en vez del JSON.
+    final limpio = sinPensar(texto).replaceAllMapped(_imitada,
+        (m) => '{"tool":"write","file":"${m[1]}"}\n');
     final out = <Map<String, dynamic>>[];
     var ini = limpio.indexOf('{');
     while (ini >= 0 && out.length < max) {

@@ -30,6 +30,9 @@ class LlamaSampling {
   final int repeatLastN;
   final int seed;
 
+  /// Gramática GBNF que la respuesta tiene que cumplir, o vacía.
+  final String gramatica;
+
   const LlamaSampling({
     this.nPredict = 512,
     this.temperature = 0.3,
@@ -39,6 +42,7 @@ class LlamaSampling {
     this.repeatPenalty = 1.1,
     this.repeatLastN = 256,
     this.seed = 0xC0FFEE,
+    this.gramatica = '',
   });
 }
 
@@ -180,6 +184,7 @@ class LlamaModel {
       sampling.repeatLastN,
       sampling.seed,
       stops,
+      sampling.gramatica,
     ]);
     return out.stream;
   }
@@ -210,6 +215,7 @@ class LlamaModel {
         -2 => 'no se pudo tokenizar el prompt',
         -3 => 'el prompt no cabe en el contexto del modelo',
         -4 => 'fallo al evaluar el modelo',
+        -5 => 'la gramática no es válida',
         _ => 'error del motor ($code)',
       };
 }
@@ -285,8 +291,12 @@ void _worker(SendPort ready) {
         }
         final cb = NativeCallable<TokenCbNative>.isolateLocal(_onToken,
             exceptionalReturn: 1);
-        final code = b.generate(model, prompt, s.ref, arr, stops.length,
-            cb.nativeFunction, nullptr);
+        final gramatica = (m[12] as String).toNativeUtf8();
+        final code = b.setGrammar(model, gramatica) != 0
+            ? -5
+            : b.generate(model, prompt, s.ref, arr, stops.length,
+                cb.nativeFunction, nullptr);
+        calloc.free(gramatica);
         cb.close();
         for (var i = 0; i < stops.length; i++) {
           calloc.free(arr[i]);

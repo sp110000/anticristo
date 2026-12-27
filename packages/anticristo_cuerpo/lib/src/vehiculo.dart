@@ -43,9 +43,9 @@ class FalloVehiculo implements Exception {
   String toString() => motivo;
 }
 
-/// Lo que Anticristo puede pedirle a una máquina. No hay nada por debajo de esto: ni motores,
+/// Lo que Intelligence puede pedirle a una máquina. No hay nada por debajo de esto: ni motores,
 /// ni timones, ni par. De eso se encarga su propia electrónica, que sigue funcionando y se
-/// protege sola si Anticristo se calla.
+/// protege sola si Intelligence se calla.
 abstract class Vehiculo {
   /// Milisegundos de un reloj que no salta.
   int get ahora;

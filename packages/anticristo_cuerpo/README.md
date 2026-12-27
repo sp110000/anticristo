@@ -1,6 +1,6 @@
 # anticristo_cuerpo
 
-Une Anticristo con máquinas que se mueven: robots, autos, drones y planeadores.
+Une Intelligence con máquinas que se mueven: robots, autos, drones y planeadores.
 
 **Apagado y solo en simulador.** La app no lo incluye y ninguna máquina real se ha movido con él.
 

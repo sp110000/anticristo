@@ -26,7 +26,7 @@
 
 const CACHE = 'vierordt-shell-v2';
 
-// Vista previa de Anticristo Code. La página de la app deja aquí el documento
+// Vista previa de Intelligence Code. La página de la app deja aquí el documento
 // con su Content-Security-Policy (`sandbox`, sin red) y un <iframe> lo abre. Es
 // la única forma de dar a ese marco una política propia: `srcdoc` y `blob:`
 // heredan la de la app, y GitHub Pages no admite cabeceras.

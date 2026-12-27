@@ -546,7 +546,8 @@ async function complete(
   penaltyRepeat,
   penaltyLastN,
   stopSeqs,
-  onToken
+  onToken,
+  gramatica
 ) {
   if (!wllama) throw new Error('wllama: no hay modelo cargado');
 
@@ -563,6 +564,8 @@ async function complete(
       temperature: temp,
       penalty_repeat: penaltyRepeat,
       penalty_last_n: penaltyLastN,
+      // GBNF: el motor no deja salir nada que no encaje.
+      ...(gramatica ? { grammar: gramatica } : {}),
       abortSignal: currentAbort.signal,
       onData: (chunk) => {
         const text = chunk?.choices?.[0]?.text ?? '';

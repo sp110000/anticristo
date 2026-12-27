@@ -50,6 +50,10 @@ class Comprobador {
       "        print(f'{f}:{e.lineno}: {type(e).__name__}: {e.msg}: {(e.text or str()).strip()}')\n"
       'sys.exit(malo)\n';
 
+  static const _tipos = "const m = require('module'), f = process.argv[1];"
+      "if (m.stripTypeScriptTypes) try { m.stripTypeScriptTypes(require('fs').readFileSync(f, 'utf8')); } "
+      "catch (e) { console.error(f + ': ' + e.message + '\\n' + String(e.stack).split('\\n').slice(0, 2).join('\\n')); process.exit(1); }";
+
   static const _json = 'import json, sys\n'
       'try:\n'
       "    json.load(open(sys.argv[1], encoding='utf-8-sig'))\n"
@@ -126,6 +130,9 @@ class Comprobador {
             variables: node.variables
           ), const ['node_modules/typescript/bin/tsc', '--noEmit', '--pretty', 'false', '-p', '.'],
               const [], porArchivo: false));
+        } else if (node != null && ext == 'ts' && !out.any((c) => c.nombre == 'tsc')) {
+          // «--check» no mira los .ts: da por bueno cualquier cosa.
+          out.add(Comprobacion('TypeScript', node, const ['--no-warnings', '-e', _tipos], lista.take(12).toList()));
         }
       } else if (ext == 'java') {
         final java = todos.where((n) => n.endsWith('.java')).toList();
@@ -133,6 +140,14 @@ class Comprobador {
           out.add(Comprobacion('javac', e,
               const ['-proc:none', '-encoding', 'UTF-8', '-Xmaxerrs', '400', '-d', '/tmp/clases'], java,
               porArchivo: false));
+        }
+      } else if (ext == 'go' && todos.contains('go.mod') && h.entorno('go') != null) {
+        final e = h.entorno('go')!;
+        out.add(Comprobacion('go build', e, const ['build', '-o', '/dev/null', './...'], const [], porArchivo: false));
+      } else if (ext == 'rs' && todos.contains('Cargo.toml')) {
+        if (h.entorno('cargo') case final e?) {
+          out.add(Comprobacion('cargo check', e, const ['check', '--offline', '--quiet', '--color', 'never'],
+              const [], porArchivo: false));
         }
       } else if (ext == 'cob' || ext == 'cbl') {
         if (h.entorno('cobc') case final e?) {
@@ -149,6 +164,18 @@ class Comprobador {
       }
     }
     return out;
+  }
+
+  /// Cargo mezcla avisos y errores: los avisos tapan lo que hay que arreglar.
+  static String sinAvisos(String salida) {
+    final out = <String>[];
+    var aviso = false;
+    for (final l in salida.split('\n')) {
+      if (l.startsWith('warning')) aviso = true;
+      if (l.startsWith('error')) aviso = false;
+      if (!aviso && !RegExp(r'^\s*\|?[\s|]*$').hasMatch(l)) out.add(l);
+    }
+    return out.join('\n');
   }
 
   /// Líneas de error que no estaban antes del cambio. Los números se ignoran:

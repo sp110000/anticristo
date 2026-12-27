@@ -107,13 +107,13 @@ class _EnlaceSectionState extends State<EnlaceSection> {
     final s = _app.servidor;
     final abierto = s?.puerto != null;
     void Function()? si(void Function() f) => _ocupado ? null : f;
-    const chico = TextStyle(fontSize: 12, color: AppColors.textMuted);
+    final chico = TextStyle(fontSize: 12, color: AppColors.textMuted);
     return Container(
       padding: const EdgeInsets.fromLTRB(4, 4, 12, 12),
       decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(12)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(16, 8, 0, 4),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 0, 4),
           child: Text('En pruebas. Lo que escribas viaja cifrado al equipo que elijas.', style: chico),
         ),
         if (_app.puedeCompartir)
@@ -124,7 +124,7 @@ class _EnlaceSectionState extends State<EnlaceSection> {
               await (v ? _app.compartir() : _app.dejarDeCompartir());
             }),
             title: const Text('Compartir el modelo de este PC', style: TextStyle(fontSize: 14)),
-            subtitle: const Text('Con tus teléfonos, en tu wifi. Se apaga al cerrar la app.', style: chico),
+            subtitle: Text('Con tus teléfonos, en tu wifi. Se apaga al cerrar la app.', style: chico),
           ),
         if (abierto)
           Padding(

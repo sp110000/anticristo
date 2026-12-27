@@ -3,7 +3,7 @@
 //
 // lib/services/seguridad/informe.dart
 //
-// La revisión de seguridad en texto, para la terminal (`anticristo-code
+// La revisión de seguridad en texto, para la terminal (`intelligence-code
 // seguridad`). La app enseña lo mismo en seguridad_screen.dart.
 
 import '../code/repository.dart';

@@ -1,6 +1,6 @@
 name: anticristo_cuerpo
 description: >-
-  Lo que Anticristo necesita para dirigir una máquina que se mueve: misiones validadas,
+  Lo que Intelligence necesita para dirigir una máquina que se mueve: misiones validadas,
   guardián, adaptadores y caja negra. Opcional: la app no depende de este paquete.
 version: 0.1.0
 publish_to: none

@@ -4,7 +4,7 @@
 // lib/services/server/servidor_openai.dart
 //
 // El servidor en sí, sin Flutter: lo usan la app (`LocalApiServer`) y la
-// terminal (`anticristo-code serve`).
+// terminal (`intelligence-code serve`).
 //
 // Seguridad (es una puerta de red en el equipo del usuario):
 //   - escucha SOLO en 127.0.0.1 (no accesible desde otros equipos);

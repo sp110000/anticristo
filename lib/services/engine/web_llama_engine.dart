@@ -121,6 +121,7 @@ class WebLlamaEngine implements InferenceEngine {
           _penaltyLastN,
           _stopSequences.map((s) => s.toJS).toList().toJS,
           handle.toJS,
+          options?.gramatica ?? '',
         )
         .toDart;
     return result.toDart;

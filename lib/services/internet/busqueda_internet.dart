@@ -118,7 +118,7 @@ class BusquedaInternet extends ChangeNotifier {
       http.Client c, FuenteInternet f, String q) async {
     final r = await c
         // El navegador no deja cambiar esta cabecera y ya manda la suya.
-        .get(direccion(f, q), headers: kIsWeb ? null : {'user-agent': 'Anticristo'})
+        .get(direccion(f, q), headers: kIsWeb ? null : {'user-agent': 'Intelligence'})
         .timeout(const Duration(seconds: 15));
     if (r.statusCode != 200) throw _Codigo(r.statusCode);
     if (r.bodyBytes.length > _maxRespuesta) throw const FormatException();

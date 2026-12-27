@@ -113,7 +113,7 @@ class _DiagnosticoNavegadorScreenState
               : ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
-                    const Text(
+                    Text(
                       'Haz una captura de esta pantalla (o pulsa Copiar) y '
                       'envíala para investigar un fallo. No se envía nada '
                       'automáticamente.',
@@ -135,7 +135,7 @@ class _DiagnosticoNavegadorScreenState
                       ('Almacenamiento persistente', _siNo(d['persistente'])),
                     ]),
                     _bloque('NAVEGADOR', [
-                      ('Versión de Anticristo', kAppVersion),
+                      ('Versión de Intelligence', kAppVersion),
                       ('Núcleos', '${d['nucleos'] ?? '—'}'),
                       (
                         'Memoria (aprox.)',
@@ -159,7 +159,7 @@ class _DiagnosticoNavegadorScreenState
   Widget _cabecera(String t) => Padding(
         padding: const EdgeInsets.only(top: 12, bottom: 6),
         child: Text(t,
-            style: const TextStyle(
+            style: TextStyle(
                 color: AppColors.textMuted,
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
@@ -185,12 +185,12 @@ class _DiagnosticoNavegadorScreenState
             Expanded(
                 child: Text(a,
                     style:
-                        const TextStyle(color: AppColors.text, fontSize: 13))),
+                        TextStyle(color: AppColors.text, fontSize: 13))),
             const SizedBox(width: 8),
             Flexible(
               child: Text(b,
                   textAlign: TextAlign.right,
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: AppColors.text,
                       fontSize: 13,
                       fontWeight: FontWeight.w600)),
@@ -202,7 +202,7 @@ class _DiagnosticoNavegadorScreenState
   Widget _texto(String t) => Padding(
         padding: const EdgeInsets.only(top: 6),
         child: SelectableText(t,
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
       );
 
   Widget _bloque(String titulo, List<(String, String)> filas) => Column(
@@ -246,7 +246,7 @@ class _DiagnosticoNavegadorScreenState
         _fila(nombre, _mb(f['bytes'])),
         if (incompleto)
           Text('⚠ Incompleto: debería tener ${_mb(esperado)}',
-              style: const TextStyle(color: AppColors.danger, fontSize: 12)),
+              style: TextStyle(color: AppColors.danger, fontSize: 12)),
       ],
     );
   }
@@ -271,7 +271,7 @@ class _DiagnosticoNavegadorScreenState
       children: [
         _cabecera('PRUEBA DE ESCRITURA'),
         _caja([
-          const Text(
+          Text(
             'Escribe un fichero de prueba, comprueba que el navegador lo '
             'guarda entero y lo borra. 2 GB equivale a un modelo de 3B.',
             style: TextStyle(color: AppColors.textMuted, fontSize: 12),
@@ -311,7 +311,7 @@ class _DiagnosticoNavegadorScreenState
                 child: SelectableText(
                   '${e['cuando']}\n${e['contexto']}\n'
                   '${e['tipo'] ?? 'Error'}: ${e['error']}',
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: AppColors.text, fontSize: 12, height: 1.4),
                 ),
               ),

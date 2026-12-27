@@ -86,6 +86,7 @@ extension type VierordtGlue._(JSObject _) implements JSObject {
     int penaltyLastN,
     JSArray<JSString> stopSeqs,
     JSFunction onToken,
+    String gramatica,
   );
 
   /// Aborta la generación en curso.

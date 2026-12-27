@@ -1,4 +1,4 @@
-// Git local de Anticristo Code: commits con archivos nuevos, mensaje y ramas.
+// Git local de Intelligence Code: commits con archivos nuevos, mensaje y ramas.
 import 'dart:io';
 
 import 'package:test/test.dart';

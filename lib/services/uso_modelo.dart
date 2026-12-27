@@ -6,7 +6,7 @@
 /// Quién puede reservar el modelo cargado durante una tarea completa.
 enum UsuarioModelo {
   chat('El chat'),
-  code('Anticristo Code'),
+  code('Intelligence Code'),
 
   /// La API local o el enlace con otro equipo, mientras responden: sin reserva, escribir
   /// en el chat cortaba su respuesta y el programa la daba por completa.

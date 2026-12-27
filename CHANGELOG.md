@@ -5,7 +5,47 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
-## [Sin publicar]
+## [1.14.0] - 2026-12-26
+
+### Intelligence
+- **Anticristo pasa a llamarse Intelligence**, y Anticristo Code, Intelligence Code. Las carpetas de
+  datos, el paquete de Android y los nombres de las descargas no cambian: al actualizar se
+  conservan los datos locales de las apps instaladas. En la web, cada dominio tiene su propio almacenamiento. En Linux la orden es `intelligence-code`; `anticristo-code` sigue valiendo.
+- **Logo nuevo que reacciona**: en espera parpadea y mira a los lados, escucha mientras escribes,
+  piensa, mueve la boca al responder o al leer en voz alta, y sonríe al terminar.
+- **Naranja #FF6A13** de historiasclinicas.net en lugar del rojo.
+- **Modo oscuro**, claro o el del sistema (Ajustes → Apariencia).
+- **Chat rediseñado**: respuestas a todo el ancho con columna de lectura, cuadro de texto flotante,
+  Intro para enviar en el ordenador y botón para volver al final. Subir a leer ya no te devuelve
+  abajo con cada palabra.
+- **En el ordenador, el menú lateral sigue a la vista** con un chat abierto, con tus conversaciones
+  recientes y «Chat nuevo».
+- El catálogo se pide a la dirección nueva y, si no responde, a la anterior.
+
+### Intelligence Code
+- Memoria por proyecto, límites de gasto, puntos de control y evaluación de candidatos.
+- Generación de pruebas compatible con Java 11 y ejecución de Dart con el SDK de Flutter de solo lectura.
+- En [22 tareas con Qwen 3.5 4B](https://github.com/sp110000/anticristo/actions/runs/52028743648), la revisión preliminar y 1.13.0 resolvieron 18 cada una. El tiempo acumulado aumentó un 24 %. La prueba excluye proyectos nuevos.
+- **Proyectos desde cero en varios lenguajes.** Reconoce el lenguaje del encargo, pone la
+  configuración, reparte el código en archivos y los escribe de uno en uno. Una carpeta vacía ya se
+  puede abrir; antes daba error. En el escritorio, «Proyecto nuevo» crea una carpeta en
+  Documentos/Intelligence, donde se compila y se prueba lo que haya instalado.
+- **El formato lo garantiza el motor.** llama.cpp y wllama reciben una gramática y el modelo no
+  puede contestar otra cosa que acciones o código. En iOS (fllama) se sigue leyendo lo que escriba.
+- **Compilador en el bucle.** Cada archivo nuevo se compila antes de escribir el siguiente. Se suman
+  `cargo check`, `go build` y la comprobación de TypeScript sin `tsconfig.json`.
+- **Arreglos sin modelo.** Los imports y cabeceras que pide el compilador de Rust, Go, C y C++ los
+  pone el código.
+- **Dos versiones deciden.** Si falla una prueba escrita por el modelo, se escribe otra versión
+  independiente: si las dos la fallan, la prueba está mal y se descarta.
+- «Crea una app de Flutter…» o «una página web…» en un proyecto nuevo parte de una plantilla que
+  ya funciona y el modelo adapta un solo archivo. Antes copiaba el ejemplo de JavaScript.
+- Si el proyecto abierto no es de Flutter, lo dice y no lo toca.
+- El ejemplo inicial ya no cuenta como trabajo del agente, y las pruebas que ya había se
+  distinguen de las del encargo.
+- Las respuestas sin formato válido cuentan como atasco: se pide solo el código y, si tampoco,
+  se para. Antes insistía hasta siete veces.
+- En la web, un modelo pequeño usa 4096 tokens aunque el navegador no diga la memoria (Firefox).
 
 ## [1.13.0] · 2026-12-26
 

@@ -136,7 +136,7 @@ class _DocumentoScreenState extends State<DocumentoScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 14, bottom: 4),
               child: Text('$sitio',
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: AppColors.textMuted, fontSize: 12)),
             ),
           if (nuevaRuta)

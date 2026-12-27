@@ -135,14 +135,14 @@ class _AplicarCambiosScreenState extends State<AplicarCambiosScreen> {
               '${widget.proyecto.nombre} · ${widget.proyecto.raiz}\n'
               '${_nuevo ? 'Fichero NUEVO' : 'Cambios'}: +$mas −$menos. '
               'Revisa antes de aplicar: el modelo puede equivocarse.',
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 12),
             ),
           ),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Text(_error!,
-                  style: const TextStyle(color: AppColors.danger)),
+                  style: TextStyle(color: AppColors.danger)),
             ),
           Expanded(
             child: d == null
@@ -152,8 +152,8 @@ class _AplicarCambiosScreenState extends State<AplicarCambiosScreen> {
                     itemBuilder: (_, i) {
                       final l = d[i];
                       final (fondo, signo) = switch (l.op) {
-                        DiffOp.anadida => (const Color(0xFFE7F6EC), '+'),
-                        DiffOp.quitada => (const Color(0xFFFDECEA), '−'),
+                        DiffOp.anadida => (AppColors.fondoAnadido, '+'),
+                        DiffOp.quitada => (AppColors.fondoQuitado, '−'),
                         DiffOp.igual => (Colors.transparent, ' '),
                       };
                       return Container(

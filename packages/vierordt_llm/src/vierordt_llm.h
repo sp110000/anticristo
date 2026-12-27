@@ -23,7 +23,7 @@
 extern "C" {
 #endif
 
-#define VLLM_ABI_VERSION 6
+#define VLLM_ABI_VERSION 7
 
 typedef struct vllm_model vllm_model;
 
@@ -84,6 +84,11 @@ VLLM_API const char *vllm_memory(vllm_model *m);
 VLLM_API int32_t vllm_generate(vllm_model *m, const char *prompt,
                                vllm_sampling s, const char *const *stops,
                                int32_t n_stops, vllm_token_cb cb, void *user);
+
+// Gramática GBNF (ABI 7) que tienen que cumplir las siguientes vllm_generate:
+// el motor no deja salir otra cosa. NULL o "" la quita. Devuelve 0, o -1 si la
+// gramática no es válida (y entonces no queda ninguna).
+VLLM_API int32_t vllm_set_grammar(vllm_model *m, const char *gbnf);
 
 // Tokens del prompt reutilizados de la caché KV en la última vllm_generate
 // (diagnóstico). La caché se conserva entre peticiones: solo se evalúa lo que

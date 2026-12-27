@@ -111,7 +111,7 @@ class LlamaCppEngine implements InferenceEngine {
     return buf.toString();
   }
 
-  /// Muestreo efectivo: los valores por defecto de Anticristo ([_sampling])
+  /// Muestreo efectivo: los valores por defecto de Intelligence ([_sampling])
   /// con lo que pida [options] encima. Público para tests y diagnóstico.
   static LlamaSampling samplingFor(GenerationOptions? options) {
     if (options == null) return _sampling;
@@ -124,6 +124,7 @@ class LlamaCppEngine implements InferenceEngine {
       repeatPenalty: options.repeatPenalty ?? _sampling.repeatPenalty,
       repeatLastN: _sampling.repeatLastN,
       seed: options.seed ?? _sampling.seed,
+      gramatica: options.gramatica ?? '',
     );
   }
 

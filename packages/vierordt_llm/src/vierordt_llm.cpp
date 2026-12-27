@@ -60,6 +60,7 @@ struct vllm_model {
   std::vector<punto> puntos;  // ordenados por n
   // Borrador por copia (prompt lookup): tokens propuestos por paso, 0 = no.
   int32_t max_borrador = 0;
+  std::string gramatica;  // GBNF, vacía = sin restricción
   int32_t last_aceptados = 0;
   int32_t last_propuestos = 0;
   reparto sitio;
@@ -582,6 +583,54 @@ void vllm_set_lookup(vllm_model *m, int32_t max_draft) {
 
 int32_t vllm_last_reused(vllm_model *m) { return m ? m->last_reused : 0; }
 
+int32_t vllm_set_grammar(vllm_model *m, const char *gbnf) {
+  if (!m) return -1;
+  m->gramatica.clear();
+  if (!gbnf || !*gbnf) return 0;
+  llama_sampler *g = llama_sampler_init_grammar(m->vocab, gbnf, "root");
+  if (!g) return -1;
+  llama_sampler_free(g);
+  m->gramatica = gbnf;
+  return 0;
+}
+
+// Elige con la cadena y solo si la gramática rechaza lo elegido la aplica a todo
+// el vocabulario: comprobar 150 000 tokens en cada paso frenaría la generación.
+// Sin salida posible devuelve LLAMA_TOKEN_NULL.
+static llama_token elegir(vllm_model *m, llama_sampler *cadena,
+                          llama_sampler *gramatica,
+                          std::vector<llama_token_data> &cand, int32_t idx) {
+  if (!gramatica) return llama_sampler_sample(cadena, m->ctx, idx);
+  const float *logits = llama_get_logits_ith(m->ctx, idx);
+  const int32_t n = llama_vocab_n_tokens(m->vocab);
+  for (int vuelta = 0; vuelta < 2; ++vuelta) {
+    cand.resize((size_t)n);
+    for (llama_token t = 0; t < n; ++t) cand[(size_t)t] = {t, logits[t], 0.f};
+    llama_token_data_array a = {cand.data(), cand.size(), -1, false};
+    if (vuelta == 1) {
+      llama_sampler_apply(gramatica, &a);
+      bool alguno = false;
+      for (size_t i = 0; i < a.size && !alguno; ++i) alguno = !std::isinf(a.data[i].logit);
+      if (!alguno) return LLAMA_TOKEN_NULL;
+    }
+    llama_sampler_apply(cadena, &a);
+    if (a.selected < 0) return LLAMA_TOKEN_NULL;
+    const llama_token id = a.data[a.selected].id;
+    if (vuelta == 0) {
+      llama_token_data uno = {id, 1.f, 0.f};
+      llama_token_data_array solo = {&uno, 1, -1, false};
+      llama_sampler_apply(gramatica, &solo);
+      if (std::isinf(uno.logit)) continue;
+    } else if (std::isinf(a.data[a.selected].logit)) {
+      return LLAMA_TOKEN_NULL;
+    }
+    llama_sampler_accept(cadena, id);
+    llama_sampler_accept(gramatica, id);
+    return id;
+  }
+  return LLAMA_TOKEN_NULL;
+}
+
 int32_t vllm_generate(vllm_model *m, const char *prompt, vllm_sampling s,
                       const char *const *stops_c, int32_t n_stops,
                       vllm_token_cb cb, void *user) {
@@ -642,6 +691,12 @@ int32_t vllm_generate(vllm_model *m, const char *prompt, vllm_sampling s,
     llama_sampler_chain_add(smpl, llama_sampler_init_dist(s.seed));
   }
 
+  llama_sampler *gram =
+      m->gramatica.empty()
+          ? nullptr
+          : llama_sampler_init_grammar(m->vocab, m->gramatica.c_str(), "root");
+  std::vector<llama_token_data> cand;
+
   llama_batch_ext *batch = llama_batch_ext_init(m->ctx);
   int32_t result = 0;
   int32_t generated = 0;
@@ -655,7 +710,7 @@ int32_t vllm_generate(vllm_model *m, const char *prompt, vllm_sampling s,
     char buf[512];
     // Emite un token. Devuelve false cuando hay que terminar.
     auto emitir = [&](llama_token id) {
-      if (llama_vocab_is_eog(m->vocab, id)) return false;
+      if (id == LLAMA_TOKEN_NULL || llama_vocab_is_eog(m->vocab, id)) return false;
       const int32_t n = llama_token_to_piece(m->vocab, id, buf, sizeof(buf), 0, false);
       if (n > 0) pending.append(buf, (size_t)n);
       ++generated;
@@ -680,7 +735,7 @@ int32_t vllm_generate(vllm_model *m, const char *prompt, vllm_sampling s,
 
     std::vector<llama_token> borrador, lote;
     int32_t largo = std::min(4, m->max_borrador);  // se adapta a los aciertos
-    llama_token id = llama_sampler_sample(smpl, m->ctx, -1);
+    llama_token id = elegir(m, smpl, gram, cand, -1);
     bool sigue = !m->stop.load() && emitir(id);
     while (sigue) {
       const int32_t pos = (int32_t)m->kv_tokens.size();
@@ -697,7 +752,7 @@ int32_t vllm_generate(vllm_model *m, const char *prompt, vllm_sampling s,
       }
       size_t ok = 0;
       while (true) {
-        id = llama_sampler_sample(smpl, m->ctx, (int32_t)ok);
+        id = elegir(m, smpl, gram, cand, (int32_t)ok);
         const bool acierto = ok < borrador.size() && id == borrador[ok];
         sigue = emitir(id);
         if (!acierto) break;
@@ -731,6 +786,7 @@ int32_t vllm_generate(vllm_model *m, const char *prompt, vllm_sampling s,
 
   llama_batch_ext_free(batch);
   llama_sampler_free(smpl);
+  if (gram) llama_sampler_free(gram);
   m->stop.store(false);
   return result < 0 ? result : generated;
 }

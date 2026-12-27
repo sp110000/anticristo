@@ -49,6 +49,10 @@ class GenerationOptions {
   final List<String> stop;
   final GenerationUsage? usage;
 
+  /// Gramática GBNF que tiene que cumplir la respuesta. La aplican llama.cpp y
+  /// wllama; fllama (iOS) la ignora.
+  final String? gramatica;
+
   const GenerationOptions({
     this.maxTokens,
     this.temperature,
@@ -57,6 +61,7 @@ class GenerationOptions {
     this.repeatPenalty,
     this.stop = const [],
     this.usage,
+    this.gramatica,
   });
 }
 

@@ -3,7 +3,7 @@
 #   bash ensayo/ensayo.sh <dron|planeador|auto> <mision|paro|apagon> [ritmo] [número]
 #     mision  la completa y acaba donde debe
 #     paro    una persona pulsa el paro a mitad
-#     apagon  Anticristo muere de golpe a mitad: la máquina tiene que salvarse sola
+#     apagon  Intelligence muere de golpe a mitad: la máquina tiene que salvarse sola
 # Necesita: python3 con pymavlink (PYTHON=...), dart o CUERPO=<ejecutable>. Baja el simulador.
 set -uo pipefail
 raiz="$(cd "$(dirname "$0")/.." && pwd)"
@@ -36,7 +36,7 @@ h="$( (cuerpo revisa "$ficha" "$mision") | sed -n 's/.*Huella //p')"
 [ -n "$h" ] || { echo "La misión no vale"; exit 1; }
 (cuerpo ejecuta "$ficha" "$mision" --aprobada "$h" --conecta "127.0.0.1:$puerto" --ritmo "$ritmo" --caja "$d/caja.log") >"$d/log" 2>&1 & e=$!
 acaba=base; [ "$tipo" = planeador ] && acaba=cerca; [ "$caso" = paro ] && acaba=da-igual
-[ "$caso$tipo" = apagonauto ] && acaba=da-igual # un auto sin Anticristo se para donde esté
+[ "$caso$tipo" = apagonauto ] && acaba=da-igual # un auto sin Intelligence se para donde esté
 "${PYTHON:-python3}" "$raiz/ensayo/juez.py" "$ficha" $((puerto + 2)) "${TOPE:-240}" "$acaba" >"$d/juez" 2>&1 & j=$!
 if [ "$caso" != mision ]; then
   until grep -q "Paso 3" "$d/log" || ! kill -0 $e 2>/dev/null; do sleep 0.2; done

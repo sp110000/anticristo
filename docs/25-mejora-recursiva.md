@@ -1,6 +1,6 @@
-# 25 · Mejora recursiva de Anticristo Code
+# 25 · Mejora recursiva de Intelligence Code
 
-Anticristo Code propone un cambio de su propio código, se mide con encargos que no ha
+Intelligence Code propone un cambio de su propio código, se mide con encargos que no ha
 visto y **una persona decide**. Nada se aplica, se sube ni se publica solo.
 
 ```sh

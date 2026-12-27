@@ -18,7 +18,7 @@ import io.flutter.plugin.platform.PlatformViewFactory
 import java.io.ByteArrayInputStream
 
 /**
- * Vista previa de Anticristo Code. La página llega entera desde Dart y se
+ * Vista previa de Intelligence Code. La página llega entera desde Dart y se
  * carga en un origen que no existe (`vista.invalid`): sin red, sin archivos del
  * teléfono, sin cookies y sin ningún objeto de la app a su alcance.
  */

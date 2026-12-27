@@ -12,3 +12,5 @@ Future<void> escribirFicheroProyecto(
     throw UnsupportedError('No disponible en el navegador.');
 
 Future<bool> existeFicheroProyecto(String raiz, String ruta) async => false;
+
+Future<String?> carpetaNueva(String nombre) async => null;

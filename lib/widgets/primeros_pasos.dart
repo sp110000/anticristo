@@ -12,6 +12,7 @@ import '../app_colors.dart';
 import '../screens/mis_modelos_screen.dart';
 import '../services/model_manager.dart';
 import '../services/platform/descargas.dart';
+import 'logo_intelligence.dart';
 
 class PrimerosPasos extends StatelessWidget {
   const PrimerosPasos({
@@ -33,9 +34,11 @@ class PrimerosPasos extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('¿Qué quieres hacer?',
+            const Center(child: LogoIntelligence(size: 132)),
+            const SizedBox(height: 22),
+            Text('¿Qué quieres hacer?',
                 style: TextStyle(
-                    color: AppColors.text, fontSize: 24, fontWeight: FontWeight.w700)),
+                    color: AppColors.text, fontSize: 26, letterSpacing: -0.6, fontWeight: FontWeight.w700)),
             const SizedBox(height: 16),
             _opcion(Icons.code_rounded, 'Programar',
                 'Abre o crea un proyecto y edítalo con la IA', alProgramar),
@@ -53,7 +56,7 @@ class PrimerosPasos extends StatelessWidget {
                     icon: const Icon(Icons.download_rounded, size: 18),
                     label: Text(app.$1))
               else
-                const Text(
+                Text(
                     'Para tenerla como app, usa «Añadir a pantalla de inicio» o '
                     '«Instalar» en el menú de tu navegador.',
                     style: TextStyle(color: AppColors.textMuted, height: 1.45)),
@@ -68,7 +71,7 @@ class PrimerosPasos extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 8),
         clipBehavior: Clip.antiAlias,
         child: ListTile(
-          leading: Icon(i, color: AppColors.teal),
+          leading: Icon(i, color: AppColors.orange),
           title: Text(titulo, style: const TextStyle(fontWeight: FontWeight.w600)),
           subtitle: Text(detalle),
           trailing: const Icon(Icons.chevron_right_rounded),
@@ -115,14 +118,14 @@ class PrepararIA extends StatelessWidget {
                         ? 'Descargando ${rec.displayName} · ${(p * 100).round()} %'
                         : 'Preparando ${rec.displayName}…'
                     : 'Falta la IA. Se descarga una vez y después funciona sin internet.',
-                style: const TextStyle(color: AppColors.text, height: 1.45)),
+                style: TextStyle(color: AppColors.text, height: 1.45)),
             const SizedBox(height: 12),
             if (bajando)
               LinearProgressIndicator(value: p > 0 && p < 1 ? p : null)
             else ...[
               if (estado == ModelState.error)
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 8),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
                   child: Text('No se pudo preparar. Comprueba la conexión y repite.',
                       style: TextStyle(color: AppColors.danger)),
                 ),
