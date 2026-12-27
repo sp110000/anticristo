@@ -118,7 +118,8 @@ void main() {
     final c = (await t.runAsync(
         () => s.crearCuaderno('Isla del faro', documentos: [id('faro.md')])))!;
     await t.pumpWidget(app(const KnowledgeScreen()));
-    expect(find.text('Isla del faro · 1'), findsOneWidget);
+    expect(find.text('Isla del faro'), findsOneWidget);
+    expect(find.text('1 archivo'), findsOneWidget);
     expect(find.text('huerto.txt'), findsOneWidget);
 
     await t.pumpWidget(app(CuadernoScreen(id: c.id)));

@@ -183,7 +183,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
                   shape: Border(bottom: BorderSide(color: AppColors.line)),
                   leading: const Icon(Icons.folder_outlined, size: 29),
                   title: Text(c.nombre, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text('${c.fuentes.length} archivos'),
+                  subtitle: Text(c.fuentes.length == 1 ? '1 archivo' : '${c.fuentes.length} archivos'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _abrirCuaderno(c.id));
               });
