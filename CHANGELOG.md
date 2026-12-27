@@ -8,7 +8,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ## [1.16.0] - 2026-12-27
 
 - Inicio con monitor animado, acceso directo al chat y acciones compactas. Menú lateral adaptado al tema.
-- Historial en tarjetas, nuevo compositor, paneles de Code, biblioteca, cuadernos y lectura.
+- Historial con separadores, nuevo compositor, paneles de Code, biblioteca, cuadernos y lectura.
 - Accesos agrupados en Ajustes y catálogo al principio de la gestión de modelos.
 
 ## [1.15.0] - 2026-12-27

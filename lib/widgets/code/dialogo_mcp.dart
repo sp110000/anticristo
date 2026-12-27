@@ -45,7 +45,8 @@ class _Servidores extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Herramientas externas (MCP)'),
+    icon: const Icon(Icons.extension_outlined),
+    title: const Text('Herramientas externas (MCP)'),
         content: SizedBox(
           width: 520,
           child: SingleChildScrollView(
@@ -56,7 +57,7 @@ class _Servidores extends StatelessWidget {
                   style: TextStyle(color: AppColors.textMuted, height: 1.4)),
               for (final s in e.servidores)
                 SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
+          shape: Border(bottom: BorderSide(color: AppColors.line)),
                   title: Text(s.nombre),
                   subtitle: Text('${s.orden}\n${s.carpeta}'),
                   value: s.activo,

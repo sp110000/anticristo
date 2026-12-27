@@ -30,7 +30,8 @@ import '../widgets/pedir_texto.dart';
 import 'model_management_screen.dart';
 
 class MisModelosScreen extends StatefulWidget {
-  const MisModelosScreen({super.key});
+  const MisModelosScreen({super.key, this.soloMotor = false});
+  final bool soloMotor;
 
   @override
   State<MisModelosScreen> createState() => _MisModelosScreenState();
@@ -134,7 +135,8 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
         final descargando = m.getState(id) == ModelState.downloading;
         final ocupado = _haciendo != null || descargando || m.uso.titular != null;
         return Scaffold(
-          appBar: AppBar(title: const Entrada(child: Text('Mis modelos'))),
+          appBar: AppBar(centerTitle: true, title: Entrada(child: Text(
+          widget.soloMotor ? 'Ajustes del motor' : 'Mis modelos'))),
           body: LayoutBuilder(builder: (context, box) => ListView(
               padding: EdgeInsets.symmetric(
                   vertical: 16, horizontal: math.max(16, (box.maxWidth - 760) / 2)),
@@ -152,7 +154,8 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
                 child: Text(err, style: TextStyle(color: AppColors.danger)),
               ),
 
-            Wrap(spacing: 8, runSpacing: 8, children: [
+            if (!widget.soloMotor) ...[
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if (_selector.isSupported)
                 FilledButton.icon(
                     onPressed: ocupado
@@ -192,7 +195,8 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
               ),
             for (final f in m.biblioteca) _ficha(f, ocupado),
         const SizedBox(height: 24),
-        const Text('Ajustes del motor',
+        ],
+        if (!widget.soloMotor) const Text('Ajustes del motor',
             style: TextStyle(fontSize: 23, letterSpacing: -.6, fontWeight: FontWeight.w700)),
             _ajustes(ocupado),
             const SizedBox(height: 16),

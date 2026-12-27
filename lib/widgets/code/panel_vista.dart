@@ -141,7 +141,9 @@ class _PanelVistaState extends State<PanelVista> {
   }
 
   Widget _vacio(List<Arranque> opciones) => ListView(padding: const EdgeInsets.all(16), children: [
-        Text(
+    const Text('Vista previa', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+    const SizedBox(height: 12),
+    Text(
             opciones.isNotEmpty
                 ? 'Pulsa «Ver» para poner en marcha la aplicación. Mientras esté abierta, '
                     'lo que edites tú o el agente llega a ella sin guardar nada en el proyecto.'
@@ -197,7 +199,7 @@ class _PanelVistaState extends State<PanelVista> {
       );
 
   Widget _consola(Ejecucion x, bool fallo) => Container(
-        color: AppColors.sidebarRaised,
+    decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(12)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(
             child: SingleChildScrollView(
@@ -211,11 +213,11 @@ class _PanelVistaState extends State<PanelVista> {
                     else if (x.salida.isEmpty)
                       '— En marcha —',
                   ].join('\n'),
-                  style: const TextStyle(
+          style: TextStyle(
                       fontFamily: 'JetBrainsMono',
                       fontSize: 12,
                       height: 1.5,
-                      color: AppColors.onBlackText)),
+            color: AppColors.text)),
             ),
           ),
           if (fallo)

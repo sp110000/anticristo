@@ -202,7 +202,7 @@ class VierordtApp extends StatelessWidget {
       error: AppColors.danger,
     );
     final pill =
-      RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
+      RoundedRectangleBorder(borderRadius: BorderRadius.circular(11));
     OutlineInputBorder borde(Color c, [double ancho = 1]) => OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: c, width: ancho));
@@ -498,7 +498,7 @@ class _MainScreenState extends State<MainScreen> {
             )),
           ),
         ]),
-        bottomNavigationBar: ancho || dentro
+        bottomNavigationBar: ancho || (dentro && MediaQuery.viewInsetsOf(context).bottom > 0)
             ? null
             : ValueListenableBuilder(
                 valueListenable: _seccion,
@@ -510,7 +510,7 @@ class _MainScreenState extends State<MainScreen> {
                         ? Duration.zero
                         : const Duration(milliseconds: 220),
                     selectedIndex: i,
-                    onDestinationSelected: (v) => _seccion.value = v,
+                    onDestinationSelected: _ir,
                     destinations: [
                       for (final d in _destinos)
                         NavigationDestination(

@@ -64,8 +64,8 @@ class AvisoLegalScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bg,
-      appBar: AppBar(title: const Entrada(child: Text('Aviso legal'))),
-      body: ListView(
+      appBar: AppBar(centerTitle: true, title: const Entrada(child: Text('Aviso legal'))),
+      body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 700), child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Text('Intelligence v$kAppVersion',
@@ -82,16 +82,15 @@ class AvisoLegalScreen extends StatelessWidget {
             Text(titulo,
                 style: TextStyle(
                     color: AppColors.text,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600)),
+                fontSize: 21, fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
             Text(texto,
                 style: TextStyle(
-                    color: AppColors.textMuted, fontSize: 15, height: 1.55)),
-            const SizedBox(height: 14),
+                color: AppColors.text, fontSize: 16, height: 1.55)),
+            const SizedBox(height: 24),
           ],
         ],
-      ),
+      ))),
     );
   }
 }

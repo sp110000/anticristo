@@ -133,7 +133,7 @@ class _SeguridadScreenState extends State<SeguridadScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Revisión de seguridad'), actions: [
+    appBar: AppBar(title: const Text('Intelligence'), actions: [
           IconButton(
               tooltip: 'Revisar otra vez',
               onPressed: (_grupos == null || _avance != null) && _error == null ? null : _empezar,
@@ -173,7 +173,12 @@ class _SeguridadScreenState extends State<SeguridadScreen> {
           return Padding(
             padding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(
+                const Text('Revisión de seguridad', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 14),
+                FilledButton.icon(onPressed: _avance == null ? _empezar : null,
+                  icon: const Icon(Icons.refresh), label: const Text('Revisar otra vez')),
+                const SizedBox(height: 18),
+                Text(
                   n == 0
                       ? 'No se ha encontrado ningún problema conocido'
                       : 'Conviene mirar $sitios del proyecto',

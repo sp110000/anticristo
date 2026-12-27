@@ -130,8 +130,8 @@ class _PanelAgenteState extends State<PanelAgente> {
             controller: _scroll,
             padding: const EdgeInsets.all(12),
             children: [
-              const PrepararIA(codigo: true),
-              if (e.mensajes.isEmpty) widget.vacio,
+                if (e.mensajes.isEmpty) widget.vacio,
+                const PrepararIA(codigo: true),
               ..._mensajes(),
               if (e.ocupado) Entrada(child: _enCurso()),
               if (!e.ocupado && e.interrumpida != null) _continuar(),
@@ -185,54 +185,62 @@ class _PanelAgenteState extends State<PanelAgente> {
             ]),
           ),
           if (e.repo != null)
-            PopupMenuButton<String>(
-              tooltip: 'Opciones del agente',
-              enabled: !e.bloqueado,
-              icon: const Icon(Icons.tune, size: 20),
-              onSelected: (v) {
-                if (v == 'paralelo') e.paralelo = !e.paralelo;
-                if (v == 'seguir') e.seguir = !e.seguir;
-                if (v == 'documentos') e.usarDocumentos = !e.usarDocumentos;
-                if (v == 'mcp') mostrarMcp(context, e);
-                if (v == 'recuerdos') _verMemoria(context);
-                if (v == 'memoria') {
-                  e.cambiarMemoria(!e.usarMemoria);
-                } else if (v == 'olvidar') {
-                  e.cambiarMemoria(true, borrar: true);
-                }
-                e.avisar();
-              },
-              itemBuilder: (_) => [
-                CheckedPopupMenuItem(
-                    value: 'seguir',
-                    checked: e.seguir,
-                    child: const Text('Enseñar cada archivo que cambia')),
-                CheckedPopupMenuItem(
-                    value: 'documentos',
-                    checked: e.usarDocumentos,
-                    child: const Text('Consultar mis documentos')),
-                if (parallelAvailable && e.repo!.canTest)
-                  CheckedPopupMenuItem(
-                      value: 'paralelo',
-                      checked: e.paralelo,
-                      child: const Text('Dos agentes en paralelo')),
-                CheckedPopupMenuItem(
-                    value: 'memoria',
-                    checked: e.usarMemoria,
-                    child: const Text('Recordar este proyecto')),
-                if (ClienteMcp.disponible)
-                  const PopupMenuItem(value: 'mcp', child: Text('Herramientas externas (MCP)…')),
-                if (e.usarMemoria) ...const [
-                  PopupMenuItem(value: 'recuerdos', child: Text('Ver lo que recuerda')),
-                  PopupMenuItem(value: 'olvidar', child: Text('Borrar lo recordado')),
-                ],
-              ],
-            )
+          IconButton(tooltip: 'Opciones del agente',
+            onPressed: e.bloqueado ? null : _opciones, icon: const Icon(Icons.tune, size: 20))
           else
             Icon(Icons.expand_more, color: AppColors.placeholder),
         ]),
       ),
     );
+  }
+
+  Future<void> _opciones() async {
+    final opcion = await showModalBottomSheet<String>(
+      context: context, isScrollControlled: true, useSafeArea: true, showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, actualizar) {
+        void cambiar(VoidCallback accion) {
+          if (e.bloqueado || e.repo == null) return;
+          actualizar(accion);
+          e.avisar();
+        }
+        return SafeArea(child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('Opciones del agente', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 18),
+            SegmentedButton<ModoCode>(showSelectedIcon: false, segments: const [
+              ButtonSegment(value: ModoCode.preguntar, label: Text('Preguntar')),
+              ButtonSegment(value: ModoCode.planificar, label: Text('Planificar')),
+              ButtonSegment(value: ModoCode.programar, label: Text('Programar')),
+            ], selected: {e.modo}, onSelectionChanged: (s) => cambiar(() => e.modo = s.first)),
+            const SizedBox(height: 12),
+            SwitchListTile(title: const Text('Enseñar cada archivo que cambia'),
+              value: e.seguir, onChanged: (v) => cambiar(() => e.seguir = v)),
+            SwitchListTile(title: const Text('Consultar mis documentos'),
+              value: e.usarDocumentos, onChanged: (v) => cambiar(() => e.usarDocumentos = v)),
+            if (parallelAvailable && e.repo?.canTest == true)
+              SwitchListTile(title: const Text('Dos agentes en paralelo'),
+                value: e.paralelo, onChanged: (v) => cambiar(() => e.paralelo = v)),
+            SwitchListTile(title: const Text('Recordar este proyecto'),
+              value: e.usarMemoria, onChanged: (v) => cambiar(() { e.cambiarMemoria(v); })),
+            if (ClienteMcp.disponible)
+              ListTile(leading: const Icon(Icons.extension_outlined), title: const Text('Herramientas externas (MCP)…'),
+                onTap: () => Navigator.pop(ctx, 'mcp')),
+            if (e.usarMemoria) ...[
+              ListTile(leading: const Icon(Icons.book_outlined), title: const Text('Ver lo que recuerda'),
+                onTap: () => Navigator.pop(ctx, 'recuerdos')),
+              ListTile(leading: const Icon(Icons.delete_outline), title: const Text('Borrar lo recordado'),
+                onTap: () => Navigator.pop(ctx, 'olvidar')),
+            ],
+          ])));
+      }));
+    if (!mounted || e.repo == null || e.bloqueado) return;
+    if (opcion == 'mcp') mostrarMcp(context, e);
+    if (opcion == 'recuerdos') _verMemoria(context);
+    if (opcion == 'olvidar') {
+      e.cambiarMemoria(true, borrar: true);
+      e.avisar();
+    }
   }
 
   Future<void> _verMemoria(BuildContext context) async {
@@ -412,7 +420,7 @@ class _PanelAgenteState extends State<PanelAgente> {
           controller: widget.tarea,
           focusNode: widget.foco,
           enabled: !e.ocupado,
-          minLines: 2,
+            minLines: 1,
           maxLines: 6,
           decoration: InputDecoration(
               isDense: true,

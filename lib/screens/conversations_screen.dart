@@ -9,7 +9,7 @@ import '../app_colors.dart';
 import '../widgets/primeros_pasos.dart';
 import '../widgets/logo_intelligence.dart';
 import '../app_state.dart';
-import '../app_version.dart';
+
 import '../models/conversation.dart';
 
 class ConversationsScreen extends StatefulWidget {
@@ -53,24 +53,13 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
         title: MediaQuery.sizeOf(context).width >= 900
             ? const Text('Conversaciones')
             : Row(children: [
-                const LogoIntelligence(size: 45),
-          const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Intelligence',
-                  style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 19,
-                      color: AppColors.text)),
-              Text('v$kAppVersion',
-                  style: TextStyle(fontSize: 10, color: AppColors.textMuted)),
-            ],
-          ),
+                const LogoIntelligence(size: 36),
+                const SizedBox(width: 8),
+                const Flexible(child: Text('Intelligence', style: TextStyle(fontSize: 20))),
         ]),
         actions: [
-          if (!mostrarTitulo && MediaQuery.sizeOf(context).width < 900) ...[
-            IconButton.filled(
+          if (MediaQuery.sizeOf(context).width < 900) ...[
+            IconButton(
               tooltip: 'Chat nuevo',
               icon: const Icon(Icons.edit_square, size: 20),
               onPressed: () => _newChat(context),
@@ -186,7 +175,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
     return ListView.separated(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       itemCount: items.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 6),
+      separatorBuilder: (_, __) => Divider(height: 1, indent: 12, endIndent: 12, color: AppColors.line),
       itemBuilder: (_, i) {
         final conv = items[i];
         final encabezado = grupo(conv);
@@ -367,14 +356,12 @@ class _ConvTile extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(16),
+            color: Colors.transparent,
           ),
           child: Row(
             children: [
-              Icon(isFavorite ? Icons.star_rounded : Icons.chat_bubble_outline_rounded,
-                color: isFavorite ? AppColors.teal : AppColors.muted, size: 19),
-              const SizedBox(width: 12),
+              if (isFavorite) Padding(padding: const EdgeInsets.only(right: 8),
+                child: Icon(Icons.star_rounded, color: AppColors.teal, size: 18)),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

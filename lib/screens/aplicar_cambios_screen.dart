@@ -127,10 +127,14 @@ class _AplicarCambiosScreenState extends State<AplicarCambiosScreen> {
     final (mas, menos) = d == null ? (0, 0) : LineDiff.resumen(d);
     return Scaffold(
       backgroundColor: AppColors.bg,
-      appBar: AppBar(title: Entrada(child: Text(widget.ruta))),
-      body: Column(
+      appBar: AppBar(centerTitle: true, title: const Entrada(child: Text('Aplicar cambios'))),
+      body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 900),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          ListTile(leading: const Icon(Icons.insert_drive_file_outlined),
+            title: Text(widget.ruta, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w700))),
           Padding(
             padding: const EdgeInsets.all(12),
             child: Text(
@@ -171,10 +175,9 @@ class _AplicarCambiosScreenState extends State<AplicarCambiosScreen> {
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.all(12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              child: Wrap(alignment: WrapAlignment.end,
                 children: [
-                  TextButton(
+                  OutlinedButton(
                     onPressed: () => Navigator.pop(context),
                     child: const Text('Cancelar'),
                   ),
@@ -191,7 +194,7 @@ class _AplicarCambiosScreenState extends State<AplicarCambiosScreen> {
             ),
           ),
         ],
-      ),
+      ))),
     );
   }
 }

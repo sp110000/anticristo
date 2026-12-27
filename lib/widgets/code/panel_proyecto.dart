@@ -70,9 +70,13 @@ class _PanelProyectoState extends State<PanelProyecto> {
   Widget build(BuildContext context) {
     final repo = e.repo!;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(12, 6, 4, 0),
+      Container(
+        margin: const EdgeInsets.all(8),
+        decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(12)),
+        padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
         child: Row(children: [
+          const Icon(Icons.folder_open_outlined, size: 22),
+          const SizedBox(width: 8),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(repo.nombre,

@@ -372,27 +372,23 @@ class _ChatScreenState extends State<ChatScreen> {
               )),
               ]),
               actions: [
-                IconButton(
-                  tooltip: 'Intelligence Code',
-                  icon: const Icon(Icons.code, size: 20),
-                  onPressed: state.isLoading || state.isLoadingModel
-                      ? null
-                      : () => Navigator.of(context).push(MaterialPageRoute<void>(
-                          builder: (_) => CodeScreen(estudio: Estudio.app))),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.memory, size: 20),
-                  tooltip: 'Mis modelos',
-                  onPressed: state.isLoadingModel
-                      ? null
-                      : () => Navigator.of(context).push(MaterialPageRoute<void>(
-                          builder: (_) => const MisModelosScreen())),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.ios_share_rounded, size: 20),
-                  tooltip: 'Exportar conversación',
-                  onPressed:
-                      state.activeMessages.isEmpty ? null : _showExportSheet,
+                PopupMenuButton<String>(
+                  tooltip: 'Opciones del chat',
+                  onSelected: (item) {
+                    if (item == 'exportar') _showExportSheet();
+                    if (item == 'code') Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => CodeScreen(estudio: Estudio.app)));
+                    if (item == 'modelos') Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => const MisModelosScreen()));
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: 'modelos', enabled: !state.isLoadingModel, child: const Text('Mis modelos')),
+                    PopupMenuItem(value: 'code', enabled: !state.isLoading && !state.isLoadingModel,
+                      child: const Text('Intelligence Code')),
+                    PopupMenuItem(value: 'exportar', enabled: state.activeMessages.isNotEmpty,
+                      child: const Text('Exportar conversación')),
+                  ],
+                  icon: const Icon(Icons.more_horiz),
                 ),
                 _buildStatusBadge(state),
               ],
@@ -613,7 +609,7 @@ class _ChatScreenState extends State<ChatScreen> {
         constraints: const BoxConstraints(maxWidth: 640),
         child: Column(
         children: [
-          CaraViva(cambios: _senales, estado: _cara, escritura: _controller, size: 126),
+          CaraViva(cambios: _senales, estado: _cara, escritura: _controller, size: 102),
           const SizedBox(height: 18),
           Text('¿En qué te ayudo?',
               textAlign: TextAlign.center,
@@ -697,6 +693,10 @@ class _ChatScreenState extends State<ChatScreen> {
         child: MarcoEntrada(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            IconButton(
+              tooltip: 'Buscar en internet',
+              onPressed: state.isLoading ? null : _buscar,
+              icon: Icon(Icons.travel_explore_rounded, size: 21, color: AppColors.textMuted)),
             Expanded(child: ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 180),
             child: Focus(
@@ -750,22 +750,14 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
             ),
           ]),
-          Row(children: [
-            IconButton(
-              tooltip: 'Buscar en internet',
-              onPressed: state.isLoading ? null : _buscar,
-              icon: Icon(Icons.travel_explore_rounded,
-                  size: 22, color: AppColors.textMuted),
-            ),
-            Expanded(
+          if (state.documents.isNotEmpty)
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 8),
               child: ElegirFuentes(
                   state: state,
                   conversationId: widget.conversationId,
                   aFondo: _aFondo,
                   alCambiar: (v) => setState(() => _aFondo = v)),
             ),
-
-          ]),
         ]),
         ),
       ),
