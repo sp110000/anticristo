@@ -5,6 +5,13 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.24.0] - 2026-12-27
+
+### Code
+- Acceso a los archivos desde el nombre del proyecto en teléfono y tableta. Indicador animado y selección accesible de pestañas.
+- Inicio con Abrir ZIP primero, opciones del agente con iconos y resumen de archivos modificados.
+- Ajustes de contraste en el editor, la terminal y la entrada de Vista previa en ambos temas.
+
 ## [1.23.0] - 2026-12-27
 
 - Edición Enlace: pruebas JavaScript de Code en un PC emparejado mediante QuickJS, con permiso independiente de un solo uso y selección explícita del destino. El informe es temporal y no autoriza guardar.

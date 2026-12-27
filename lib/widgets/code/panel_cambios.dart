@@ -43,7 +43,12 @@ class PanelCambios extends StatelessWidget {
                   'de tocar tu proyecto.',
                   style: TextStyle(color: AppColors.textMuted)),
             ),
-          if (rutas.isNotEmpty) _estado(e),
+          if (rutas.isNotEmpty) ...[
+            Text(rutas.length == 1 ? '1 archivo modificado' : '${rutas.length} archivos modificados',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            _estado(e),
+          ],
           for (final n in rutas) _archivo(n),
         ]),
       ),
@@ -136,7 +141,7 @@ class PanelCambios extends StatelessWidget {
           color: AppColors.surface,
           padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
           child: Row(children: [
-            const Icon(Icons.insert_drive_file_outlined, size: 18),
+            Icon(nuevo ? Icons.note_add_outlined : Icons.insert_drive_file_outlined, size: 18, color: AppColors.teal),
             const SizedBox(width: 8),
             Expanded(
               child: InkWell(

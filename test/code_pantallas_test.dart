@@ -4,6 +4,7 @@
 // Code en teléfono y tableta: qué se ve en cada ancho y con el teclado abierto.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:vierordt/app_colors.dart';
 import 'package:vierordt/screens/code_screen.dart';
 import 'package:vierordt/services/code/almacen_sesion.dart';
 import 'package:vierordt/services/code/estudio.dart';
@@ -31,9 +32,26 @@ void main() {
       'test/suma.test.js': "require('../src/suma');\n",
     });
     e.abrirArchivo('src/suma.js');
-    await t.pumpWidget(MaterialApp(home: CodeScreen(estudio: e)));
+    await t.pumpWidget(MaterialApp(theme: AppColors.oscuro ? ThemeData.dark() : ThemeData.light(), home: CodeScreen(estudio: e)));
     await t.pump();
     return e;
+  }
+
+  for (final oscuro in [false, true]) {
+    testWidgets('Code: volver al proyecto desde el encabezado, oscuro=$oscuro', (t) async {
+      final previo = AppColors.oscuro;
+      addTearDown(() => AppColors.oscuro = previo);
+      AppColors.oscuro = oscuro;
+      final e = await montar(t, const Size(390, 844));
+      await t.tap(find.text('Vista').first);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+      await t.tap(find.text(e.repo!.nombre).first);
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      expect(find.byTooltip('Nuevo archivo'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
   }
 
   testWidgets('teléfono: cinco pestañas y el teclado deja ver lo escrito', (t) async {

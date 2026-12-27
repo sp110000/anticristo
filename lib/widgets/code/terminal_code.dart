@@ -75,7 +75,7 @@ class _TerminalCodeState extends State<TerminalCode> {
         Row(children: [
           PopupMenuButton<String>(
             tooltip: 'Herramientas e historial',
-            icon: const Icon(Icons.terminal, size: 19),
+            icon: Icon(Icons.terminal, size: 19, color: AppColors.teal),
             onSelected: (v) { posicion = -1; _poner(v); },
             itemBuilder: (context) => [
               for (final comando in ['help', 'ls', 'read ', 'search ', 'refs ', 'map ',
