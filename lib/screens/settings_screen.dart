@@ -470,11 +470,11 @@ class _PulsoState extends State<_Pulso> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => SizedBox.square(dimension: 18,
-    child: AnimatedBuilder(animation: reloj, builder: (_, _) {
+    child: AnimatedBuilder(animation: reloj, builder: (_, __) {
       final t = reloj.isAnimating ? reloj.value : 0.0;
       final color = widget.color;
       if (widget.estado == ModelState.loading || widget.estado == ModelState.downloading) {
-        return Transform.rotate(angle: t * 12.56637, child: CircularProgressIndicator(
+        return Transform.rotate(angle: t * 12.56637, child: const CircularProgressIndicator(
           value: .72, strokeWidth: 2, color: AppColors.orange));
       }
       final error = widget.estado == ModelState.error;
