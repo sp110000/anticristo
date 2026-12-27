@@ -29,9 +29,16 @@ void main() {
                   alPreguntar: () => pulsados.add('q'),
                   alInvestigar: () => pulsados.add('i')))));
       await t.pumpAndSettle();
-      final acceso = find.text('Escribe un mensaje…');
+      final acceso = find.byKey(const ValueKey('primer-mensaje'));
       await t.ensureVisible(acceso);
       await t.tap(acceso);
+      await t.pump();
+      expect(t.testTextInput.isVisible, isTrue);
+      expect(pulsados, isEmpty);
+      t.testTextInput.enterText('Mi pregunta');
+      await t.pump();
+      await t.testTextInput.receiveAction(TextInputAction.send);
+      await t.pump();
       expect(pulsados.removeLast(), 'q');
       for (final x in ['Programar', 'Preguntar', 'Investigar']) {
         await t.ensureVisible(find.text(x));

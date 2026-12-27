@@ -409,7 +409,7 @@ class _CodeScreenState extends State<CodeScreen> {
           if (MediaQuery.viewInsetsOf(context).bottom == 0 && MediaQuery.sizeOf(context).height > 480)
             Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Row(children: [
-                const Text('Code', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: -1)),
+                Text('Code', style: TextStyle(fontSize: ancho < 380 ? 22 : 30, fontWeight: FontWeight.w700, letterSpacing: -1)),
                 if (e.repo != null) ...[
                   const SizedBox(width: 14),
                   Flexible(child: Material(
@@ -421,10 +421,12 @@ class _CodeScreenState extends State<CodeScreen> {
                       onTap: ancho >= 960 ? null : () => setState(() => _panel = _Panel.proyecto),
                       child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      const Icon(Icons.account_tree_outlined, size: 17), const SizedBox(width: 8),
+                      if (ancho >= 500) ...[
+                        const Icon(Icons.account_tree_outlined, size: 17), const SizedBox(width: 8),
+                      ],
                       Flexible(child: Text(e.repo!.nombre, overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontWeight: FontWeight.w600))),
-                      if (ancho < 960) ...[
+                      if (ancho >= 500 && ancho < 960) ...[
                         const SizedBox(width: 8),
                         const Icon(Icons.folder_open_outlined, size: 17),
                       ],
@@ -433,7 +435,7 @@ class _CodeScreenState extends State<CodeScreen> {
                     tooltip: 'Abrir terminal', icon: const Icon(Icons.terminal),
                     onPressed: _terminalCompleta),
                 ],
-                const Spacer(),
+                if (e.repo == null || ancho >= 700) const Spacer(),
                 _botonSesion(true, ancho >= 700),
                 _botonSesion(false, ancho >= 700),
               ])),
