@@ -23,6 +23,18 @@ abstract final class Subagentes {
   static String _recorta(String t, int n) =>
       t.length <= n ? t : '${t.substring(0, n - 2)}\n…';
 
+  static final _umbral = RegExp(r'\b([a-zA-Z_]\w*)\s*(?:>=|<=|>|<)\s*(\d{1,12})\b');
+  static final _numero = RegExp(r'-?\b\d+(?:\.\d+)?\b');
+
+  static Set<String> _valores(String s) => _numero.allMatches(s).map((m) => m[0]!).toSet();
+
+  static String _linea(String linea) {
+    if (linea.startsWith('+++ ') || linea.startsWith('--- ')) return linea;
+    if (linea.startsWith('+')) return 'AHORA: ${linea.substring(1)}';
+    if (linea.startsWith('-')) return 'ANTES: ${linea.substring(1)}';
+    return linea;
+  }
+
   static Future<List<InformeCode>> revisar({
     required String objetivo,
     String evidencia = '',
@@ -38,6 +50,12 @@ abstract final class Subagentes {
     final bloques = [
       for (final ruta in rutas) Parche.unificado({ruta: cambios[ruta]!}),
     ];
+    final comprobados = _valores(evidencia);
+    final limites = bloques.expand((b) => b.split('\n'))
+        .where((l) => l.startsWith('+') && !l.startsWith('+++ '))
+        .expand(_umbral.allMatches)
+        .where((m) => !comprobados.contains(m[2])).firstOrNull;
+    final extractos = bloques.map((b) => b.split('\n').map(_linea).join('\n')).toList();
     for (final rol in Especialista.values) {
       if (cancelar()) return const [];
       final sistema = 'Eres especialista en ${rol.nombre}. ${rol.encargo} '
@@ -48,8 +66,11 @@ abstract final class Subagentes {
       final tarea = 'Objetivo: ${_recorta(objetivo, libre ~/ 4)}\n'
           'Evidencia disponible: ${_recorta(evidencia, libre ~/ 6)}\n'
           'Extractos de ${rutas.length} de ${cambios.length} archivos modificados:\n';
-      final cuota = (libre - tarea.length) ~/ rutas.length - 1;
-      final entrada = tarea + bloques.map((b) => _recorta(b, cuota)).join('\n');
+      final foco = rol == Especialista.pruebas && limites != null
+          ? '\nPrueba el límite exacto ${_recorta(limites[1]!, 36)} = ${limites[2]} con el código de AHORA.'
+          : '';
+      final cuota = (libre - tarea.length - foco.length) ~/ rutas.length - 1;
+      final entrada = tarea + extractos.map((b) => _recorta(b, cuota)).join('\n') + foco;
       alEmpezar(rol);
       var texto = '';
       try {
@@ -59,6 +80,10 @@ abstract final class Subagentes {
         if (limpio.isNotEmpty && !limpio.contains('"tool"')) texto = _recorta(limpio, 900);
       } catch (_) {
         if (cancelar()) return const [];
+      }
+      if (rol == Especialista.pruebas && comprobados.length >= 2 &&
+          _valores(texto).containsAll(comprobados) && comprobados.containsAll(_valores(texto))) {
+        texto = 'La propuesta repite los valores de la evidencia.$foco'.replaceAll(' de AHORA', ' actual');
       }
       informes.add((autor: rol, texto: texto.isEmpty ? 'Sin informe útil en esta revisión.' : texto));
     }

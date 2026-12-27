@@ -40,6 +40,22 @@ void main() {
       expect(informes.last.texto, contains('Sin informe'));
     });
 
+    test('etiqueta el cambio y detecta una propuesta numérica repetida', () async {
+      final entradas = <String>[];
+      final informes = await Subagentes.revisar(
+        objetivo: 'Corregir el total', evidencia: 'Con 15 artículos devuelve 90',
+        cambios: {'a.js': ('if (n >= 10) return 80;', 'if (n >= 10) return 90;')},
+        contexto: const ContextPolicy(4096), cancelar: () => false, alEmpezar: (_) {},
+        generar: (s, x, {maxTokens, temperatura}) async {
+          entradas.add(x);
+          return 'Entrada 15, resultado 90';
+        });
+      expect(entradas.first, contains('ANTES: if (n >= 10) return 80;'));
+      expect(entradas.first, contains('AHORA: if (n >= 10) return 90;'));
+      expect(entradas.last, contains('límite exacto n = 10'));
+      expect(informes.last.texto, contains('repite los valores'));
+    });
+
     test('si cambia la copia se descarta la revisión y no se llama al siguiente', () async {
       var llamadas = 0;
       final informes = await Subagentes.revisar(
