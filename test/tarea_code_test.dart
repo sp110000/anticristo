@@ -43,6 +43,20 @@ void main() {
     for (var i = 0; i < 10; i++) {
       expect(tarea.contexto(limite: 900), antes);
     }
+    final nuevo = Stopwatch(), repetido = Stopwatch();
+    for (var i = 0; i < 12; i++) {
+      final fuente = '// revisión $i\n$uno';
+      r.files.updateCopy('src/grande.js', fuente, uno);
+      nuevo.start();
+      final calculado = tarea.contexto(limite: 900);
+      nuevo.stop();
+      repetido.start();
+      final reutilizado = tarea.contexto(limite: 900);
+      repetido.stop();
+      expect(reutilizado, calculado);
+    }
+    // ignore: avoid_print
+    print('Contexto 12 consultas · nuevo=${nuevo.elapsedMicroseconds} µs · repetido=${repetido.elapsedMicroseconds} µs');
     final corto = tarea.contexto(limite: 400);
     expect(corto.length, lessThanOrEqualTo(400));
     expect(corto, contains('horizonte = 1'));

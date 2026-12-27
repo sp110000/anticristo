@@ -8,7 +8,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ## [1.22.0] - 2026-12-27
 
 - Code reutiliza fragmentos dentro de la tarea, detiene antes una respuesta final completa y actualiza el panel de generación sin repintar todo el estudio.
-- Se separan espera inicial y velocidad estimada. En web se solicita reutilizar el prefijo común al motor y se descartan los fragmentos posteriores a la cancelación.
+- Se separan espera inicial y velocidad estimada. En web se conserva la caché predeterminada del motor y se descartan los fragmentos posteriores a la cancelación.
 
 ## [1.21.0] - 2026-12-27
 

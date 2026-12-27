@@ -548,7 +548,7 @@ async function complete(
   stopSeqs,
   onToken,
   gramatica,
-  reutilizar = true
+  reutilizar = null
 ) {
   if (!wllama) throw new Error('wllama: no hay modelo cargado');
 
@@ -559,8 +559,8 @@ async function complete(
     await wllama.createCompletion({
       prompt,
       stream: true,
-      // Solicita al motor reutilizar solo el prefijo de tokens idénticos.
-      // null deja la configuración predeterminada para la medida comparativa.
+      // El motor ya reutiliza prefijos. El ensayo de Chromium también
+      // mide los dos ajustes explícitos, sin imponerlos en producción.
       ...(reutilizar === null ? {} : { cache_prompt: reutilizar }),
       // Las secuencias de parada las aplica wllama; la versión anterior las
       // buscaba a mano en el texto acumulado y luego recortaba la cola.
