@@ -156,11 +156,14 @@ class TareaCode {
 
   TareaCode(this.repo, this.policy, this._modelo, this.log, bool Function() stopped,
       {Vigilante? vigilante, this.conMemoria = false, ProjectIndex? indice, this.encode, this.externas = const [], this.permiso,
-      this.documentos, this.guiado})
+      this.documentos, this.guiado, this.alDelegar})
       : indice = indice ?? ProjectIndex(), _parar = stopped, vigilante = vigilante ?? Vigilante();
 
   /// Límites, puntos de control y vueltas en círculo.
   final Vigilante vigilante;
+
+  /// Notificación de actividad para la interfaz, sin alterar el prompt.
+  final void Function(Papel papel, int llamada)? alDelegar;
 
   /// ¿Puede leer y guardar lo que se sabe de este proyecto?
   final bool conMemoria;
@@ -594,6 +597,7 @@ Reglas:
   Future<String> _generar(String sistema, String entrada, String? gramatica,
       {int? maxTokens, double? temperatura}) async {
     vigilante.empieza(_papel);
+    alDelegar?.call(_papel, vigilante.gasto[_papel]!);
     final r = await (gramatica == null || guiado == null
         ? _modelo(sistema, entrada, maxTokens: maxTokens, temperatura: temperatura)
         : guiado!(sistema, entrada, gramatica, maxTokens: maxTokens, temperatura: temperatura));
