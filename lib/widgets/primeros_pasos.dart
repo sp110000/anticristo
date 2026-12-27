@@ -20,10 +20,12 @@ class PrimerosPasos extends StatelessWidget {
     required this.alProgramar,
     required this.alPreguntar,
     required this.alInvestigar,
+    this.entrada,
     this.web = kIsWeb,
   });
   final VoidCallback alProgramar, alPreguntar, alInvestigar;
   final bool web;
+  final TextEditingController? entrada;
 
   @override
   Widget build(BuildContext context) {
@@ -45,16 +47,25 @@ class PrimerosPasos extends StatelessWidget {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26),
                 side: BorderSide(color: AppColors.lineStrong)),
               elevation: 6, shadowColor: Colors.black.withValues(alpha: .13),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(26),
-                onTap: alPreguntar,
-                child: Padding(padding: const EdgeInsets.fromLTRB(20, 14, 12, 14),
-                  child: Row(children: [
-                    Expanded(child: Text('Escribe un mensaje…',
-                      style: TextStyle(color: AppColors.placeholder, fontSize: 17))),
-                    const CircleAvatar(backgroundColor: AppColors.orange,
-                      child: Icon(Icons.arrow_forward_rounded, color: Colors.white)),
-                  ])),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+                child: Row(children: [
+                  Expanded(child: TextField(
+                    key: const ValueKey('primer-mensaje'),
+                    controller: entrada,
+                    textInputAction: TextInputAction.send,
+                    onSubmitted: (_) => alPreguntar(),
+                    style: TextStyle(color: AppColors.text, fontSize: 17),
+                    decoration: InputDecoration(
+                      hintText: 'Escribe un mensaje…',
+                      hintStyle: TextStyle(color: AppColors.placeholder),
+                      filled: false, border: InputBorder.none,
+                      enabledBorder: InputBorder.none, focusedBorder: InputBorder.none,
+                    ),
+                  )),
+                  IconButton.filled(tooltip: 'Enviar mensaje', onPressed: alPreguntar,
+                    icon: const Icon(Icons.arrow_forward_rounded)),
+                ]),
               ),
             ),
             const SizedBox(height: 18),

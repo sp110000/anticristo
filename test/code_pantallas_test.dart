@@ -37,6 +37,23 @@ void main() {
     return e;
   }
 
+  testWidgets('Nueva sesión conserva la edición y descarta solo el diálogo', (t) async {
+    final e = await montar(t, const Size(390, 844));
+    e.editar('src/suma.js', 'module.exports = () => 3;');
+    e.anotar(TipoMensaje.paso, 'Consulta previa');
+    await t.pump();
+    await t.tap(find.byTooltip('Nueva sesión'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    await t.tap(find.text('Empezar'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(e.mensajes, isEmpty);
+    expect(e.files!.contents('src/suma.js'), 'module.exports = () => 3;');
+    expect(e.hayCambios, isTrue);
+    expect(t.takeException(), isNull);
+  });
+
   for (final oscuro in [false, true]) {
     testWidgets('Code: volver al proyecto desde el encabezado, oscuro=$oscuro', (t) async {
       final previo = AppColors.oscuro;

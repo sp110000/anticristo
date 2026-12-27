@@ -186,13 +186,47 @@ class _CodeScreenState extends State<CodeScreen> {
     setState(() => _panel = _Panel.proyecto);
   }
 
+  Future<void> _sesion(bool nueva) async {
+    if (e.bloqueado) return;
+    if (e.mensajes.isNotEmpty || _tarea.text.isNotEmpty || e.interrumpida != null) {
+      final ok = await _preguntar(nueva ? '¿Nueva sesión de Code?' : '¿Cerrar sesión de Code?',
+        nueva ? 'Se borrarán la conversación y el borrador. Se conservan los archivos y cambios.'
+          : 'Se borrarán la conversación y el borrador y se cerrará el proyecto.',
+        nueva ? 'Empezar' : 'Cerrar sesión');
+      if (!mounted || ok != true || e.bloqueado) return;
+    }
+    if (nueva) {
+      _tarea.clear();
+      e.nuevaSesion();
+      setState(() => _panel = _Panel.agente);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _foco.requestFocus();
+      });
+    } else {
+      await _cerrar();
+    }
+  }
+
+  Widget _botonSesion(bool nueva, bool amplio) {
+    final texto = nueva ? 'Nueva sesión' : 'Cerrar sesión';
+    final icono = Icon(nueva ? Icons.add_comment_outlined : Icons.close, size: 19);
+    final accion = e.bloqueado ? null : () => _sesion(nueva);
+    return amplio
+        ? TextButton.icon(onPressed: accion, icon: icono, label: Text(texto))
+        : IconButton(tooltip: texto, onPressed: accion, icon: icono);
+  }
+
   Future<void> _cerrar() async {
     if (e.hayCambios) {
       final ok = await _preguntar('¿Cerrar el proyecto?',
           'Se perderán los cambios que no hayas guardado o exportado.', 'Cerrar');
       if (ok != true) return;
     }
+    if (!mounted || e.bloqueado) return;
     await e.cerrar();
+    if (!mounted) return;
+    _consola = false;
+    _centroVe = _Panel.editor;
     _tarea.clear();
     if (mounted) setState(() => _panel = _Panel.agente);
   }
@@ -399,6 +433,9 @@ class _CodeScreenState extends State<CodeScreen> {
                     tooltip: 'Abrir terminal', icon: const Icon(Icons.terminal),
                     onPressed: _terminalCompleta),
                 ],
+                const Spacer(),
+                _botonSesion(true, ancho >= 700),
+                _botonSesion(false, ancho >= 700),
               ])),
           if (e.abriendo) const LinearProgressIndicator(minHeight: 2),
                 Expanded(

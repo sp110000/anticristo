@@ -92,6 +92,19 @@ void main() {
     ));
   }
 
+  testWidgets('El primer toque abre el teclado sin crear un chat', (t) async {
+    await launchApp(t);
+    final campo = find.byKey(const ValueKey('primer-mensaje'));
+    await t.ensureVisible(campo);
+    await t.tap(campo);
+    await t.pump();
+    expect(t.testTextInput.isVisible, isTrue);
+    t.testTextInput.enterText('Hola desde inicio');
+    await t.pump();
+    expect(find.text('Hola desde inicio'), findsOneWidget);
+    expect(find.text('Nueva conversación'), findsNothing);
+  });
+
   // ── V1: Smoke test ──────────────────────────────────────────
   testWidgets('V1 - App arranca y muestra pantalla principal', (tester) async {
     await launchApp(tester);

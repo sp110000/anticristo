@@ -132,10 +132,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
   }
 
   Widget _buildBody(AppState state) {
-    if (state.isLoading && state.documents.isEmpty) {
-      return const Center(
-          child: CircularProgressIndicator(color: AppColors.orange));
-    }
+
 
     if (state.documents.isEmpty && state.cuadernos.isEmpty) {
       return Center(child: SingleChildScrollView(
