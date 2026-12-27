@@ -250,13 +250,28 @@ class TareaCode {
     return [for (final r in orden) if (trozos[r] case final t?) t].join('\n');
   }
 
+  // Una entrada por ruta dentro de este encargo. El centro sigue sirviendo
+  // cuando cambia el presupuesto, pero nunca si cambia el texto.
+  final _fragmentos = <String, ({String fuente, int centro, int cuota, String salida})>{};
+
   String _trozo(String ruta, int max) {
     final texto = _files.contents(ruta);
-    if (texto.length <= max) return texto;
+    if (texto.length <= max) {
+      _fragmentos.remove(ruta);
+      return texto;
+    }
+    final viejo = _fragmentos.remove(ruta);
+    final vigente = viejo != null && viejo.fuente == texto ? viejo : null;
+    if (vigente != null && vigente.cuota == max) {
+      _fragmentos[ruta] = vigente;
+      return vigente.salida;
+    }
     final lineas = texto.split('\n');
     final ref = _refs.where((r) => r.ruta == ruta && r.desde != null).firstOrNull;
     int centro;
-    if (ref != null) {
+    if (vigente != null) {
+      centro = vigente.centro;
+    } else if (ref != null) {
       centro = (ref.desde! + ref.hasta!) ~/ 2;
     } else {
       // La línea que más se parece a la petición.
@@ -271,10 +286,16 @@ class TareaCode {
         }
       }
     }
+    String guardar(String salida) {
+      if (_fragmentos.length >= 12) _fragmentos.remove(_fragmentos.keys.first);
+      _fragmentos[ruta] = (fuente: texto, centro: centro, cuota: max, salida: salida);
+      return salida;
+    }
+
     var a = math.min(centro, lineas.length) - 1, b = a;
     var largo = lineas[a].length;
     if (largo > max - 80) {
-      return ProjectTeam.clip('[línea ${a + 1} parcial]\n${lineas[a]}', max);
+      return guardar(ProjectTeam.clip('[línea ${a + 1} parcial]\n${lineas[a]}', max));
     }
     while (a > 0 || b < lineas.length - 1) {
       final antes = largo;
@@ -286,8 +307,8 @@ class TareaCode {
       }
       if (largo == antes) break;
     }
-    return '[líneas ${a + 1}-${b + 1} de ${lineas.length}; usa read para ver más]\n'
-        '${lineas.sublist(a, b + 1).join('\n')}';
+    return guardar('[líneas ${a + 1}-${b + 1} de ${lineas.length}; usa read para ver más]\n'
+        '${lineas.sublist(a, b + 1).join('\n')}');
   }
 
   bool get _pidePruebas =>
@@ -1751,6 +1772,7 @@ Reglas:
 
   Future<ResultadoTarea> _ejecutar(String objetivo, ModoCode modo,
       {String memoria = '', String conversacion = '', bool continua = false}) async {
+    _fragmentos.clear();
     _objetivo = objetivo.trim();
     _alEmpezar = continua
         ? const {}

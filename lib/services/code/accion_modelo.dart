@@ -34,6 +34,14 @@ class AccionModelo {
   static final _final = RegExp(
       r'^\s*\{\s*"final"\s*:\s*"(?:[^"\\]|\\.)*"\s*\}', multiLine: true);
 
+  // Una respuesta final autónoma ya está completa. No interrumpir una
+  // escritura, un bloque de código o una cadena JSON con llaves internas.
+  static bool finalCompleto(String texto) {
+    final t = texto.trim();
+    if (!t.startsWith('{') || !t.endsWith('}')) return false;
+    return _final.matchAsPrefix(t)?.end == t.length;
+  }
+
   /// No hace falta seguir generando: ya terminó, está en bucle o ha pedido
   /// consultas cuyo resultado no puede conocer (lo que siga es inventado).
   static bool basta(String texto) {

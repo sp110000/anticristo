@@ -23,6 +23,35 @@ MemoryRepo proyecto() => MemoryRepo({
     });
 
 void main() {
+  test('fin inmediato solo para una respuesta final completa', () {
+    expect(AccionModelo.finalCompleto(' {"final":"terminé"}\n'), isTrue);
+    expect(AccionModelo.finalCompleto('{"final":"texto con }'), isFalse);
+    expect(AccionModelo.finalCompleto('{"tool":"read","file":"a.js"}'), isFalse);
+    expect(AccionModelo.finalCompleto('$_f\n{"final":"dato"}\n$_f'), isFalse);
+    expect(AccionModelo.finalCompleto('<think>{"final":"dato"}'), isFalse);
+    expect(AccionModelo.finalCompleto('{"final":"dato"}\n{"otra":0}'), isFalse);
+  });
+
+  test('reutiliza fragmentos pero invalida al editar, cambiar cuota o tarea', () async {
+    final uno = 'const principio = true;\n${'// ejemplo\n' * 3500}const horizonte = 1;\n';
+    final r = MemoryRepo({'src/grande.js': uno});
+    final tarea = TareaCode(r, const ContextPolicy(4096),
+        (s,x,{maxTokens,temperatura}) async => 'Listo', (_) {}, () => false);
+    await tarea.ejecutar('Explica horizonte en @src/grande.js', ModoCode.preguntar);
+    final antes = tarea.contexto(limite: 900);
+    expect(antes, contains('horizonte = 1'));
+    for (var i = 0; i < 10; i++) {
+      expect(tarea.contexto(limite: 900), antes);
+    }
+    final corto = tarea.contexto(limite: 400);
+    expect(corto.length, lessThanOrEqualTo(400));
+    expect(corto, contains('horizonte = 1'));
+    r.files.updateCopy('src/grande.js', uno.replaceFirst('horizonte = 1','horizonte = 2'), uno);
+    expect(tarea.contexto(limite: 900), contains('horizonte = 2'));
+    await tarea.ejecutar('Explica principio en @src/grande.js', ModoCode.preguntar);
+    expect(tarea.contexto(limite: 900), contains('principio = true'));
+  });
+
   test('elige antecedentes relacionados y respeta el límite', () {
     final memoria = MemoriaProyecto()..decide('Usar centavos en facturacion.js');
     for (var i = 0; i < 20; i++) {
