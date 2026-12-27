@@ -10,10 +10,10 @@ const range = n => ({start:pos(n.startPosition),end:pos(n.endPosition)});
 async function analyze({languageId,text}) {
   if (!['javascript','typescript','tsx','python','json'].includes(languageId) ||
       text.length > 500000) throw Error('Documento incompatible');
-  const parser = new Parser();
+  const parser = new CodeParser();
   let tree;
   try {
-    parser.setLanguage(await Parser.Language.load('gramaticas/tree-sitter-'+languageId+'.wasm'));
+    parser.setLanguage(await CodeParser.Language.load('gramaticas/tree-sitter-'+languageId+'.wasm'));
     tree = parser.parse(text);
     const items = [], symbols = [], stack = [tree.rootNode];
     while (stack.length) {
@@ -37,7 +37,7 @@ let doc, uri, queue = Promise.resolve();
 async function dispatch({method,params}) {
   switch(method) {
     case 'initialize':
-      await Parser.init({locateFile:name=>new URL('gramaticas/'+name,self.location.href).href});
+      await CodeParser.init({locateFile:name=>new URL('gramaticas/'+name,self.location.href).href});
       return {capabilities:{textDocumentSync:{openClose:true,change:0},documentSymbolProvider:true,
         diagnosticProvider:{interFileDependencies:false,workspaceDiagnostics:false}}};
     case 'initialized': return;
