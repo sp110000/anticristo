@@ -44,6 +44,25 @@ async function chat(v) {
     const t = await v.complete(prompt('Haz una suma'), tokens, 0, 1, 64, STOPS, () => {}, gramatica);
     exigir(new RegExp(empieza).test(t), `gramática de Code «${n}»: ` + JSON.stringify(t.slice(0, 80)));
   }
+  // Mismo prefijo y distinto final. La gramática fija la respuesta correcta
+  // para que una diferencia de redondeo no altere el caso de rendimiento.
+  const prefijo = 'Comprueba la suma de dos enteros. '.repeat(12);
+  const tiempos = [];
+  for (const [modo, cache] of [['frío', false], ['base', null], ['reutilizar', true]]) {
+    const inicio = performance.now();
+    let espera, salida = '';
+    const r = await v.complete(prompt(prefijo + modo), 12, 0, 1, 64, STOPS,
+      t => { espera ??= performance.now() - inicio; salida += t; }, 'root ::= "42"', cache);
+    exigir(r === '42' && salida === r, 'prefijo y salida válidos: ' + modo);
+    tiempos.push(modo + '=' + Math.round(espera) + 'ms');
+  }
+  nota('Primer fragmento: ' + tiempos.join(', '));
+  let recibidos = 0;
+  await v.complete(prompt('Explica las estaciones del año.'), 64, 0, 1, 64, STOPS, () => {
+    recibidos++;
+    v.stop();
+  });
+  exigir(recibidos === 1, 'cancelar detiene la entrega de fragmentos');
   const d = await responder(v, '¿Qué es un sustrato?');
   exigir(d.completo === a.completo, 'la gramática no se queda puesta en la respuesta siguiente');
   await v.unload();

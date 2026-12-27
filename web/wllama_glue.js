@@ -547,16 +547,21 @@ async function complete(
   penaltyLastN,
   stopSeqs,
   onToken,
-  gramatica
+  gramatica,
+  reutilizar = null
 ) {
   if (!wllama) throw new Error('wllama: no hay modelo cargado');
 
-  currentAbort = new AbortController();
+  const control = new AbortController();
+  currentAbort = control;
   let full = '';
   try {
     await wllama.createCompletion({
       prompt,
       stream: true,
+      // El motor ya reutiliza prefijos. El ensayo de Chromium también
+      // mide los dos ajustes explícitos, sin imponerlos en producción.
+      ...(reutilizar === null ? {} : { cache_prompt: reutilizar }),
       // Las secuencias de parada las aplica wllama; la versión anterior las
       // buscaba a mano en el texto acumulado y luego recortaba la cola.
       stop: stopSeqs,
@@ -566,8 +571,9 @@ async function complete(
       penalty_last_n: penaltyLastN,
       // GBNF: el motor no deja salir nada que no encaje.
       ...(gramatica ? { grammar: gramatica } : {}),
-      abortSignal: currentAbort.signal,
+      abortSignal: control.signal,
       onData: (chunk) => {
+        if (control.signal.aborted) return;
         const text = chunk?.choices?.[0]?.text ?? '';
         if (!text) return;
         full += text;
@@ -577,9 +583,9 @@ async function complete(
   } catch (e) {
     // Una cancelación deliberada no es un error: se devuelve lo generado hasta
     // ese punto, que la UI ya ha ido pintando.
-    if (!currentAbort?.signal.aborted) throw e;
+    if (!control.signal.aborted) throw e;
   } finally {
-    currentAbort = null;
+    if (currentAbort === control) currentAbort = null;
   }
   return full;
 }

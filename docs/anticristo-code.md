@@ -453,3 +453,17 @@ cambia durante la revisión, se descartan los informes.
 Dos agentes en paralelo sigue siendo una opción distinta de Linux. Si falta
 memoria, no hay dos archivos editables o no abre el segundo contexto, Code
 vuelve a la ruta secuencial habitual con conversación, documentos y permisos.
+
+## Inferencia local (1.22)
+
+El agente muestra la espera hasta el primer fragmento y estima la velocidad a
+partir de los fragmentos siguientes. La estimación en pantalla puede diferir
+de la tokenización interna del modelo. La carga inicial del modelo queda fuera.
+
+El contexto conserva hasta doce fragmentos de archivos largos durante un encargo.
+Al cambiar el contenido se recalcula la línea más relevante. Si solo cambia el
+presupuesto, se reutiliza la línea y se vuelve a recortar el texto. La caché no
+se persiste ni se comparte entre tareas. No se reutilizan respuestas generadas.
+
+La prueba web compara la espera inicial con distintos modos de caché del motor
+y comprueba cancelación, gramáticas y aislamiento entre respuestas en Chromium.

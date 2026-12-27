@@ -100,6 +100,9 @@ class Estudio extends ChangeNotifier {
   /// Lo que el modelo está escribiendo ahora mismo.
   String parcial = '';
   double? ritmo;
+  int? primerFragmentoMs;
+  // Las actualizaciones parciales no deben reconstruir el editor y el árbol.
+  final progresoModelo = ValueNotifier<int>(0);
 
   /// Tarea que se quedó a medias (cierre de la app o parada).
   String? interrumpida;
@@ -149,6 +152,7 @@ class Estudio extends ChangeNotifier {
     detenido = true;
     _reloj?.cancel();
     _relojVista?.cancel();
+    progresoModelo.dispose();
     ejecucion?.detener();
     _segundo.stop();
     repo?.cancel();
@@ -650,30 +654,40 @@ class Estudio extends ChangeNotifier {
             usage: uso)));
     _tokens = stream;
     final out = StringBuffer();
-    final sw = Stopwatch();
+    final reloj = Stopwatch()..start();
     var piezas = 0;
-    var pintado = DateTime.now();
+    var pintado = 0;
     parcial = '';
+    ritmo = null;
+    primerFragmentoMs = null;
     avisar(false);
     try {
       while (!detenido && await stream.moveNext()) {
-        if (piezas++ == 0) sw.start();
-        out.write(stream.current);
-        if (piezas % 16 == 0 && AccionModelo.basta(out.toString())) break;
+        final ahora = reloj.elapsedMilliseconds;
+        primerFragmentoMs ??= ahora;
+        piezas++;
+        final trozo = stream.current;
+        out.write(trozo);
         if (out.length > 24000) throw StateError('Salida demasiado larga');
-        final ahora = DateTime.now();
-        if (ahora.difference(pintado).inMilliseconds > 400) {
+        if (trozo.contains('}') && AccionModelo.finalCompleto(out.toString())) break;
+        if (piezas % 16 == 0 && AccionModelo.basta(out.toString())) break;
+        if (piezas == 1 || ahora - pintado >= 350) {
           pintado = ahora;
           parcial = out.toString();
-          if (piezas > 4) ritmo = (piezas - 1) * 1000 / sw.elapsedMilliseconds;
-          avisar(false);
+          final ms = ahora - primerFragmentoMs!;
+          if (piezas > 4 && ms > 0) ritmo = (piezas - 1) * 1000 / ms;
+          if (!_cerrado) progresoModelo.value++;
         }
       }
     } finally {
+      reloj.stop();
       _tokens = null;
       await stream.cancel();
     }
-    if (piezas > 8) {
+    final ms = reloj.elapsedMilliseconds - (primerFragmentoMs ?? 0);
+    final cantidad = uso.completionTokens ?? piezas;
+    if (!detenido && piezas > 8 && cantidad > 1 && ms > 0) {
+      ritmo = (cantidad - 1) * 1000 / ms;
       await modelos.anotarNivel(NivelModelo.genera, tokensPorSegundo: ritmo);
     }
     return out.toString();

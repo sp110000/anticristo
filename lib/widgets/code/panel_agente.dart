@@ -134,7 +134,17 @@ class _PanelAgenteState extends State<PanelAgente> {
                 if (e.mensajes.isEmpty) widget.vacio,
                 const PrepararIA(codigo: true),
               ..._mensajes(),
-              if (e.ocupado) Entrada(child: _enCurso()),
+              if (e.ocupado) Entrada(child: ListenableBuilder(
+                listenable: e.progresoModelo,
+                builder: (context, _) {
+                  if (_scroll.hasClients && _scroll.position.maxScrollExtent - _scroll.offset < 40) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
+                    });
+                  }
+                  return _enCurso();
+                },
+              )),
               if (!e.ocupado && e.interrumpida != null) _continuar(),
               if (!e.ocupado && e.hayCambios && e.mensajes.isNotEmpty)
                 Align(
@@ -393,9 +403,12 @@ class _PanelAgenteState extends State<PanelAgente> {
               onPressed: () => setState(() => _tecnico = !_tecnico),
               icon: Icon(_tecnico ? Icons.expand_less : Icons.data_object, size: 19)),
         ]),
-        if (e.ritmo != null && t.isNotEmpty)
+        if (e.primerFragmentoMs != null && e.parcial.isNotEmpty)
           Padding(padding: const EdgeInsets.only(left: 26),
-            child: Text('${e.ritmo!.toStringAsFixed(1)} tokens/s',
+            child: Text([
+              'Inicio ${(e.primerFragmentoMs! / 1000).toStringAsFixed(1)} s',
+              if (e.ritmo != null) '≈ ${e.ritmo!.toStringAsFixed(1)} tokens/s',
+            ].join(' · '),
               style: TextStyle(fontSize: 12, color: AppColors.muted))),
         if (t.isNotEmpty && (!tecnico || _tecnico))
           Text(t.substring(math.max(0, t.length - 600)), style: TextStyle(

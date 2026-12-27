@@ -5,6 +5,11 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.22.0] - 2026-12-27
+
+- Code reutiliza fragmentos dentro de la tarea, detiene antes una respuesta final completa y actualiza el panel de generación sin repintar todo el estudio.
+- Se separan espera inicial y velocidad estimada. En web se conserva la caché predeterminada del motor y se descartan los fragmentos posteriores a la cancelación.
+
 ## [1.21.0] - 2026-12-27
 
 - Code muestra el rol activo y permite pedir dos revisiones independientes de solo lectura sobre los cambios del encargo. Los informes son sugerencias y no cambian la verificación.
