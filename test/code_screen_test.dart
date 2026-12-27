@@ -80,7 +80,7 @@ void main() {
     addTearDown(() => uso.liberar(UsuarioModelo.chat));
     await t.pumpWidget(const MaterialApp(home: CodeScreen()));
     await t.enterText(find.byType(TextField), 'tarea');
-    await t.tap(find.text('Ejecutar agente'));
+    await t.tap(find.byTooltip('Ejecutar agente'));
     await t.pump();
     expect(find.textContaining('El chat está usando el modelo'), findsOneWidget);
     expect(uso.titular, UsuarioModelo.chat);
@@ -89,7 +89,7 @@ void main() {
   testWidgets('libera el modelo aunque la tarea falle', (t) async {
     await t.pumpWidget(const MaterialApp(home: CodeScreen()));
     await t.enterText(find.byType(TextField), 'tarea');
-    await t.tap(find.text('Ejecutar agente'));
+    await t.tap(find.byTooltip('Ejecutar agente'));
     await t.pumpAndSettle();
     expect(find.textContaining('No se completó la tarea'), findsOneWidget);
     expect(ModelManager.instance.uso.titular, isNull);
