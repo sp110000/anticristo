@@ -6,6 +6,14 @@ import 'package:vierordt/widgets/cara_viva.dart';
 import 'package:vierordt/widgets/logo_intelligence.dart';
 
 void main() {
+  test('el saludo es transitorio y conserva la pose original al terminar', () {
+    final base = PoseCara.de(EstadoCara.espera, 0);
+    expect(PoseCara.saludar(base, 0), same(base));
+    expect(PoseCara.saludar(base, 0.4).sonrisa, 1);
+    expect(PoseCara.saludar(base, 1.2), same(base));
+    expect(PoseCara.de(EstadoCara.espera, 0.3).y, isNot(base.y));
+  });
+
   Iterable<PoseCara> durante(EstadoCara e, double seg) =>
       [for (var t = 0.0; t < seg; t += 0.042) PoseCara.de(e, t)];
 

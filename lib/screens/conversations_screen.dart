@@ -40,6 +40,11 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final items = _filteredSorted(state);
+    final mostrarTitulo = state.conversations.isNotEmpty &&
+        MediaQuery.sizeOf(context).width < 900 &&
+        MediaQuery.viewInsetsOf(context).bottom == 0 &&
+        MediaQuery.sizeOf(context).height >= 600 &&
+        MediaQuery.textScalerOf(context).scale(14) <= 20;
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -48,7 +53,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
         title: MediaQuery.sizeOf(context).width >= 900
             ? const Text('Chat', style: TextStyle(fontWeight: FontWeight.w700))
             : Row(children: [
-          const LogoIntelligence(size: 40),
+          const LogoIntelligence(size: 34),
           const SizedBox(width: 10),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -56,7 +61,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
               Text('Intelligence',
                   style: TextStyle(
                       fontWeight: FontWeight.w700,
-                      fontSize: 17,
+                      fontSize: 19,
                       color: AppColors.text)),
               Text('v$kAppVersion',
                   style: TextStyle(fontSize: 10, color: AppColors.textMuted)),
@@ -64,10 +69,10 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
           ),
         ]),
         actions: [
-          if (MediaQuery.sizeOf(context).width < 900) ...[
+          if (!mostrarTitulo && MediaQuery.sizeOf(context).width < 900) ...[
             IconButton.filled(
               tooltip: 'Chat nuevo',
-              icon: const Icon(Icons.add_rounded, size: 22),
+              icon: const Icon(Icons.edit_square, size: 20),
               onPressed: () => _newChat(context),
             ),
             const SizedBox(width: 10),
@@ -82,6 +87,19 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
           : Column(
               children: [
                 const PrepararIA(),
+                if (mostrarTitulo)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 4, 14, 8),
+                    child: Row(children: [
+                      const Expanded(child: Text('Chat',
+                          style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700))),
+                      FilledButton.icon(
+                        onPressed: () => _newChat(context),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text('Chat nuevo'),
+                      ),
+                    ]),
+                  ),
                 _buildSearchField(),
                 Expanded(
                   child: items.isEmpty
@@ -156,7 +174,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
     return ListView.separated(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       itemCount: items.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 4),
+      separatorBuilder: (_, __) => Divider(height: 1, color: AppColors.line),
       itemBuilder: (_, i) {
         final conv = items[i];
         return _ConvTile(
@@ -324,7 +342,7 @@ class _ConvTile extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: Colors.transparent,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
@@ -346,8 +364,8 @@ class _ConvTile extends StatelessWidget {
                             conversation.title,
                             style: TextStyle(
                                 color: AppColors.text,
-                                fontWeight: FontWeight.w500,
-                                fontSize: 14),
+                                fontWeight: FontWeight.w600,
+                                fontSize: 16),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -367,6 +385,11 @@ class _ConvTile extends StatelessWidget {
                 _formatTime(conversation.updatedAt),
                 style:
                     TextStyle(color: AppColors.textMuted, fontSize: 11),
+              ),
+              IconButton(
+                tooltip: 'Opciones de conversación',
+                onPressed: onLongPress,
+                icon: const Icon(Icons.more_horiz),
               ),
             ],
           ),

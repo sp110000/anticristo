@@ -29,14 +29,14 @@ class AppColors {
   static const onBlackText = Color(0xFFD4D4D4);
 
   // ── Según el tema ─────────────────────────────────────────────────────────
-  static Color get bg => _c(0xFFFFFFFF, 0xFF101010);
-  static Color get surface => _c(0xFFF6F5F4, 0xFF1A1A1A);
-  static Color get surface2 => _c(0xFFFFFFFF, 0xFF1F1F1F);
-  static Color get surfaceGrey => _c(0xFFF3F2F1, 0xFF242424);
+  static Color get bg => _c(0xFFFFFFFF, 0xFF131416);
+  static Color get surface => _c(0xFFF6F7F9, 0xFF1C1E21);
+  static Color get surface2 => _c(0xFFFFFFFF, 0xFF222428);
+  static Color get surfaceGrey => _c(0xFFF0F1F3, 0xFF292B30);
   static Color get text => _c(0xFF0A0A0A, 0xFFF2F2F2);
-  static Color get muted => _c(0xFF57534E, 0xFFA8A29E);
-  static Color get placeholder => _c(0xFF78716C, 0xFF8C8782);
-  static Color get line => _c(0xFFE7E5E4, 0xFF2B2B2B);
+  static Color get muted => _c(0xFF555960, 0xFFB5BAC3);
+  static Color get placeholder => _c(0xFF666A72, 0xFFA3A8B2);
+  static Color get line => _c(0xFFE6E8EB, 0xFF34373C);
   static Color get lineStrong => _c(0xFFD6D3D1, 0xFF3D3D3D);
 
   /// El naranja como TEXTO: el de la marca no llega al contraste mínimo

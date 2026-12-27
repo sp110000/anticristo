@@ -302,7 +302,7 @@ class VierordtApp extends StatelessWidget {
         elevation: 0,
         backgroundColor: AppColors.bg,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: AppColors.orange.withValues(alpha: 0.16),
+        indicatorColor: AppColors.orange.withValues(alpha: 0.09),
         iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
             size: 22,
             color: s.contains(WidgetState.selected)
@@ -314,7 +314,7 @@ class VierordtApp extends StatelessWidget {
                 ? FontWeight.w600
                 : FontWeight.w500,
             color: s.contains(WidgetState.selected)
-                ? AppColors.text
+                ? AppColors.teal
                 : AppColors.muted)),
       ),
     );
@@ -481,7 +481,10 @@ class _MainScreenState extends State<MainScreen> {
                     CodeScreen(estudio: Estudio.app),
                     const KnowledgeScreen(),
                     const SettingsScreen(),
-                  ]),
+                  ].asMap().entries.map((entry) => TickerMode(
+                    enabled: entry.key == i,
+                    child: entry.value,
+                  )).toList()),
                 ),
               ),
             )),
@@ -495,6 +498,9 @@ class _MainScreenState extends State<MainScreen> {
                   decoration: BoxDecoration(
                       border: Border(top: BorderSide(color: AppColors.line))),
                   child: NavigationBar(
+                    animationDuration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 220),
                     selectedIndex: i,
                     onDestinationSelected: (v) => _seccion.value = v,
                     destinations: [
