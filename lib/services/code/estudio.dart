@@ -37,6 +37,7 @@ import 'project_team.dart';
 import 'repository.dart';
 import 'second_context_stub.dart' if (dart.library.io) 'second_context.dart';
 import 'tarea_code.dart';
+import 'terminal_proyecto.dart';
 import 'vista_web.dart';
 
 enum TipoMensaje { persona, agente, plan, paso, prueba, aviso, error }
@@ -78,6 +79,12 @@ class Estudio extends ChangeNotifier {
   String? activo;
   final List<MensajeCode> mensajes = [];
   final List<String> consola = [];
+  final List<String> historialTerminal = [];
+  String? herramientaActiva;
+
+  // Las consultas pueden contener fragmentos del proyecto. Solo quedan en RAM.
+  List<String> get _registroPersistente =>
+      consola.reversed.where((s) => !s.startsWith('› ')).take(20).toList().reversed.toList();
   ModoCode modo = ModoCode.programar;
   bool ocupado = false;
   bool abriendo = false;
@@ -209,6 +216,7 @@ class Estudio extends ChangeNotifier {
     ejecucion?.detener();
     ejecucion = null;
     arranque = null;
+    herramientaActiva = null;
     repo = r;
     raiz = carpeta;
     if (r is MemoryRepo) {
@@ -231,7 +239,7 @@ class Estudio extends ChangeNotifier {
       r.memoriaEscribe = (t) => almacen.escribir(clave, t);
     }
     _indice = ProjectIndex();
-    for (final c in [abiertos, mensajes, consola, _deshacer, _rehacer]) {
+    for (final c in [abiertos, mensajes, consola, historialTerminal, _deshacer, _rehacer]) {
       c.clear();
     }
     conflictos.clear();
@@ -432,32 +440,86 @@ class Estudio extends ChangeNotifier {
 
   // ───────────────────────────── Pruebas y Git ─────────────────────────────
 
+  Future<void> terminal(String entrada) async {
+    final proyecto = repo;
+    final orden = entrada.trim();
+    if (bloqueado || proyecto == null || orden.isEmpty) return;
+    if (orden == 'clear') {
+      consola.clear();
+      historialTerminal.clear();
+      avisar();
+      return;
+    }
+    if (orden.length > 512 || orden.contains(RegExp(r'[\r\n\x00]'))) {
+      consola.add('› Escribe una sola orden de hasta 512 caracteres.');
+      avisar(false);
+      return;
+    }
+    historialTerminal.remove(orden);
+    historialTerminal.insert(0, orden);
+    if (historialTerminal.length > 30) historialTerminal.removeLast();
+    if (orden == 'test' && proyecto.canTest) return probar();
+    ocupado = true;
+    detenido = false;
+    herramientaActiva = orden.split(' ').first;
+    avisar(false);
+    var salida = '';
+    try {
+      salida = orden == 'test' ? 'No hay pruebas ejecutables en este entorno.'
+          : await TerminalProyecto.consultar(proyecto, orden);
+    } catch (e) {
+      salida = 'Error: ${_texto(e)}';
+    } finally {
+      if (!_cerrado && repo == proyecto) {
+        consola.add('› $orden\n${detenido ? "Cancelado" : TerminalProyecto.limitar(salida)}');
+        if (consola.length > 60) consola.removeRange(0, consola.length - 60);
+        herramientaActiva = null;
+        ocupado = false;
+        avisar(false);
+      }
+    }
+  }
+
   Future<void> probar() async {
     if (bloqueado || repo == null) return;
+    final proyecto = repo!;
+    herramientaActiva = 'test';
+    ultimaPrueba = null;
     ocupado = true;
     detenido = false;
     verificado = false;
     avisar(false);
     final antes = _ediciones;
     try {
-      var r = await repo!.test();
-      if (r.passed && repo!.puedeComprobar) {
-        final c = await repo!.comprobar();
+      var r = await proyecto.test();
+      if (_cerrado || repo != proyecto) return;
+      if (!detenido && r.passed && proyecto.puedeComprobar) {
+        final c = await proyecto.comprobar();
         if (c != null && !c.passed) {
           r = (passed: false, output: 'Las pruebas pasan, pero el analizador da errores nuevos:\n${c.output}');
         }
       }
-      if (_cerrado || antes != _ediciones) return;
+      if (_cerrado || repo != proyecto || antes != _ediciones) return;
+      if (detenido) {
+        _registro('PRUEBAS CANCELADAS');
+        return;
+      }
       ultimaPrueba = r;
       // Esas pruebas ya pasaban: repetirlas no resuelve la duda.
       duda = duda && r.passed;
       verificado = r.passed && !duda && !detenido;
       _registro('PRUEBAS ${r.passed && !detenido ? 'OK' : 'FALLIDAS'}\n${r.output}');
     } catch (e) {
-      anotar(TipoMensaje.error, 'Pruebas: ${_texto(e)}');
+      if (!_cerrado && repo == proyecto) {
+        consola.add(detenido ? 'PRUEBAS CANCELADAS' : 'PRUEBAS FALLIDAS\n${_texto(e)}');
+        anotar(TipoMensaje.error, consola.last);
+      }
     } finally {
-      ocupado = false;
-      avisar();
+      if (repo == proyecto) {
+        herramientaActiva = null;
+        ocupado = false;
+        avisar();
+      }
     }
   }
 
@@ -1020,7 +1082,7 @@ class Estudio extends ChangeNotifier {
             for (final m in mensajes.length > 200 ? mensajes.sublist(mensajes.length - 200) : mensajes)
               m.toJson()
           ],
-          'consola': consola.length > 20 ? consola.sublist(consola.length - 20) : consola,
+          'consola': _registroPersistente,
           'modo': modo.name,
           'usarMemoria': usarMemoria,
           'borrador': borrador,

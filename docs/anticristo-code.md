@@ -413,3 +413,28 @@ El presupuesto de entrada del agente se estima en caracteres. Code reserva
 espacio para la tarea y el paso actual, y comparte el resto entre instrucciones,
 antecedentes, documentos y código. Las referencias explícitas y los cambios
 tienen prioridad. Si una línea es excesiva, se muestra un fragmento marcado.
+
+## Terminal de proyecto (1.20)
+
+En teléfono toca el icono de terminal junto al proyecto. En tableta y escritorio
+despliega Consola o pulsa la flecha de ampliación. El icono del campo de entrada
+ofrece órdenes y las últimas 30 consultas distintas. Las flechas arriba y abajo
+recorren el historial. Seleccionar una orden la deja en el campo para revisarla.
+
+| Orden | Alcance |
+| --- | --- |
+| `help`, `ls src/`, `read src/suma.js:5` | Ayuda, archivos y líneas de la copia |
+| `search texto`, `refs suma`, `map src/suma.js` | Texto literal, referencias y relaciones |
+| `status`, `diff`, `diff src/suma.js` | Cambios sin guardar en la copia |
+| `test` | Misma prueba que el botón Ejecutar pruebas |
+| `check` | Análisis de archivos modificados cuando hay herramientas locales |
+| `build` | Compilación temporal de Flutter web con SDK y aislamiento compatibles |
+| `git status`, `git diff`, `git log` | Lecturas del repositorio en disco |
+| `clear` | Limpia consola e historial, conserva archivos y conversación |
+
+Solo se interpretan estas órdenes internas. La entrada estándar de los programas
+sigue en Vista. Las consultas y su salida abreviada quedan en memoria mientras
+el proyecto siga abierto. Las pruebas mantienen el registro habitual de sesión.
+El botón de conversación incorpora un extracto de la última salida al borrador
+sin enviarlo. Revisa el contenido antes de enviarlo. Compilar o analizar no
+marca el encargo como verificado.

@@ -86,6 +86,46 @@ void main() {
     await t.pump(const Duration(seconds: 1)); // vence el guardado diferido
   });
 
+  testWidgets('teléfono: terminal con teclado y consulta sin enviar', (t) async {
+    final e = await montar(t, const Size(360, 740));
+    await t.tap(find.byTooltip('Abrir terminal'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 550));
+    final campo = find.byKey(const ValueKey('orden-code'));
+    await t.enterText(campo, 'read src/suma.js:41');
+    t.view.viewInsets = const FakeViewPadding(bottom: 320);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 550));
+    expect(t.getRect(campo).bottom, lessThanOrEqualTo(420));
+    await t.tap(find.byTooltip('Ejecutar orden'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 550));
+    expect(e.consola.last, contains('41: module.exports'));
+    await t.tap(find.byTooltip('Preparar consulta al agente'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 550));
+    expect(e.borrador, contains('module.exports'));
+    expect(e.ocupado, isFalse);
+    expect(t.takeException(), isNull);
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('tableta: consola integrada y comandos recientes', (t) async {
+    final e = await montar(t, const Size(820, 1180));
+    await t.tap(find.text('Consola'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 550));
+    final campo = find.byKey(const ValueKey('orden-code'));
+    await t.enterText(campo, 'status');
+    await t.testTextInput.receiveAction(TextInputAction.send);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 550));
+    expect(e.historialTerminal, ['status']);
+    expect(e.consola.last, contains('Sin cambios'));
+    expect(t.takeException(), isNull);
+    await t.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('tableta: proyecto o editor junto al agente', (t) async {
     await montar(t, const Size(820, 1180));
     await t.tap(find.text('Editor').first);

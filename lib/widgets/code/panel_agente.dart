@@ -361,7 +361,8 @@ class _PanelAgenteState extends State<PanelAgente> {
     final t = e.parcialVisible;
     final tecnico = e.modo == ModoCode.programar && e.repo != null;
     final paso = e.mensajes.lastOrNull;
-    final titulo = !tecnico ? 'Preparando respuesta…'
+    final titulo = e.herramientaActiva != null ? 'Ejecutando ${e.herramientaActiva}…'
+        : !tecnico ? 'Preparando respuesta…'
         : paso?.tipo == TipoMensaje.persona ? 'Analizando el encargo…'
         : paso?.titulo.startsWith('Ejecutando las pruebas') == true ? 'Ejecutando pruebas…'
         : paso != null && paso.tipo == TipoMensaje.prueba && paso.titulo.contains('FALLIDAS')

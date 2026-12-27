@@ -5,6 +5,11 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.20.0] - 2026-12-27
+
+- Code incorpora una terminal de proyecto en teléfono, tableta y escritorio, con menú de herramientas, historial de sesión, consultas de código y acciones de pruebas, análisis y compilación según el entorno.
+- Se puede preparar un borrador para el agente a partir de la última salida. El usuario decide cuándo enviarlo.
+
 ## [1.19.0] - 2026-12-27
 
 - Code selecciona antecedentes por afinidad con el encargo, también al preguntar y planificar. Separa la memoria de importaciones homónimas y recupera la opción al reabrir la sesión.
