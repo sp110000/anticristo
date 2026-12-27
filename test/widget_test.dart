@@ -18,6 +18,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:provider/provider.dart';
+import 'package:vierordt/screens/knowledge_screen.dart';
 import 'package:vierordt/main.dart';
 import 'package:vierordt/services/database_service.dart';
 import 'package:vierordt/services/rag_service.dart';
@@ -91,6 +93,32 @@ void main() {
       embedding: const [],
     ));
   }
+
+  testWidgets('Fuentes permite abrir el importador mientras Chat genera', (t) async {
+    final estado = AppState()..isLoading = true;
+    addTearDown(estado.dispose);
+    await t.pumpWidget(ChangeNotifierProvider.value(value: estado,
+      child: const MaterialApp(home: KnowledgeScreen())));
+    await t.tap(find.text('Añadir documentos'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.text('Documentos'), findsOneWidget);
+    expect(find.text('Ficheros de código'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('El primer toque abre el teclado sin crear un chat', (t) async {
+    await launchApp(t);
+    final campo = find.byKey(const ValueKey('primer-mensaje'));
+    await t.ensureVisible(campo);
+    await t.tap(campo);
+    await t.pump();
+    expect(t.testTextInput.isVisible, isTrue);
+    t.testTextInput.enterText('Hola desde inicio');
+    await t.pump();
+    expect(find.text('Hola desde inicio'), findsOneWidget);
+    expect(find.text('Nueva conversación'), findsNothing);
+  });
 
   // ── V1: Smoke test ──────────────────────────────────────────
   testWidgets('V1 - App arranca y muestra pantalla principal', (tester) async {

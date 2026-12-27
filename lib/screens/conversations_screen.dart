@@ -14,11 +14,13 @@ import '../models/conversation.dart';
 
 class ConversationsScreen extends StatefulWidget {
   final void Function(String, {bool buscar}) onOpenChat;
+  final void Function(String, String)? alEnviar;
   final VoidCallback alProgramar, alInvestigar;
 
   const ConversationsScreen(
       {super.key,
       required this.onOpenChat,
+      this.alEnviar,
       required this.alProgramar,
       required this.alInvestigar});
 
@@ -27,11 +29,14 @@ class ConversationsScreen extends StatefulWidget {
 }
 
 class _ConversationsScreenState extends State<ConversationsScreen> {
+  final _entrada = TextEditingController();
+  bool _creando = false;
   final _searchController = TextEditingController();
   String _query = '';
 
   @override
   void dispose() {
+    _entrada.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -71,7 +76,8 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
       body: state.conversations.isEmpty
           ? PrimerosPasos(
               alProgramar: widget.alProgramar,
-              alPreguntar: () => _newChat(context),
+              entrada: _entrada,
+              alPreguntar: () => _newChat(context, enviar: true),
               alInvestigar: () => _investigar(context))
           : Align(alignment: Alignment.topCenter, child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 800),
@@ -310,11 +316,28 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
     internet ? _newChat(context, buscar: true) : widget.alInvestigar();
   }
 
-  void _newChat(BuildContext context, {bool buscar = false}) async {
-    final state = Provider.of<AppState>(context, listen: false);
-    final conv = await state.newConversation();
-    await state.loadMessages(conv.id);
-    if (context.mounted) widget.onOpenChat(conv.id, buscar: buscar);
+  Future<void> _newChat(BuildContext context, {bool buscar = false, bool enviar = false}) async {
+    if (_creando) return;
+    final state = context.read<AppState>();
+    final texto = enviar ? _entrada.text.trim() : '';
+    _creando = true;
+    try {
+      final conv = await state.newConversation();
+      if (!mounted) return;
+      if (texto.isNotEmpty && widget.alEnviar != null) {
+        widget.alEnviar!(conv.id, texto);
+        _entrada.clear();
+      } else {
+        widget.onOpenChat(conv.id, buscar: buscar);
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo abrir el chat. Revisa el almacenamiento e inténtalo de nuevo.')));
+      }
+    } finally {
+      _creando = false;
+    }
   }
 }
 

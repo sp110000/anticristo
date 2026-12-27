@@ -246,6 +246,10 @@ class Estudio extends ChangeNotifier {
       r.memoriaLee = () => almacen.leer(clave);
       r.memoriaEscribe = (t) => almacen.escribir(clave, t);
     }
+    _objetivo = null;
+    parcial = '';
+    ritmo = null;
+    primerFragmentoMs = null;
     _indice = ProjectIndex();
     for (final c in [abiertos, mensajes, consola, historialTerminal, _deshacer, _rehacer]) {
       c.clear();
@@ -288,6 +292,18 @@ class Estudio extends ChangeNotifier {
         ? BrowserProject.example()
         : MemoryRepo({...BrowserProject.example().base}, nombre: 'Ejemplo'));
     borrador = 'Corrige la suma en src/suma.js y verifica las pruebas.';
+    avisar();
+  }
+
+  void nuevaSesion() {
+    if (bloqueado) return;
+    mensajes.clear();
+    interrumpida = null;
+    borrador = parcial = '';
+    ritmo = null;
+    primerFragmentoMs = null;
+    detenido = false;
+    _objetivo = null;
     avisar();
   }
 

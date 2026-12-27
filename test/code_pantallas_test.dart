@@ -37,6 +37,46 @@ void main() {
     return e;
   }
 
+  testWidgets('Code sin proyecto permite cancelar y luego cerrar la sesión', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(1012, 636);
+    addTearDown(t.view.reset);
+    final e = Estudio(almacen: _Memoria());
+    addTearDown(e.dispose);
+    await t.pumpWidget(MaterialApp(home: CodeScreen(estudio: e)));
+    e.anotar(TipoMensaje.persona, 'Pregunta sin proyecto');
+    await t.pump();
+    expect(find.text('Nueva sesión'), findsOneWidget);
+    for (final cancelar in [true, false]) {
+      await t.tap(find.text('Cerrar sesión').first);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      await t.tap(find.text(cancelar ? 'Cancelar' : 'Cerrar sesión').last);
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      expect(e.mensajes.isEmpty, !cancelar);
+      expect(t.takeException(), isNull);
+    }
+    expect(find.text('Abre un proyecto'), findsOneWidget);
+  });
+
+  testWidgets('Nueva sesión conserva la edición y descarta solo el diálogo', (t) async {
+    final e = await montar(t, const Size(390, 844));
+    e.editar('src/suma.js', 'module.exports = () => 3;');
+    e.anotar(TipoMensaje.paso, 'Consulta previa');
+    await t.pump();
+    await t.tap(find.byTooltip('Nueva sesión'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    await t.tap(find.text('Empezar'));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(e.mensajes, isEmpty);
+    expect(e.files!.contents('src/suma.js'), 'module.exports = () => 3;');
+    expect(e.hayCambios, isTrue);
+    expect(t.takeException(), isNull);
+  });
+
   for (final oscuro in [false, true]) {
     testWidgets('Code: volver al proyecto desde el encabezado, oscuro=$oscuro', (t) async {
       final previo = AppColors.oscuro;

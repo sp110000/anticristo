@@ -546,7 +546,9 @@ class AppState extends ChangeNotifier {
   /// Carga los mensajes de una conversación específica.
   Future<void> loadMessages(String conversationId) async {
     activeConversationId = conversationId;
-    activeMessages = await DatabaseService.instance.getMessages(conversationId);
+    final result = await DatabaseService.instance.getMessages(conversationId);
+    if (activeConversationId != conversationId) return;
+    activeMessages = result;
     notifyListeners();
   }
 

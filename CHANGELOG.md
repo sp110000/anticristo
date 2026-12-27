@@ -5,6 +5,12 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.24.1] - 2026-12-27
+
+- Chat permite escribir desde el inicio y crea la conversación al enviar. Evita lecturas duplicadas y respuestas tardías de otra conversación.
+- Code permite empezar otra sesión conservando los cambios o cerrar la sesión con confirmación.
+- Fuentes muestra los cuadernos y el importador aunque el chat esté generando.
+
 ## [1.24.0] - 2026-12-27
 
 ### Code

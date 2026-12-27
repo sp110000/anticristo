@@ -33,6 +33,7 @@ import '../widgets/logo_intelligence.dart';
 
 class ChatScreen extends StatefulWidget {
   final String conversationId;
+  final String inicial;
 
   /// Abrir directamente la búsqueda en internet.
   final bool buscar;
@@ -44,6 +45,7 @@ class ChatScreen extends StatefulWidget {
     super.key,
     required this.conversationId,
     this.buscar = false,
+    this.inicial = '',
     this.guia,
   });
 
@@ -66,6 +68,17 @@ class _ChatScreenState extends State<ChatScreen> {
     super.initState();
     final state = _state = Provider.of<AppState>(context, listen: false);
     final cargados = state.loadMessages(widget.conversationId);
+    if (widget.inicial.isNotEmpty) {
+      _controller.text = widget.inicial;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        await cargados;
+        if (mounted && ModalRoute.of(context)?.isCurrent == true &&
+            state.activeConversationId == widget.conversationId &&
+            _controller.text == widget.inicial) {
+          await _send();
+        }
+      });
+    }
     if (widget.guia != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         await cargados;
@@ -184,7 +197,7 @@ class _ChatScreenState extends State<ChatScreen> {
     _lejos.value = false;
     // Bloqueamos si el texto está vacío o si el motor ya está trabajando
     if (text.isEmpty || state.isLoading) return;
-    if (await _enviar(text, internet: internet)) _controller.clear();
+    if (await _enviar(text, internet: internet) && mounted && _controller.text.trim() == text) _controller.clear();
   }
 
   /// `false` si ahora no se puede: el texto se queda en el cuadro.

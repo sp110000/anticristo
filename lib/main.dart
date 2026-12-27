@@ -429,7 +429,7 @@ class _MainScreenState extends State<MainScreen> {
     _seccion.value = i;
   }
 
-  void _abrirChat(String id, {bool buscar = false}) {
+  void _abrirChat(String id, {bool buscar = false, String inicial = ''}) {
     final nav = _nav.currentState;
     if (nav == null || (_abierta.value == id && nav.canPop())) return;
     nav.popUntil((r) => r.isFirst);
@@ -438,7 +438,7 @@ class _MainScreenState extends State<MainScreen> {
     nav
         .push(MaterialPageRoute<void>(
             builder: (_) => ChatScreen(
-                key: ValueKey(id), conversationId: id, buscar: buscar)))
+                key: ValueKey(id), conversationId: id, buscar: buscar, inicial: inicial)))
         .then((_) {
       if (mounted && _abierta.value == id) _abierta.value = null;
     });
@@ -447,7 +447,6 @@ class _MainScreenState extends State<MainScreen> {
   Future<void> _nuevoChat() async {
     final state = context.read<AppState>();
     final conv = await state.newConversation();
-    await state.loadMessages(conv.id);
     if (mounted) _abrirChat(conv.id);
   }
 
@@ -482,6 +481,7 @@ class _MainScreenState extends State<MainScreen> {
                   builder: (_, i, __) => IndexedStack(index: i, children: [
                     ConversationsScreen(
                         onOpenChat: _abrirChat,
+                        alEnviar: (id, texto) => _abrirChat(id, inicial: texto),
                         alProgramar: () => _seccion.value = 1,
                         alInvestigar: () => _seccion.value = 2),
                     CodeScreen(estudio: Estudio.app),
