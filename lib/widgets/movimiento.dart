@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../app_colors.dart';
 
 Duration ritmo(BuildContext context, [int ms = 190]) =>
-    MediaQuery.maybeDisableAnimationsOf(context) == true
+    !TickerMode.of(context) || MediaQuery.maybeDisableAnimationsOf(context) == true
         ? Duration.zero
         : Duration(milliseconds: ms);
 
@@ -16,7 +16,7 @@ class Entrada extends StatelessWidget {
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
     duration: ritmo(context),
     curve: Curves.easeOutCubic,
-    tween: Tween(begin: 0.0, end: 1.0),
+    tween: Tween(begin: TickerMode.of(context) ? 0.0 : 1.0, end: 1.0),
     child: child,
     builder: (_, t, contenido) => Transform.translate(
       offset: Offset(0, 7 * (1 - t)),

@@ -487,14 +487,11 @@ class _MainScreenState extends State<MainScreen> {
                     CodeScreen(estudio: Estudio.app),
                     const KnowledgeScreen(),
                     const SettingsScreen(),
-                  ].asMap().entries.map((entry) => TickerMode(
-                    enabled: entry.key == i,
-                    child: AnimatedSlide(
-                      offset: entry.key == i ? Offset.zero : const Offset(0, 0.012),
-                      duration: ritmo(context, 210),
-                      curve: Curves.easeOutCubic,
-                      child: entry.value,
-                    ),
+                  ].asMap().entries.map((entry) => AnimatedSlide(
+                    offset: entry.key == i ? Offset.zero : const Offset(0, 0.012),
+                    duration: ritmo(context, 210),
+                    curve: Curves.easeOutCubic,
+                    child: TickerMode(enabled: entry.key == i, child: entry.value),
                   )).toList()),
                 ),
               ),

@@ -9,6 +9,19 @@ void main() {
     expect(PoseCara.alEscribir(1, 36).x, PoseCara.alEscribir(1, 0).x);
   });
 
+  testWidgets('las pestañas ocultas no arrancan animaciones', (t) async {
+    for (final activa in [false, true, false, true]) {
+      await t.pumpWidget(MaterialApp(home: TickerMode(
+        enabled: activa,
+        child: const Entrada(child: Text('Ajustes')),
+      )));
+      final ctx = t.element(find.byType(Entrada));
+      expect(ritmo(ctx), activa ? const Duration(milliseconds: 190) : Duration.zero);
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+    }
+  });
+
   for (final oscuro in [false, true]) {
     testWidgets('redactor y movimiento reducido, oscuro: $oscuro', (t) async {
       await t.pumpWidget(MaterialApp(
