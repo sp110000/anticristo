@@ -195,7 +195,7 @@ class _LogoIntelligenceState extends State<LogoIntelligence> with WidgetsBinding
             child: RepaintBoundary(
           child: CustomPaint(
               size: Size(widget.size, widget.size * PintorCara.proporcion),
-              painter: PintorCara(_pose, codigo: widget.codigo)),
+              painter: PintorCara(_pose, codigo: widget.codigo, oscuro: Theme.of(context).brightness == Brightness.dark)),
             ),
           ),
         ),
@@ -253,6 +253,7 @@ class PoseCara {
           x: 16 * _mirada(c, 0.7, 1.9) - 16 * _mirada(c, 3.4, 4.8),
           y: 11 * _onda(t, 0.32) - 6 * _mirada(c, 3.4, 4.8),
           giro: 0.045 * _onda(t, 0.21),
+          sonrisa: t >= 45 ? 1 - _pulso(c, 0, 2) : .85,
           ojos: 88 - 76 * cierre - (t >= 45 ? 42 * _pulso(c, 0, 2) : 0),
           bocaAlto: 18 + (t >= 45 ? 36 * _pulso(c, 0, 2) : 0),
         );
@@ -353,12 +354,12 @@ class PoseCara {
 }
 
 class PintorCara extends CustomPainter {
-  PintorCara(this.pose, {this.marco = true, this.codigo = false}) : super(repaint: pose);
+  PintorCara(this.pose, {this.marco = true, this.codigo = false, this.oscuro = false}) : super(repaint: pose);
 
   final ValueNotifier<PoseCara> pose;
 
   /// `false`: solo la cara, para los iconos que ya traen su fondo.
-  final bool marco;
+  final bool marco, oscuro;
   final bool codigo;
 
   static const ancho = 612.0, alto = 477.0;
@@ -373,11 +374,23 @@ class PintorCara extends CustomPainter {
     final pantalla = RRect.fromLTRBR(
         36, 36, ancho - 36, alto - 36, const Radius.circular(62));
     if (marco) {
+      // La peana queda fija cuando el monitor se inclina hacia el puntero.
+      final carcasa = Paint()..color = oscuro ? const Color(0xFFCBD0D8) : AppColors.sidebar;
+      void pieza(double x, double y, double w, double h, double radio) {
+        canvas.drawRRect(RRect.fromRectAndRadius(
+          Rect.fromLTWH(x, y, w, h), Radius.circular(radio)), carcasa);
+      }
+      pieza(258, 342, 96, 108, 12);
+      pieza(176, 438, 260, 36, 18);
       canvas
-        ..drawRRect(
-            RRect.fromLTRBR(0, 0, ancho, alto, const Radius.circular(98)),
-            naranja)
-        ..drawRRect(pantalla, Paint()..color = AppColors.sidebar);
+        ..translate(306, 202 + p.y * .22)
+        ..rotate(p.giro * .42)
+        ..scale(.80)
+        ..translate(-306, -238.5);
+      pieza(-44, 152, 62, 174, 24);
+      pieza(594, 152, 62, 174, 24);
+      pieza(0, 0, ancho, alto, 78);
+      canvas.drawRRect(pantalla, Paint()..color = AppColors.sidebar);
     }
     canvas.clipRRect(pantalla);
 
@@ -456,5 +469,5 @@ class PintorCara extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(PintorCara old) => old.pose != pose || old.marco != marco || old.codigo != codigo;
+  bool shouldRepaint(PintorCara old) => old.pose != pose || old.oscuro != oscuro || old.marco != marco || old.codigo != codigo;
 }
