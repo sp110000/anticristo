@@ -9,6 +9,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 - Code web: mapa navegable de símbolos y errores sintácticos para JS, JSX, TS, TSX, Python y JSON. Tree-sitter y un servidor LSP local en un worker analizan el archivo abierto sin ejecutar su código.
 
+- Code de escritorio: símbolos y diagnósticos de Dart mediante el SDK local para archivos aislados.
+
 ## [1.17.0] - 2026-12-27
 
 - Code conserva las exportaciones CommonJS habituales, descarta sustituciones truncadas y distingue fallos nuevos en pruebas que ya fallaban.

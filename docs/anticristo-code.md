@@ -377,3 +377,20 @@ Resultado medido en CI (ejecución 51117502145, Qwen2.5 1.5B Q4_K_M,
 REPAIR_GUIDED=1): **9 de 50** exactos (3, 0, 3, 2 y 1 por cada bloque de 10).
 El workflow termina en verde aunque los aciertos sean pocos: mide, no aprueba.
 La variante sin guía y otros modelos no están recogidos aquí.
+
+## Mapa del archivo (1.18)
+
+En Editor, deja el cursor sin selección y pulsa el icono de árbol de la barra
+inferior. Elige una entrada para ir a la línea y columna. El mapa usa el
+texto actual, incluso antes de guardar. Se descarta si cambia el archivo.
+
+- Web: Tree-sitter en un worker local con mensajes LSP para símbolos y
+  diagnósticos sintácticos de JS, JSX, TS, TSX, Python y JSON. Compila con
+  scripts/build_web.sh (requiere npm). Las gramáticas se sirven desde el
+  propio sitio. No hay comprobación de tipos ni resolución de módulos.
+- Escritorio: archivos Dart cuando el SDK con analysis_server está en PATH.
+  La consulta abre el texto en memoria en una carpeta temporal vacía.
+  Los imports del proyecto pueden aparecer como no resueltos.
+- Límite de 500 000 unidades UTF-16 por archivo. No se inicia ningún
+  servidor al escribir ni se envía el documento al modelo. F12 conserva
+  el grafo del proyecto. El mapa no sustituye las pruebas ni verifica cambios.

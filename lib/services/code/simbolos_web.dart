@@ -8,3 +8,5 @@ bool admiteSintaxis(String ruta) =>
 
 Future<String> sintaxis(String ruta, String texto) async =>
     (await _analizar(ruta.toJS, texto.toJS).toDart).toDart;
+
+const motorSintaxis = 'Tree-sitter';

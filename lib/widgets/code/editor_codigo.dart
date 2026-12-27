@@ -8,6 +8,7 @@
 
 import 'dart:convert';
 import '../../services/code/simbolos_stub.dart'
+    if (dart.library.io) '../../services/code/simbolos_io.dart'
     if (dart.library.js_interop) '../../services/code/simbolos_web.dart';
 import 'dart:math' as math;
 
@@ -170,7 +171,7 @@ class _EditorCodigoState extends State<EditorCodigo> {
         builder: (ctx) => SafeArea(child: Column(children: [
           ListTile(
             title: const Text('Mapa del archivo'),
-            subtitle: Text('Tree-sitter · Errores de sintaxis encontrados: ${errores.length}'),
+            subtitle: Text('$motorSintaxis · Diagnósticos: ${errores.length}'),
           ),
           if (entradas.isEmpty) const ListTile(title: Text('Sin símbolos ni errores detectados')),
           Expanded(child: ListView.builder(
@@ -407,7 +408,7 @@ class _EditorCodigoState extends State<EditorCodigo> {
           ),
           if (!hay && admiteSintaxis(widget.ruta) && _c.text.length <= 500000)
             IconButton(
-              tooltip: 'Símbolos y errores de sintaxis',
+              tooltip: 'Símbolos y diagnósticos',
               visualDensity: VisualDensity.compact,
               onPressed: _analizando ? null : _mapa,
               icon: AnimatedSwitcher(
