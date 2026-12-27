@@ -5,6 +5,11 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.17.0] - 2026-12-27
+
+- Code conserva las exportaciones CommonJS habituales, descarta sustituciones truncadas y distingue fallos nuevos en pruebas que ya fallaban.
+- Agente con pasos, registro técnico desplegable y botón de ejecución integrado. Consola y cambios adaptados al tema.
+
 ## [1.16.2] - 2026-12-27
 
 - Vistas de preferencias, modelos, servidor, memoria y diagnóstico actualizadas.

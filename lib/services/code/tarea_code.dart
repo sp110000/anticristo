@@ -16,6 +16,7 @@ import 'arreglo_compilador.dart';
 import 'casos.dart';
 import 'code_agent.dart';
 import 'contraste.dart';
+import 'contrato_code.dart';
 import 'context_policy.dart';
 import 'gramatica_code.dart';
 import 'injerto.dart';
@@ -456,8 +457,10 @@ class TareaCode {
     } else if (_omision.hasMatch(despues) && !_omision.hasMatch(antes)) {
       _motivo = 'has dejado partes sin escribir en $ruta («${_omision.firstMatch(despues)![0]!.trim()}»). '
           'Escribe el contenido completo';
-    } else if (existe &&
-        !_pideQuitar.hasMatch(_objetivo)) {
+    } else if (existe) {
+      _motivo = ContratoCode.perdida(ruta, antes, despues, _objetivo);
+    }
+    if (existe && _motivo.isEmpty && !_pideQuitar.hasMatch(_objetivo)) {
       final perdidas = _definiciones(antes).difference(_definiciones(despues));
       if (perdidas.isNotEmpty && antes.length > 40) {
         _motivo = 'la versión nueva de $ruta pierde ${perdidas.take(5).join(', ')}. '
@@ -585,7 +588,7 @@ Reglas:
     _anterior = salida.trim();
     var acciones = AccionModelo.leerTodas(salida);
     final suelto = destino == null ? null : AccionModelo.bloque(salida);
-    if (suelto != null && !acciones.any((a) => a['content'] is String || a['new'] is String)) {
+    if (suelto != null && acciones.isEmpty) {
       acciones = [
         {'tool': 'write', 'file': destino, 'content': suelto}
       ];
@@ -622,6 +625,11 @@ Reglas:
         continue;
       }
       _motivo = '';
+      if (tool == 'write' && archivo is String && _files.names.contains(archivo) &&
+          a['content'] is String) {
+        a['content'] = ContratoCode.minimo(
+            archivo, _files.contents(archivo), a['content'] as String, _objetivo);
+      }
       _injertar(a);
       _conCabecera(a);
       final r = await _files.execute(a, _revision);
@@ -1551,11 +1559,10 @@ Reglas:
       };
 
   bool _rompeOriginales(String salida, String falloInicial) =>
-      falloInicial.isEmpty &&
-      _files.names.any((n) =>
-          Proteccion.esPrueba(n) &&
-          !_files.created.contains(n) &&
-          salida.contains(n));
+      ContratoCode.regresion(falloInicial, salida, {
+        for (final n in _files.names)
+          if (Proteccion.esPrueba(n) && !_files.created.contains(n)) n,
+      });
 
   Map<String, String> _copia() =>
       {for (final n in _files.modified) n: _files.contents(n)};
@@ -2546,6 +2553,8 @@ void main() {
     // y se intenta de otra manera: un modelo pequeño acierta más empezando de
     // nuevo con el fallo delante que parcheando su propio error.
     var rotos = 0;
+    TestResult? ensayo;
+    var parcheEnsayado = '';
     String? directo;
     for (var i = 0; i < 7 && !_curado && obra == null && !stopped(); i++) {
       final r = await _ronda('Plan:\n$plan\n$demostrado'
@@ -2564,12 +2573,17 @@ void main() {
         notas = 'Has cambiado solo documentación. La tarea pide cambiar el código.';
         continue;
       }
-      if (r.cambios > 0 && !(prueba && fallo.isEmpty && repo.canTest && rotos < 3)) break;
+      if (r.cambios > 0 && !(prueba && repo.canTest && rotos < 3)) break;
       if (r.cambios > 0) {
+        final candidato = repo.parche();
         final t = await _probar();
-        if (stopped() || t.passed || !_rompeOriginales(t.output, fallo)) break;
+        if (stopped() || t.passed || !_rompeOriginales(t.output, fallo)) {
+          ensayo = t;
+          parcheEnsayado = candidato;
+          break;
+        }
         rotos++;
-        log('El cambio rompe pruebas que pasaban. Se deshace y se intenta de otra forma.');
+        log('El cambio introduce un fallo nuevo. Se deshace y se intenta de otra forma.');
         // Sin enseñarle su diff: un modelo pequeño copia lo que ve, también
         // cuando se le dice que está mal (medido con Qwen2.5-Coder 3B).
         // Solo se enseña cuando no hay un diagnóstico concreto que darle.
@@ -2651,8 +2665,8 @@ void main() {
     var arreglos = 0, cierres = 0;
     var dudas = <({String caso, String salida})>[];
     Map<String, String>? antesDeDudar;
-    TestResult? ultimo;
-    var probado = '';
+    TestResult? ultimo = ensayo;
+    var probado = parcheEnsayado;
     for (var intento = 1; intento <= 8 && !stopped(); intento++) {
       if (_cambiados.isEmpty && !reiniciado) break;
       if (!hayPruebas) break;

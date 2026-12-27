@@ -46,6 +46,7 @@ class PanelAgente extends StatefulWidget {
 class _PanelAgenteState extends State<PanelAgente> {
   final _scroll = ScrollController();
   int _vistos = 0;
+  bool _tecnico = false;
 
   Estudio get e => widget.estudio;
 
@@ -281,17 +282,20 @@ class _PanelAgenteState extends State<PanelAgente> {
             child: Text(m.texto, style: const TextStyle(fontSize: 14)),
           ));
         case TipoMensaje.paso:
+          final rechazo = m.titulo.startsWith('Rechazado') || m.titulo.startsWith('Sin aplicar');
+          final archivo = m.titulo.startsWith('Archivo ·');
+          final consulta = m.titulo.startsWith('Consulta ·');
+          final titulo = archivo ? m.texto.replaceFirst('Archivo · modificado ', 'Editado · ')
+              : consulta ? m.texto.replaceFirst('Consulta · read ', 'Leído · ') : m.texto;
           out.add(Entrada(child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 5),
+            padding: const EdgeInsets.symmetric(vertical: 6),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 3),
-                child: Icon(Icons.radio_button_checked, size: 15, color: AppColors.teal),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                  child: Text(m.texto,
-                      style: TextStyle(fontSize: 14, color: AppColors.textMuted))),
+              Icon(rechazo ? Icons.info_outline : archivo || consulta
+                  ? Icons.check_circle : Icons.circle_outlined, size: 17,
+                  color: rechazo ? AppColors.warning : archivo || consulta
+                      ? AppColors.success : AppColors.muted),
+              const SizedBox(width: 9),
+              Expanded(child: Text(titulo, style: TextStyle(fontSize: 14, color: AppColors.text))),
             ]),
           )));
         case TipoMensaje.plan:
@@ -305,7 +309,7 @@ class _PanelAgenteState extends State<PanelAgente> {
               m.texto.split('\n').skip(1).join('\n'),
               ok ? Icons.check_circle_outline : Icons.error_outline,
               ok ? AppColors.success : AppColors.danger,
-              !ok && i >= e.mensajes.length - 3,
+              false,
               codigo: true));
         case TipoMensaje.agente:
         case TipoMensaje.aviso:
@@ -355,23 +359,35 @@ class _PanelAgenteState extends State<PanelAgente> {
 
   Widget _enCurso() {
     final t = e.parcialVisible;
+    final tecnico = e.modo == ModoCode.programar && e.repo != null;
+    final paso = e.mensajes.lastOrNull;
+    final titulo = !tecnico ? 'Preparando respuesta…'
+        : paso?.tipo == TipoMensaje.persona ? 'Analizando el encargo…'
+        : paso?.titulo.startsWith('Ejecutando las pruebas') == true ? 'Ejecutando pruebas…'
+        : paso != null && paso.tipo == TipoMensaje.prueba && paso.titulo.contains('FALLIDAS')
+            ? 'Revisando el fallo…' : 'Preparando cambios…';
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        // Sin animación: sin GPU, redibujar a 60 Hz le quita CPU al modelo.
-        Container(height: 2, color: Theme.of(context).colorScheme.primary),
-        const SizedBox(height: 6),
-        Text(
-            t.isEmpty
-                ? 'Leyendo el contexto…'
-                : 'Escribiendo${e.ritmo == null ? '' : ' · ${e.ritmo!.toStringAsFixed(1)} tokens/s'}',
-            style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
-        if (t.isNotEmpty)
-          Text(t.substring(math.max(0, t.length - 600)),
-              style: TextStyle(
-                  fontFamily: 'JetBrainsMono',
-                  fontSize: 11,
-                  color: AppColors.textMuted)),
+        Row(children: [
+          SizedBox.square(dimension: 16, child: CircularProgressIndicator(
+            strokeWidth: 2, color: AppColors.orange,
+            value: ritmo(context) == Duration.zero ? .7 : null)),
+          const SizedBox(width: 10),
+          Expanded(child: Text(titulo, style: const TextStyle(fontWeight: FontWeight.w600))),
+          if (tecnico)
+            IconButton(tooltip: _tecnico ? 'Ocultar registro técnico' : 'Ver registro técnico',
+              onPressed: () => setState(() => _tecnico = !_tecnico),
+              icon: Icon(_tecnico ? Icons.expand_less : Icons.data_object, size: 19)),
+        ]),
+        if (e.ritmo != null && t.isNotEmpty)
+          Padding(padding: const EdgeInsets.only(left: 26),
+            child: Text('${e.ritmo!.toStringAsFixed(1)} tokens/s',
+              style: TextStyle(fontSize: 12, color: AppColors.muted))),
+        if (t.isNotEmpty && (!tecnico || _tecnico))
+          Text(t.substring(math.max(0, t.length - 600)), style: TextStyle(
+            fontFamily: tecnico ? 'JetBrainsMono' : null, fontSize: tecnico ? 12 : 14,
+            color: AppColors.textMuted)),
       ]),
     );
   }
@@ -416,22 +432,29 @@ class _PanelAgenteState extends State<PanelAgente> {
                 ),
             ]),
           ),
-        MarcoEntrada(child: TextField(
-          controller: widget.tarea,
-          focusNode: widget.foco,
-          enabled: !e.ocupado,
+        MarcoEntrada(child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(child: TextField(
+            controller: widget.tarea,
+            focusNode: widget.foco,
+            enabled: !e.ocupado,
             minLines: 1,
-          maxLines: 6,
-          decoration: InputDecoration(
-              isDense: true,
+            maxLines: 6,
+            decoration: InputDecoration(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
               filled: false,
               enabledBorder: InputBorder.none,
               disabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,
-              hintText: e.repo == null
-                  ? 'Pregunta algo sobre programación'
-                  : 'Qué quieres hacer. Usa @archivo o @carpeta/'),
-        )),
+              hintText: e.repo == null ? 'Pregunta algo sobre programación' : 'Describe una tarea…'),
+          )),
+          IconButton.filled(
+            tooltip: e.ocupado ? 'Detener' : 'Ejecutar agente',
+            onPressed: e.ocupado ? e.detener : e.abriendo ? null : _enviar,
+            icon: AnimatedSwitcher(duration: ritmo(context),
+              child: Icon(e.ocupado ? Icons.stop_rounded : Icons.arrow_upward_rounded,
+                semanticLabel: e.ocupado ? 'Detener' : 'Ejecutar agente',
+                key: ValueKey(e.ocupado), size: 21))),
+        ])),
         const SizedBox(height: 8),
         Wrap(
             alignment: WrapAlignment.spaceBetween,
@@ -457,14 +480,8 @@ class _PanelAgenteState extends State<PanelAgente> {
               ],
             ),
           ),
-          e.ocupado
-              ? OutlinedButton.icon(
-                  onPressed: e.detener,
-                  icon: const Icon(Icons.stop, size: 18),
-                  label: const Text('Detener'))
-              : FilledButton(
-                  onPressed: e.abriendo ? null : _enviar,
-                  child: const Text('Ejecutar agente')),
+          if (e.repo != null)
+            Text('@archivo o @carpeta/', style: TextStyle(fontSize: 12, color: AppColors.muted)),
         ]),
       ]),
     );

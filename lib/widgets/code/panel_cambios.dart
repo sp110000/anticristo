@@ -69,7 +69,9 @@ class PanelCambios extends StatelessWidget {
 
   Widget _estado(Estudio e) {
     final prueba = e.ultimaPrueba;
-    final (icono, color, texto) = e.verificado
+    final (icono, color, texto) = e.ocupado
+        ? (Icons.timelapse, AppColors.warning, 'Tarea en curso…')
+        : e.verificado
         ? (Icons.check_circle, AppColors.success,
             e.evidencia.isEmpty ? 'Las pruebas pasan' : 'Encargo verificado con pruebas')
         : prueba != null && !prueba.passed
@@ -79,8 +81,10 @@ class PanelCambios extends StatelessWidget {
                 : (Icons.help_outline, AppColors.warning, e.repo?.canTest ?? false
                     ? 'Sin verificar: ejecuta las pruebas'
                     : 'Sin verificar: este proyecto no tiene pruebas que se puedan ejecutar aquí');
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: color.withValues(alpha: .08), borderRadius: BorderRadius.circular(12)),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Icon(icono, size: 18, color: color),
         const SizedBox(width: 8),
@@ -201,12 +205,13 @@ class PanelCambios extends StatelessWidget {
   }
 
   static Widget _linea(String signo, String t) => Container(
-        color: switch (signo) {
+        margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), color: switch (signo) {
           '+' => AppColors.fondoAnadido,
           '−' => AppColors.fondoQuitado,
           _ => null,
-        },
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        }),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
         child: Text('$signo ${t.isEmpty ? ' ' : t}',
             softWrap: false,
             style: const TextStyle(
