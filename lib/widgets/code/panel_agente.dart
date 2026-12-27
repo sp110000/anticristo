@@ -219,6 +219,10 @@ class _PanelAgenteState extends State<PanelAgente> {
               value: e.seguir, onChanged: (v) => cambiar(() => e.seguir = v)),
             SwitchListTile(title: const Text('Consultar mis documentos'),
               value: e.usarDocumentos, onChanged: (v) => cambiar(() => e.usarDocumentos = v)),
+            SwitchListTile(
+              title: const Text('Revisión por especialistas'),
+              subtitle: const Text('Compatibilidad y diseño de pruebas. Dos consultas locales de solo lectura al terminar los cambios.'),
+              value: e.segundaOpinion, onChanged: (v) => cambiar(() => e.segundaOpinion = v)),
             if (parallelAvailable && e.repo?.canTest == true)
               SwitchListTile(title: const Text('Dos agentes en paralelo'),
                 value: e.paralelo, onChanged: (v) => cambiar(() => e.paralelo = v)),
@@ -282,6 +286,12 @@ class _PanelAgenteState extends State<PanelAgente> {
             child: Text(m.texto, style: const TextStyle(fontSize: 14)),
           ));
         case TipoMensaje.paso:
+          if (m.titulo.startsWith('Especialista · ')) {
+            out.add(Entrada(child: _plegable(m.titulo,
+              m.texto.split('\n').skip(1).join('\n'),
+              Icons.groups_outlined, AppColors.text, false)));
+            break;
+          }
           final rechazo = m.titulo.startsWith('Rechazado') || m.titulo.startsWith('Sin aplicar');
           final archivo = m.titulo.startsWith('Archivo ·');
           final consulta = m.titulo.startsWith('Consulta ·');
@@ -375,7 +385,9 @@ class _PanelAgenteState extends State<PanelAgente> {
             strokeWidth: 2, color: AppColors.orange,
             value: ritmo(context) == Duration.zero ? .7 : null)),
           const SizedBox(width: 10),
-          Expanded(child: Text(titulo, style: const TextStyle(fontWeight: FontWeight.w600))),
+          Expanded(child: AnimatedSwitcher(duration: ritmo(context),
+            child: Text(e.actividadEquipo ?? titulo, key: ValueKey(e.actividadEquipo ?? titulo),
+              style: const TextStyle(fontWeight: FontWeight.w600)))),
           if (tecnico)
             IconButton(tooltip: _tecnico ? 'Ocultar registro técnico' : 'Ver registro técnico',
               onPressed: () => setState(() => _tecnico = !_tecnico),

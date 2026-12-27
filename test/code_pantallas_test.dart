@@ -126,6 +126,28 @@ void main() {
     await t.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('especialistas opcionales y resultados plegables en el agente', (t) async {
+    final e = await montar(t, const Size(820, 1180));
+    expect(e.segundaOpinion, isFalse);
+    await t.tap(find.byTooltip('Opciones del agente'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    await t.tap(find.text('Revisión por especialistas'));
+    await t.pump();
+    expect(e.segundaOpinion, isTrue);
+    Navigator.pop(t.element(find.text('Revisión por especialistas')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    e.anotar(TipoMensaje.paso, 'Especialista · Compatibilidad\nRevisa el valor nulo');
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    await t.tap(find.text('Especialista · Compatibilidad'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.text('Revisa el valor nulo'), findsOneWidget);
+    await t.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('tableta: proyecto o editor junto al agente', (t) async {
     await montar(t, const Size(820, 1180));
     await t.tap(find.text('Editor').first);
