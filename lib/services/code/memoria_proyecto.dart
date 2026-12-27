@@ -176,6 +176,48 @@ class MemoriaProyecto {
     return f.length < 12 ? null : errores.where((e) => e.firma == f).firstOrNull;
   }
 
+  // Prioriza coincidencias con rutas, nombres y términos. En un empate gana
+  // el recuerdo más reciente de la categoría. No requiere embeddings.
+  static Set<String> _terminos(String texto) {
+    const comunes = {'para','con','que','del','los','las','una','por','sin',
+      'este','esta','como','desde','archivo','archivos','the','and','src'};
+    return RegExp(r'[a-z0-9áéíóúñü_]{3,}')
+        .allMatches(texto.toLowerCase()).map((m) => m[0]!)
+        .where((t) => !comunes.contains(t)).toSet();
+  }
+
+  String relevante(String objetivo, int max) {
+    if (max <= 0) return '';
+    final palabras = _terminos(objetivo);
+    final candidatos = <({int puntos, int orden, String texto})>[];
+    final vistos = <String>{};
+    void grupo(String titulo, List<String> lista, int peso) {
+      for (final entrada in lista.take(_tope)) {
+        final t = _limpio(entrada, 300);
+        if (t == null || !vistos.add(t)) continue;
+        final afinidad = _terminos(t).intersection(palabras).length;
+        if (afinidad == 0 && lista != preferencias) continue;
+        candidatos.add((puntos: afinidad * 10 + peso, orden: candidatos.length,
+            texto: '$titulo: $t'));
+      }
+    }
+    grupo('Preferencia', preferencias, 4);
+    grupo('Decisión', decisiones, 3);
+    grupo('Pendiente', pendientes, 2);
+    grupo('Hecho', tareas, 1);
+    candidatos.sort((a,b) => a.puntos == b.puntos
+        ? a.orden.compareTo(b.orden) : b.puntos.compareTo(a.puntos));
+    final salida = StringBuffer();
+    for (final c in candidatos) {
+      final libre = max - salida.length - (salida.isEmpty ? 0 : 1);
+      if (libre <= 0) break;
+      if (c.texto.length > libre && salida.isNotEmpty) continue;
+      if (salida.isNotEmpty) salida.writeln();
+      salida.write(c.texto.length <= libre ? c.texto : '${c.texto.substring(0, libre - 1)}…');
+    }
+    return salida.toString();
+  }
+
   /// Lo que le sirve al modelo para esta tarea, en pocas líneas.
   String contexto(int max) {
     final b = StringBuffer();
