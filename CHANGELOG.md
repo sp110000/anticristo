@@ -5,6 +5,12 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.16.2] - 2026-12-27
+
+- Vistas de preferencias, modelos, servidor, memoria y diagnóstico actualizadas.
+- Monitor sin orejas, con guiño al saludar y cejas expresivas.
+- Ajustes muestra el estado del motor junto al título. Al tocarlo se abren los detalles y el acceso a Mis modelos.
+
 ## [1.16.1] - 2026-12-27
 
 - Monitor con peana, expresión e inclinación animada en ambos temas. Separación entre acciones de proyecto y modelos.

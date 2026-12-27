@@ -164,7 +164,13 @@ void main() {
 
     await tester.tap(find.text('Ajustes').last);
     await tester.pumpAndSettle();
-    expect(find.text('Motor activo'), findsOneWidget);
+    expect(find.text('IA inactiva'), findsOneWidget);
+    expect(find.text('Motor activo'), findsNothing);
+    await tester.tap(find.text('IA inactiva'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
     expect(find.text('CLAVE API'), findsNothing);
 
     await tester.tap(find.text('Ajustes del motor'));

@@ -83,11 +83,8 @@ class _DiagnosticoNavegadorScreenState
       appBar: AppBar(
         title: const Entrada(child: Text('Intelligence')),
         actions: [
-          IconButton(
-            tooltip: 'Actualizar',
-            icon: const Icon(Icons.refresh),
-            onPressed: _leer,
-          ),
+          if (d == null) IconButton(onPressed: _leer, icon: const Icon(Icons.refresh)),
+
           IconButton(
             tooltip: 'Copiar',
             icon: const Icon(Icons.copy_outlined),
@@ -153,6 +150,8 @@ class _DiagnosticoNavegadorScreenState
                     ]),
                     _texto('${d['navegador'] ?? ''}'),
                     _ficheros(d),
+                    const SizedBox(height: 16),
+                    FilledButton.icon(onPressed: _leer, icon: const Icon(Icons.refresh), label: const Text('Actualizar')),
                     _bloquePrueba(),
                     _errores(d),
                   ],
@@ -164,14 +163,14 @@ class _DiagnosticoNavegadorScreenState
         padding: const EdgeInsets.only(top: 12, bottom: 6),
         child: Text(t,
             style: TextStyle(
-        color: AppColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
+        color: AppColors.text, fontSize: 17, fontWeight: FontWeight.w700)),
       );
 
   Widget _caja(List<Widget> hijos) => Container(
         width: double.infinity,
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-        color: AppColors.surface2, border: Border.all(color: AppColors.line),
+        color: AppColors.surface, border: Border.all(color: AppColors.line),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(

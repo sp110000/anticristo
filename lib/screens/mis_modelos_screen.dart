@@ -135,8 +135,8 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
         final descargando = m.getState(id) == ModelState.downloading;
         final ocupado = _haciendo != null || descargando || m.uso.titular != null;
         return Scaffold(
-          appBar: AppBar(centerTitle: true, title: Entrada(child: Text(
-          widget.soloMotor ? 'Ajustes del motor' : 'Mis modelos'))),
+          appBar: AppBar(centerTitle: true, title: widget.soloMotor
+              ? null : const Entrada(child: Text('Mis modelos'))),
           body: LayoutBuilder(builder: (context, box) => ListView(
               padding: EdgeInsets.symmetric(
                   vertical: 16, horizontal: math.max(16, (box.maxWidth - 760) / 2)),
@@ -196,12 +196,21 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
             for (final f in m.biblioteca) _ficha(f, ocupado),
         const SizedBox(height: 24),
         ],
-        if (!widget.soloMotor) const Text('Ajustes del motor',
-            style: TextStyle(fontSize: 23, letterSpacing: -.6, fontWeight: FontWeight.w700)),
-            _ajustes(ocupado),
-            const SizedBox(height: 16),
-            Text(motorDescripcion(),
-                style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+            if (!widget.soloMotor)
+              ListTile(
+                contentPadding: EdgeInsets.zero, leading: const Icon(Icons.tune),
+                title: const Text('Ajustes del motor'), trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(context, MaterialPageRoute<void>(
+                  builder: (_) => const MisModelosScreen(soloMotor: true))),
+              )
+            else ...[
+              const Entrada(child: Text('Ajustes del motor',
+                style: TextStyle(fontSize: 28, letterSpacing: -.8, fontWeight: FontWeight.w700))),
+              const SizedBox(height: 20),
+              _ajustes(ocupado),
+              const SizedBox(height: 16),
+              Text(motorDescripcion(), style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+            ],
           ])),
         );
       });
@@ -233,8 +242,8 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
               color: activo ? AppColors.orange : AppColors.line)),
       child: ExpansionTile(
         shape: const Border(),
-        initiallyExpanded: activo,
-        leading: Icon(cargado ? Icons.check_circle : Icons.memory,
+        initiallyExpanded: false,
+        leading: Icon(cargado ? Icons.check_circle : Icons.view_in_ar_outlined,
             color: cargado ? AppColors.success : AppColors.muted),
         title: Text(f.nombre, style: const TextStyle(fontWeight: FontWeight.w600)),
         subtitle: Text(
@@ -343,11 +352,17 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
         hilos: hilos ?? _a.hilos,
         contexto: contexto ?? _a.contexto,
         temperatura: _a.temperatura);
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('Hilos de CPU'),
-        trailing: DropdownButton<int>(
+    Widget campo(String titulo, DropdownButton<int> menu) =>
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(titulo, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          Container(padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(color: AppColors.surface,
+              borderRadius: BorderRadius.circular(10), border: Border.all(color: AppColors.line)),
+            child: DropdownButtonHideUnderline(child: menu)),
+        ]);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      campo('Hilos de CPU', DropdownButton<int>(isExpanded: true,
             value: _a.hilos,
             onChanged: ocupado ? null : (v) => setState(() => _a = con(hilos: v)),
             items: [
@@ -356,11 +371,8 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
                 DropdownMenuItem(value: n, child: Text('$n')),
             ]),
       ),
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('Contexto'),
-        subtitle: const Text('Más contexto admite más código y usa más memoria'),
-        trailing: DropdownButton<int>(
+      const SizedBox(height: 18),
+      campo('Contexto', DropdownButton<int>(isExpanded: true,
             value: _a.contexto,
             onChanged: ocupado ? null : (v) => setState(() => _a = con(contexto: v)),
             items: [
@@ -369,17 +381,15 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
                 DropdownMenuItem(value: n, child: Text('$n')),
             ]),
       ),
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('Temperatura'),
-        subtitle: Text(_a.temperatura == null
-            ? 'Automática: 0,3 en el chat y 0 en Code'
-            : _a.temperatura!.toStringAsFixed(1).replaceAll('.', ',')),
-        trailing: SizedBox(
-          width: 190,
-          child: Row(children: [
-            Expanded(
-              child: Slider(
+      const SizedBox(height: 6),
+      Text('Más contexto admite más código y usa más memoria',
+        style: TextStyle(color: AppColors.muted, fontSize: 13)),
+      const SizedBox(height: 22),
+      Row(children: [
+        const Expanded(child: Text('Temperatura', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+        Text(_a.temperatura?.toStringAsFixed(2).replaceAll('.', ',') ?? 'Auto'),
+      ]),
+      Slider(
                   value: _a.temperatura ?? .3,
                   max: 1.5,
                   divisions: 15,
@@ -387,17 +397,14 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
                       ? null
                       : (v) => setState(() => _a = AjustesMotor(
                           hilos: _a.hilos, contexto: _a.contexto, temperatura: v))),
-            ),
-            IconButton(
-                tooltip: 'Temperatura automática',
-                onPressed: ocupado
-                    ? null
-                    : () => setState(() => _a = AjustesMotor(
-                        hilos: _a.hilos, contexto: _a.contexto)),
-                icon: const Icon(Icons.restart_alt, size: 18)),
-          ]),
-        ),
-      ),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Temperatura automática'),
+        subtitle: _a.temperatura == null ? const Text('0,3 en el chat y 0 en Code') : null,
+        value: _a.temperatura == null,
+        onChanged: ocupado ? null : (v) => setState(() => _a = AjustesMotor(
+          hilos: _a.hilos, contexto: _a.contexto, temperatura: v ? null : .3))),
+      Divider(height: 1, color: AppColors.line),
       if (gpu.supported)
         ListenableBuilder(
           listenable: gpu,
@@ -415,9 +422,9 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
       else if (kIsWeb)
         Text('En el navegador el modelo se ejecuta en la CPU.',
             style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
-      if (cambiado)
-        FilledButton(
-            onPressed: ocupado
+      const SizedBox(height: 24),
+      FilledButton(
+            onPressed: ocupado || !cambiado
                 ? null
                 : () => _hacer('Aplicando ajustes', () async {
                       await m.cambiarAjustes(_a);

@@ -107,9 +107,8 @@ class _EnlaceSectionState extends State<EnlaceSection> {
     final s = _app.servidor;
     final abierto = s?.puerto != null;
     void Function()? si(void Function() f) => _ocupado ? null : f;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(4, 4, 12, 12),
-      decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(12)),
+    return SizedBox(
+      width: double.infinity,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Container(
           width: double.infinity, margin: const EdgeInsets.all(8),
@@ -157,8 +156,10 @@ class _EnlaceSectionState extends State<EnlaceSection> {
               onPressed: si(() => _hacer(() => EnlaceApp.olvidar(d))),
             ),
           ),
+        Divider(height: 1, color: AppColors.line),
         ListTile(leading: const Icon(Icons.devices), title: const Text('Conectar con mi PC'),
           trailing: const Icon(Icons.chevron_right), onTap: si(_conPc)),
+        Divider(height: 1, color: AppColors.line),
         ListTile(leading: const Icon(Icons.add), title: const Text('Añadir servidor propio'),
           trailing: const Icon(Icons.chevron_right), onTap: si(_conServidor)),
         if (_ocupado) const LinearProgressIndicator(),

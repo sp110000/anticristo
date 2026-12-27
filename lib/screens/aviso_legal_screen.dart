@@ -68,16 +68,7 @@ class AvisoLegalScreen extends StatelessWidget {
       body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 700), child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text('Intelligence v$kAppVersion',
-              style: TextStyle(
-                  color: AppColors.text,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600)),
-          const SizedBox(height: 4),
-          Text(
-              '© 2026 Santiago Polo Ballesteros. Todos los derechos reservados.',
-              style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
-          const SizedBox(height: 16),
+
           for (final (titulo, texto) in _secciones) ...[
             Text(titulo,
                 style: TextStyle(
@@ -89,6 +80,16 @@ class AvisoLegalScreen extends StatelessWidget {
                 color: AppColors.text, fontSize: 16, height: 1.55)),
             const SizedBox(height: 24),
           ],
+          Text('Intelligence v$kAppVersion',
+              style: TextStyle(
+                  color: AppColors.text,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          Text(
+              '© 2026 Santiago Polo Ballesteros. Todos los derechos reservados.',
+              style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+          const SizedBox(height: 16),
         ],
       ))),
     );
