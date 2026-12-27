@@ -1,8 +1,8 @@
 {
   "comparar_con": "62ba357df5e3debbb8907653682919e495661fa3",
-  "partes": 2,
-  "segundos": 360,
-  "tareas": "js-tildes,js-descuento,js-paginas,js-iniciales",
+  "partes": 1,
+  "segundos": 600,
+  "tareas": "js-iniciales",
   "modelos": [
     {
       "nombre": "qwen2.5-coder-3b-q4_k_m",
