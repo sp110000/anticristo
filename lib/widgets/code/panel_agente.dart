@@ -288,7 +288,7 @@ class _PanelAgenteState extends State<PanelAgente> {
         case TipoMensaje.paso:
           if (m.titulo.startsWith('Especialista · ')) {
             out.add(Entrada(child: _plegable(m.titulo,
-              m.texto.split('\n').skip(1).join('\n'),
+              'Sugerencia de IA sin verificar.\n\n${m.texto.split('\n').skip(1).join('\n')}',
               Icons.groups_outlined, AppColors.text, false)));
             break;
           }

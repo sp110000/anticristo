@@ -797,6 +797,7 @@ class Estudio extends ChangeNotifier {
         };
         final revision = _ediciones;
         final informes = await Subagentes.revisar(
+          evidencia: r.evidencia.join('\n'),
           objetivo: objetivo, cambios: cambios, contexto: ContextPolicy(modelos.contextSize),
           generar: _generar, cancelar: () => detenido || _cerrado || revision != _ediciones,
           alEmpezar: (rol) {

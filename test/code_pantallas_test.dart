@@ -144,7 +144,7 @@ void main() {
     await t.tap(find.text('Especialista · Compatibilidad'));
     await t.pump();
     await t.pump(const Duration(milliseconds: 500));
-    expect(find.text('Revisa el valor nulo'), findsOneWidget);
+    expect(find.textContaining('Revisa el valor nulo'), findsOneWidget);
     await t.pump(const Duration(seconds: 1));
   });
 

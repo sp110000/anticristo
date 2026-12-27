@@ -62,6 +62,7 @@ void main() {
 
     final informes = await Subagentes.revisar(
       objetivo: 'Corrige el tamaño del contexto en Linux con 64000 MB de RAM.',
+      evidencia: 'La prueba Linux con 64000 MB devuelve 32768 y pasa.',
       cambios: {name: (await source.readAsString(), repo.files.contents(name))},
       contexto: const ContextPolicy(4096), cancelar: () => false,
       alEmpezar: (rol) => stdout.writeln('Revisión GGUF · ${rol.nombre}'),
@@ -77,7 +78,9 @@ void main() {
       stdout.writeln('${informe.autor.nombre} · ${informe.texto}');
     }
     if (informes.length != 2 || informes.any((i) => i.texto.startsWith('Sin informe útil')) ||
-        repo.files.contents(name) != original) exitCode = 1;
+        repo.files.contents(name) != original) {
+      exitCode = 1;
+    }
   } finally {
     await node.stdin.close();
     await lines.cancel();
