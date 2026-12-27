@@ -270,7 +270,7 @@ ${GramaticaCode.pienso}''';
             '    assert(mal == 0);\n    return 0;\n}\n';
       case 'java':
         return 'import java.util.*;\n\npublic class NuevaTest {\n    static boolean igual(Object real, Object esperado) {\n'
-            '        if (real instanceof Number a && esperado instanceof Number b) return Math.abs(a.doubleValue() - b.doubleValue()) < 1e-6;\n'
+            '        if (real instanceof Number && esperado instanceof Number) return Math.abs(((Number) real).doubleValue() - ((Number) esperado).doubleValue()) < 1e-6;\n'
             '        return Objects.equals(String.valueOf(real), String.valueOf(esperado));\n    }\n\n'
             '    public static void main(String[] args) {\n        int mal = 0;\n'
             '${cada((n, c, t) => '        try { // $t\n${usa(c, '            ')}'

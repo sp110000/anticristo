@@ -45,7 +45,12 @@ class SdkWorkspace {
     ];
     final binary = paths.map(File.new).firstWhere((f) => f.existsSync(),
         orElse: () => throw StateError('Configura el SDK de $bin en PATH'));
-    final sdk = p.dirname(p.dirname(binary.resolveSymbolicLinksSync()));
+    var sdk = p.dirname(p.dirname(binary.resolveSymbolicLinksSync()));
+    // El lanzador de Flutter intenta actualizar engine.stamp. En una copia
+    // de solo lectura invocamos directamente el Dart incluido en Flutter.
+    if (!flutter && File('$sdk/bin/cache/dart-sdk/bin/dart').existsSync()) {
+      sdk = Directory('$sdk/bin/cache/dart-sdk').resolveSymbolicLinksSync();
+    }
     final cache = p.normalize(env['PUB_CACHE'] ?? '$home/.pub-cache');
     if (sdk == '/' || sdk == home || p.isWithin(root, sdk) ||
         !p.isAbsolute(cache) || cache == '/' || cache == home) {

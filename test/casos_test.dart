@@ -4,7 +4,9 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:vierordt/services/code/aclaraciones.dart';
+import 'package:vierordt/services/code/aislamiento.dart';
 import 'package:vierordt/services/code/casos.dart';
+import 'package:vierordt/services/code/js_local.dart';
 import 'package:vierordt/services/code/code_agent.dart';
 import 'package:vierordt/services/code/repository.dart';
 
@@ -73,7 +75,7 @@ void main() {
   // Lenguaje → código, archivo, prueba y programas que hacen falta.
   const lenguajes = {
     'py': ('def suma(a, b):\n    if a < 0:\n        raise ValueError("no")\n    return a + b\n', 'cuentas.py', 'tests/test_nueva.py', '/usr/bin/python3'),
-    'js': ('function suma(a, b) {\n  if (a < 0) throw new Error("no");\n  return a + b;\n}\nmodule.exports = { suma };\n', 'src/cuentas.js', 'test/nueva.test.js', '/bin/sh'),
+    'js': ('function suma(a, b) {\n  if (a < 0) throw new Error("no");\n  return a + b;\n}\nmodule.exports = { suma };\n', 'src/cuentas.js', 'test/nueva.test.js', 'QuickJS o Node aislado'),
     'ts': ('export function suma(a: number, b: number): number {\n  if (a < 0) throw new Error("no");\n  return a + b;\n}\n', 'src/cuentas.ts', 'test/nueva.test.ts', 'node'),
     'go': ('package proyecto\n\nimport "errors"\n\nfunc suma(a, b int) (int, error) {\n\tif a < 0 {\n\t\treturn 0, errors.New("no")\n\t}\n\treturn a + b, nil\n}\n', 'cuentas.go', 'nueva_test.go', 'go'),
     'rs': ('pub fn suma(a: i32, b: i32) -> Result<i32, String> {\n    if a < 0 { return Err("no".into()); }\n    Ok(a + b)\n}\n', 'src/lib.rs', 'tests/nueva.rs', 'cargo'),
@@ -94,6 +96,9 @@ void main() {
   };
   bool hay(String x) => x.startsWith('/') ? File(x).existsSync() : (Platform.environment['PATH'] ?? '').split(':').any((d) => File('$d/$x').existsSync());
   lenguajes.forEach((ext, l) {
+    final disponible = ext == 'js'
+        ? JsLocal.disponible || (Aislamiento.disponible && hay('/usr/bin/node'))
+        : hay(l.$4);
     test('$ext: se ejecutan y se sabe cuál falla', () async {
       final d = Directory.systemTemp.createTempSync('casos');
       try {
@@ -116,6 +121,6 @@ void main() {
       } finally {
         d.deleteSync(recursive: true);
       }
-    }, skip: hay(l.$4) ? false : 'falta ${l.$4}', timeout: const Timeout(Duration(minutes: 3)));
+    }, skip: disponible ? false : 'falta ${l.$4}', timeout: const Timeout(Duration(minutes: 3)));
   });
 }
