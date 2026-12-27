@@ -212,8 +212,21 @@ class Estudio extends ChangeNotifier {
     repo = r;
     raiz = carpeta;
     if (r is MemoryRepo) {
-      // Sin carpeta que lo identifique, el proyecto es su nombre.
-      final clave = 'memoria-${sha256.convert(utf8.encode(r.nombre))}'.substring(0, 32);
+      // Dos ZIP o selecciones llamados «Archivos» pueden ser proyectos distintos.
+      // La copia original permanece estable al editar y recuperar una sesión.
+      final base = r.base;
+      final identidad = jsonEncode([
+        r.nombre,
+        for (final ruta in base.keys.toList()..sort())
+          [ruta, sha256.convert(utf8.encode(base[ruta]!)).toString()],
+        'revisables',
+        for (final ruta in r.revisables.keys.toList()..sort())
+          [ruta, sha256.convert(utf8.encode(r.revisables[ruta]!)).toString()],
+        'recursos',
+        for (final ruta in r.recursos.keys.toList()..sort())
+          [ruta, sha256.convert(r.recursos[ruta]!).toString()],
+      ]);
+      final clave = 'memoria2-${sha256.convert(utf8.encode(identidad))}'.substring(0, 32);
       r.memoriaLee = () => almacen.leer(clave);
       r.memoriaEscribe = (t) => almacen.escribir(clave, t);
     }
@@ -494,6 +507,7 @@ class Estudio extends ChangeNotifier {
     avisar(false);
     try {
       final cambios = {for (final n in files!.modified) n: files!.contents(n)};
+      final comprobado = verificado;
       await repo!.save(sinPruebas: sinVerificar);
       guardados.addAll(cambios);
       _deshacer.clear();
@@ -502,7 +516,7 @@ class Estudio extends ChangeNotifier {
       evidencia = const [];
       mensajes.add(MensajeCode(TipoMensaje.aviso,
           'Guardado en el proyecto: ${cambios.keys.join(', ')}.'));
-      if (usarMemoria) {
+      if (usarMemoria && comprobado) {
         await repo!.remember('${_objetivo ?? 'Edición manual'} · ${cambios.keys.join(', ')}');
         memoria = await repo!.recall();
       }
@@ -1008,6 +1022,7 @@ class Estudio extends ChangeNotifier {
           ],
           'consola': consola.length > 20 ? consola.sublist(consola.length - 20) : consola,
           'modo': modo.name,
+          'usarMemoria': usarMemoria,
           'borrador': borrador,
           'interrumpida': interrumpida,
           'verificado': verificado,
@@ -1074,6 +1089,7 @@ class Estudio extends ChangeNotifier {
             'Han cambiado en disco desde la última vez: ${conflictos.keys.join(', ')}. '
             'Tu copia no se ha aplicado: decide en Cambios.'));
       }
+      if (j['usarMemoria'] == true) await cambiarMemoria(true);
       avisar();
       return true;
     } catch (e) {

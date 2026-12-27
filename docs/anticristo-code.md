@@ -394,3 +394,22 @@ texto actual, incluso antes de guardar. Se descarta si cambia el archivo.
 - Límite de 500 000 unidades UTF-16 por archivo. No se inicia ningún
   servidor al escribir ni se envía el documento al modelo. F12 conserva
   el grafo del proyecto. El mapa no sustituye las pruebas ni verifica cambios.
+
+## Contexto y memoria (1.19)
+
+Los tres modos de Code seleccionan preferencias y antecedentes por coincidencia
+con términos de la tarea. Cada parte de un encargo vuelve a seleccionar sus
+antecedentes. Desactivar la memoria no borra el historial. La sesión recuerda
+la opción. Una tarea con dudas queda pendiente de comprobar.
+
+En ZIP y proyectos en memoria la clave combina nombre, rutas y contenido de
+la importación original, sin depender del orden. Editar la copia o recuperar
+la sesión mantiene la identidad. Importar otra versión crea otra memoria.
+Los registros anteriores basados solo en el nombre se mantienen almacenados
+pero no se atribuyen automáticamente, porque podrían ser de otro proyecto.
+Las carpetas nativas conservan su almacenamiento habitual.
+
+El presupuesto de entrada del agente se estima en caracteres. Code reserva
+espacio para la tarea y el paso actual, y comparte el resto entre instrucciones,
+antecedentes, documentos y código. Las referencias explícitas y los cambios
+tienen prioridad. Si una línea es excesiva, se muestra un fragmento marcado.

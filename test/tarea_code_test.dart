@@ -7,6 +7,7 @@ import 'package:vierordt/services/code/context_policy.dart';
 import 'package:vierordt/services/code/contraste.dart';
 import 'package:vierordt/services/code/js_local.dart';
 import 'package:vierordt/services/code/memory_repo.dart';
+import 'package:vierordt/services/code/memoria_proyecto.dart';
 import 'package:vierordt/services/code/tarea_code.dart';
 import 'package:vierordt/services/seguridad/auditor.dart';
 
@@ -22,13 +23,63 @@ MemoryRepo proyecto() => MemoryRepo({
     });
 
 void main() {
+  test('elige antecedentes relacionados y respeta el límite', () {
+    final memoria = MemoriaProyecto()..decide('Usar centavos en facturacion.js');
+    for (var i = 0; i < 20; i++) {
+      memoria.decide('Tema de colores número $i');
+    }
+    final datos = memoria.relevante('Revisa facturacion.js', 80);
+    expect(datos, contains('centavos'));
+    expect(datos, isNot(contains('colores')));
+    expect(datos.length, lessThanOrEqualTo(80));
+    expect(memoria.relevante('facturacion', 0), isEmpty);
+  });
+
+  for (final tokens in [2048, 4096]) {
+    test('ventana $tokens: conserva objetivo, dos referencias y último turno', () async {
+      final r = MemoryRepo({
+        'uno.js': 'const primero = 1;\n' * 1000,
+        'dos.js': 'const segundo = 2;\n' * 1000,
+      });
+      final policy = ContextPolicy(tokens);
+      const meta = 'Explica @uno.js y @dos.js';
+      final entradas = <String>[];
+      final tamanos = <int>[];
+      await TareaCode(r, policy, (s,x,{maxTokens, temperatura}) async {
+        entradas.add(x);
+        tamanos.add(s.length + x.length);
+        return 'Listo';
+      }, (_) {}, () => false).ejecutar(meta, ModoCode.preguntar,
+          conversacion: '${'anterior ' * 600}último turno');
+      expect(tamanos.single, lessThanOrEqualTo(policy.inputChars));
+      for (final dato in [meta, '=== uno.js', '=== dos.js', 'último turno', 'No edites nada']) {
+        expect(entradas.single, contains(dato));
+      }
+    });
+  }
+
+  test('preguntar y planificar consultan solo la memoria habilitada', () async {
+    final r = proyecto();
+    r.memoriaLee = () async => (MemoriaProyecto()..decide('suma usa enteros')).json();
+    for (final modo in [ModoCode.preguntar, ModoCode.planificar]) {
+      for (final usar in [true, false]) {
+        final entradas = <String>[];
+        await TareaCode(r, const ContextPolicy(4096), (s,x,{maxTokens, temperatura}) async {
+          entradas.add(x);
+          return 'Listo';
+        }, (_) {}, () => false, conMemoria: usar).ejecutar('Explica suma', modo);
+        expect(entradas.single.contains('suma usa enteros'), usar);
+      }
+    }
+  });
+
   Future<(ResultadoTarea, List<String>)> correr(
       MemoryRepo r, String objetivo, List<String> guion,
       {ModoCode modo = ModoCode.programar,
       List<String> casos = const [],
       List<String> mutantes = const [],
       List<String> cuentas = const [],
-      List<String>? vistas}) async {
+      List<String>? vistas, bool recordar = false}) async {
     final log = <String>[];
     // Cada papel del modelo tiene su guion; sin él, no demuestra nada.
     final quedan = {
@@ -49,7 +100,7 @@ void main() {
       if (p != null) return 'VALOR: ${(int.parse(p[1]!) / int.parse(p[2]!)).ceil()}';
       if (papel != null) return '';
       return acciones.isEmpty ? '{"final":"hecho"}' : acciones.removeAt(0);
-    }, log.add, () => false)
+    }, log.add, () => false, conMemoria: recordar)
         .ejecutar(objetivo, modo);
     return (res, log);
   }
@@ -220,6 +271,18 @@ void main() {
     String js(String c) => '${_f}js\n$c\n$_f';
     final casoSuma = js("const s = require('../src/suma');\ntest('suma', () => a.equal(s(3, 4), 7));");
     final sinSuma = js('module.exports = (a, b) => {\n  return a * b;\n};');
+
+    test('una corrección con duda no se recuerda como hecha', () async {
+      final r = proyecto();
+      String? registro;
+      r.memoriaEscribe = (dato) async { registro = dato; };
+      final (res, _) = await correr(r, 'Corrige la suma',
+          ['plan', write('src/suma.js', bien)], recordar: true);
+      expect(res.duda, isTrue);
+      final historial = MemoriaProyecto.leer(registro);
+      expect(historial.tareas, isEmpty);
+      expect(historial.pendientes, contains('Corrige la suma'));
+    });
 
     test('corrige y queda verificado', () async {
       final r = proyecto();

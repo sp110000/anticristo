@@ -21,6 +21,31 @@ class _Memoria implements AlmacenSesion {
 }
 
 void main() {
+  test('misma etiqueta, proyectos separados y memoria opcional tras reabrir', () async {
+    final m = _Memoria();
+    final e = Estudio(almacen: m);
+    await e.abrirArchivos({'a.js': 'uno', 'b.js': 'dos'});
+    await e.repo!.remember('Solo para el primero');
+    await e.abrirArchivos({'a.js': 'otro', 'b.js': 'dos'});
+    expect(await e.verMemoria(), isEmpty);
+    await e.abrirArchivos({'b.js': 'dos', 'a.js': 'uno'});
+    expect(e.memoria, contains('Solo para el primero'));
+    await e.guardarSesion();
+    e.dispose();
+    final f = Estudio(almacen: m);
+    expect(await f.recuperar(), isTrue);
+    expect(f.usarMemoria, isTrue);
+    expect(f.memoria, contains('Solo para el primero'));
+    await f.cambiarMemoria(false);
+    await f.guardarSesion();
+    f.dispose();
+    final g = Estudio(almacen: m);
+    expect(await g.recuperar(), isTrue);
+    expect(g.usarMemoria, isFalse);
+    expect(g.memoria, isEmpty);
+    g.dispose();
+  });
+
   test('editar, deshacer, rechazar un fragmento y recuperar la sesión', () async {
     final m = _Memoria();
     final e = Estudio(almacen: m);

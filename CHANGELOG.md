@@ -5,6 +5,11 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.19.0] - 2026-12-27
+
+- Code selecciona antecedentes por afinidad con el encargo, también al preguntar y planificar. Separa la memoria de importaciones homónimas y recupera la opción al reabrir la sesión.
+- Distribuye el presupuesto entre archivos citados, tarea, instrucciones y paso actual. Los cambios dudosos quedan pendientes.
+
 ## [1.18.0] - 2026-12-27
 
 - Code web: mapa navegable de símbolos y errores sintácticos para JS, JSX, TS, TSX, Python y JSON. Tree-sitter y un servidor LSP local en un worker analizan el archivo abierto sin ejecutar su código.

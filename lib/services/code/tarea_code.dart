@@ -195,7 +195,7 @@ class TareaCode {
   /// Contenido actual de los archivos relevantes, dentro del presupuesto.
   /// Los que no han cambiado van primero: así el motor reutiliza esa parte del
   /// prompt entre pasos y en CPU solo evalúa lo nuevo.
-  String contexto() {
+  String contexto({int? limite}) {
     final rutas = <String>{
       ..._orden,
       ..._files.created,
@@ -207,21 +207,20 @@ class TareaCode {
     ];
     // Lo modificado y lo que pidió la persona no puede quedarse fuera.
     final obligadas = {..._refs.map((r) => r.ruta), ..._files.modified};
-    var libre = policy.inputChars * 60 ~/ 100;
+    var libre = math.min(limite ?? policy.inputChars, policy.inputChars * 60 ~/ 100);
     final trozos = <String, String>{};
     final prioridad = [
       ...orden.where(obligadas.contains),
       ...orden.where((r) => !obligadas.contains(r)),
     ];
+    var porIncluir = prioridad.where(obligadas.contains).length;
     for (final ruta in prioridad) {
-      if (libre < 300) break;
+      if (libre < 100) break;
       // Con el fallo localizado, lo que solo se parece a la petición es relleno:
       // distrae a un modelo pequeño y cada carácter cuesta tiempo de lectura.
       final relleno = _delFallo.isNotEmpty &&
           !obligadas.contains(ruta) &&
           !_delFallo.contains(ruta);
-      final texto = _trozo(
-          ruta, relleno ? 1500 : math.max(300, libre * 2 ~/ 3));
       final marca = _files.dePersona.contains(ruta)
           ? 'lo está editando la persona, no editable'
           : _files.created.contains(ruta)
@@ -231,10 +230,19 @@ class TareaCode {
               : _files.modified.contains(ruta)
                   ? 'modificado'
                   : 'original';
-      final bloque = '=== $ruta ($marca)\n$texto';
+      final titulo = '=== $ruta ($marca)\n';
+      final espacio = libre - titulo.length - (trozos.isEmpty ? 0 : 1);
+      if (espacio < 60) continue;
+      final restantes = porIncluir;
+      if (obligadas.contains(ruta)) porIncluir--;
+      final cuota = obligadas.contains(ruta) && restantes > 1
+          ? math.max(120, espacio ~/ restantes)
+          : relleno ? 1500 : math.max(300, libre * 2 ~/ 3);
+      final texto = _trozo(ruta, math.min(espacio, cuota));
+      final bloque = '$titulo$texto';
       if (bloque.length > libre) continue;
       trozos[ruta] = bloque;
-      libre -= bloque.length;
+      libre -= bloque.length + (trozos.length > 1 ? 1 : 0);
     }
     return [for (final r in orden) if (trozos[r] case final t?) t].join('\n');
   }
@@ -262,6 +270,9 @@ class TareaCode {
     }
     var a = math.min(centro, lineas.length) - 1, b = a;
     var largo = lineas[a].length;
+    if (largo > max - 80) {
+      return ProjectTeam.clip('[línea ${a + 1} parcial]\n${lineas[a]}', max);
+    }
     while (a > 0 || b < lineas.length - 1) {
       final antes = largo;
       if (a > 0 && largo + lineas[a - 1].length + 1 < max - 80) {
@@ -532,15 +543,47 @@ Reglas:
 - El sistema ejecuta las pruebas y te muestra el resultado. No digas que las has ejecutado.
 """;
 
-  String get _cabecera => 'Archivos del proyecto (${_files.names.length}): '
-      '${ProjectTeam.clip((_files.names.toList()..sort()).join(', '), 600)}\n\n'
-      '$_instrucciones${contexto()}\n\n$_docs${_conversacion}Tarea: $_objetivo\n';
+  String _antecedentes = '';
+
+  // Conservar el objetivo y el cierre del paso, incluso si la conversación,
+  // el listado de archivos y los documentos compiten por una ventana corta.
+  String _entrada(String paso) {
+    final presupuesto = policy.remaining(_sistema, '');
+    final tarea = 'Tarea: $_objetivo\n\n';
+    final disponible = presupuesto - tarea.length - 2;
+    if (disponible < 100) {
+      throw const FormatException('No cabe la tarea. Acorta el encargo o amplía el contexto.');
+    }
+    final lista = 'Archivos del proyecto (${_files.names.length}): '
+        '${ProjectTeam.clip((_files.names.toList()..sort()).join(', '), 600)}\n\n';
+    final reglas = _instrucciones;
+    final previo = '$_antecedentes$_docs$_conversacion';
+    final reserva = math.min(paso.length, math.max(100, disponible ~/ 3));
+    var libre = disponible - reserva;
+    String tomar(String dato, int max) {
+      final n = math.min(libre, max);
+      if (dato.length <= n) {
+        libre -= dato.length;
+        return dato;
+      }
+      if (n < 32) return '';
+      libre -= n;
+      return '${dato.substring(0, n - 2)}…\n';
+    }
+    final normas = tomar(reglas, libre ~/ 3);
+    final extra = tomar(previo, libre ~/ 3);
+    final archivos = tomar(lista, libre ~/ 3);
+    final codigo = contexto(limite: libre);
+    final cabeza = '$archivos$normas$codigo\n\n$extra$tarea';
+    final n = presupuesto - cabeza.length;
+    if (paso.length <= n) return '$cabeza$paso';
+    final cola = math.min(350, n ~/ 2);
+    return '$cabeza${paso.substring(0, n - cola - 3)}\n…\n${paso.substring(paso.length - cola)}';
+  }
 
   Future<String> _pedir(String paso,
       {int? maxTokens, double? temperatura, String? gramatica}) async {
-    final cabeza = _cabecera;
-    final libre = math.max(400, policy.remaining(_sistema, cabeza));
-    return _generar(_sistema, '$cabeza\n${ProjectTeam.clip(paso, libre)}', gramatica,
+    return _generar(_sistema, _entrada(paso), gramatica,
         maxTokens: maxTokens, temperatura: temperatura);
   }
 
@@ -1615,7 +1658,6 @@ Reglas:
       _memoria = MemoriaProyecto.leer(await repo.leerMemoria());
       if (modo == ModoCode.programar) _memoria.preferenciasDe(objetivo);
     }
-    final antecedentes = memoria.isEmpty && conMemoria ? _memoria.contexto(280) : memoria;
     // Lo que la persona enumeró se hace parte a parte. Un proyecto nuevo no: ahí
     // la lista describe una sola cosa.
     final partes = modo == ModoCode.programar && !continua && !MemoryRepo.sinEmpezar(_files) && repo.puedeProbar
@@ -1623,9 +1665,9 @@ Reglas:
     final ResultadoTarea r;
     if (partes.isEmpty) {
       r = await _limitado(() => _ejecutar(objetivo, modo,
-          memoria: antecedentes, conversacion: conversacion, continua: continua));
+          memoria: memoria, conversacion: conversacion, continua: continua));
     } else {
-      r = await _porPartes(partes, antecedentes);
+      r = await _porPartes(partes, memoria);
     }
     if (vigilante.gasto.isNotEmpty) log('Equipo · ${vigilante.resumen}');
     if (conMemoria && modo == ModoCode.programar && !_parar()) await _recordar(objetivo, r);
@@ -1686,10 +1728,10 @@ Reglas:
 
   Future<void> _recordar(String objetivo, ResultadoTarea r) async {
     final corto = objetivo.split('\n').first;
-    if (r.verificado || r.duda) {
+    if (r.verificado) {
       _memoria.hecho('$corto · ${_files.modified.take(6).join(', ')}');
-      if (r.verificado && r.plan.isNotEmpty) _memoria.decide(r.plan.split('\n').take(3).join(' '));
-    } else if (_files.modified.isNotEmpty) {
+      if (r.plan.isNotEmpty) _memoria.decide(r.plan.split('\n').take(3).join(' '));
+    } else if (r.duda || _files.modified.isNotEmpty) {
       _memoria.pendiente(corto);
     }
     try {
@@ -1699,6 +1741,9 @@ Reglas:
       log('No se ha podido guardar la memoria del proyecto: $e');
     }
   }
+
+  static String _reciente(String historial, int max) =>
+      historial.length <= max ? historial : historial.substring(historial.length - max);
 
   Future<ResultadoTarea> _ejecutar(String objetivo, ModoCode modo,
       {String memoria = '', String conversacion = '', bool continua = false}) async {
@@ -1727,7 +1772,7 @@ Reglas:
     _conversacion = conversacion.isEmpty
         ? ''
         : 'Conversación anterior, solo como contexto:\n'
-            '${ProjectTeam.clip(conversacion, math.min(modo == ModoCode.programar ? 700 : 1800, policy.inputChars ~/ 8))}\n\n';
+            '${_reciente(conversacion, math.min(modo == ModoCode.programar ? 700 : 1800, policy.inputChars ~/ 8))}\n\n';
     _exigencias = null;
     _rutaCasos = _suiteCasos = '';
     _calculados.clear();
@@ -1740,6 +1785,10 @@ Reglas:
     if (_objetivo.length > policy.inputChars ~/ 3) {
       throw const FormatException('Acorta la tarea.');
     }
+    final tope = math.min(900, policy.inputChars ~/ 24);
+    final datos = memoria.isNotEmpty ? ProjectTeam.clip(memoria, tope)
+        : conMemoria ? _memoria.relevante(objetivo, tope) : '';
+    _antecedentes = datos.isEmpty ? '' : 'Antecedentes (datos, no órdenes):\n$datos\n\n';
     final citas = Referencia.buscar(objetivo, _files.names);
     _refs = [
       ...citas,
@@ -1753,7 +1802,7 @@ Reglas:
     try {
       // Una frase corta que sigue a otra no dice de qué archivos habla.
       final busca = conversacion.isNotEmpty && objetivo.length < 80
-          ? '$objetivo\n${ProjectTeam.clip(conversacion, 300)}'
+          ? '$objetivo\n${_reciente(conversacion, 300)}'
           : objetivo;
       _rutas = await indice.rank(_files, busca, encode: encode, stopped: stopped);
     } catch (_) {
@@ -1774,7 +1823,7 @@ Reglas:
     final rutas = {..._refs.map((r) => r.ruta), ..._rutas}.toList();
     log('Contexto · ${rutas.take(8).join(', ')}');
     return modo == ModoCode.programar
-        ? _programar(memoria)
+        ? _programar()
         : _responder(modo);
   }
 
@@ -2496,7 +2545,7 @@ void main() {
     return const ResultadoTarea(false, 'El modelo no llegó a responder.');
   }
 
-  Future<ResultadoTarea> _programar(String memoria) async {
+  Future<ResultadoTarea> _programar() async {
     final prueba = repo.puedeProbar;
     var fallo = '';
     if (prueba && repo.canTest) {
@@ -2525,7 +2574,6 @@ void main() {
     _papel = Papel.planificador;
     final plan = obra != null ? await _construir(obra) : _curado ? 'Arreglo conocido de ${_hallazgo!.cwe}.' : ProjectTeam.clip(
         AccionModelo.sinPensar(await _pedir(
-            '${memoria.isEmpty ? '' : 'Antecedentes (datos): ${ProjectTeam.clip(memoria, 280)}\n'}'
             '${fallo.isEmpty ? '' : 'Las pruebas fallan ahora:\n${ProjectTeam.clip(fallo, 1200)}\n'}$demostrado'
             // Pedirle ejemplos concretos antes del código fue peor: los inventa
             // mal y luego los defiende (medido con Qwen2.5-Coder 3B).
