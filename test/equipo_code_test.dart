@@ -48,11 +48,12 @@ void main() {
         contexto: const ContextPolicy(4096), cancelar: () => false, alEmpezar: (_) {},
         generar: (s, x, {maxTokens, temperatura}) async {
           entradas.add(x);
-          return 'Entrada 15, resultado 90';
+          return entradas.length == 1 ? 'Cambio de 90 a 80' : 'Entrada 15, resultado 90';
         });
       expect(entradas.first, contains('ANTES: if (n >= 10) return 80;'));
       expect(entradas.first, contains('AHORA: if (n >= 10) return 90;'));
       expect(entradas.last, contains('límite exacto n = 10'));
+      expect(informes.first.texto, contains('anterior era 80 y el actual es 90'));
       expect(informes.last.texto, contains('repite los valores'));
     });
 

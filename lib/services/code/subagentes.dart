@@ -28,6 +28,28 @@ abstract final class Subagentes {
 
   static Set<String> _valores(String s) => _numero.allMatches(s).map((m) => m[0]!).toSet();
 
+  // Solo intervenimos si hay una sustitución numérica inequívoca.
+  static String _contrastar(String texto, List<String> bloques) {
+    if (bloques.length != 1) return texto;
+    final lineas = bloques.single.split('\n');
+    final antes = lineas.where((l) => l.startsWith('-') && !l.startsWith('--- '));
+    final ahora = lineas.where((l) => l.startsWith('+') && !l.startsWith('+++ '));
+    if (antes.length != 1 || ahora.length != 1) return texto;
+    final a = antes.single.substring(1), b = ahora.single.substring(1);
+    final viejos = _valores(a).difference(_valores(b));
+    final nuevos = _valores(b).difference(_valores(a));
+    if (viejos.length != 1 || nuevos.length != 1 ||
+        a.replaceFirst(viejos.single, nuevos.single) != b) return texto;
+    final numeros = _numero.allMatches(texto).map((m) => m[0]!).toList();
+    for (var i = 1; i < numeros.length; i++) {
+      if (numeros[i - 1] == nuevos.single && numeros[i] == viejos.single) {
+        return 'Según el parche, el valor anterior era ${viejos.single} y el actual es ${nuevos.single}. '
+            'Revisa qué otros casos usan esta condición.';
+      }
+    }
+    return texto;
+  }
+
   static String _linea(String linea) {
     if (linea.startsWith('+++ ') || linea.startsWith('--- ')) return linea;
     if (linea.startsWith('+')) return 'AHORA: ${linea.substring(1)}';
@@ -84,6 +106,13 @@ abstract final class Subagentes {
       if (rol == Especialista.pruebas && comprobados.length >= 2 &&
           _valores(texto).containsAll(comprobados) && comprobados.containsAll(_valores(texto))) {
         texto = 'La propuesta repite los valores de la evidencia.$foco'.replaceAll(' de AHORA', ' actual');
+      }
+      if (texto.isNotEmpty && rol == Especialista.compatibilidad) {
+        texto = _contrastar(texto, bloques);
+      }
+      if (texto.isNotEmpty && rol == Especialista.pruebas && limites != null &&
+          !_valores(texto).contains(limites[2])) {
+        texto = 'Límite sugerido: ${_recorta(limites[1]!, 36)} = ${limites[2]}.\n$texto';
       }
       informes.add((autor: rol, texto: texto.isEmpty ? 'Sin informe útil en esta revisión.' : texto));
     }
