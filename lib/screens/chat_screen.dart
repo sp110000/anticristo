@@ -340,7 +340,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    conv?.title ?? 'Conversación',
+                    ModelManager.instance.activeModelName ?? conv?.title ?? 'Conversación',
                     style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
@@ -355,7 +355,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         height: 6,
                         margin: const EdgeInsets.only(right: 4),
                         decoration: BoxDecoration(
-                            color: AppColors.success, shape: BoxShape.circle),
+                            color: state.nativeModelAvailable ? AppColors.success : AppColors.muted, shape: BoxShape.circle),
                       ),
                       Flexible(
                         child: Text(
@@ -376,10 +376,14 @@ class _ChatScreenState extends State<ChatScreen> {
                   tooltip: 'Opciones del chat',
                   onSelected: (item) {
                     if (item == 'exportar') _showExportSheet();
-                    if (item == 'code') Navigator.of(context).push(MaterialPageRoute<void>(
+                    if (item == 'code') {
+                      Navigator.of(context).push(MaterialPageRoute<void>(
                       builder: (_) => CodeScreen(estudio: Estudio.app)));
-                    if (item == 'modelos') Navigator.of(context).push(MaterialPageRoute<void>(
+                    }
+                    if (item == 'modelos') {
+                      Navigator.of(context).push(MaterialPageRoute<void>(
                       builder: (_) => const MisModelosScreen()));
+                    }
                   },
                   itemBuilder: (_) => [
                     PopupMenuItem(value: 'modelos', enabled: !state.isLoadingModel, child: const Text('Mis modelos')),
@@ -750,7 +754,6 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
             ),
           ]),
-          if (state.documents.isNotEmpty)
             Padding(padding: const EdgeInsets.symmetric(horizontal: 8),
               child: ElegirFuentes(
                   state: state,

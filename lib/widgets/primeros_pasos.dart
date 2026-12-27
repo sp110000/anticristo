@@ -13,7 +13,7 @@ import '../screens/mis_modelos_screen.dart';
 import '../services/model_manager.dart';
 import '../services/platform/descargas.dart';
 import 'logo_intelligence.dart';
-import 'movimiento.dart';
+
 class PrimerosPasos extends StatelessWidget {
   const PrimerosPasos({
     super.key,
@@ -33,7 +33,7 @@ class PrimerosPasos extends StatelessWidget {
         padding: const EdgeInsets.all(20),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 620),
-          child: Entrada(child: Column(children: [
+          child: Column(children: [
             const LogoIntelligence(size: 164),
             const SizedBox(height: 14),
             Text('¿Qué quieres hacer?', textAlign: TextAlign.center,
@@ -81,7 +81,7 @@ class PrimerosPasos extends StatelessWidget {
                     '«Instalar» en el menú de tu navegador.',
                     style: TextStyle(color: AppColors.textMuted, height: 1.45)),
             ],
-          ])),
+          ]),
         ),
       ),
     );

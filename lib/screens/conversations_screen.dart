@@ -52,10 +52,10 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
         // En el ordenador, el logo ya está en el menú lateral.
         title: MediaQuery.sizeOf(context).width >= 900
             ? const Text('Conversaciones')
-            : Row(children: [
-                const LogoIntelligence(size: 36),
-                const SizedBox(width: 8),
-                const Flexible(child: Text('Intelligence', style: TextStyle(fontSize: 20))),
+            : const Row(children: [
+                LogoIntelligence(size: 36),
+                SizedBox(width: 8),
+                Flexible(child: Text('Intelligence', style: TextStyle(fontSize: 20))),
         ]),
         actions: [
           if (MediaQuery.sizeOf(context).width < 900) ...[
@@ -355,9 +355,7 @@ class _ConvTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: Colors.transparent,
-          ),
+
           child: Row(
             children: [
               if (isFavorite) Padding(padding: const EdgeInsets.only(right: 8),

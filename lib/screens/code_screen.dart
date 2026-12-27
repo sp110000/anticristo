@@ -353,10 +353,10 @@ class _CodeScreenState extends State<CodeScreen> {
                         : EstadoCara.espera,
                     salioBien: () => e.verificado && !e.detenido),
                 const SizedBox(width: 10),
-                Flexible(
+                const Flexible(
                   child: Text(
                 'Intelligence',
-                style: const TextStyle(fontSize: 20),
+                style: TextStyle(fontSize: 20),
                 overflow: TextOverflow.ellipsis),
                 ),
               ]),
