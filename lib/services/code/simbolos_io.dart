@@ -70,7 +70,8 @@ Future<String> sintaxis(String ruta, String texto) async {
     ], workingDirectory: dir.path, environment: {'DART_SUPPRESS_ANALYTICS': 'true'});
     proceso = server;
     unawaited(server.stderr.drain<void>());
-    final uri = dir.uri.resolve('editor.dart').toString();
+    final archivo = await File.fromUri(dir.uri.resolve('editor.dart')).create();
+    final uri = archivo.uri.toString();
     void enviar(Map<String, Object?> datos) {
       final body = utf8.encode(jsonEncode({'jsonrpc': '2.0', ...datos}));
       server.stdin.add(ascii.encode('Content-Length: ${body.length}\r\n\r\n'));
@@ -79,7 +80,7 @@ Future<String> sintaxis(String ruta, String texto) async {
 
     Future<String> sesion() async {
       enviar({'id': 1, 'method': 'initialize', 'params': {
-        'processId': pid, 'rootUri': dir.uri.toString(),
+        'processId': pid, 'rootUri': Uri.file(dir.path).toString(),
         'capabilities': {'textDocument': {'documentSymbol': {'hierarchicalDocumentSymbolSupport': true}}}
       }});
       List? errores, simbolos;
@@ -88,14 +89,13 @@ Future<String> sintaxis(String ruta, String texto) async {
           enviar({'id': m['id'], 'error': {'code': -32601, 'message': 'No disponible'}});
           continue;
         }
-        if (m['error'] != null) throw const FormatException('Error LSP');
+        if (m['error'] != null) throw FormatException('LSP ${m['id']}: ${m['error']}');
         if (m['id'] == 1) {
           enviar({'method': 'initialized', 'params': {}});
           enviar({'method': 'textDocument/didOpen', 'params': {'textDocument': {
             'uri': uri, 'languageId': 'dart', 'version': 1, 'text': texto
           }}});
-          enviar({'id': 2, 'method': 'textDocument/documentSymbol',
-            'params': {'textDocument': {'uri': uri}}});
+
         } else if (m['id'] == 2) {
           simbolos = [];
           void agregar(List nodos) {
@@ -107,6 +107,10 @@ Future<String> sintaxis(String ruta, String texto) async {
           agregar((m['result'] as List?) ?? []);
         } else if (m['method'] == 'textDocument/publishDiagnostics' &&
             m['params']['uri'] == uri) {
+          if (errores == null) {
+            enviar({'id': 2, 'method': 'textDocument/documentSymbol',
+              'params': {'textDocument': {'uri': uri}}});
+          }
           errores = m['params']['diagnostics'] as List;
         }
         if (errores != null && simbolos != null) {
