@@ -8,12 +8,14 @@ const readline = require('node:readline');
   try {
     for await (const line of readline.createInterface({input:process.stdin})) {
       await seq.clearHistory();
-      const ids = model.tokenize(JSON.parse(line), true);
+      const request = JSON.parse(line);
+      const limit = request.limit ?? 180;
+      const ids = model.tokenize(request.prompt ?? request, true);
       const output = [];
       for await (const id of seq.evaluate(ids,{temperature:0})) {
         if (model.isEogToken(id)) break;
         output.push(id);
-        if (output.length >= 180) break;
+        if (output.length >= limit) break;
       }
       console.log(JSON.stringify(model.detokenize(output)));
     }

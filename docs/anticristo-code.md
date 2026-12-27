@@ -438,3 +438,18 @@ el proyecto siga abierto. Las pruebas mantienen el registro habitual de sesión.
 El botón de conversación incorpora un extracto de la última salida al borrador
 sin enviarlo. Revisa el contenido antes de enviarlo. Compilar o analizar no
 marca el encargo como verificado.
+
+## Especialistas (1.21)
+
+En Opciones del agente activa Revisión por especialistas para el modo Programar.
+Se recuerda al recuperar la sesión y empieza desactivada en proyectos nuevos.
+Con el modelo local cargado, dos consultas secuenciales de hasta 160 tokens cada
+una revisan extractos de hasta ocho archivos cambiados en ese encargo. Se excluyen
+los archivos que la persona estaba editando. Compatibilidad busca regresiones y
+Diseño de pruebas propone un caso límite. Los informes se pueden desplegar en el
+panel del agente. No ejecutan herramientas ni cuentan como pruebas. Si la copia
+cambia durante la revisión, se descartan los informes.
+
+Dos agentes en paralelo sigue siendo una opción distinta de Linux. Si falta
+memoria, no hay dos archivos editables o no abre el segundo contexto, Code
+vuelve a la ruta secuencial habitual con conversación, documentos y permisos.

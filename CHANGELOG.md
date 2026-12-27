@@ -5,6 +5,11 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.21.0] - 2026-12-27
+
+- Code muestra el rol activo y permite pedir dos revisiones independientes de solo lectura sobre los cambios del encargo. Los informes son sugerencias y no cambian la verificación.
+- Cuando no se puede iniciar el segundo contexto en Linux se recupera el flujo secuencial completo.
+
 ## [1.20.0] - 2026-12-27
 
 - Code incorpora una terminal de proyecto en teléfono, tableta y escritorio, con menú de herramientas, historial de sesión, consultas de código y acciones de pruebas, análisis y compilación según el entorno.

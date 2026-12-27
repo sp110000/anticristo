@@ -36,6 +36,7 @@ import 'parche.dart';
 import 'project_team.dart';
 import 'repository.dart';
 import 'second_context_stub.dart' if (dart.library.io) 'second_context.dart';
+import 'subagentes.dart';
 import 'tarea_code.dart';
 import 'terminal_proyecto.dart';
 import 'vista_web.dart';
@@ -104,6 +105,8 @@ class Estudio extends ChangeNotifier {
   String? interrumpida;
   String borrador = '';
   bool paralelo = false;
+  bool segundaOpinion = false;
+  String? actividadEquipo;
   bool usarMemoria = false;
 
   /// El agente puede buscar en los documentos importados en la app.
@@ -252,7 +255,8 @@ class Estudio extends ChangeNotifier {
     evidencia = const [];
     interrumpida = null;
     borrador = '';
-    paralelo = false;
+    paralelo = segundaOpinion = false;
+    actividadEquipo = null;
     usarMemoria = usarDocumentos = false;
     memoria = '';
     detenido = false;
@@ -722,6 +726,10 @@ class Estudio extends ChangeNotifier {
     }
     final hablado = _conversacion;
     final edicionesAntes = _ediciones;
+    final revisar = segundaOpinion && modoReal == ModoCode.programar;
+    final inicio = <String, String>{
+      if (revisar) for (final n in proyecto.files.names) n: proyecto.files.contents(n),
+    };
     ocupado = true;
     tareaEnCurso = true;
     proyecto.files.dePersona.clear();
@@ -749,22 +757,30 @@ class Estudio extends ChangeNotifier {
       }
       final rag = RagService.instance;
       final codificar = rag.isOnnxActive ? rag.encodeCode : null;
+      ResultadoTarea? equipo;
       if (paralelo && parallelAvailable && proyecto.canTest && modoReal == ModoCode.programar) {
-        // Dos agentes no saben respetar lo que escribe la persona: aquí espera.
         tareaEnCurso = false;
+        actividadEquipo = 'Preparando dos contextos';
         avisar(false);
-        await _enParalelo(objetivo, proyecto);
-        terminada = !detenido;
-        return;
+        equipo = await _enParalelo(objetivo, proyecto);
       }
-      externas = await _abrirExternas(proyecto);
-      final r = await TareaCode(proyecto, ContextPolicy(modelos.contextSize),
-              _generar, _registro, () => detenido || _cerrado,
-              guiado: _guiado, indice: _indice, conMemoria: usarMemoria, encode: codificar, externas: externas,
-              documentos: usarDocumentos ? buscarEnDocumentos : null,
-              permiso: pedirPermiso == null ? null : (h, a) => pedirPermiso!(h, a))
-          .ejecutar(objetivo, modoReal,
-              conversacion: hablado, continua: reanudar);
+      if (equipo == null && !detenido && !_cerrado) {
+        tareaEnCurso = true;
+        actividadEquipo = null;
+        externas = await _abrirExternas(proyecto);
+        equipo = await TareaCode(proyecto, ContextPolicy(modelos.contextSize),
+                _generar, _registro, () => detenido || _cerrado,
+                alDelegar: (papel, n) {
+                  actividadEquipo = '${papel.nombre} · turno $n';
+                  avisar(false);
+                },
+                guiado: _guiado, indice: _indice, conMemoria: usarMemoria, encode: codificar, externas: externas,
+                documentos: usarDocumentos ? buscarEnDocumentos : null,
+                permiso: pedirPermiso == null ? null : (h, a) => pedirPermiso!(h, a))
+            .ejecutar(objetivo, modoReal,
+                conversacion: hablado, continua: reanudar);
+      }
+      final r = equipo ?? const ResultadoTarea(false, 'Cancelado');
       if (_cerrado) return;
       if (detenido) {
         mensajes.add(const MensajeCode(TipoMensaje.aviso,
@@ -772,6 +788,33 @@ class Estudio extends ChangeNotifier {
         return;
       }
       terminada = true;
+      if (revisar && modelos.isModelReady(ModelId.general)) {
+        final archivos = proyecto.files;
+        final cambios = <String, (String?, String)>{
+          for (final n in archivos.modified)
+            if (!archivos.dePersona.contains(n) && archivos.contents(n) != inicio[n])
+              n: (inicio[n], archivos.contents(n)),
+        };
+        final revision = _ediciones;
+        final informes = await Subagentes.revisar(
+          evidencia: r.evidencia.join('\n'),
+          objetivo: objetivo, cambios: cambios, contexto: ContextPolicy(modelos.contextSize),
+          generar: _generar, cancelar: () => detenido || _cerrado || revision != _ediciones,
+          alEmpezar: (rol) {
+            actividadEquipo = '${rol.nombre} · solo lectura';
+            parcial = '';
+            avisar(false);
+          },
+        );
+        if (_cerrado) return;
+        if (revision != _ediciones || detenido) {
+          _registro('Revisión descartada por edición o cancelación.');
+        } else {
+          for (final informe in informes) {
+            _registro('Especialista · ${informe.autor.nombre}\n${informe.texto}');
+          }
+        }
+      }
       if (modoReal == ModoCode.programar) {
         verificado = r.verificado;
         duda = r.duda;
@@ -807,6 +850,7 @@ class Estudio extends ChangeNotifier {
             detenido ? 'Detenido.' : 'No se completó la tarea: ${_texto(e)}'));
       }
     } finally {
+      actividadEquipo = null;
       modelos.uso.liberar(UsuarioModelo.code);
       if (terminada) interrumpida = null;
       if (repo == null) interrumpida = null;
@@ -1005,36 +1049,38 @@ class Estudio extends ChangeNotifier {
         'sale este error. Corrígelo.\n$cola';
   }
 
-  Future<void> _enParalelo(String objetivo, LocalRepo proyecto) async {
+  // null devuelve el encargo al flujo completo, con memoria, documentos y permisos.
+  Future<ResultadoTarea?> _enParalelo(String objetivo, LocalRepo proyecto) async {
     final ruta = modelos.activeLocator;
     final ram = modelos.deviceProfile?.totalRamMb;
     final necesaria = (modelos.fichaActiva?.memoriaMb(4096) ?? 0) * 2;
-    if (ram != null && necesaria > ram * 0.7) {
-      _registro('Memoria insuficiente para dos contextos: se trabaja en secuencia.');
-      final r = await TareaCode(proyecto, ContextPolicy(modelos.contextSize),
-              _generar, _registro, () => detenido || _cerrado, guiado: _guiado, indice: _indice)
-          .ejecutar(objetivo, ModoCode.programar);
-      verificado = r.verificado;
-      duda = r.duda;
-      evidencia = r.evidencia;
-      return;
+    if (ruta == null || objetivo.length > 1100 || (ram != null && necesaria > ram * .7)) {
+      _registro('Se usará un solo contexto por los requisitos del modelo o del encargo.');
+      return null;
     }
-    if (ruta == null) throw StateError('Carga un GGUF local antes de iniciar el equipo');
     final rutas = await _indice.rank(proyecto.files, objetivo, stopped: () => detenido);
+    if (detenido || _cerrado) return null;
+    if (rutas.toSet().where(proyecto.editable).take(2).length < 2) {
+      _registro('Menos de dos archivos editables. El equipo trabajará en secuencia.');
+      return null;
+    }
     try {
-      await _segundo.open(ruta, plantillaForzada ?? modelos.activeTemplate);
-      if (detenido) return;
-      // Comprueba las pruebas del proyecto, no que el encargo esté completo.
-      duda = await ParallelRepair(proyecto.files,
+      try {
+        await _segundo.open(ruta, plantillaForzada ?? modelos.activeTemplate);
+      } catch (_) {
+        _registro('No se pudo abrir el segundo contexto. El equipo trabajará en secuencia.');
+        return null;
+      }
+      if (detenido || _cerrado) return null;
+      actividadEquipo = 'Dos agentes · reparación paralela';
+      final pasa = await ParallelRepair(proyecto.files,
               [(s, i) => _generar(s, i), _segundo.generate], proyecto.test,
-              proyecto.editable, () => detenido, _registro)
+              proyecto.editable, () => detenido || _cerrado, _registro)
           .run(objetivo, rutas);
-      evidencia = [
-        duda
-            ? 'Las pruebas del proyecto pasan, pero el equipo no comprueba el encargo. Revisa tú que lo hace todo.'
-            : 'Sin verificación.'
-      ];
-      if (!duda) _registro('Sin verificación.');
+      return ResultadoTarea(false, pasa ? 'Reparación en paralelo.' : 'Sin verificación.',
+          duda: pasa, evidencia: [
+            if (pasa) 'Las pruebas del proyecto pasan. Falta comprobar el encargo completo.',
+          ]);
     } finally {
       await _segundo.close();
     }
@@ -1085,6 +1131,7 @@ class Estudio extends ChangeNotifier {
           'consola': _registroPersistente,
           'modo': modo.name,
           'usarMemoria': usarMemoria,
+          'segundaOpinion': segundaOpinion,
           'borrador': borrador,
           'interrumpida': interrumpida,
           'verificado': verificado,
@@ -1151,6 +1198,7 @@ class Estudio extends ChangeNotifier {
             'Han cambiado en disco desde la última vez: ${conflictos.keys.join(', ')}. '
             'Tu copia no se ha aplicado: decide en Cambios.'));
       }
+      segundaOpinion = j['segundaOpinion'] == true;
       if (j['usarMemoria'] == true) await cambiarMemoria(true);
       avisar();
       return true;

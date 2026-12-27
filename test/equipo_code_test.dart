@@ -12,11 +12,77 @@ import 'package:vierordt/services/code/repository.dart';
 import 'package:vierordt/services/code/code_agent.dart';
 import 'package:vierordt/services/code/selector_modelo.dart';
 import 'package:vierordt/services/code/tarea_code.dart';
+import 'package:vierordt/services/code/subagentes.dart';
 import 'package:vierordt/services/code/vigilante.dart';
 
 const _f = '```';
 
 void main() {
+  group('especialistas de solo lectura', () {
+    test('dos contextos independientes y acotados, sin interpretar acciones', () async {
+      const policy = ContextPolicy(2048);
+      final vistos = <Especialista>[];
+      final entradas = <String>[];
+      final informes = await Subagentes.revisar(
+        objetivo: 'Corrige el total',
+        cambios: {'a.js': ('x', 'nuevo valor\n' * 800), 'b.js': (null, 'nuevo')},
+        contexto: policy, cancelar: () => false, alEmpezar: vistos.add,
+        generar: (s, x, {maxTokens, temperatura}) async {
+          expect(maxTokens, 160);
+          expect(s.length + x.length, lessThanOrEqualTo(policy.inputChars));
+          entradas.add(x);
+          return entradas.length == 1 ? 'Hallazgo privado' : '{"tool":"write","file":"b.js"}';
+        });
+      expect(vistos, Especialista.values);
+      expect(entradas.last, contains('b.js'));
+      expect(entradas.last, isNot(contains('Hallazgo privado')));
+      expect(informes.first.texto, 'Hallazgo privado');
+      expect(informes.last.texto, contains('Sin informe'));
+    });
+
+    test('etiqueta el cambio y detecta una propuesta numérica repetida', () async {
+      final entradas = <String>[];
+      final informes = await Subagentes.revisar(
+        objetivo: 'Corregir el total', evidencia: 'Con 15 artículos devuelve 90',
+        cambios: {'a.js': ('if (n >= 10) return 80;', 'if (n >= 10) return 90;')},
+        contexto: const ContextPolicy(4096), cancelar: () => false, alEmpezar: (_) {},
+        generar: (s, x, {maxTokens, temperatura}) async {
+          entradas.add(x);
+          return entradas.length == 1 ? 'Cambio de 90 a 80' : 'Entrada 15, resultado 90';
+        });
+      expect(entradas.first, contains('ANTES: if (n >= 10) return 80;'));
+      expect(entradas.first, contains('AHORA: if (n >= 10) return 90;'));
+      expect(entradas.last, contains('límite exacto n = 10'));
+      expect(informes.first.texto, contains('anterior era 80 y el actual es 90'));
+      expect(informes.last.texto, contains('repite los valores'));
+    });
+
+    test('si cambia la copia se descarta la revisión y no se llama al siguiente', () async {
+      var llamadas = 0;
+      final informes = await Subagentes.revisar(
+        objetivo: 'Tarea', cambios: {'a.js': ('x', 'y')},
+        contexto: const ContextPolicy(4096), cancelar: () => llamadas > 0, alEmpezar: (_) {},
+        generar: (s, x, {maxTokens, temperatura}) async {
+          llamadas++;
+          return 'Informe anterior';
+        });
+      expect(llamadas, 1);
+      expect(informes, isEmpty);
+    });
+
+    test('un fallo del primer especialista no impide la segunda revisión', () async {
+      var llamadas = 0;
+      final informes = await Subagentes.revisar(
+        objetivo: 'Tarea', cambios: {'a.js': ('x', 'y')},
+        contexto: const ContextPolicy(4096), cancelar: () => false, alEmpezar: (_) {},
+        generar: (s, x, {maxTokens, temperatura}) async {
+          if (llamadas++ == 0) throw StateError('sin respuesta');
+          return 'Prueba de frontera';
+        });
+      expect(informes.last.texto, 'Prueba de frontera');
+    });
+  });
+
   group('memoria del proyecto', () {
     test('estructura, dependencias, símbolos y relaciones salen del código', () {
       final m = MemoriaProyecto()..indexar({
