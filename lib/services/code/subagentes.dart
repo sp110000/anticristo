@@ -39,7 +39,9 @@ abstract final class Subagentes {
     final viejos = _valores(a).difference(_valores(b));
     final nuevos = _valores(b).difference(_valores(a));
     if (viejos.length != 1 || nuevos.length != 1 ||
-        a.replaceFirst(viejos.single, nuevos.single) != b) return texto;
+        a.replaceFirst(viejos.single, nuevos.single) != b) {
+      return texto;
+    }
     final numeros = _numero.allMatches(texto).map((m) => m[0]!).toList();
     for (var i = 1; i < numeros.length; i++) {
       if (numeros[i - 1] == nuevos.single && numeros[i] == viejos.single) {
