@@ -51,7 +51,7 @@ class SettingsScreen extends StatelessWidget {
             const SizedBox(height: 22),
             Material(color: AppColors.surface, borderRadius: BorderRadius.circular(18),
               clipBehavior: Clip.antiAlias, child: Column(children: [
-                            Entrada(child: ListTile(
+                Entrada(child: ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 16),
               leading: const Icon(Icons.memory_outlined),
               title: const Text('Mis modelos'),
@@ -76,28 +76,28 @@ class SettingsScreen extends StatelessWidget {
 
 
             if (GpuSettings.instance.supported) ...[
-              const _SectionHeader(label: 'ACELERACIÓN POR GPU'),
+              const _SectionHeader(label: 'Aceleración por GPU'),
               const _GpuSection(),
               const SizedBox(height: 20),
             ],
 
             if (LocalApiServer.instance.supported) ...[
-              const _SectionHeader(label: 'SERVIDOR LOCAL (PROGRAMACIÓN)'),
+              const _SectionHeader(label: 'Servidor local (programación)'),
               const _ApiSection(),
               const SizedBox(height: 20),
             ],
 
             if (enlaceHabilitado) ...[
-              const _SectionHeader(label: 'OTRO EQUIPO'),
+              const _SectionHeader(label: 'Otro equipo'),
               const EnlaceSection(),
               const SizedBox(height: 20),
             ],
 
-            const _SectionHeader(label: 'INTERNET'),
+            const _SectionHeader(label: 'Internet'),
             const _InternetSection(),
             const SizedBox(height: 20),
 
-            const _SectionHeader(label: 'MEMORIA, LEGAL Y SOPORTE'),
+            const _SectionHeader(label: 'Memoria, legal y soporte'),
             const _LegalSection(),
             const SizedBox(height: 16),
             MarcaAutor(color: AppColors.muted),
@@ -381,8 +381,7 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Text(label[0] + label.substring(1).toLowerCase()
-          .replaceAll('gpu', 'GPU').replaceAll('ia activo', 'IA activo'),
+      child: Text(label,
           style: TextStyle(color: AppColors.text, fontSize: 18,
             fontWeight: FontWeight.w700, letterSpacing: -.35)),
     );

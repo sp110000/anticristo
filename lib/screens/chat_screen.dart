@@ -705,7 +705,7 @@ class _ChatScreenState extends State<ChatScreen> {
               child: TextField(
                 controller: _controller,
                 maxLines: null,
-                autofocus: _conTeclado,
+                autofocus: _conTeclado || state.activeMessages.isEmpty && state.nativeModelAvailable,
                 style: TextStyle(color: AppColors.text, fontSize: 16),
                 decoration: InputDecoration(
                   hintText: 'Escribe tu mensaje…',
@@ -721,7 +721,7 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
             ),
             )),
-                        // Mientras genera, el botón detiene. Sin texto se ve apagado.
+            // Mientras genera, el botón detiene. Sin texto se ve apagado.
             ValueListenableBuilder(
               valueListenable: _controller,
               builder: (_, valor, __) => IconButton.filled(

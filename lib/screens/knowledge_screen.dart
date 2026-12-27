@@ -135,7 +135,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
           const SizedBox(height: 18),
           const Text('Tu biblioteca', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 27)),
           const SizedBox(height: 10),
-          child: Text(
+          Text(
             'Añade PDF, Word, Excel, presentaciones, libros, imágenes, texto o '
             'tu código, y pregunta sobre ellos.\nTodo se queda en tu '
             'dispositivo.',

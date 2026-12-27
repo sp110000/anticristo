@@ -28,6 +28,11 @@ void main() {
                   alProgramar: () => pulsados.add('p'),
                   alPreguntar: () => pulsados.add('q'),
                   alInvestigar: () => pulsados.add('i')))));
+      await t.pumpAndSettle();
+      final acceso = find.text('Escribe un mensaje…');
+      await t.ensureVisible(acceso);
+      await t.tap(acceso);
+      expect(pulsados.removeLast(), 'q');
       for (final x in ['Programar', 'Preguntar', 'Investigar']) {
         await t.ensureVisible(find.text(x));
         await t.tap(find.text(x));
