@@ -70,6 +70,15 @@ class _LogoIntelligenceState extends State<LogoIntelligence> with WidgetsBinding
     if (mounted) _sincronizar();
   }
 
+  Offset? _puntero;
+  void _mirar(Offset punto) {
+    if (_reloj == null || widget.size <= 0) return;
+    _puntero = Offset(
+      (2 * punto.dx / widget.size - 1).clamp(-1.0, 1.0).toDouble(),
+      (2 * punto.dy / (widget.size * PintorCara.proporcion) - 1).clamp(-1.0, 1.0).toDouble(),
+    );
+  }
+
   void _reaccionar() {
     if (_reloj != null && widget.estado == EstadoCara.espera) {
       _saludo = _desde.elapsedMilliseconds / 1000;
@@ -95,6 +104,7 @@ class _LogoIntelligenceState extends State<LogoIntelligence> with WidgetsBinding
       _reloj?.cancel();
       _reloj = null;
       _saludo = null;
+      _puntero = null;
       _desde.stop();
       _pose.value = PoseCara.de(widget.estado, 0);
     } else if (_reloj == null) {
@@ -114,6 +124,13 @@ class _LogoIntelligenceState extends State<LogoIntelligence> with WidgetsBinding
       if (caret >= 0) {
         meta = PoseCara.alEscribir(t, caret);
       }
+    }
+    final punto = _puntero;
+    if (punto != null && widget.estado == EstadoCara.espera) {
+      meta = PoseCara.entre(_pose.value, PoseCara(
+        x: punto.dx * 28, y: punto.dy * 17 + meta.y * .45,
+        giro: punto.dx * .12, ojos: meta.ojos, sonrisa: .7,
+      ), .26);
     }
     final inicio = _saludo;
     if (inicio != null) {
@@ -160,10 +177,21 @@ class _LogoIntelligenceState extends State<LogoIntelligence> with WidgetsBinding
         label: 'Intelligence',
         image: true,
         child: MouseRegion(
-          onEnter: (_) => _reaccionar(),
+          onEnter: (event) {
+          _mirar(event.localPosition);
+          _reaccionar();
+        },
+        onHover: (event) => _mirar(event.localPosition),
+        onExit: (_) => _puntero = null,
           child: Listener(
             behavior: HitTestBehavior.opaque,
-            onPointerDown: (_) => _reaccionar(),
+            onPointerDown: (event) {
+            _mirar(event.localPosition);
+            _reaccionar();
+          },
+          onPointerMove: (event) => _mirar(event.localPosition),
+          onPointerUp: (_) => _puntero = null,
+          onPointerCancel: (_) => _puntero = null,
             child: RepaintBoundary(
           child: CustomPaint(
               size: Size(widget.size, widget.size * PintorCara.proporcion),
@@ -223,8 +251,8 @@ class PoseCara {
         final cierre = math.max(_pulso(c, 2.2, 2.42), _pulso(c, 5.6, 5.82));
         return PoseCara(
           x: 16 * _mirada(c, 0.7, 1.9) - 16 * _mirada(c, 3.4, 4.8),
-          y: 5 * _onda(t, 0.32) - 6 * _mirada(c, 3.4, 4.8),
-          giro: 0.022 * _onda(t, 0.21),
+          y: 11 * _onda(t, 0.32) - 6 * _mirada(c, 3.4, 4.8),
+          giro: 0.045 * _onda(t, 0.21),
           ojos: 88 - 76 * cierre - (t >= 45 ? 42 * _pulso(c, 0, 2) : 0),
           bocaAlto: 18 + (t >= 45 ? 36 * _pulso(c, 0, 2) : 0),
         );

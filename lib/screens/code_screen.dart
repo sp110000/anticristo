@@ -346,26 +346,47 @@ class _CodeScreenState extends State<CodeScreen> {
               title: Row(children: [
                 CaraViva(
                     cambios: e,
-                    size: 32,
+              size: 36,
                     codigo: true,
                     estado: () => e.ocupado
                         ? EstadoCara.pensando
                         : EstadoCara.espera,
                     salioBien: () => e.verificado && !e.detenido),
                 const SizedBox(width: 10),
-                Flexible(
+                const Flexible(
                   child: Text(
-                      ancho < 700 && e.repo != null
-                          ? e.repo!.nombre
-                          : 'Intelligence Code',
-                      overflow: TextOverflow.ellipsis),
+                'Intelligence',
+                style: TextStyle(fontSize: 20),
+                overflow: TextOverflow.ellipsis),
                 ),
               ]),
-              actions: _acciones(ancho),
+          actions: e.repo == null ? [
+            if (LocalRepo.supported || kIsWeb)
+              IconButton(tooltip: 'Abrir carpeta', icon: const Icon(Icons.folder_outlined),
+                onPressed: e.bloqueado ? null : () => _intentar(_carpeta)),
+            IconButton(tooltip: 'Crear proyecto', icon: const Icon(Icons.add),
+              onPressed: e.bloqueado ? null : _nuevo),
+            ..._acciones(ancho),
+          ] : _acciones(ancho),
             ),
             body: SafeArea(
               child: Column(children: [
-                if (e.abriendo) const LinearProgressIndicator(minHeight: 2),
+          if (MediaQuery.viewInsetsOf(context).bottom == 0 && MediaQuery.sizeOf(context).height > 480)
+            Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Row(children: [
+                const Text('Code', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: -1)),
+                if (e.repo != null) ...[
+                  const SizedBox(width: 14),
+                  Flexible(child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(10)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.account_tree_outlined, size: 17), const SizedBox(width: 8),
+                      Flexible(child: Text(e.repo!.nombre, overflow: TextOverflow.ellipsis)),
+                    ]))),
+                ],
+              ])),
+          if (e.abriendo) const LinearProgressIndicator(minHeight: 2),
                 Expanded(
                   child: ancho >= 960
                       ? _escritorio()
@@ -592,7 +613,9 @@ class _CodeScreenState extends State<CodeScreen> {
                   border: Border(bottom: BorderSide(width: 2,
                       color: a == n ? AppColors.orange : Colors.transparent)),
                 ),
-                child: Row(children: [
+                    child: Row(children: [
+                      const Icon(Icons.insert_drive_file_outlined, size: 15),
+                      const SizedBox(width: 6),
                   Tooltip(
                     message: a,
                     child: Text(
@@ -673,23 +696,27 @@ class _CodeScreenState extends State<CodeScreen> {
             style: TextStyle(color: AppColors.textMuted, height: 1.45)),
       );
 
-  Widget _inicio() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const SizedBox(height: 8),
-        const Text('Abre un proyecto',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 4),
+  Widget _inicio() => Center(child: ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: 420),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SizedBox(height: 18),
+      const Icon(Icons.folder_open_outlined, size: 72),
+      const SizedBox(height: 14),
+      const Text('Abre un proyecto', textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -.7)),
+      const SizedBox(height: 8),
         Text(
             'Todo ocurre en este dispositivo. Se trabaja sobre una copia; tu '
             'proyecto no cambia hasta que lo aceptes.',
-            style: TextStyle(color: AppColors.textMuted, height: 1.45)),
-        const SizedBox(height: 14),
-        Wrap(spacing: 8, runSpacing: 8, children: [
+        textAlign: TextAlign.center,
+        style: TextStyle(color: AppColors.textMuted, height: 1.45)),
+    const SizedBox(height: 22),
           if (LocalRepo.supported || kIsWeb)
             FilledButton.icon(
                 onPressed: e.bloqueado ? null : () => _intentar(_carpeta),
                 icon: const Icon(Icons.folder_open, size: 18),
                 label: const Text(kIsWeb ? 'Abrir carpeta' : 'Abrir repositorio')),
-          OutlinedButton.icon(
+      FilledButton.icon(
               onPressed: e.bloqueado ? null : () => _intentar(_zip),
               icon: const Icon(Icons.folder_zip_outlined, size: 18),
               label: const Text('Abrir ZIP')),
@@ -697,10 +724,10 @@ class _CodeScreenState extends State<CodeScreen> {
               onPressed: e.bloqueado ? null : _nuevo,
               icon: const Icon(Icons.add, size: 18),
               label: const Text('Proyecto nuevo')),
-          TextButton(
+      OutlinedButton(
               onPressed: e.bloqueado ? null : () => _intentar(_sueltos),
               child: const Text('Seleccionar archivos')),
-          TextButton(
+      OutlinedButton(
               onPressed: e.bloqueado
                   ? null
                   : () async {
@@ -708,9 +735,8 @@ class _CodeScreenState extends State<CodeScreen> {
                       _trasAbrir();
                     },
               child: const Text('Probar ejemplo')),
-        ]),
-        const SizedBox(height: 8),
-      ]);
+      const SizedBox(height: 18),
+    ])));
 
   Widget _barraConsola(double alto) => Column(children: [
         const Divider(height: 1),

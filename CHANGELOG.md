@@ -5,6 +5,12 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.16.0] - 2026-12-27
+
+- Inicio con monitor animado, acceso directo al chat y acciones compactas. Menú lateral adaptado al tema.
+- Historial con separadores, nuevo compositor, paneles de Code, biblioteca, cuadernos y lectura.
+- Accesos agrupados en Ajustes y catálogo al principio de la gestión de modelos.
+
 ## [1.15.0] - 2026-12-27
 
 - Interfaz clara y grafito. El monitor reacciona al puntero, al toque, a la posición del cursor y al trabajo del agente. La animación se pausa en segundo plano.

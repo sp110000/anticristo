@@ -38,14 +38,16 @@ class _MemoriaScreenState extends State<MemoriaScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bg,
-      appBar: AppBar(title: const Text('Memoria')),
+      appBar: AppBar(title: const Text('Intelligence')),
       body: ListenableBuilder(
         listenable: Memoria.instance,
         builder: (context, _) {
           final lista = Memoria.instance.recuerdos;
-          return ListView(
+          return Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 700), child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              const Entrada(child: Text('Memoria', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700))),
+              const SizedBox(height: 12),
               Text(
                 'Intelligence tiene en cuenta estos datos en todas las '
                 'conversaciones. Escribe en el chat «Recuerda que …» o '
@@ -77,7 +79,7 @@ class _MemoriaScreenState extends State<MemoriaScreen> {
               for (final r in lista.reversed)
                 Card(
                   elevation: 0,
-                  color: AppColors.surface,
+                  color: AppColors.surface2,
                   child: ListTile(
                     leading: const Icon(Icons.bookmark_outline),
                     title: Entrada(child: Text(r.texto)),
@@ -89,7 +91,7 @@ class _MemoriaScreenState extends State<MemoriaScreen> {
                   ),
                 ),
             ],
-          );
+          )));
         },
       ),
     );

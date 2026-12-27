@@ -340,7 +340,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    conv?.title ?? 'Conversación',
+                    ModelManager.instance.activeModelName ?? conv?.title ?? 'Conversación',
                     style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
@@ -355,7 +355,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         height: 6,
                         margin: const EdgeInsets.only(right: 4),
                         decoration: BoxDecoration(
-                            color: AppColors.success, shape: BoxShape.circle),
+                            color: state.nativeModelAvailable ? AppColors.success : AppColors.muted, shape: BoxShape.circle),
                       ),
                       Flexible(
                         child: Text(
@@ -372,27 +372,27 @@ class _ChatScreenState extends State<ChatScreen> {
               )),
               ]),
               actions: [
-                IconButton(
-                  tooltip: 'Intelligence Code',
-                  icon: const Icon(Icons.code, size: 20),
-                  onPressed: state.isLoading || state.isLoadingModel
-                      ? null
-                      : () => Navigator.of(context).push(MaterialPageRoute<void>(
-                          builder: (_) => CodeScreen(estudio: Estudio.app))),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.memory, size: 20),
-                  tooltip: 'Mis modelos',
-                  onPressed: state.isLoadingModel
-                      ? null
-                      : () => Navigator.of(context).push(MaterialPageRoute<void>(
-                          builder: (_) => const MisModelosScreen())),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.ios_share_rounded, size: 20),
-                  tooltip: 'Exportar conversación',
-                  onPressed:
-                      state.activeMessages.isEmpty ? null : _showExportSheet,
+                PopupMenuButton<String>(
+                  tooltip: 'Opciones del chat',
+                  onSelected: (item) {
+                    if (item == 'exportar') _showExportSheet();
+                    if (item == 'code') {
+                      Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => CodeScreen(estudio: Estudio.app)));
+                    }
+                    if (item == 'modelos') {
+                      Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => const MisModelosScreen()));
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: 'modelos', enabled: !state.isLoadingModel, child: const Text('Mis modelos')),
+                    PopupMenuItem(value: 'code', enabled: !state.isLoading && !state.isLoadingModel,
+                      child: const Text('Intelligence Code')),
+                    PopupMenuItem(value: 'exportar', enabled: state.activeMessages.isNotEmpty,
+                      child: const Text('Exportar conversación')),
+                  ],
+                  icon: const Icon(Icons.more_horiz),
                 ),
                 _buildStatusBadge(state),
               ],
@@ -613,14 +613,14 @@ class _ChatScreenState extends State<ChatScreen> {
         constraints: const BoxConstraints(maxWidth: 640),
         child: Column(
         children: [
-          CaraViva(cambios: _senales, estado: _cara, escritura: _controller, size: 76),
+          CaraViva(cambios: _senales, estado: _cara, escritura: _controller, size: 102),
           const SizedBox(height: 18),
           Text('¿En qué te ayudo?',
               textAlign: TextAlign.center,
               style: TextStyle(
                   color: AppColors.text,
-                  fontSize: 26,
-                  letterSpacing: -0.6,
+                  fontSize: 32,
+                  letterSpacing: -1.1,
                   fontWeight: FontWeight.w700)),
           const SizedBox(height: 6),
           Text(
@@ -696,7 +696,12 @@ class _ChatScreenState extends State<ChatScreen> {
             12, 4, 12, 12 + MediaQuery.of(context).padding.bottom),
         child: MarcoEntrada(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ConstrainedBox(
+          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            IconButton(
+              tooltip: 'Buscar en internet',
+              onPressed: state.isLoading ? null : _buscar,
+              icon: Icon(Icons.travel_explore_rounded, size: 21, color: AppColors.textMuted)),
+            Expanded(child: ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 180),
             child: Focus(
               onKeyEvent: _tecla,
@@ -704,7 +709,7 @@ class _ChatScreenState extends State<ChatScreen> {
               child: TextField(
                 controller: _controller,
                 maxLines: null,
-                autofocus: _conTeclado,
+                autofocus: _conTeclado || state.activeMessages.isEmpty && state.nativeModelAvailable,
                 style: TextStyle(color: AppColors.text, fontSize: 16),
                 decoration: InputDecoration(
                   hintText: 'Escribe tu mensaje…',
@@ -719,22 +724,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 textInputAction: TextInputAction.newline,
               ),
             ),
-          ),
-          Row(children: [
-            IconButton(
-              tooltip: 'Buscar en internet',
-              onPressed: state.isLoading ? null : _buscar,
-              icon: Icon(Icons.travel_explore_rounded,
-                  size: 22, color: AppColors.textMuted),
-            ),
-            Expanded(
-              child: ElegirFuentes(
-                  state: state,
-                  conversationId: widget.conversationId,
-                  aFondo: _aFondo,
-                  alCambiar: (v) => setState(() => _aFondo = v)),
-            ),
-            const SizedBox(width: 6),
+            )),
             // Mientras genera, el botón detiene. Sin texto se ve apagado.
             ValueListenableBuilder(
               valueListenable: _controller,
@@ -764,6 +754,13 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
             ),
           ]),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: ElegirFuentes(
+                  state: state,
+                  conversationId: widget.conversationId,
+                  aFondo: _aFondo,
+                  alCambiar: (v) => setState(() => _aFondo = v)),
+            ),
         ]),
         ),
       ),

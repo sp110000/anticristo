@@ -44,15 +44,17 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Entrada(child: Text('Gestión de Modelos')),
+        centerTitle: true, title: const Entrada(child: Text('Catálogo de modelos')),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16.0),
+        padding: EdgeInsets.symmetric(vertical: 16, horizontal:
+          ((MediaQuery.sizeOf(context).width - 1040) / 2).clamp(16.0, 360.0).toDouble()),
         children: [
+          ..._buildCatalogSection(),
+          const Divider(height: 40),
           _buildSemanticCard(),
           if (LectorVision.motor != null) const TarjetaVision(),
           ..._modelManager.models.values.map(_buildModelTile),
-          ..._buildCatalogSection(),
         ],
       ),
     );
@@ -229,12 +231,21 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
     final theme = Theme.of(context);
 
     return [
-      const SizedBox(height: 8),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: TextField(
+          onChanged: (v) => setState(() => _filtro = v.trim().toLowerCase()),
+          decoration: const InputDecoration(
+            hintText: 'Filtrar catálogo',
+            prefixIcon: Icon(Icons.search_rounded),
+          ),
+        ),
+      ),
       Row(
         children: [
           Expanded(
             child:
-                Text('Catálogo de modelos', style: theme.textTheme.titleLarge),
+                Text('Modelos disponibles', style: theme.textTheme.titleMedium),
           ),
           TextButton.icon(
             onPressed: _refreshing ? null : _refreshCatalog,
@@ -258,16 +269,7 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
           style: theme.textTheme.bodySmall,
         ),
       ),
-      Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: TextField(
-          onChanged: (v) => setState(() => _filtro = v.trim().toLowerCase()),
-          decoration: const InputDecoration(
-            hintText: 'Filtrar catálogo',
-            prefixIcon: Icon(Icons.search_rounded),
-          ),
-        ),
-      ),
+
       if (!mm.catalog.forPlatform(platform).any((e) =>
           e.displayName.toLowerCase().contains(_filtro)))
         const Text('Sin modelos para esta búsqueda'),

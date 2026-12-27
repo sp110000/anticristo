@@ -164,12 +164,18 @@ void main() {
 
     await tester.tap(find.text('Ajustes').last);
     await tester.pumpAndSettle();
-    expect(find.text('MOTOR IA ACTIVO'), findsOneWidget);
+    expect(find.text('Motor activo'), findsOneWidget);
     expect(find.text('CLAVE API'), findsNothing);
 
-    await tester.tap(find.text('Gestionar Modelos de IA'));
+    await tester.tap(find.text('Ajustes del motor'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hilos de CPU'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Catálogo de modelos'));
     await tester.pumpAndSettle();
     expect(find.byType(ModelManagementScreen), findsOneWidget);
+    expect(find.text('Filtrar catálogo'), findsOneWidget);
   });
 
   // ── V7: Contador de mensajes se actualiza ───────────────────

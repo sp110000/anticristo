@@ -41,12 +41,14 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
       backgroundColor: AppColors.bg,
       appBar: AppBar(
         title: Row(children: [
-          LogoIntelligence(size: 31, estado: state.isImportingDocument
+          LogoIntelligence(size: 36, estado: state.isImportingDocument
               ? EstadoCara.pensando : EstadoCara.espera),
-          const SizedBox(width: 10),
-          const Flexible(child: Text('Fuentes')),
+          const SizedBox(width: 8),
+          const Flexible(child: Text('Intelligence', style: TextStyle(fontSize: 20))),
         ]),
         actions: [
+          IconButton(tooltip: 'Añadir', icon: const Icon(Icons.note_add_outlined),
+            onPressed: state.isImportingDocument ? null : () => _elegirImportacion(state)),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             onPressed: () => state.loadDocuments(),
@@ -55,30 +57,26 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
       ),
       body: Stack(
         children: [
-          Entrada(child: _buildBody(state)),
+          Align(alignment: Alignment.topCenter, child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 800),
+            child: Entrada(child: Column(children: [
+              if (MediaQuery.viewInsetsOf(context).bottom == 0)
+                Padding(padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+                  child: Wrap(alignment: WrapAlignment.spaceBetween, spacing: 12,
+                    crossAxisAlignment: WrapCrossAlignment.center, children: [
+                      const Text('Fuentes', style: TextStyle(fontSize: 31,
+                        letterSpacing: -1, fontWeight: FontWeight.w700)),
+                      FilledButton.icon(icon: const Icon(Icons.add, size: 18),
+                        label: const Text('Nuevo cuaderno'),
+                        onPressed: () => _nuevoCuaderno(state)),
+                    ])),
+              Expanded(child: _buildBody(state)),
+            ])))),
           // Overlay de importación: feedback claro mientras se sube/indexa.
           if (state.isImportingDocument) _buildImportOverlay(state),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed:
-            state.isImportingDocument ? null : () => _elegirImportacion(state),
-        backgroundColor:
-            state.isImportingDocument ? AppColors.textMuted : AppColors.orange,
-        icon: state.isImportingDocument
-            ? const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                    strokeWidth: 2, color: Colors.white),
-              )
-            : const Icon(Icons.add_rounded, color: Colors.white),
-        label: Text(
-          state.isImportingDocument ? 'Procesando…' : 'Añadir',
-          style:
-              const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-      ),
+
     );
   }
 
@@ -140,18 +138,25 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
     }
 
     if (state.documents.isEmpty && state.cuadernos.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Text(
+      return Center(child: SingleChildScrollView(
+        padding: const EdgeInsets.all(26),
+        child: Column(children: [
+          Icon(Icons.folder_open_rounded, size: 62, color: AppColors.text),
+          const SizedBox(height: 16),
+          const Text('Tu biblioteca', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 25)),
+          const SizedBox(height: 8),
+          Text(
             'Añade PDF, Word, Excel, presentaciones, libros, imágenes, texto o '
             'tu código, y pregunta sobre ellos.\nTodo se queda en tu '
             'dispositivo.',
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.textMuted, height: 1.5),
           ),
-        ),
-      );
+          const SizedBox(height: 20),
+          OutlinedButton.icon(onPressed: state.isImportingDocument ? null : () => _elegirImportacion(state),
+            icon: const Icon(Icons.add), label: const Text('Añadir documentos')),
+        ]),
+      ));
     }
 
     final q = _query.trim().toLowerCase();
@@ -163,48 +168,31 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
 
     return Column(
       children: [
-        _buildCuadernos(state),
         _buildSearchField(),
         Expanded(
-          child: docs.isEmpty
-              ? Center(
-                  child: Text('Sin resultados',
-                      style: TextStyle(color: AppColors.textMuted)),
-                )
-              : ListView.builder(
-                  itemCount: docs.length,
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                  itemBuilder: (context, index) => _buildDocTile(docs[index]),
-                ),
+          child: Builder(builder: (context) {
+            final carpetas = state.cuadernos.where((c) => c.nombre.toLowerCase().contains(q)).toList();
+            if (carpetas.isEmpty && docs.isEmpty) return const Center(child: Text('Sin resultados'));
+            return ListView.builder(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              itemCount: carpetas.length + docs.length,
+              itemBuilder: (_, i) {
+                if (i >= carpetas.length) return _buildDocTile(docs[i - carpetas.length]);
+                final c = carpetas[i];
+                return ListTile(
+                  shape: Border(bottom: BorderSide(color: AppColors.line)),
+                  leading: const Icon(Icons.folder_outlined, size: 29),
+                  title: Text(c.nombre, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(c.fuentes.length == 1 ? '1 archivo' : '${c.fuentes.length} archivos'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _abrirCuaderno(c.id));
+              });
+          }),
         ),
       ],
     );
   }
 
-  /// Fila de cuadernos, con el botón de crear uno.
-  Widget _buildCuadernos(AppState state) => SizedBox(
-        height: 56,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-          children: [
-            ActionChip(
-                backgroundColor: AppColors.orange.withValues(alpha: 0.12),
-                side: BorderSide.none,
-                avatar: Icon(Icons.add_rounded, size: 18, color: AppColors.teal),
-                label: const Text('Nuevo cuaderno'),
-                onPressed: () => _nuevoCuaderno(state)),
-            for (final c in state.cuadernos)
-              Padding(
-                padding: const EdgeInsets.only(left: 8),
-                child: ActionChip(
-                    avatar: const Icon(Icons.auto_stories_outlined, size: 18),
-                    label: Text('${c.nombre} · ${c.fuentes.length}'),
-                    onPressed: () => _abrirCuaderno(c.id)),
-              ),
-          ],
-        ),
-      );
 
   void _abrirCuaderno(String id) => Navigator.push(
       context,
@@ -228,7 +216,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
         onChanged: (v) => setState(() => _query = v),
         style: TextStyle(color: AppColors.text, fontSize: 14),
         decoration: InputDecoration(
-          hintText: 'Buscar documentos…',
+          hintText: 'Buscar fuentes…',
           hintStyle: TextStyle(color: AppColors.textMuted, fontSize: 14),
           prefixIcon: Icon(Icons.search_rounded,
               color: AppColors.textMuted, size: 20),
@@ -271,7 +259,8 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
             context,
             MaterialPageRoute<void>(
                 builder: (_) => DocumentoScreen(documentId: doc.id))),
-        leading: Icon(iconoDocumento(doc.name), color: AppColors.orange),
+        leading: Icon(iconoDocumento(doc.name), size: 28,
+          color: doc.name.toLowerCase().endsWith('.pdf') ? AppColors.danger : AppColors.teal),
         title: Text(
           doc.name,
           style: TextStyle(

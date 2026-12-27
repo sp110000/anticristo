@@ -9,7 +9,7 @@ import '../app_colors.dart';
 import '../widgets/primeros_pasos.dart';
 import '../widgets/logo_intelligence.dart';
 import '../app_state.dart';
-import '../app_version.dart';
+
 import '../models/conversation.dart';
 
 class ConversationsScreen extends StatefulWidget {
@@ -41,7 +41,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
     final state = context.watch<AppState>();
     final items = _filteredSorted(state);
     final mostrarTitulo = state.conversations.isNotEmpty &&
-        MediaQuery.sizeOf(context).width < 900 &&
+
         MediaQuery.viewInsetsOf(context).bottom == 0 &&
         MediaQuery.sizeOf(context).height >= 600 &&
         MediaQuery.textScalerOf(context).scale(14) <= 20;
@@ -51,26 +51,15 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
       appBar: AppBar(
         // En el ordenador, el logo ya está en el menú lateral.
         title: MediaQuery.sizeOf(context).width >= 900
-            ? const Text('Chat', style: TextStyle(fontWeight: FontWeight.w700))
-            : Row(children: [
-          const LogoIntelligence(size: 34),
-          const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Intelligence',
-                  style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 19,
-                      color: AppColors.text)),
-              Text('v$kAppVersion',
-                  style: TextStyle(fontSize: 10, color: AppColors.textMuted)),
-            ],
-          ),
+            ? const Text('Conversaciones')
+            : const Row(children: [
+                LogoIntelligence(size: 36),
+                SizedBox(width: 8),
+                Flexible(child: Text('Intelligence', style: TextStyle(fontSize: 20))),
         ]),
         actions: [
-          if (!mostrarTitulo && MediaQuery.sizeOf(context).width < 900) ...[
-            IconButton.filled(
+          if (MediaQuery.sizeOf(context).width < 900) ...[
+            IconButton(
               tooltip: 'Chat nuevo',
               icon: const Icon(Icons.edit_square, size: 20),
               onPressed: () => _newChat(context),
@@ -84,15 +73,17 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
               alProgramar: widget.alProgramar,
               alPreguntar: () => _newChat(context),
               alInvestigar: () => _investigar(context))
-          : Column(
+          : Align(alignment: Alignment.topCenter, child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 800),
+              child: Column(
               children: [
-                const PrepararIA(),
+
                 if (mostrarTitulo)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(18, 4, 14, 8),
                     child: Row(children: [
                       const Expanded(child: Text('Chat',
-                          style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700))),
+                    style: TextStyle(fontSize: 34, letterSpacing: -1.2, fontWeight: FontWeight.w700))),
                       FilledButton.icon(
                         onPressed: () => _newChat(context),
                         icon: const Icon(Icons.add, size: 18),
@@ -101,6 +92,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                     ]),
                   ),
                 _buildSearchField(),
+                const PrepararIA(),
                 Expanded(
                   child: items.isEmpty
                       ? Center(
@@ -110,7 +102,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                       : _buildList(context, state, items),
                 ),
               ],
-            ),
+            ))),
     );
   }
 
@@ -183,7 +175,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
     return ListView.separated(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       itemCount: items.length,
-      separatorBuilder: (_, __) => Divider(height: 1, color: AppColors.line),
+      separatorBuilder: (_, __) => Divider(height: 1, indent: 12, endIndent: 12, color: AppColors.line),
       itemBuilder: (_, i) {
         final conv = items[i];
         final encabezado = grupo(conv);
@@ -363,24 +355,18 @@ class _ConvTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
-          ),
+
           child: Row(
             children: [
+              if (isFavorite) Padding(padding: const EdgeInsets.only(right: 8),
+                child: Icon(Icons.star_rounded, color: AppColors.teal, size: 18)),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        if (isFavorite)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 4),
-                            child: Icon(Icons.star_rounded,
-                                size: 13, color: AppColors.warning),
-                          ),
+
                         Expanded(
                           child: Text(
                             conversation.title,

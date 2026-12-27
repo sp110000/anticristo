@@ -132,12 +132,14 @@ class PanelCambios extends StatelessWidget {
           color: AppColors.surface,
           padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
           child: Row(children: [
+            const Icon(Icons.insert_drive_file_outlined, size: 18),
+            const SizedBox(width: 8),
             Expanded(
               child: InkWell(
                 onTap: () => abrir(n),
                 child: Text(n,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
               ),
             ),
             Text(nuevo ? 'nuevo · +$mas' : '+$mas −$menos',

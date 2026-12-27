@@ -33,71 +33,36 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bg,
-      appBar: AppBar(
-        title: const Row(children: [
-          LogoIntelligence(size: 31),
-          SizedBox(width: 10),
-          Flexible(child: Text('Ajustes')),
-        ]),
-      ),
+      appBar: AppBar(title: const Row(children: [
+        LogoIntelligence(size: 36), SizedBox(width: 8),
+        Flexible(child: Text('Intelligence', style: TextStyle(fontSize: 20))),
+      ])),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Center(child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const _SectionHeader(label: 'APARIENCIA'),
-            const _Apariencia(),
-            const SizedBox(height: 20),
-            const _SectionHeader(label: 'MOTOR IA ACTIVO'),
-            // Usamos ListenableBuilder para reconstruir solo este widget
-            // cuando cambie `nativeModelAvailable` en AppState.
-            ListenableBuilder(
-              listenable: context.watch<AppState>(),
-              builder: (context, child) =>
-                  _buildEngineStatus(context.read<AppState>()),
-            ),
-            const SizedBox(height: 20),
-
-            _buildNativeSection(context),
-            Entrada(child: ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.memory_outlined),
-              title: const Text('Mis modelos'),
-              subtitle: const Text('Importar GGUF y ajustar el motor'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => const MisModelosScreen())),
-            )),
-            const SizedBox(height: 20),
-
-            if (GpuSettings.instance.supported) ...[
-              const _SectionHeader(label: 'ACELERACIÓN POR GPU'),
-              const _GpuSection(),
-              const SizedBox(height: 20),
-            ],
-
-            if (LocalApiServer.instance.supported) ...[
-              const _SectionHeader(label: 'SERVIDOR LOCAL (PROGRAMACIÓN)'),
-              const _ApiSection(),
-              const SizedBox(height: 20),
-            ],
-
-            if (enlaceHabilitado) ...[
-              const _SectionHeader(label: 'OTRO EQUIPO'),
-              const EnlaceSection(),
-              const SizedBox(height: 20),
-            ],
-
-            const _SectionHeader(label: 'INTERNET'),
-            const _InternetSection(),
-            const SizedBox(height: 20),
-
-            const _SectionHeader(label: 'MEMORIA, LEGAL Y SOPORTE'),
-            const _LegalSection(),
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Entrada(child: Text('Ajustes', style: TextStyle(
+              fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: -1))),
             const SizedBox(height: 16),
-            MarcaAutor(color: AppColors.muted),
+            const _Apariencia(),
+            const SizedBox(height: 16),
+            _fila(context, Icons.smart_toy_outlined, 'Mis modelos', const MisModelosScreen()),
+            _fila(context, Icons.tune, 'Ajustes del motor', const MisModelosScreen(soloMotor: true)),
+            _fila(context, Icons.download_outlined, 'Catálogo de modelos', const ModelManagementScreen()),
+            if (GpuSettings.instance.supported)
+              _detalle(context, Icons.memory, 'Aceleración por GPU', const _GpuSection()),
+            if (LocalApiServer.instance.supported)
+              _detalle(context, Icons.dns_outlined, 'Servidor local', const _ApiSection()),
+            if (enlaceHabilitado)
+              _detalle(context, Icons.devices_rounded, 'Otro equipo', const EnlaceSection()),
+            _detalle(context, Icons.wifi, 'Internet', const _InternetSection()),
+            const _LegalSection(),
+            const SizedBox(height: 22),
+            _buildEngineStatus(context.watch<AppState>()),
+            const SizedBox(height: 18),
+            Center(child: Text('Intelligence v$kAppVersion', style: TextStyle(color: AppColors.muted))),
+            Center(child: MarcaAutor(color: AppColors.muted)),
           ],
         ),
         )),
@@ -159,46 +124,22 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildNativeSection(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        children: [
-          Text(
-            'Elige el modelo de IA del catálogo según la memoria de tu equipo, '
-            'activa la búsqueda por significado en tus documentos o libera '
-            'espacio.',
-            style: TextStyle(
-                color: AppColors.textMuted, fontSize: 12, height: 1.5),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              icon: const Icon(Icons.data_object_rounded),
-              label: const Text('Gestionar Modelos de IA'),
-              onPressed: () {
-                Navigator.of(context).push(MaterialPageRoute(
-                  builder: (context) => const ModelManagementScreen(),
-                ));
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.orange,
-                foregroundColor: AppColors.onOrange,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10)),
-                padding: const EdgeInsets.symmetric(vertical: 12),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _fila(BuildContext context, IconData icon, String title, Widget page) =>
+    Column(children: [
+      ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+        leading: Icon(icon), title: Text(title),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => page))),
+      Divider(height: 1, color: AppColors.line),
+    ]);
+
+  Widget _detalle(BuildContext context, IconData icon, String title, Widget child) =>
+    _fila(context, icon, title, Scaffold(
+      appBar: AppBar(title: Text(title), centerTitle: true),
+      body: Align(alignment: Alignment.topCenter, child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 680),
+        child: ListView(padding: const EdgeInsets.all(16), children: [Entrada(child: child)]))),
+    ));
 }
 
 /// Servidor local compatible con OpenAI: para usar el modelo de Vierordt
@@ -314,18 +255,16 @@ class _LegalSection extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget fila(
             IconData icono, String titulo, String sub, VoidCallback onTap) =>
-        ListTile(
-          leading: Icon(icono, color: AppColors.text),
-          title: Text(titulo,
-              style: TextStyle(color: AppColors.text, fontSize: 14)),
-          subtitle: Text(sub,
-              style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
-          trailing: Icon(Icons.chevron_right, color: AppColors.textMuted),
-          onTap: onTap,
-        );
+      Column(children: [
+        ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 6),
+          leading: Icon(icono), title: Text(titulo),
+          trailing: Tooltip(message: sub, child: const Icon(Icons.chevron_right)),
+          onTap: onTap),
+        Divider(height: 1, color: AppColors.line),
+      ]);
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
+          color: AppColors.bg,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -376,7 +315,9 @@ class _Apariencia extends StatelessWidget {
             style: SegmentedButton.styleFrom(
               selectedBackgroundColor: AppColors.orange,
               selectedForegroundColor: AppColors.black,
-              side: BorderSide(color: AppColors.lineStrong),
+          backgroundColor: AppColors.surface,
+          side: BorderSide.none,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
             ),
             segments: const [
               ButtonSegment(
@@ -400,22 +341,7 @@ class _Apariencia extends StatelessWidget {
       );
 }
 
-class _SectionHeader extends StatelessWidget {
-  final String label;
-  const _SectionHeader({required this.label});
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Text(label,
-          style: TextStyle(
-              color: AppColors.textMuted,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.65)),
-    );
-  }
-}
+
 
 /// «Usar GPU (experimental)». Se aplica al reiniciar la app (ver GpuSettings).
 class _InternetSection extends StatelessWidget {

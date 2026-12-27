@@ -51,7 +51,7 @@ class MessageBubble extends StatelessWidget {
                   decoration: isUser
                       ? BoxDecoration(
                           color: AppColors.userBubble,
-                          borderRadius: const BorderRadius.only(topLeft: Radius.circular(17), topRight: Radius.circular(17), bottomLeft: Radius.circular(17), bottomRight: Radius.circular(5)))
+                          borderRadius: const BorderRadius.only(topLeft: Radius.circular(22), topRight: Radius.circular(22), bottomLeft: Radius.circular(22), bottomRight: Radius.circular(5)))
                       : null,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -60,10 +60,10 @@ class MessageBubble extends StatelessWidget {
                         const Padding(
                           padding: EdgeInsets.only(bottom: 10),
                           child: Row(children: [
-                            LogoIntelligence(size: 23, animate: false, estado: EstadoCara.contenta),
+                            LogoIntelligence(size: 30, animate: false, estado: EstadoCara.contenta),
                             SizedBox(width: 8),
                             Expanded(child: Text('Intelligence', style: TextStyle(
-                              fontWeight: FontWeight.w700, fontSize: 15))),
+                              fontWeight: FontWeight.w700, fontSize: 17))),
                           ]),
                         ),
                       if (message.content.isNotEmpty)

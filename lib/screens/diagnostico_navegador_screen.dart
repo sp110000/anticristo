@@ -81,7 +81,7 @@ class _DiagnosticoNavegadorScreenState
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        title: const Entrada(child: Text('Diagnóstico del navegador')),
+        title: const Entrada(child: Text('Intelligence')),
         actions: [
           IconButton(
             tooltip: 'Actualizar',
@@ -112,10 +112,12 @@ class _DiagnosticoNavegadorScreenState
               child: Text('No se pudo leer el diagnóstico: $_error'))
           : d == null
               ? const Center(child: CircularProgressIndicator())
-              : ListView(
+          : Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
-                    Text(
+                const Text('Diagnóstico del navegador', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 12),
+                Text(
                       'Haz una captura de esta pantalla (o pulsa Copiar) y '
                       'envíala para investigar un fallo. No se envía nada '
                       'automáticamente.',
@@ -154,7 +156,7 @@ class _DiagnosticoNavegadorScreenState
                     _bloquePrueba(),
                     _errores(d),
                   ],
-                ),
+              ))),
     );
   }
 
@@ -162,17 +164,14 @@ class _DiagnosticoNavegadorScreenState
         padding: const EdgeInsets.only(top: 12, bottom: 6),
         child: Text(t,
             style: TextStyle(
-                color: AppColors.textMuted,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 1)),
+        color: AppColors.text, fontSize: 14, fontWeight: FontWeight.w700)),
       );
 
   Widget _caja(List<Widget> hijos) => Container(
         width: double.infinity,
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+        color: AppColors.surface2, border: Border.all(color: AppColors.line),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(

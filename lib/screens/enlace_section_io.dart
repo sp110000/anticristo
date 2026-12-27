@@ -107,14 +107,16 @@ class _EnlaceSectionState extends State<EnlaceSection> {
     final s = _app.servidor;
     final abierto = s?.puerto != null;
     void Function()? si(void Function() f) => _ocupado ? null : f;
-    final chico = TextStyle(fontSize: 12, color: AppColors.textMuted);
     return Container(
       padding: const EdgeInsets.fromLTRB(4, 4, 12, 12),
       decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(12)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 0, 4),
-          child: Text('En pruebas. Lo que escribas viaja cifrado al equipo que elijas.', style: chico),
+        Container(
+          width: double.infinity, margin: const EdgeInsets.all(8),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: AppColors.fondoAviso, borderRadius: BorderRadius.circular(10)),
+          child: Text('En pruebas. Lo que escribas viaja cifrado al equipo que elijas.',
+            style: TextStyle(color: AppColors.warning, fontWeight: FontWeight.w600)),
         ),
         if (_app.puedeCompartir)
           SwitchListTile(
@@ -124,7 +126,7 @@ class _EnlaceSectionState extends State<EnlaceSection> {
               await (v ? _app.compartir() : _app.dejarDeCompartir());
             }),
             title: const Text('Compartir el modelo de este PC', style: TextStyle(fontSize: 14)),
-            subtitle: Text('Con tus teléfonos, en tu wifi. Se apaga al cerrar la app.', style: chico),
+            subtitle: Text('Con tus teléfonos, en tu wifi. Se apaga al cerrar la app.', style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
           ),
         if (abierto)
           Padding(
@@ -147,7 +149,7 @@ class _EnlaceSectionState extends State<EnlaceSection> {
         for (final d in _destinos)
           ListTile(
             title: Text(d.nombre, style: const TextStyle(fontSize: 14)),
-            subtitle: Text(d.url.authority, style: chico),
+            subtitle: Text(d.url.authority, style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
             onTap: si(() => _hacer(() => ModelManager.instance.usarRemoto(d), bien: 'Ahora responde ${d.nombre}.')),
             trailing: IconButton(
               tooltip: 'Olvidar',
@@ -155,10 +157,10 @@ class _EnlaceSectionState extends State<EnlaceSection> {
               onPressed: si(() => _hacer(() => EnlaceApp.olvidar(d))),
             ),
           ),
-        Wrap(children: [
-          TextButton(onPressed: si(_conPc), child: const Text('Conectar con mi PC')),
-          TextButton(onPressed: si(_conServidor), child: const Text('Añadir servidor propio')),
-        ]),
+        ListTile(leading: const Icon(Icons.devices), title: const Text('Conectar con mi PC'),
+          trailing: const Icon(Icons.chevron_right), onTap: si(_conPc)),
+        ListTile(leading: const Icon(Icons.add), title: const Text('Añadir servidor propio'),
+          trailing: const Icon(Icons.chevron_right), onTap: si(_conServidor)),
         if (_ocupado) const LinearProgressIndicator(),
         if (_aviso != null)
           Padding(padding: const EdgeInsets.only(left: 16), child: Text(_aviso!, style: const TextStyle(fontSize: 12))),

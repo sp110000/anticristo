@@ -44,7 +44,7 @@ class CuadernoScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        title: Text(c.nombre, maxLines: 1, overflow: TextOverflow.ellipsis),
+        centerTitle: true, title: const Text('Cuaderno'),
         actions: [
           PopupMenuButton<String>(
             tooltip: 'Más opciones',
@@ -56,23 +56,18 @@ class CuadernoScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: Entrada(child: ListView(
+      body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760),
+        child: Entrada(child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
-          FilledButton.icon(
-            onPressed: listo ? () => _abrirChat(context) : null,
-            icon: const Icon(Icons.forum_outlined),
-            label: const Text('Preguntar a estas fuentes'),
-          ),
-          const SizedBox(height: 12),
-          Wrap(spacing: 8, runSpacing: 4, children: [
-            for (final g in Guia.values)
-              ActionChip(
-                  label: Text(g.nombre),
-                  onPressed:
-                      listo ? () => _abrirChat(context, guia: g) : null),
-          ]),
-          const SizedBox(height: 20),
+        const SizedBox(height: 14),
+        Row(children: [
+          const Icon(Icons.folder_outlined, size: 34),
+          const SizedBox(width: 12),
+          Expanded(child: Text(c.nombre, style: const TextStyle(
+            fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: -.8))),
+        ]),
+        const SizedBox(height: 14),
           Row(children: [
             Expanded(
                 child: Text(
@@ -133,8 +128,23 @@ class CuadernoScreen extends StatelessWidget {
                   value: c.fuentes[d.id]!,
                   onChanged: (v) => state.ponerFuente(id, d.id, v)),
             ]),
+        const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: listo ? () => _abrirChat(context) : null,
+            icon: const Icon(Icons.forum_outlined),
+            label: const Text('Preguntar a estas fuentes'),
+          ),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            for (final g in Guia.values)
+              ActionChip(
+                  label: Text(g.nombre),
+                  onPressed:
+                      listo ? () => _abrirChat(context, guia: g) : null),
+          ]),
+          const SizedBox(height: 20),
         ],
-      )),
+      )))),
     );
   }
 

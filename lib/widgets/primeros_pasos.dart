@@ -32,21 +32,41 @@ class PrimerosPasos extends StatelessWidget {
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Center(child: LogoIntelligence(size: 132)),
-            const SizedBox(height: 22),
-            Text('¿Qué quieres hacer?',
-                style: TextStyle(
-                    color: AppColors.text, fontSize: 26, letterSpacing: -0.6, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 16),
-            _opcion(Icons.code_rounded, 'Programar',
-                'Abre o crea un proyecto y edítalo con la IA', alProgramar),
-            _opcion(Icons.chat_bubble_outline_rounded, 'Preguntar',
-                'Conversa con el modelo', alPreguntar),
-            _opcion(Icons.folder_outlined, 'Investigar',
-                'En tus documentos o en internet', alInvestigar),
-            const SizedBox(height: 12),
+          constraints: const BoxConstraints(maxWidth: 620),
+          child: Column(children: [
+            const LogoIntelligence(size: 164),
+            const SizedBox(height: 14),
+            Text('¿Qué quieres hacer?', textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.text, fontSize: 34,
+                height: 1.1, letterSpacing: -1.3, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 24),
+            Material(
+              color: AppColors.surface2,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26),
+                side: BorderSide(color: AppColors.lineStrong)),
+              elevation: 6, shadowColor: Colors.black.withValues(alpha: .13),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(26),
+                onTap: alPreguntar,
+                child: Padding(padding: const EdgeInsets.fromLTRB(20, 14, 12, 14),
+                  child: Row(children: [
+                    Expanded(child: Text('Escribe un mensaje…',
+                      style: TextStyle(color: AppColors.placeholder, fontSize: 17))),
+                    const CircleAvatar(backgroundColor: AppColors.orange,
+                      child: Icon(Icons.arrow_forward_rounded, color: Colors.white)),
+                  ])),
+              ),
+            ),
+            const SizedBox(height: 18),
+            Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 6, children: [
+              _opcion(Icons.chat_bubble_outline_rounded, 'Preguntar',
+                  'Conversa con el modelo', alPreguntar),
+              _opcion(Icons.code_rounded, 'Programar',
+                  'Abre o crea un proyecto y edítalo con la IA', alProgramar),
+              _opcion(Icons.folder_outlined, 'Investigar',
+                  'En tus documentos o en internet', alInvestigar),
+            ]),
+            const SizedBox(height: 30),
             const PrepararIA(),
             if (web) ...[
               const SizedBox(height: 16),
@@ -67,17 +87,15 @@ class PrimerosPasos extends StatelessWidget {
     );
   }
 
-  Widget _opcion(IconData i, String titulo, String detalle, VoidCallback f) => Card(
-        margin: const EdgeInsets.only(bottom: 8),
-        clipBehavior: Clip.antiAlias,
-        child: ListTile(
-          leading: Icon(i, color: AppColors.orange),
-          title: Text(titulo, style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Text(detalle),
-          trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: f,
-        ),
-      );
+  Widget _opcion(IconData i, String titulo, String detalle, VoidCallback f) =>
+      Tooltip(message: detalle, child: ActionChip(
+        backgroundColor: AppColors.surface,
+        side: BorderSide.none,
+        shape: const StadiumBorder(),
+        avatar: Icon(i, color: AppColors.teal, size: 19),
+        label: Text(titulo),
+        onPressed: f,
+      ));
 }
 
 /// Un botón que descarga el modelo recomendado para este dispositivo. No

@@ -100,7 +100,7 @@ class _SinConexionScreenState extends State<SinConexionScreen> {
     final p = _puntos;
     final faltan = p?.where((x) => x.estado == EstadoPunto.falta).length ?? 0;
     return Scaffold(
-      appBar: AppBar(title: const Text('Trabajar sin internet')),
+      appBar: AppBar(centerTitle: true, title: const Text('Trabajar sin internet')),
       body: p == null
           ? const Center(child: CircularProgressIndicator())
           : LayoutBuilder(builder: (context, box) => ListView(
@@ -115,7 +115,8 @@ class _SinConexionScreenState extends State<SinConexionScreen> {
               const SizedBox(height: 12),
               for (final x in p)
                 ListTile(
-                  contentPadding: EdgeInsets.zero,
+                shape: Border(bottom: BorderSide(color: AppColors.line)),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                   leading: Icon(
                       switch (x.estado) {
                         EstadoPunto.listo => Icons.check_circle,
