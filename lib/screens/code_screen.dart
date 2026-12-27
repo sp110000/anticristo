@@ -378,13 +378,23 @@ class _CodeScreenState extends State<CodeScreen> {
                 const Text('Code', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: -1)),
                 if (e.repo != null) ...[
                   const SizedBox(width: 14),
-                  Flexible(child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(10)),
+                  Flexible(child: Material(
+                    color: AppColors.surface2,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10),
+                      side: BorderSide(color: AppColors.lineStrong)),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: ancho >= 960 ? null : () => setState(() => _panel = _Panel.proyecto),
+                      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       const Icon(Icons.account_tree_outlined, size: 17), const SizedBox(width: 8),
-                      Flexible(child: Text(e.repo!.nombre, overflow: TextOverflow.ellipsis)),
-                    ]))),
+                      Flexible(child: Text(e.repo!.nombre, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w600))),
+                      if (ancho < 960) ...[
+                        const SizedBox(width: 8),
+                        const Icon(Icons.folder_open_outlined, size: 17),
+                      ],
+                    ]))))),
                   if (ancho < 700) IconButton(
                     tooltip: 'Abrir terminal', icon: const Icon(Icons.terminal),
                     onPressed: _terminalCompleta),
@@ -547,23 +557,15 @@ class _CodeScreenState extends State<CodeScreen> {
     return Container(
       decoration: BoxDecoration(
           border: Border(bottom: BorderSide(color: AppColors.line))),
-      child: Row(children: [
+      child: Stack(children: [
+        Row(children: [
         for (final p in que)
           Expanded(
             child: InkWell(
               onTap: () => setState(() => _panel = p),
-              child: AnimatedContainer(
-                duration: ritmo(context),
-                curve: Curves.easeOut,
-                height: 48,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                    border: Border(
-                        bottom: BorderSide(
-                            width: 2,
-                            color: p == actual
-                                ? AppColors.orange
-                                : Colors.transparent))),
+              child: Semantics(selected: actual == p, button: true,
+                child: Container(height: 48, alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 3),
                 child: FittedBox(fit: BoxFit.scaleDown, child: Text(
                     switch (p) {
                       _Panel.proyecto => 'Proyecto',
@@ -576,10 +578,18 @@ class _CodeScreenState extends State<CodeScreen> {
                     style: TextStyle(
                         fontSize: 13,
                         fontWeight:
-                            p == actual ? FontWeight.w700 : FontWeight.w400))),
+                            p == actual ? FontWeight.w700 : FontWeight.w400)))),
               ),
             ),
           ),
+        ]),
+        Positioned.fill(child: IgnorePointer(child: AnimatedAlign(
+          duration: ritmo(context), curve: Curves.easeOutCubic,
+          alignment: Alignment(2 * que.indexOf(actual) / (que.length - 1) - 1, 1),
+          child: FractionallySizedBox(widthFactor: 1 / que.length,
+            child: Container(height: 3, decoration: BoxDecoration(
+              color: AppColors.orange, borderRadius: BorderRadius.circular(3)))),
+        ))),
       ]),
     );
   }
@@ -732,26 +742,26 @@ class _CodeScreenState extends State<CodeScreen> {
     constraints: const BoxConstraints(maxWidth: 420),
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [
       const SizedBox(height: 10),
-      const Icon(Icons.folder_open_outlined, size: 72),
-      const SizedBox(height: 14),
+      Entrada(child: Icon(Icons.folder_open_outlined, size: 72, color: AppColors.text)),
+      const SizedBox(height: 4),
       const Text('Abre un proyecto', textAlign: TextAlign.center,
           style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -.7)),
       const SizedBox(height: 8),
         Text(
-            'Todo ocurre en este dispositivo. Se trabaja sobre una copia; tu '
-            'proyecto no cambia hasta que lo aceptes.',
+            'Explora, edita y prueba tu código en una copia. '
+            'Revisa los cambios antes de aplicarlos.',
         textAlign: TextAlign.center,
         style: TextStyle(color: AppColors.textMuted, height: 1.45)),
     const SizedBox(height: 6),
+      FilledButton.icon(
+              onPressed: e.bloqueado ? null : () => _intentar(_zip),
+              icon: const Icon(Icons.folder_zip_outlined, size: 18),
+              label: const Text('Abrir ZIP')),
           if (LocalRepo.supported || kIsWeb)
             OutlinedButton.icon(
                 onPressed: e.bloqueado ? null : () => _intentar(_carpeta),
                 icon: const Icon(Icons.folder_open, size: 18),
                 label: const Text(kIsWeb ? 'Abrir carpeta' : 'Abrir repositorio')),
-      FilledButton.icon(
-              onPressed: e.bloqueado ? null : () => _intentar(_zip),
-              icon: const Icon(Icons.folder_zip_outlined, size: 18),
-              label: const Text('Abrir ZIP')),
           OutlinedButton.icon(
               onPressed: e.bloqueado ? null : _nuevo,
               icon: const Icon(Icons.add, size: 18),
@@ -778,9 +788,10 @@ class _CodeScreenState extends State<CodeScreen> {
             height: 32,
             child: Row(children: [
               const SizedBox(width: 12),
-              Icon(_consola ? Icons.expand_more : Icons.expand_less, size: 18),
+              AnimatedRotation(turns: _consola ? .5 : 0, duration: ritmo(context),
+                child: const Icon(Icons.expand_less, size: 18)),
               const SizedBox(width: 6),
-              const Text('Consola', style: TextStyle(fontSize: 13)),
+              const Text('Consola', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(

@@ -75,7 +75,7 @@ class _PanelProyectoState extends State<PanelProyecto> {
         decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(12)),
         padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
         child: Row(children: [
-          const Icon(Icons.folder_open_outlined, size: 22),
+          Icon(Icons.folder_open_outlined, size: 22, color: AppColors.teal),
           const SizedBox(width: 8),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -105,13 +105,14 @@ class _PanelProyectoState extends State<PanelProyecto> {
             TextButton(
               onPressed: () => setState(() => _vista = v),
               style: TextButton.styleFrom(
+                  backgroundColor: _vista == v ? AppColors.orange.withValues(alpha: .12) : null,
                   visualDensity: VisualDensity.compact,
                   minimumSize: Size.zero,
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 12)),
               child: Text(t,
                   style: TextStyle(
                       fontSize: 13,
-                      color: _vista == v ? AppColors.text : AppColors.textMuted,
+                      color: _vista == v ? AppColors.teal : AppColors.textMuted,
                       fontWeight:
                           _vista == v ? FontWeight.w700 : FontWeight.w400)),
             ),

@@ -182,8 +182,12 @@ class _PanelAgenteState extends State<PanelAgente> {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
         child: Row(children: [
-          Icon(Icons.memory,
-              size: 18, color: listo ? AppColors.success : AppColors.placeholder),
+          AnimatedContainer(duration: ritmo(context),
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(11),
+              color: listo ? AppColors.success.withValues(alpha: .12) : AppColors.surface),
+            child: Icon(Icons.memory, size: 20,
+              color: listo ? AppColors.success : AppColors.textMuted)),
           const SizedBox(width: 8),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -225,18 +229,27 @@ class _PanelAgenteState extends State<PanelAgente> {
               ButtonSegment(value: ModoCode.programar, label: Text('Programar')),
             ], selected: {e.modo}, onSelectionChanged: (s) => cambiar(() => e.modo = s.first)),
             const SizedBox(height: 12),
-            SwitchListTile(title: const Text('Enseñar cada archivo que cambia'),
+            SwitchListTile(contentPadding: EdgeInsets.zero,
+              secondary: Icon(Icons.visibility_outlined, color: AppColors.textMuted, size: 21),
+              title: const Text('Enseñar cada archivo que cambia'),
               value: e.seguir, onChanged: (v) => cambiar(() => e.seguir = v)),
-            SwitchListTile(title: const Text('Consultar mis documentos'),
+            SwitchListTile(contentPadding: EdgeInsets.zero,
+              secondary: Icon(Icons.description_outlined, color: AppColors.textMuted, size: 21),
+              title: const Text('Consultar mis documentos'),
               value: e.usarDocumentos, onChanged: (v) => cambiar(() => e.usarDocumentos = v)),
-            SwitchListTile(
+            SwitchListTile(contentPadding: EdgeInsets.zero,
+              secondary: Icon(Icons.fact_check_outlined, color: AppColors.textMuted, size: 21),
               title: const Text('Revisión por especialistas'),
               subtitle: const Text('Compatibilidad y diseño de pruebas. Dos consultas locales de solo lectura al terminar los cambios.'),
               value: e.segundaOpinion, onChanged: (v) => cambiar(() => e.segundaOpinion = v)),
             if (parallelAvailable && e.repo?.canTest == true)
-              SwitchListTile(title: const Text('Dos agentes en paralelo'),
+              SwitchListTile(contentPadding: EdgeInsets.zero,
+              secondary: Icon(Icons.groups_outlined, color: AppColors.textMuted, size: 21),
+              title: const Text('Dos agentes en paralelo'),
                 value: e.paralelo, onChanged: (v) => cambiar(() => e.paralelo = v)),
-            SwitchListTile(title: const Text('Recordar este proyecto'),
+            SwitchListTile(contentPadding: EdgeInsets.zero,
+              secondary: Icon(Icons.bookmarks_outlined, color: AppColors.textMuted, size: 21),
+              title: const Text('Recordar este proyecto'),
               value: e.usarMemoria, onChanged: (v) => cambiar(() { e.cambiarMemoria(v); })),
             if (ClienteMcp.disponible)
               ListTile(leading: const Icon(Icons.extension_outlined), title: const Text('Herramientas externas (MCP)…'),

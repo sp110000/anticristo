@@ -387,14 +387,15 @@ class _EditorCodigoState extends State<EditorCodigo> {
       ),
       Container(
         height: 34,
-        color: AppColors.surface,
+        decoration: BoxDecoration(color: AppColors.surface,
+          border: Border(top: BorderSide(color: AppColors.line))),
         padding: const EdgeInsets.symmetric(horizontal: 8),
         child: Row(children: [
           IconButton(
               tooltip: 'Buscar en el archivo',
               visualDensity: VisualDensity.compact,
               onPressed: () => setState(() => _buscando = !_buscando),
-              icon: const Icon(Icons.search, size: 18)),
+              icon: Icon(Icons.search, size: 18, color: _buscando ? AppColors.teal : AppColors.textMuted)),
           Expanded(
             child: Text(
                 (widget.soloLectura

@@ -141,7 +141,11 @@ class _PanelVistaState extends State<PanelVista> {
   }
 
   Widget _vacio(List<Arranque> opciones) => ListView(padding: const EdgeInsets.all(16), children: [
-    const Text('Vista previa', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+    Row(children: [
+      Icon(Icons.web_outlined, color: AppColors.teal),
+      const SizedBox(width: 10),
+      const Expanded(child: Text('Vista previa', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700))),
+    ]),
     const SizedBox(height: 12),
     Text(
             opciones.isNotEmpty
@@ -237,25 +241,25 @@ class _PanelVistaState extends State<PanelVista> {
                 child: TextField(
                   controller: _entrada,
                   autocorrect: false,
-                  style: const TextStyle(
-                      fontFamily: 'JetBrainsMono', fontSize: 13, color: AppColors.white),
-                  cursorColor: AppColors.white,
-                  decoration: const InputDecoration(
+                  style: TextStyle(
+                      fontFamily: 'JetBrainsMono', fontSize: 13, color: AppColors.text),
+                  cursorColor: AppColors.teal,
+                  decoration: InputDecoration(
                       isDense: true,
                       filled: false,
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
                       focusedBorder: InputBorder.none,
-                      contentPadding: EdgeInsets.all(12),
+                      contentPadding: const EdgeInsets.all(12),
                       hintText: 'Escribir al programa',
-                      hintStyle: TextStyle(color: AppColors.onBlackMuted)),
+                      hintStyle: TextStyle(color: AppColors.textMuted)),
                   onSubmitted: (_) => _enviar(),
                 ),
               ),
               IconButton(
                   tooltip: 'Enviar',
                   onPressed: _enviar,
-                  icon: const Icon(Icons.keyboard_return, size: 18, color: AppColors.onBlackMuted)),
+                  icon: Icon(Icons.send_rounded, size: 19, color: AppColors.teal)),
             ]),
         ]),
       );
