@@ -171,18 +171,40 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
 
   Widget _buildList(
       BuildContext context, AppState state, List<Conversation> items) {
+    final hoy = DateTime.now();
+    final ayer = DateTime(hoy.year, hoy.month, hoy.day - 1);
+    String grupo(Conversation c) {
+      if (state.isFavorite(c.id)) return 'Favoritos';
+      final fecha = c.updatedAt.toLocal();
+      if (DateUtils.isSameDay(fecha, hoy)) return 'Hoy';
+      if (DateUtils.isSameDay(fecha, ayer)) return 'Ayer';
+      return 'Anteriores';
+    }
     return ListView.separated(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       itemCount: items.length,
       separatorBuilder: (_, __) => Divider(height: 1, color: AppColors.line),
       itemBuilder: (_, i) {
         final conv = items[i];
-        return _ConvTile(
+        final encabezado = grupo(conv);
+        return Column(
+          key: ValueKey(conv.id),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (i == 0 || encabezado != grupo(items[i - 1]))
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 14, 12, 4),
+                child: Text(encabezado, style: TextStyle(
+                    color: AppColors.muted, fontWeight: FontWeight.w600)),
+              ),
+            _ConvTile(
           conversation: conv,
           isFavorite: state.isFavorite(conv.id),
           onTap: () => widget.onOpenChat(conv.id),
           onDelete: () => state.deleteConversation(conv.id),
           onLongPress: () => _showActions(context, state, conv),
+            ),
+          ],
         );
       },
     );
@@ -399,11 +421,10 @@ class _ConvTile extends StatelessWidget {
   }
 
   String _formatTime(DateTime dt) {
+    final local = dt.toLocal();
     final now = DateTime.now();
-    final diff = now.difference(dt);
-    if (diff.inDays == 0) return DateFormat('HH:mm').format(dt);
-    if (diff.inDays == 1) return 'Ayer';
-    if (diff.inDays < 7) return DateFormat('EEE', 'es').format(dt);
-    return DateFormat('dd/MM').format(dt);
+    return DateFormat(DateUtils.isSameDay(local, now) ||
+        DateUtils.isSameDay(local, DateTime(now.year, now.month, now.day - 1))
+        ? 'HH:mm' : 'dd/MM').format(local);
   }
 }

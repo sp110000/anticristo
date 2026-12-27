@@ -35,6 +35,8 @@ class LogoIntelligence extends StatefulWidget {
       {super.key,
       this.size = 32,
       this.estado = EstadoCara.espera,
+      this.escritura,
+      this.codigo = false,
       this.animate = true});
 
   /// Ancho; el alto sale de la proporción del logo.
@@ -42,7 +44,9 @@ class LogoIntelligence extends StatefulWidget {
   final EstadoCara estado;
 
   /// `false`: se queda quieta en la pose de [estado].
+  final TextEditingController? escritura;
   final bool animate;
+  final bool codigo;
 
   @override
   State<LogoIntelligence> createState() => _LogoIntelligenceState();
@@ -105,6 +109,12 @@ class _LogoIntelligenceState extends State<LogoIntelligence> with WidgetsBinding
   void _avanzar() {
     final t = _desde.elapsedMilliseconds / 1000;
     var meta = PoseCara.de(widget.estado, t);
+    if (widget.estado == EstadoCara.escuchando && widget.escritura != null) {
+      final caret = widget.escritura!.selection.extentOffset;
+      if (caret >= 0) {
+        meta = PoseCara.alEscribir(t, caret);
+      }
+    }
     final inicio = _saludo;
     if (inicio != null) {
       final edad = t - inicio;
@@ -157,7 +167,7 @@ class _LogoIntelligenceState extends State<LogoIntelligence> with WidgetsBinding
             child: RepaintBoundary(
           child: CustomPaint(
               size: Size(widget.size, widget.size * PintorCara.proporcion),
-              painter: PintorCara(_pose)),
+              painter: PintorCara(_pose, codigo: widget.codigo)),
             ),
           ),
         ),
@@ -215,7 +225,8 @@ class PoseCara {
           x: 16 * _mirada(c, 0.7, 1.9) - 16 * _mirada(c, 3.4, 4.8),
           y: 5 * _onda(t, 0.32) - 6 * _mirada(c, 3.4, 4.8),
           giro: 0.022 * _onda(t, 0.21),
-          ojos: 88 - 76 * cierre,
+          ojos: 88 - 76 * cierre - (t >= 45 ? 42 * _pulso(c, 0, 2) : 0),
+          bocaAlto: 18 + (t >= 45 ? 36 * _pulso(c, 0, 2) : 0),
         );
       case EstadoCara.escuchando:
         return PoseCara(
@@ -249,9 +260,20 @@ class PoseCara {
             bocaAncho: 46 + 8 * a,
             bocaAlto: 18 + 30 * a);
       case EstadoCara.contenta:
-        return const PoseCara(cejaIzq: -11, cejaDer: -11, sonrisa: 1);
+        return PoseCara(cejaIzq: -11, cejaDer: -11, sonrisa: 1,
+            y: -16 * _pulso(t, 0.1, 0.65) + 4 * _onda(t, 0.42),
+            giro: 0.045 * _onda(t, 0.6));
     }
   }
+
+  // Solo la posición del cursor, sin copiar ni registrar el mensaje.
+  static PoseCara alEscribir(double t, int cursor) => PoseCara(
+    x: (cursor % 36 - 17.5) * 1.6,
+    y: 12 + 2 * _onda(t, 0.5),
+    giro: 0.025 * _onda(t, 0.32),
+    ojos: 83 - 65 * _pulso(t % 4, 2.1, 2.34),
+    ondas: 1, fase: t, bocaAncho: 0, bocaAlto: 0,
+  );
 
   static PoseCara saludar(PoseCara base, double segundos) {
     if (segundos <= 0 || segundos >= 1.2) return base;
@@ -303,12 +325,13 @@ class PoseCara {
 }
 
 class PintorCara extends CustomPainter {
-  PintorCara(this.pose, {this.marco = true}) : super(repaint: pose);
+  PintorCara(this.pose, {this.marco = true, this.codigo = false}) : super(repaint: pose);
 
   final ValueNotifier<PoseCara> pose;
 
   /// `false`: solo la cara, para los iconos que ya traen su fondo.
   final bool marco;
+  final bool codigo;
 
   static const ancho = 612.0, alto = 477.0;
   static const proporcion = alto / ancho;
@@ -360,6 +383,12 @@ class PintorCara extends CustomPainter {
     barra(-72, 170 + p.cejaIzq, 77, 25, -10 * math.pi / 180);
     barra(72, 175.5 + p.cejaDer, 78, 25);
     for (final x in const [-71.0, 71.0]) {
+      if (codigo && p.puntos > 0.5) {
+        final sentido = x.sign;
+        barra(x, 233, 56, 19, sentido * 0.72);
+        barra(x, 269, 56, 19, -sentido * 0.72);
+        continue;
+      }
       canvas.drawOval(
           Rect.fromCenter(center: Offset(x, 251), width: 59, height: p.ojos),
           naranja);
@@ -399,5 +428,5 @@ class PintorCara extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(PintorCara old) => old.pose != pose || old.marco != marco;
+  bool shouldRepaint(PintorCara old) => old.pose != pose || old.marco != marco || old.codigo != codigo;
 }

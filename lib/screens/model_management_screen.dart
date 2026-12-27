@@ -2,6 +2,8 @@
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 
 import 'package:flutter/material.dart';
+
+import '../widgets/movimiento.dart';
 import 'package:vierordt/services/catalog/model_catalog.dart';
 import 'package:vierordt/services/embedding/embedding_model.dart';
 import 'package:vierordt/services/model_manager.dart';
@@ -42,7 +44,7 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Gestión de Modelos'),
+        title: const Entrada(child: Text('Gestión de Modelos')),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16.0),
@@ -58,6 +60,7 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
 
   // ── Búsqueda por significado (embeddings) ───────────────────────────────
 
+  String _filtro = '';
   bool _semBusy = false;
   String _semPhase = '';
   double? _semProgress;
@@ -186,7 +189,14 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
               ),
             const SizedBox(height: 16),
             if (state == ModelState.downloading)
-              LinearProgressIndicator(value: progress > 0 ? progress : null),
+              if (progress > 0)
+                TweenAnimationBuilder<double>(
+                  duration: ritmo(context),
+                  tween: Tween(end: progress.clamp(0.0, 1.0).toDouble()),
+                  builder: (_, v, __) => LinearProgressIndicator(value: v),
+                )
+              else
+                const LinearProgressIndicator(),
             if (state == ModelState.error && error != null)
               Text(
                 'Error: $error',
@@ -248,8 +258,22 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
           style: theme.textTheme.bodySmall,
         ),
       ),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: TextField(
+          onChanged: (v) => setState(() => _filtro = v.trim().toLowerCase()),
+          decoration: const InputDecoration(
+            hintText: 'Filtrar catálogo',
+            prefixIcon: Icon(Icons.search_rounded),
+          ),
+        ),
+      ),
+      if (!mm.catalog.forPlatform(platform).any((e) =>
+          e.displayName.toLowerCase().contains(_filtro)))
+        const Text('Sin modelos para esta búsqueda'),
       for (final e in mm.catalog.forPlatform(platform))
-        _buildCatalogTile(e, ram, busy),
+        if (e.displayName.toLowerCase().contains(_filtro))
+          _buildCatalogTile(e, ram, busy),
     ];
   }
 
@@ -268,10 +292,11 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: ListTile(
-        title: Text(e.displayName),
+        title: Text(e.displayName, style: const TextStyle(fontWeight: FontWeight.w600)),
         subtitle: Text([
           size,
           'formato ${e.template.name}',
+          if (recommended && !installed) 'recomendado',
           if (programar) 'el mejor para programar en este equipo'
           else if (e.codigo > 0) 'sirve para programar',
           if (tooBig) 'puede ir lento o no caber en memoria',
@@ -293,7 +318,7 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
             : TextButton(
                 onPressed: busy ? null : () => _confirmInstall(e),
                 child:
-                    Text(recommended ? 'Instalar (recomendado)' : 'Instalar'),
+                    const Text('Instalar'),
               ),
       ),
     );

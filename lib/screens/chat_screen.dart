@@ -8,6 +8,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import '../widgets/movimiento.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../services/code/estudio.dart';
@@ -330,7 +332,7 @@ class _ChatScreenState extends State<ChatScreen> {
               title: Row(children: [
                 // Con el chat vacío la cara ya está en grande en el centro.
                 if (state.activeMessages.isNotEmpty) ...[
-                  CaraViva(cambios: _senales, estado: _cara, size: 40),
+                  CaraViva(cambios: _senales, estado: _cara, escritura: _controller, size: 32),
                   const SizedBox(width: 10),
                 ],
                 Expanded(
@@ -479,15 +481,15 @@ class _ChatScreenState extends State<ChatScreen> {
         // (`streamingText`): solo ESTA burbuja se reconstruye por token, no toda
         // la pantalla. El resto de burbujas son estáticas.
         if (m.id == state.streamingMessageId) {
-          return ValueListenableBuilder<String>(
+          return Entrada(key: ValueKey(m.id), child: ValueListenableBuilder<String>(
             valueListenable: state.streamingText,
             builder: (_, live, __) => MessageBubble(
               message: live.isEmpty ? m : m.copyWith(content: live),
               streaming: true,
             ),
-          );
+          ));
         }
-        return MessageBubble(message: m);
+        return Entrada(key: ValueKey(m.id), child: MessageBubble(message: m));
       },
     )));
   }
@@ -611,7 +613,7 @@ class _ChatScreenState extends State<ChatScreen> {
         constraints: const BoxConstraints(maxWidth: 640),
         child: Column(
         children: [
-          CaraViva(cambios: _senales, estado: _cara, size: 132),
+          CaraViva(cambios: _senales, estado: _cara, escritura: _controller, size: 76),
           const SizedBox(height: 18),
           Text('¿En qué te ayudo?',
               textAlign: TextAlign.center,
@@ -692,18 +694,7 @@ class _ChatScreenState extends State<ChatScreen> {
         constraints: const BoxConstraints(maxWidth: _columna + 24),
         margin: EdgeInsets.fromLTRB(
             12, 4, 12, 12 + MediaQuery.of(context).padding.bottom),
-        padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
-        decoration: BoxDecoration(
-          color: AppColors.surface2,
-          borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: AppColors.lineStrong),
-          boxShadow: [
-            BoxShadow(
-                color: Colors.black.withValues(alpha: 0.06),
-                blurRadius: 18,
-                offset: const Offset(0, 4))
-          ],
-        ),
+        child: MarcoEntrada(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 180),
@@ -761,15 +752,20 @@ class _ChatScreenState extends State<ChatScreen> {
                           : AppColors.placeholder,
                 ),
                 onPressed: state.isLoading ? state.stopGeneration : _send,
-                icon: Icon(
+                icon: AnimatedSwitcher(
+                  duration: ritmo(context, 160),
+                  transitionBuilder: (child, animation) =>
+                      ScaleTransition(scale: animation, child: child),
+                  child: Icon(
                     state.isLoading
                         ? Icons.stop_rounded
                         : Icons.arrow_upward_rounded,
-                    size: 22),
+                    key: ValueKey(state.isLoading), size: 22)),
               ),
             ),
           ]),
         ]),
+        ),
       ),
     );
   }

@@ -267,7 +267,7 @@ class _PanelProyectoState extends State<PanelProyecto> {
         dense: true,
         shape: const Border(),
         tilePadding: const EdgeInsets.symmetric(horizontal: 12),
-        title: Text(n, style: const TextStyle(fontSize: 13)),
+        title: Text(n, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
         subtitle: Text(
             '${simbolos.length} símbolos · usa $usa · lo usan $usado',
             style: TextStyle(fontSize: 11, color: AppColors.textMuted)),

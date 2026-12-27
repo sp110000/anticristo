@@ -10,6 +10,8 @@
 
 import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
+
+import '../widgets/movimiento.dart';
 import 'package:flutter/services.dart';
 
 import '../app_colors.dart';
@@ -141,7 +143,7 @@ class _SeguridadScreenState extends State<SeguridadScreen> {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 760),
-              child: _cuerpo(),
+              child: Entrada(child: _cuerpo()),
             ),
           ),
         ),

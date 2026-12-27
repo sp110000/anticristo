@@ -5,6 +5,9 @@
 // Pantalla de ajustes refactorizada para usar ListenableBuilder
 
 import 'package:flutter/material.dart';
+
+import '../widgets/movimiento.dart';
+import '../widgets/logo_intelligence.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../app_colors.dart';
@@ -12,6 +15,7 @@ import '../widgets/marca_autor.dart';
 import '../app_state.dart';
 import '../app_version.dart';
 import 'model_management_screen.dart';
+import 'mis_modelos_screen.dart';
 import '../services/enlace/enlace.dart';
 import 'enlace_section.dart';
 import '../services/internet/busqueda_internet.dart';
@@ -30,9 +34,11 @@ class SettingsScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        title: Text('Ajustes',
-            style:
-                TextStyle(color: AppColors.text, fontWeight: FontWeight.w700)),
+        title: const Row(children: [
+          LogoIntelligence(size: 31),
+          SizedBox(width: 10),
+          Flexible(child: Text('Ajustes')),
+        ]),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -55,6 +61,15 @@ class SettingsScreen extends StatelessWidget {
             const SizedBox(height: 20),
 
             _buildNativeSection(context),
+            Entrada(child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.memory_outlined),
+              title: const Text('Mis modelos'),
+              subtitle: const Text('Importar GGUF y ajustar el motor'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const MisModelosScreen())),
+            )),
             const SizedBox(height: 20),
 
             if (GpuSettings.instance.supported) ...[
@@ -224,7 +239,7 @@ class _ApiSectionState extends State<_ApiSection> {
                         color: AppColors.textMuted, fontSize: 12)),
               ),
               Expanded(
-                child: SelectableText(valor,
+                child: SelectableText(etiqueta == 'Token' ? '••••••••••••' : valor,
                     style: const TextStyle(
                         fontFamily: 'JetBrainsMono', fontSize: 12)),
               ),
@@ -358,6 +373,11 @@ class _Apariencia extends StatelessWidget {
         builder: (_, __) => SizedBox(
           width: double.infinity,
           child: SegmentedButton<ThemeMode>(
+            style: SegmentedButton.styleFrom(
+              selectedBackgroundColor: AppColors.orange,
+              selectedForegroundColor: AppColors.black,
+              side: BorderSide(color: AppColors.lineStrong),
+            ),
             segments: const [
               ButtonSegment(
                   value: ThemeMode.system,
@@ -390,9 +410,9 @@ class _SectionHeader extends StatelessWidget {
       child: Text(label,
           style: TextStyle(
               color: AppColors.textMuted,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 1)),
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.65)),
     );
   }
 }

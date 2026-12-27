@@ -9,6 +9,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+
+import '../widgets/movimiento.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:provider/provider.dart';
 
@@ -66,8 +68,8 @@ class _DocumentoScreenState extends State<DocumentoScreen> {
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        title: Text(doc?.name ?? 'Documento',
-            maxLines: 1, overflow: TextOverflow.ellipsis),
+        title: Entrada(child: Text(doc?.name ?? 'Documento',
+            maxLines: 1, overflow: TextOverflow.ellipsis)),
         actions: [
           if (doc != null &&
               doc.path.isNotEmpty &&
@@ -137,7 +139,7 @@ class _DocumentoScreenState extends State<DocumentoScreen> {
               padding: const EdgeInsets.only(top: 14, bottom: 4),
               child: Text('$sitio',
                   style: TextStyle(
-                      color: AppColors.textMuted, fontSize: 12)),
+                      color: AppColors.teal, fontSize: 13, fontWeight: FontWeight.w600)),
             ),
           if (nuevaRuta)
             Padding(
@@ -151,7 +153,7 @@ class _DocumentoScreenState extends State<DocumentoScreen> {
             padding: EdgeInsets.all(citado ? 12 : 0),
             decoration: citado
                 ? BoxDecoration(
-                    color: AppColors.surfaceGrey,
+                    color: AppColors.orange.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: AppColors.orange))
                 : null,
@@ -167,7 +169,7 @@ class _DocumentoScreenState extends State<DocumentoScreen> {
                             ? _tabla(t)
                             : Text(t,
                                 style:
-                                    const TextStyle(fontSize: 14, height: 1.5)),
+                                    const TextStyle(fontSize: 16, height: 1.62)),
                     ]),
           ),
         ]),

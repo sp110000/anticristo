@@ -6,6 +6,8 @@
 // Un cuaderno: sus fuentes, preguntar sobre ellas y las guías de estudio.
 
 import 'package:flutter/material.dart';
+
+import '../widgets/movimiento.dart';
 import 'package:provider/provider.dart';
 
 import '../app_colors.dart';
@@ -54,12 +56,12 @@ class CuadernoScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: ListView(
+      body: Entrada(child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
           FilledButton.icon(
             onPressed: listo ? () => _abrirChat(context) : null,
-            icon: const Icon(Icons.chat_bubble_outline_rounded),
+            icon: const Icon(Icons.forum_outlined),
             label: const Text('Preguntar a estas fuentes'),
           ),
           const SizedBox(height: 12),
@@ -132,7 +134,7 @@ class CuadernoScreen extends StatelessWidget {
                   onChanged: (v) => state.ponerFuente(id, d.id, v)),
             ]),
         ],
-      ),
+      )),
     );
   }
 
