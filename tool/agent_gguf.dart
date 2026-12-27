@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:vierordt/services/code/code_agent.dart';
 import 'package:vierordt/services/code/context_policy.dart';
 import 'package:vierordt/services/code/repository.dart';
+import 'package:vierordt/services/code/subagentes.dart';
 import 'package:vierordt/services/prompt_builder.dart';
 
 Future<void> main(List<String> args) async {
@@ -54,7 +55,29 @@ void main() {
         log: stdout.writeln, cancelled: () => false);
     final exact = repo.files.contents(name) == original;
     stdout.writeln('RESULT calls=$calls verified=${agent.verified} exact=$exact $result');
-    if (!agent.verified || !exact || calls == 0) exitCode = 1;
+    if (!agent.verified || !exact || calls == 0) {
+      exitCode = 1;
+      return;
+    }
+
+    final informes = await Subagentes.revisar(
+      objetivo: 'Corrige el tamaño del contexto en Linux con 64000 MB de RAM.',
+      cambios: {name: (await source.readAsString(), repo.files.contents(name))},
+      contexto: const ContextPolicy(4096), cancelar: () => false,
+      alEmpezar: (rol) => stdout.writeln('Revisión GGUF · ${rol.nombre}'),
+      generar: (s, x, {maxTokens, temperatura}) async {
+        final prompt = const PromptBuilder().build(
+            systemPrompt: s, history: const [], userMessage: x);
+        node.stdin.writeln(jsonEncode({'prompt': prompt, 'limit': maxTokens}));
+        if (!await lines.moveNext()) throw StateError('Motor detenido');
+        return jsonDecode(lines.current) as String;
+      },
+    );
+    for (final informe in informes) {
+      stdout.writeln('${informe.autor.nombre} · ${informe.texto}');
+    }
+    if (informes.length != 2 || informes.any((i) => i.texto.startsWith('Sin informe útil')) ||
+        repo.files.contents(name) != original) exitCode = 1;
   } finally {
     await node.stdin.close();
     await lines.cancel();
