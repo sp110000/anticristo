@@ -11,6 +11,8 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
+import '../widgets/movimiento.dart';
+
 import '../app_colors.dart';
 import '../services/biblioteca/ajustes_motor.dart';
 import '../services/biblioteca/ficha_modelo.dart';
@@ -132,7 +134,7 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
         final descargando = m.getState(id) == ModelState.downloading;
         final ocupado = _haciendo != null || descargando || m.uso.titular != null;
         return Scaffold(
-          appBar: AppBar(title: const Text('Mis modelos')),
+          appBar: AppBar(title: const Entrada(child: Text('Mis modelos'))),
           body: LayoutBuilder(builder: (context, box) => ListView(
               padding: EdgeInsets.symmetric(
                   vertical: 16, horizontal: math.max(16, (box.maxWidth - 760) / 2)),
@@ -220,12 +222,14 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(14),
           side: BorderSide(
               color: activo ? AppColors.orange : AppColors.line)),
       child: ExpansionTile(
         shape: const Border(),
         initiallyExpanded: activo,
+        leading: Icon(cargado ? Icons.check_circle : Icons.memory,
+            color: cargado ? AppColors.success : AppColors.muted),
         title: Text(f.nombre, style: const TextStyle(fontWeight: FontWeight.w600)),
         subtitle: Text(
             [

@@ -8,6 +8,8 @@
 
 import 'package:flutter/material.dart';
 
+import '../widgets/movimiento.dart';
+
 import '../app_colors.dart';
 import '../app_version.dart';
 
@@ -62,7 +64,7 @@ class AvisoLegalScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bg,
-      appBar: AppBar(title: const Text('Aviso legal')),
+      appBar: AppBar(title: const Entrada(child: Text('Aviso legal'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -85,7 +87,7 @@ class AvisoLegalScreen extends StatelessWidget {
             const SizedBox(height: 4),
             Text(texto,
                 style: TextStyle(
-                    color: AppColors.textMuted, fontSize: 13, height: 1.5)),
+                    color: AppColors.textMuted, fontSize: 15, height: 1.55)),
             const SizedBox(height: 14),
           ],
         ],

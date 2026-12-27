@@ -8,6 +8,8 @@
 
 import 'package:flutter/material.dart';
 
+import '../widgets/movimiento.dart';
+
 import '../app_colors.dart';
 import '../services/memoria/memoria.dart';
 
@@ -77,7 +79,8 @@ class _MemoriaScreenState extends State<MemoriaScreen> {
                   elevation: 0,
                   color: AppColors.surface,
                   child: ListTile(
-                    title: Text(r.texto),
+                    leading: const Icon(Icons.bookmark_outline),
+                    title: Entrada(child: Text(r.texto)),
                     trailing: IconButton(
                       tooltip: 'Olvidar',
                       icon: const Icon(Icons.delete_outline),

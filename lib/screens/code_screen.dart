@@ -14,6 +14,8 @@ import 'dart:typed_data' show BytesBuilder;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+
+import '../widgets/movimiento.dart';
 import 'package:flutter/services.dart';
 
 import '../app_colors.dart';
@@ -344,7 +346,8 @@ class _CodeScreenState extends State<CodeScreen> {
               title: Row(children: [
                 CaraViva(
                     cambios: e,
-                    size: 38,
+                    size: 32,
+                    codigo: true,
                     estado: () => e.ocupado
                         ? EstadoCara.pensando
                         : EstadoCara.espera,
@@ -453,12 +456,12 @@ class _CodeScreenState extends State<CodeScreen> {
           _pestanas(const [_Panel.proyecto, _Panel.editor, _Panel.cambios, _Panel.vista],
               _panel == _Panel.agente ? _Panel.editor : _panel),
           Expanded(
-            child: switch (_panel) {
+            child: Entrada(key: ValueKey(_panel), child: switch (_panel) {
               _Panel.proyecto => _proyecto(),
               _Panel.cambios => _cambios(),
               _Panel.vista => _vista(),
               _ => _editor(),
-            },
+            }),
           ),
         ]),
       ),
@@ -475,13 +478,13 @@ class _CodeScreenState extends State<CodeScreen> {
     return Column(children: [
       if (!teclado) _pestanas(_Panel.values, _panel),
       Expanded(
-        child: switch (_panel) {
+        child: Entrada(key: ValueKey(_panel), child: switch (_panel) {
           _Panel.proyecto => _proyecto(),
           _Panel.editor => _editor(),
           _Panel.agente => _agente(conInicio: false),
           _Panel.cambios => _cambios(),
           _Panel.vista => _vista(),
-        },
+        }),
       ),
     ]);
   }
@@ -496,8 +499,10 @@ class _CodeScreenState extends State<CodeScreen> {
           Expanded(
             child: InkWell(
               onTap: () => setState(() => _panel = p),
-              child: Container(
-                height: 44,
+              child: AnimatedContainer(
+                duration: ritmo(context),
+                curve: Curves.easeOut,
+                height: 48,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                     border: Border(
@@ -506,7 +511,7 @@ class _CodeScreenState extends State<CodeScreen> {
                             color: p == actual
                                 ? AppColors.orange
                                 : Colors.transparent))),
-                child: Text(
+                child: FittedBox(fit: BoxFit.scaleDown, child: Text(
                     switch (p) {
                       _Panel.proyecto => 'Proyecto',
                       _Panel.editor => 'Editor',
@@ -518,7 +523,7 @@ class _CodeScreenState extends State<CodeScreen> {
                     style: TextStyle(
                         fontSize: 13,
                         fontWeight:
-                            p == actual ? FontWeight.w700 : FontWeight.w400)),
+                            p == actual ? FontWeight.w700 : FontWeight.w400))),
               ),
             ),
           ),
@@ -556,11 +561,11 @@ class _CodeScreenState extends State<CodeScreen> {
         ]),
       ),
       Expanded(
-          child: switch (_centroVe) {
+          child: Entrada(key: ValueKey(_centroVe), child: switch (_centroVe) {
         _Panel.cambios => _cambios(),
         _Panel.vista => _vista(),
         _ => _editor(),
-      }),
+      })),
     ]);
   }
 
@@ -579,9 +584,14 @@ class _CodeScreenState extends State<CodeScreen> {
           for (final a in e.abiertos.where(f.names.contains))
             InkWell(
               onTap: () => e.abrirArchivo(a),
-              child: Container(
+              child: AnimatedContainer(
+                duration: ritmo(context),
                 padding: const EdgeInsets.only(left: 12),
-                color: a == n ? null : AppColors.surface,
+                decoration: BoxDecoration(
+                  color: a == n ? AppColors.bg : AppColors.surface,
+                  border: Border(bottom: BorderSide(width: 2,
+                      color: a == n ? AppColors.orange : Colors.transparent)),
+                ),
                 child: Row(children: [
                   Tooltip(
                     message: a,

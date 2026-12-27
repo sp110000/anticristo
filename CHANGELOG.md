@@ -5,6 +5,14 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.15.0] - 2026-12-27
+
+- Interfaz clara y grafito. El monitor reacciona al puntero, al toque, a la posición del cursor y al trabajo del agente. La animación se pausa en segundo plano.
+- Historial agrupado por favoritos y fecha, menú de conversación visible, transiciones de mensajes y foco de escritura.
+- Code conserva Proyecto, Editor, Agente, Cambios y Vista. Se destacan los pasos del agente y los archivos activos.
+- Fuentes, cuadernos y lectura con más espacio y citas destacadas.
+- Acceso a Mis modelos en Ajustes, filtro de catálogo y token local oculto en pantalla. Se mantiene el botón de copia.
+
 ## [1.14.0] - 2026-12-26
 
 ### Intelligence

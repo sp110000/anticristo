@@ -9,6 +9,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../movimiento.dart';
+
 import '../../app_colors.dart';
 import '../../services/code/code_agent.dart';
 import '../../services/code/estudio.dart';
@@ -131,7 +133,7 @@ class _PanelAgenteState extends State<PanelAgente> {
               const PrepararIA(codigo: true),
               if (e.mensajes.isEmpty) widget.vacio,
               ..._mensajes(),
-              if (e.ocupado) _enCurso(),
+              if (e.ocupado) Entrada(child: _enCurso()),
               if (!e.ocupado && e.interrumpida != null) _continuar(),
               if (!e.ocupado && e.hayCambios && e.mensajes.isNotEmpty)
                 Align(
@@ -271,19 +273,19 @@ class _PanelAgenteState extends State<PanelAgente> {
             child: Text(m.texto, style: const TextStyle(fontSize: 14)),
           ));
         case TipoMensaje.paso:
-          out.add(Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3),
+          out.add(Entrada(child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Padding(
                 padding: const EdgeInsets.only(top: 3),
-                child: Icon(Icons.chevron_right, size: 14, color: AppColors.placeholder),
+                child: Icon(Icons.radio_button_checked, size: 15, color: AppColors.teal),
               ),
               const SizedBox(width: 6),
               Expanded(
                   child: Text(m.texto,
-                      style: TextStyle(fontSize: 12, color: AppColors.textMuted))),
+                      style: TextStyle(fontSize: 14, color: AppColors.textMuted))),
             ]),
-          ));
+          )));
         case TipoMensaje.plan:
           out.add(_plegable('Plan', m.texto, Icons.list_alt, AppColors.text, true));
         case TipoMensaje.prueba:
@@ -406,7 +408,7 @@ class _PanelAgenteState extends State<PanelAgente> {
                 ),
             ]),
           ),
-        TextField(
+        MarcoEntrada(child: TextField(
           controller: widget.tarea,
           focusNode: widget.foco,
           enabled: !e.ocupado,
@@ -414,10 +416,14 @@ class _PanelAgenteState extends State<PanelAgente> {
           maxLines: 6,
           decoration: InputDecoration(
               isDense: true,
+              filled: false,
+              enabledBorder: InputBorder.none,
+              disabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
               hintText: e.repo == null
                   ? 'Pregunta algo sobre programación'
                   : 'Qué quieres hacer. Usa @archivo o @carpeta/'),
-        ),
+        )),
         const SizedBox(height: 8),
         Wrap(
             alignment: WrapAlignment.spaceBetween,

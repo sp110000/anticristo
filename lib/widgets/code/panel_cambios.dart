@@ -125,7 +125,7 @@ class PanelCambios extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
           border: Border.all(color: AppColors.line),
-          borderRadius: BorderRadius.circular(8)),
+          borderRadius: BorderRadius.circular(14)),
       clipBehavior: Clip.antiAlias,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Container(
@@ -208,6 +208,6 @@ class PanelCambios extends StatelessWidget {
         child: Text('$signo ${t.isEmpty ? ' ' : t}',
             softWrap: false,
             style: const TextStyle(
-                fontFamily: 'JetBrainsMono', fontSize: 12, height: 1.6)),
+                fontFamily: 'JetBrainsMono', fontSize: 13, height: 1.6)),
       );
 }

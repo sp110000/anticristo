@@ -16,6 +16,8 @@ class CaraViva extends StatefulWidget {
       required this.cambios,
       required this.estado,
       this.salioBien = _si,
+      this.escritura,
+      this.codigo = false,
       this.size = 36});
 
   final Listenable cambios;
@@ -24,6 +26,8 @@ class CaraViva extends StatefulWidget {
   /// Se pregunta al terminar: si algo falló, no sonríe.
   final bool Function() salioBien;
   final double size;
+  final TextEditingController? escritura;
+  final bool codigo;
 
   static bool _si() => true;
 
@@ -77,5 +81,5 @@ class _CaraVivaState extends State<CaraViva> {
 
   @override
   Widget build(BuildContext context) =>
-      LogoIntelligence(size: widget.size, estado: _estado);
+      LogoIntelligence(size: widget.size, estado: _estado, codigo: widget.codigo, escritura: widget.escritura);
 }

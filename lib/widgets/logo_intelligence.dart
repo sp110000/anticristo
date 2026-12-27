@@ -35,6 +35,8 @@ class LogoIntelligence extends StatefulWidget {
       {super.key,
       this.size = 32,
       this.estado = EstadoCara.espera,
+      this.escritura,
+      this.codigo = false,
       this.animate = true});
 
   /// Ancho; el alto sale de la proporción del logo.
@@ -42,13 +44,38 @@ class LogoIntelligence extends StatefulWidget {
   final EstadoCara estado;
 
   /// `false`: se queda quieta en la pose de [estado].
+  final TextEditingController? escritura;
   final bool animate;
+  final bool codigo;
 
   @override
   State<LogoIntelligence> createState() => _LogoIntelligenceState();
 }
 
-class _LogoIntelligenceState extends State<LogoIntelligence> {
+class _LogoIntelligenceState extends State<LogoIntelligence> with WidgetsBindingObserver {
+  bool _visible = true;
+  double? _saludo;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    final state = WidgetsBinding.instance.lifecycleState;
+    _visible = state == null || state == AppLifecycleState.resumed;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _visible = state == AppLifecycleState.resumed;
+    if (mounted) _sincronizar();
+  }
+
+  void _reaccionar() {
+    if (_reloj != null && widget.estado == EstadoCara.espera) {
+      _saludo = _desde.elapsedMilliseconds / 1000;
+    }
+  }
+
   // Un reloj de 24 pasos por segundo y no un `Ticker` a 60: solo se repinta si
   // la pose cambia, y así no le quita procesador al modelo.
   static const _paso = Duration(milliseconds: 42);
@@ -60,15 +87,18 @@ class _LogoIntelligenceState extends State<LogoIntelligence> {
   late PoseCara _anterior = _pose.value;
 
   void _sincronizar() {
-    final mover = widget.animate &&
+    final mover = _visible && widget.animate &&
         WidgetsBinding.instance is WidgetsFlutterBinding &&
         TickerMode.of(context) &&
         !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
     if (!mover) {
       _reloj?.cancel();
       _reloj = null;
+      _saludo = null;
+      _desde.stop();
       _pose.value = PoseCara.de(widget.estado, 0);
     } else if (_reloj == null) {
+      _anterior = _pose.value;
       _desde
         ..reset()
         ..start();
@@ -78,7 +108,22 @@ class _LogoIntelligenceState extends State<LogoIntelligence> {
 
   void _avanzar() {
     final t = _desde.elapsedMilliseconds / 1000;
-    final meta = PoseCara.de(widget.estado, t);
+    var meta = PoseCara.de(widget.estado, t);
+    if (widget.estado == EstadoCara.escuchando && widget.escritura != null) {
+      final caret = widget.escritura!.selection.extentOffset;
+      if (caret >= 0) {
+        meta = PoseCara.alEscribir(t, caret);
+      }
+    }
+    final inicio = _saludo;
+    if (inicio != null) {
+      final edad = t - inicio;
+      if (edad >= 1.2) {
+        _saludo = null;
+      } else {
+        meta = PoseCara.saludar(meta, edad);
+      }
+    }
     _pose.value = t >= _transicion
         ? meta
         : PoseCara.entre(_anterior, meta,
@@ -96,6 +141,7 @@ class _LogoIntelligenceState extends State<LogoIntelligence> {
     super.didUpdateWidget(old);
     if (old.estado != widget.estado) {
       _anterior = _pose.value;
+      _saludo = null;
       _desde.reset();
     }
     _sincronizar();
@@ -104,6 +150,7 @@ class _LogoIntelligenceState extends State<LogoIntelligence> {
   @override
   void dispose() {
     _reloj?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     _pose.dispose();
     super.dispose();
   }
@@ -112,10 +159,17 @@ class _LogoIntelligenceState extends State<LogoIntelligence> {
   Widget build(BuildContext context) => Semantics(
         label: 'Intelligence',
         image: true,
-        child: RepaintBoundary(
+        child: MouseRegion(
+          onEnter: (_) => _reaccionar(),
+          child: Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: (_) => _reaccionar(),
+            child: RepaintBoundary(
           child: CustomPaint(
               size: Size(widget.size, widget.size * PintorCara.proporcion),
-              painter: PintorCara(_pose)),
+              painter: PintorCara(_pose, codigo: widget.codigo)),
+            ),
+          ),
         ),
       );
 }
@@ -169,8 +223,10 @@ class PoseCara {
         final cierre = math.max(_pulso(c, 2.2, 2.42), _pulso(c, 5.6, 5.82));
         return PoseCara(
           x: 16 * _mirada(c, 0.7, 1.9) - 16 * _mirada(c, 3.4, 4.8),
-          y: -6 * _mirada(c, 3.4, 4.8),
-          ojos: 88 - 76 * cierre,
+          y: 5 * _onda(t, 0.32) - 6 * _mirada(c, 3.4, 4.8),
+          giro: 0.022 * _onda(t, 0.21),
+          ojos: 88 - 76 * cierre - (t >= 45 ? 42 * _pulso(c, 0, 2) : 0),
+          bocaAlto: 18 + (t >= 45 ? 36 * _pulso(c, 0, 2) : 0),
         );
       case EstadoCara.escuchando:
         return PoseCara(
@@ -204,8 +260,31 @@ class PoseCara {
             bocaAncho: 46 + 8 * a,
             bocaAlto: 18 + 30 * a);
       case EstadoCara.contenta:
-        return const PoseCara(cejaIzq: -11, cejaDer: -11, sonrisa: 1);
+        return PoseCara(cejaIzq: -11, cejaDer: -11, sonrisa: 1,
+            y: -16 * _pulso(t, 0.1, 0.65) + 4 * _onda(t, 0.42),
+            giro: 0.045 * _onda(t, 0.6));
     }
+  }
+
+  // Solo la posición del cursor, sin copiar ni registrar el mensaje.
+  static PoseCara alEscribir(double t, int cursor) => PoseCara(
+    x: (cursor % 36 - 17.5) * 1.6,
+    y: 12 + 2 * _onda(t, 0.5),
+    giro: 0.025 * _onda(t, 0.32),
+    ojos: 83 - 65 * _pulso(t % 4, 2.1, 2.34),
+    ondas: 1, fase: t, bocaAncho: 0, bocaAlto: 0,
+  );
+
+  static PoseCara saludar(PoseCara base, double segundos) {
+    if (segundos <= 0 || segundos >= 1.2) return base;
+    final peso = math.min(1.0, math.min(segundos / 0.18, (1.2 - segundos) / 0.35));
+    return entre(base, PoseCara(
+      y: -9 * _onda(segundos, 1.5),
+      giro: 0.08 * _onda(segundos, 1),
+      sonrisa: 1,
+      cejaIzq: -12,
+      cejaDer: -8,
+    ), Curves.easeOut.transform(peso));
   }
 
   static PoseCara entre(PoseCara a, PoseCara b, double k) {
@@ -246,12 +325,13 @@ class PoseCara {
 }
 
 class PintorCara extends CustomPainter {
-  PintorCara(this.pose, {this.marco = true}) : super(repaint: pose);
+  PintorCara(this.pose, {this.marco = true, this.codigo = false}) : super(repaint: pose);
 
   final ValueNotifier<PoseCara> pose;
 
   /// `false`: solo la cara, para los iconos que ya traen su fondo.
   final bool marco;
+  final bool codigo;
 
   static const ancho = 612.0, alto = 477.0;
   static const proporcion = alto / ancho;
@@ -303,6 +383,12 @@ class PintorCara extends CustomPainter {
     barra(-72, 170 + p.cejaIzq, 77, 25, -10 * math.pi / 180);
     barra(72, 175.5 + p.cejaDer, 78, 25);
     for (final x in const [-71.0, 71.0]) {
+      if (codigo && p.puntos > 0.5) {
+        final sentido = x.sign;
+        barra(x, 233, 56, 19, sentido * 0.72);
+        barra(x, 269, 56, 19, -sentido * 0.72);
+        continue;
+      }
       canvas.drawOval(
           Rect.fromCenter(center: Offset(x, 251), width: 59, height: p.ojos),
           naranja);
@@ -342,5 +428,5 @@ class PintorCara extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(PintorCara old) => old.pose != pose || old.marco != marco;
+  bool shouldRepaint(PintorCara old) => old.pose != pose || old.marco != marco || old.codigo != codigo;
 }

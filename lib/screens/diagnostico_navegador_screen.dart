@@ -13,6 +13,8 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+
+import '../widgets/movimiento.dart';
 import 'package:flutter/services.dart';
 
 import '../app_colors.dart';
@@ -79,7 +81,7 @@ class _DiagnosticoNavegadorScreenState
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        title: const Text('Diagnóstico del navegador'),
+        title: const Entrada(child: Text('Diagnóstico del navegador')),
         actions: [
           IconButton(
             tooltip: 'Actualizar',

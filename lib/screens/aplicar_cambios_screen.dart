@@ -9,6 +9,8 @@
 
 import 'package:flutter/material.dart';
 
+import '../widgets/movimiento.dart';
+
 import '../app_colors.dart';
 import '../services/code/ficheros_proyecto.dart';
 import '../services/code/line_diff.dart';
@@ -125,7 +127,7 @@ class _AplicarCambiosScreenState extends State<AplicarCambiosScreen> {
     final (mas, menos) = d == null ? (0, 0) : LineDiff.resumen(d);
     return Scaffold(
       backgroundColor: AppColors.bg,
-      appBar: AppBar(title: Text(widget.ruta)),
+      appBar: AppBar(title: Entrada(child: Text(widget.ruta))),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -161,7 +163,7 @@ class _AplicarCambiosScreenState extends State<AplicarCambiosScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         child: Text('$signo ${l.texto}',
                             style: const TextStyle(
-                                fontFamily: 'JetBrainsMono', fontSize: 12)),
+                                fontFamily: 'JetBrainsMono', fontSize: 13, height: 1.55)),
                       );
                     },
                   ),

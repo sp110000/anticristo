@@ -2,6 +2,9 @@
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 
 import 'package:flutter/material.dart';
+
+import '../widgets/movimiento.dart';
+import '../widgets/logo_intelligence.dart';
 import 'package:provider/provider.dart';
 import '../app_state.dart';
 import '../app_colors.dart';
@@ -37,7 +40,12 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        title: const Text('Fuentes'),
+        title: Row(children: [
+          LogoIntelligence(size: 31, estado: state.isImportingDocument
+              ? EstadoCara.pensando : EstadoCara.espera),
+          const SizedBox(width: 10),
+          const Flexible(child: Text('Fuentes')),
+        ]),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
@@ -47,7 +55,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
       ),
       body: Stack(
         children: [
-          _buildBody(state),
+          Entrada(child: _buildBody(state)),
           // Overlay de importación: feedback claro mientras se sube/indexa.
           if (state.isImportingDocument) _buildImportOverlay(state),
         ],
@@ -181,7 +189,9 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
           children: [
             ActionChip(
-                avatar: const Icon(Icons.add_rounded, size: 18),
+                backgroundColor: AppColors.orange.withValues(alpha: 0.12),
+                side: BorderSide.none,
+                avatar: Icon(Icons.add_rounded, size: 18, color: AppColors.teal),
                 label: const Text('Nuevo cuaderno'),
                 onPressed: () => _nuevoCuaderno(state)),
             for (final c in state.cuadernos)
@@ -253,9 +263,9 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
     // borrado del fichero físico para estas rutas sintéticas.
 
     return Card(
-      color: AppColors.surface,
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      color: AppColors.bg,
+      margin: EdgeInsets.zero,
+      shape: Border(bottom: BorderSide(color: AppColors.line)),
       child: ListTile(
         onTap: () => Navigator.push(
             context,
@@ -274,7 +284,8 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
           style: TextStyle(color: AppColors.textMuted, fontSize: 12),
         ),
         trailing: IconButton(
-          icon: Icon(Icons.delete_sweep_rounded, color: AppColors.danger),
+          tooltip: 'Eliminar documento',
+          icon: Icon(Icons.delete_outline_rounded, color: AppColors.muted),
           onPressed: () => _confirmDelete(context, doc),
         ),
       ),

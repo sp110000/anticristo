@@ -105,7 +105,7 @@ class _PanelVistaState extends State<PanelVista> {
         child: Row(children: [
           Expanded(
             child: opciones.isEmpty
-                ? const Text('Vista previa', style: TextStyle(fontSize: 13))
+                ? const Text('Vista previa', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600))
                 : DropdownButtonHideUnderline(
                     child: DropdownButton<String>(
                       isExpanded: true,

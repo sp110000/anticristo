@@ -40,6 +40,11 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final items = _filteredSorted(state);
+    final mostrarTitulo = state.conversations.isNotEmpty &&
+        MediaQuery.sizeOf(context).width < 900 &&
+        MediaQuery.viewInsetsOf(context).bottom == 0 &&
+        MediaQuery.sizeOf(context).height >= 600 &&
+        MediaQuery.textScalerOf(context).scale(14) <= 20;
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -48,7 +53,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
         title: MediaQuery.sizeOf(context).width >= 900
             ? const Text('Chat', style: TextStyle(fontWeight: FontWeight.w700))
             : Row(children: [
-          const LogoIntelligence(size: 40),
+          const LogoIntelligence(size: 34),
           const SizedBox(width: 10),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -56,7 +61,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
               Text('Intelligence',
                   style: TextStyle(
                       fontWeight: FontWeight.w700,
-                      fontSize: 17,
+                      fontSize: 19,
                       color: AppColors.text)),
               Text('v$kAppVersion',
                   style: TextStyle(fontSize: 10, color: AppColors.textMuted)),
@@ -64,10 +69,10 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
           ),
         ]),
         actions: [
-          if (MediaQuery.sizeOf(context).width < 900) ...[
+          if (!mostrarTitulo && MediaQuery.sizeOf(context).width < 900) ...[
             IconButton.filled(
               tooltip: 'Chat nuevo',
-              icon: const Icon(Icons.add_rounded, size: 22),
+              icon: const Icon(Icons.edit_square, size: 20),
               onPressed: () => _newChat(context),
             ),
             const SizedBox(width: 10),
@@ -82,6 +87,19 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
           : Column(
               children: [
                 const PrepararIA(),
+                if (mostrarTitulo)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 4, 14, 8),
+                    child: Row(children: [
+                      const Expanded(child: Text('Chat',
+                          style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700))),
+                      FilledButton.icon(
+                        onPressed: () => _newChat(context),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text('Chat nuevo'),
+                      ),
+                    ]),
+                  ),
                 _buildSearchField(),
                 Expanded(
                   child: items.isEmpty
@@ -153,18 +171,40 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
 
   Widget _buildList(
       BuildContext context, AppState state, List<Conversation> items) {
+    final hoy = DateTime.now();
+    final ayer = DateTime(hoy.year, hoy.month, hoy.day - 1);
+    String grupo(Conversation c) {
+      if (state.isFavorite(c.id)) return 'Favoritos';
+      final fecha = c.updatedAt.toLocal();
+      if (DateUtils.isSameDay(fecha, hoy)) return 'Hoy';
+      if (DateUtils.isSameDay(fecha, ayer)) return 'Ayer';
+      return 'Anteriores';
+    }
     return ListView.separated(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       itemCount: items.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 4),
+      separatorBuilder: (_, __) => Divider(height: 1, color: AppColors.line),
       itemBuilder: (_, i) {
         final conv = items[i];
-        return _ConvTile(
+        final encabezado = grupo(conv);
+        return Column(
+          key: ValueKey(conv.id),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (i == 0 || encabezado != grupo(items[i - 1]))
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 14, 12, 4),
+                child: Text(encabezado, style: TextStyle(
+                    color: AppColors.muted, fontWeight: FontWeight.w600)),
+              ),
+            _ConvTile(
           conversation: conv,
           isFavorite: state.isFavorite(conv.id),
           onTap: () => widget.onOpenChat(conv.id),
           onDelete: () => state.deleteConversation(conv.id),
           onLongPress: () => _showActions(context, state, conv),
+            ),
+          ],
         );
       },
     );
@@ -324,7 +364,7 @@ class _ConvTile extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: Colors.transparent,
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
@@ -346,8 +386,8 @@ class _ConvTile extends StatelessWidget {
                             conversation.title,
                             style: TextStyle(
                                 color: AppColors.text,
-                                fontWeight: FontWeight.w500,
-                                fontSize: 14),
+                                fontWeight: FontWeight.w600,
+                                fontSize: 16),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -368,6 +408,11 @@ class _ConvTile extends StatelessWidget {
                 style:
                     TextStyle(color: AppColors.textMuted, fontSize: 11),
               ),
+              IconButton(
+                tooltip: 'Opciones de conversación',
+                onPressed: onLongPress,
+                icon: const Icon(Icons.more_horiz),
+              ),
             ],
           ),
         ),
@@ -376,11 +421,10 @@ class _ConvTile extends StatelessWidget {
   }
 
   String _formatTime(DateTime dt) {
+    final local = dt.toLocal();
     final now = DateTime.now();
-    final diff = now.difference(dt);
-    if (diff.inDays == 0) return DateFormat('HH:mm').format(dt);
-    if (diff.inDays == 1) return 'Ayer';
-    if (diff.inDays < 7) return DateFormat('EEE', 'es').format(dt);
-    return DateFormat('dd/MM').format(dt);
+    return DateFormat(DateUtils.isSameDay(local, now) ||
+        DateUtils.isSameDay(local, DateTime(now.year, now.month, now.day - 1))
+        ? 'HH:mm' : 'dd/MM').format(local);
   }
 }

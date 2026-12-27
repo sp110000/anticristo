@@ -6,6 +6,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import 'widgets/movimiento.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:logging/logging.dart';
@@ -200,9 +202,9 @@ class VierordtApp extends StatelessWidget {
       error: AppColors.danger,
     );
     final pill =
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(22));
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
     OutlineInputBorder borde(Color c, [double ancho = 1]) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: c, width: ancho));
     return ThemeData(
       useMaterial3: true,
@@ -212,6 +214,10 @@ class VierordtApp extends StatelessWidget {
       fontFamily: 'InstrumentSans',
       fontFamilyFallback: const ['Roboto'],
       appBarTheme: AppBarTheme(
+        centerTitle: false,
+        titleTextStyle: TextStyle(fontFamily: 'InstrumentSans',
+            fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.45,
+            color: AppColors.text),
         backgroundColor: AppColors.bg,
         foregroundColor: AppColors.text,
         surfaceTintColor: Colors.transparent,
@@ -226,7 +232,7 @@ class VierordtApp extends StatelessWidget {
         color: AppColors.surface2,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(14),
           side: BorderSide(color: AppColors.line),
         ),
       ),
@@ -302,7 +308,7 @@ class VierordtApp extends StatelessWidget {
         elevation: 0,
         backgroundColor: AppColors.bg,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: AppColors.orange.withValues(alpha: 0.16),
+        indicatorColor: AppColors.orange.withValues(alpha: 0.09),
         iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
             size: 22,
             color: s.contains(WidgetState.selected)
@@ -314,7 +320,7 @@ class VierordtApp extends StatelessWidget {
                 ? FontWeight.w600
                 : FontWeight.w500,
             color: s.contains(WidgetState.selected)
-                ? AppColors.text
+                ? AppColors.teal
                 : AppColors.muted)),
       ),
     );
@@ -481,7 +487,12 @@ class _MainScreenState extends State<MainScreen> {
                     CodeScreen(estudio: Estudio.app),
                     const KnowledgeScreen(),
                     const SettingsScreen(),
-                  ]),
+                  ].asMap().entries.map((entry) => AnimatedSlide(
+                    offset: entry.key == i ? Offset.zero : const Offset(0, 0.012),
+                    duration: ritmo(context, 210),
+                    curve: Curves.easeOutCubic,
+                    child: TickerMode(enabled: entry.key == i, child: entry.value),
+                  )).toList()),
                 ),
               ),
             )),
@@ -495,6 +506,9 @@ class _MainScreenState extends State<MainScreen> {
                   decoration: BoxDecoration(
                       border: Border(top: BorderSide(color: AppColors.line))),
                   child: NavigationBar(
+                    animationDuration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 220),
                     selectedIndex: i,
                     onDestinationSelected: (v) => _seccion.value = v,
                     destinations: [
