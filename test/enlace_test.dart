@@ -6,6 +6,8 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:vierordt/services/chat_template.dart';
+import 'package:vierordt/services/code/js_local.dart';
+import 'package:vierordt/services/enlace/pruebas_code.dart';
 import 'package:vierordt/services/enlace/certificado.dart';
 import 'package:vierordt/services/enlace/cliente_enlace.dart';
 import 'package:vierordt/services/enlace/emparejamiento.dart';
@@ -71,6 +73,54 @@ void main() {
     expect(enlaceHabilitado, const bool.hasEnvironment('ANTICRISTO_ENLACE'));
   });
 
+  final proyecto = {
+    'src/suma.js': 'module.exports = (a,b) => a + b;',
+    'test/suma.test.js': "const s = require('../src/suma'); require('assert').strictEqual(s(2,3),5);",
+  };
+
+  test('Code: límites de formato y rutas antes del envío', () {
+    expect(PruebasCode.leer(jsonEncode(proyecto)), proyecto);
+    for (final archivo in ['.env', '../a.js', 'config.yaml', '/raiz.js']) {
+      expect(() => PruebasCode.preparar({...proyecto, archivo: 'dato'}), throwsFormatException);
+    }
+    expect(() => PruebasCode.preparar({'a.js': 'x'}), throwsFormatException);
+    expect(() => PruebasCode.preparar({...proyecto, 'largo.js': 'ñ' * 600000}), throwsFormatException);
+    expect(() => PruebasCode.leer('{"test.test.js":3}'), throwsFormatException);
+  });
+
+  test('Code: emparejar no concede ejecución y los servidores externos quedan fuera', () async {
+    final d = await emparejar();
+    await expectLater(ClienteEnlace(d).probar(proyecto), falla('Autoriza'));
+    final externo = DestinoRemoto(nombre: 'Otro', url: d.url, token: d.token);
+    await expectLater(ClienteEnlace(externo).probar(proyecto), falla('emparejado'));
+    final id = pc.equipos.todos.single.id;
+    pc.permitirPrueba(id, true);
+    expect(pc.autorizado(id), isTrue);
+    await pc.retirar(id);
+    expect(pc.autorizado(id), isFalse);
+    await expectLater(ClienteEnlace(d).probar(proyecto), falla('permiso'));
+  });
+
+  test('Code: una autorización, un teléfono, una ejecución QuickJS por TLS', () async {
+    final uno = ClienteEnlace(await emparejar());
+    final id = pc.equipos.todos.single.id;
+    final dos = ClienteEnlace(await emparejar());
+    pc.permitirPrueba(id, true);
+    await expectLater(dos.probar(proyecto), falla('Autoriza'));
+    final bien = await uno.probar(proyecto);
+    expect(bien.passed, isTrue, reason: bien.output);
+    expect(bien.output, contains('QuickJS'));
+    expect(pc.autorizado(id), isFalse);
+    await expectLater(uno.probar(proyecto), falla('Autoriza'));
+    pc.permitirPrueba(id, true);
+    final mal = await uno.probar({...proyecto, 'src/suma.js': 'module.exports = (a,b) => a - b;'});
+    expect(mal.passed, isFalse);
+    expect(mal.output, contains('expected 5'));
+    pc.permitirPrueba(id, true);
+    await pc.cerrar();
+    expect(pc.autorizado(id), isFalse);
+  }, skip: !JsLocal.disponible);
+
   test('certificado: lo aceptan TLS y OpenSSL, y no se repite', () async {
     final a = crearCertificado(), b = crearCertificado();
     expect(a.cadena, isNot(b.cadena));
@@ -88,6 +138,7 @@ void main() {
   test('emparejar, preguntar y generar', () async {
     final d = await emparejar();
     expect(d.huella, pc.huella);
+    expect(d.dispositivo, pc.equipos.todos.single.id.substring(0, 6));
     expect(pc.equipos.todos.single.nombre, 'Mi móvil');
     // La clave no queda escrita en el PC.
     expect(File('${dir.path}/equipos.json').readAsStringSync(), isNot(contains(d.token)));

@@ -12,6 +12,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../chat_template.dart';
+import '../code/code_agent.dart' show TestResult;
+import 'pruebas_code.dart';
 import '../generation_coordinator.dart';
 import 'certificado.dart';
 import 'emparejamiento.dart';
@@ -79,7 +81,8 @@ class ClienteEnlace {
       if (!igual('${j['prueba']}', pruebaDe(codigo, 'pc', nonce, huella, clave))) {
         throw const EnlaceException('Ese equipo no es tu PC. No se ha guardado nada.');
       }
-      return DestinoRemoto(nombre: 'PC', url: base, token: clave, huella: huella);
+      return DestinoRemoto(nombre: 'PC', url: base, token: clave, huella: huella,
+          dispositivo: j['dispositivo'] as String?);
     } on HandshakeException {
       throw const EnlaceException('La conexión no es segura.');
     } on SocketException {
@@ -112,6 +115,39 @@ class ClienteEnlace {
       ..followRedirects = false
       ..headers.set(HttpHeaders.authorizationHeader, 'Bearer ${destino.token}');
   }
+
+  /// Comprueba primero el permiso en el PC sin enviar código.
+  Future<TestResult> probar(Map<String,String> archivos, {Future<void>? corte}) =>
+      _conAvisos(() async {
+        if (destino.huella == null || !destino.url.isScheme('https')) {
+          throw const EnlaceException('Selecciona un PC emparejado.');
+        }
+        final bytes = PruebasCode.preparar(archivos);
+        final c = _cliente();
+        var cancelado = false;
+        unawaited(corte?.then((_) {
+          cancelado = true;
+          c.close(force: true);
+        }));
+        try {
+          final consulta = await _abre(c, 'GET', PruebasCode.ruta);
+          final estado = await _leer(await consulta.close().timeout(_espera));
+          if (cancelado || estado['quickjs'] != true) {
+            throw const EnlaceException('El PC no está listo para ejecutar pruebas.');
+          }
+          final req = await _abre(c, 'POST', PruebasCode.ruta);
+          req.headers.contentType = ContentType.json;
+          req.contentLength = bytes.length;
+          req.add(bytes);
+          final j = await _leer(await req.close().timeout(const Duration(seconds: 20)));
+          if (j['passed'] is! bool || j['output'] is! String || cancelado) {
+            throw const EnlaceException('Informe incompleto del PC.');
+          }
+          return (passed: j['passed'] as bool, output: j['output'] as String);
+        } finally {
+          c.close(force: true);
+        }
+      });
 
   /// Comprueba la conexión y la clave, y pregunta por el modelo.
   Future<FichaRemota> ficha() => _conAvisos(() async {

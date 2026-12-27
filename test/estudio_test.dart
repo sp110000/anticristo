@@ -21,6 +21,28 @@ class _Memoria implements AlmacenSesion {
 }
 
 void main() {
+  test('el resultado del PC no verifica la copia y se puede cancelar', () async {
+    final m = _Memoria();
+    final e = Estudio(almacen: m);
+    addTearDown(e.dispose);
+    await e.abrirArchivos({'x.js': 'const x = 1;'});
+    await e.pruebaExterna((_) async => (passed: true, output: 'informe privado'));
+    expect(e.verificado, isFalse);
+    expect(e.consola.last, contains('informe privado'));
+    await e.guardarSesion();
+    expect(m.d['sesion'], isNot(contains('informe privado')));
+    final activa = e.pruebaExterna((corte) async {
+      await corte;
+      return (passed: true, output: 'respuesta tardía');
+    });
+    expect(e.bloqueado, isTrue);
+    e.detener();
+    await activa;
+    expect(e.bloqueado, isFalse);
+    expect(e.consola.last, contains('Cancelada'));
+    expect(e.consola.last, isNot(contains('respuesta tardía')));
+  });
+
   test('terminal: trabaja en la copia, limita comandos y separa sesiones', () async {
     final m = _Memoria();
     final e = Estudio(almacen: m);

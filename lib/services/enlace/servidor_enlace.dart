@@ -18,7 +18,9 @@ import 'dart:typed_data';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
+import '../code/js_local.dart';
 import '../server/servidor_openai.dart';
+import 'pruebas_code.dart';
 import 'certificado.dart';
 import 'emparejamiento.dart';
 
@@ -83,7 +85,28 @@ class ServidorEnlace {
     _servidor = s;
   }
 
+  // Permisos efímeros, de un solo uso. Compartir inferencia no los concede.
+  final _permisos = <String, Stopwatch>{};
+  String? _enCurso;
+  void Function()? _cancelar;
+  bool get admitePruebas => JsLocal.disponible;
+  bool autorizado(String id) {
+    final reloj = _permisos[id];
+    return reloj != null && reloj.elapsed < const Duration(minutes: 5);
+  }
+
+  void permitirPrueba(String id, bool permitir) {
+    if (permitir && puerto != null && equipos.todos.any((e) => e.id == id)) {
+      _permisos[id] = Stopwatch()..start();
+    } else {
+      _permisos.remove(id);
+      if (_enCurso == id) _cancelar?.call();
+    }
+  }
+
   Future<void> cerrar() async {
+    _permisos.clear();
+    _cancelar?.call();
     emparejador.cerrar();
     await _servidor?.close(force: true);
     _servidor = null;
@@ -92,6 +115,7 @@ class ServidorEnlace {
 
   /// Quita el permiso a un teléfono y corta lo que se estuviera generando.
   Future<void> retirar(String id) async {
+    permitirPrueba(id, false);
     equipos.retirar(id);
     await _api.cerrar();
   }
@@ -111,9 +135,11 @@ class ServidorEnlace {
         return await _emparejar(req);
       }
       final auth = req.headers.value(HttpHeaders.authorizationHeader) ?? '';
-      if (!auth.startsWith('Bearer ') || equipos.de(auth.substring(7)) == null) {
+      final equipo = auth.startsWith('Bearer ') ? equipos.de(auth.substring(7)) : null;
+      if (equipo == null) {
         return await _no(res, 401, 'Este equipo no tiene permiso. Empareja otra vez.');
       }
+      if (req.uri.path == PruebasCode.ruta) return await _probar(req, equipo.id);
       return await _api.despachar(req, ficha: ficha());
     } catch (e) {
       // Sin detalles hacia fuera ni el texto de la petición en el registro.
@@ -121,6 +147,48 @@ class ServidorEnlace {
       try {
         await _no(res, 500, 'Fallo en el PC.');
       } catch (_) {}
+    }
+  }
+
+  Future<void> _probar(HttpRequest req, String id) async {
+    final res = req.response;
+    if (!autorizado(id)) return _no(res, 403, 'Autoriza una prueba para este dispositivo en el PC.');
+    if (_enCurso != null) return _no(res, 409, 'El PC ya está ejecutando una prueba.');
+    if (!admitePruebas) return _no(res, 503, 'No hay QuickJS en este equipo.');
+    if (req.method == 'GET') {
+      res.headers.contentType = ContentType.json;
+      res.write('{"quickjs":true}');
+      await res.close();
+      return;
+    }
+    if (req.method != 'POST' || req.headers.contentType?.mimeType != 'application/json') {
+      return _no(res, 400, 'Solicitud no admitida.');
+    }
+    if (req.contentLength > PruebasCode.maxBytes) return _no(res, 413, 'Proyecto demasiado grande.');
+    final permiso = _permisos[id];
+    _enCurso = id;
+    try {
+      final cuerpo = await utf8.decodeStream(req).timeout(const Duration(seconds: 10));
+      final archivos = PruebasCode.leer(cuerpo);
+      if (!autorizado(id) || _permisos[id] != permiso) {
+        return await _no(res, 403, 'El permiso ya no es válido.');
+      }
+      _permisos.remove(id);
+      final ejecucion = PruebasCode.iniciar(archivos);
+      _cancelar = ejecucion.cancelar;
+      unawaited(res.done.then<void>((_) => ejecucion.cancelar(),
+          onError: (Object _) => ejecucion.cancelar()));
+      final informe = PruebasCode.resultado(await ejecucion.resultado);
+      res.headers.contentType = ContentType.json;
+      res.write(jsonEncode({'passed': informe.passed, 'output': informe.output}));
+      await res.close();
+    } on FormatException {
+      await _no(res, 400, 'El PC rechazó los archivos.');
+    } on TimeoutException {
+      await _no(res, 408, 'Se agotó el tiempo de recepción.');
+    } finally {
+      _cancelar = null;
+      _enCurso = null;
     }
   }
 
@@ -139,6 +207,7 @@ class ServidorEnlace {
     res.headers.contentType = ContentType.json;
     res.write(jsonEncode({
       'clave': clave,
+      'dispositivo': equipos.de(clave)!.id.substring(0, 6),
       'prueba': pruebaDe(codigo, 'pc', nonce, _huella, clave),
     }));
     await res.close();

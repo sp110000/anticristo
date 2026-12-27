@@ -5,6 +5,11 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.23.0] - 2026-12-27
+
+- Edición Enlace: pruebas JavaScript de Code en un PC emparejado mediante QuickJS, con permiso independiente de un solo uso y selección explícita del destino. El informe es temporal y no autoriza guardar.
+- La edición normal conserva el enlace desactivado.
+
 ## [1.22.0] - 2026-12-27
 
 - Code reutiliza fragmentos dentro de la tarea, detiene antes una respuesta final completa y actualiza el panel de generación sin repintar todo el estudio.

@@ -156,6 +156,7 @@ class Estudio extends ChangeNotifier {
     ejecucion?.detener();
     _segundo.stop();
     repo?.cancel();
+    _cancelarPrueba();
     _tokens?.cancel();
     super.dispose();
   }
@@ -448,6 +449,40 @@ class Estudio extends ChangeNotifier {
 
   // ───────────────────────────── Pruebas y Git ─────────────────────────────
 
+  Completer<void>? _cortePrueba;
+  void _cancelarPrueba() {
+    final c = _cortePrueba;
+    if (c != null && !c.isCompleted) c.complete();
+  }
+
+  /// Una prueba fuera del equipo es informativa. No cambia la verificación
+  /// local ni el permiso para guardar archivos.
+  Future<void> pruebaExterna(Future<TestResult> Function(Future<void>) ejecutar) async {
+    final proyecto = repo;
+    if (bloqueado || proyecto == null || _cerrado) return;
+    final corte = _cortePrueba = Completer<void>();
+    ocupado = true;
+    detenido = false;
+    herramientaActiva = 'QuickJS en PC';
+    avisar(false);
+    var texto = '';
+    try {
+      final r = await ejecutar(corte.future);
+      texto = '${r.passed ? "OK" : "FALLO"} · QuickJS en PC\n${r.output}';
+    } catch (e) {
+      texto = 'Prueba no completada · ${_texto(e)}';
+    } finally {
+      _cortePrueba = null;
+      if (!_cerrado && repo == proyecto) {
+        consola.add('› Prueba privada\n${detenido ? "Cancelada" : TerminalProyecto.limitar(texto)}');
+        if (consola.length > 60) consola.removeRange(0, consola.length - 60);
+        herramientaActiva = null;
+        ocupado = false;
+        avisar(false);
+      }
+    }
+  }
+
   Future<void> terminal(String entrada) async {
     final proyecto = repo;
     final orden = entrada.trim();
@@ -701,6 +736,7 @@ class Estudio extends ChangeNotifier {
     detenido = true;
     _segundo.stop();
     repo?.cancel();
+    _cancelarPrueba();
     _tokens?.cancel();
     avisar(false);
   }

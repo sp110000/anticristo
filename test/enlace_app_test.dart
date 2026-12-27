@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:vierordt/app_state.dart';
+import 'package:vierordt/services/code/estudio.dart';
+import 'package:vierordt/widgets/code/terminal_code.dart';
 import 'package:vierordt/screens/settings_screen.dart';
 import 'package:vierordt/services/chat_template.dart';
 import 'package:vierordt/services/enlace/cliente_enlace.dart';
@@ -36,9 +38,24 @@ void main() {
     addTearDown(t.view.reset);
     await tester(const SettingsScreen());
     await t.pump();
-    expect(find.text('OTRO EQUIPO'), enlaceHabilitado ? findsOneWidget : findsNothing);
+    expect(find.text('Otro equipo'), enlaceHabilitado ? findsOneWidget : findsNothing);
+    if (enlaceHabilitado) {
+      await t.tap(find.text('Otro equipo'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+      expect(find.text('Vincular solo para pruebas de Code'), findsOneWidget);
+    }
     expect(find.textContaining('Conectar con mi PC'), enlaceHabilitado ? findsOneWidget : findsNothing);
     expect(find.textContaining('servidor propio'), enlaceHabilitado ? findsOneWidget : findsNothing);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Code solo ofrece el PC en la edición Enlace', (t) async {
+    final estudio = Estudio();
+    addTearDown(estudio.dispose);
+    await t.pumpWidget(MaterialApp(home: Scaffold(body:
+        TerminalCode(estudio: estudio, alPreparar: (_) {}))));
+    expect(find.byTooltip('Probar en mi PC'), enlaceHabilitado ? findsOneWidget : findsNothing);
   });
 
   final m = ModelManager.instance;
