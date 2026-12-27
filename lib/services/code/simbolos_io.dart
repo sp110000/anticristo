@@ -121,7 +121,7 @@ Future<String> sintaxis(String ruta, String texto) async {
     if (proceso != null) {
       proceso.kill();
       await proceso.exitCode.timeout(const Duration(seconds: 2), onTimeout: () {
-        proceso.kill(ProcessSignal.sigkill);
+        proceso?.kill(ProcessSignal.sigkill);
         return -1;
       });
     }
