@@ -96,15 +96,15 @@ class _EnlaceSectionState extends State<EnlaceSection> {
     return si == true ? (ca.text.trim(), cb.text.trim()) : null;
   }
 
-  Future<void> _conPc() async {
+  Future<void> _conPc({bool soloPruebas = false}) async {
     final r = await _pedir('Conectar con mi PC', 'Dirección (la enseña el PC)', 'Código');
     if (r == null) return;
     await _hacer(() async {
       final d = await ClienteEnlace.emparejar(direccion: r.$1, codigo: r.$2,
           nombre: Platform.isAndroid ? 'Teléfono Android' : Platform.isIOS ? 'iPhone' : 'Ordenador');
       await EnlaceApp.guardar(d);
-      await ModelManager.instance.usarRemoto(d);
-    }, bien: 'Conectado. Ahora responde el PC.');
+      if (!soloPruebas) await ModelManager.instance.usarRemoto(d);
+    }, bien: soloPruebas ? 'PC vinculado. Tu modelo sigue igual.' : 'Conectado. Ahora responde el PC.');
   }
 
   Future<void> _conServidor() async {
@@ -176,7 +176,7 @@ class _EnlaceSectionState extends State<EnlaceSection> {
         for (final d in _destinos)
           ListTile(
             title: Text(d.nombre, style: const TextStyle(fontSize: 14)),
-            subtitle: Text(d.url.authority, style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+            subtitle: Text([d.url.authority, if (d.dispositivo != null) 'ID ${d.dispositivo}'].join(' · '), style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
             onTap: si(() => _hacer(() => ModelManager.instance.usarRemoto(d), bien: 'Ahora responde ${d.nombre}.')),
             trailing: IconButton(
               tooltip: 'Olvidar',
@@ -186,7 +186,11 @@ class _EnlaceSectionState extends State<EnlaceSection> {
           ),
         Divider(height: 1, color: AppColors.line),
         ListTile(leading: const Icon(Icons.devices), title: const Text('Conectar con mi PC'),
-          trailing: const Icon(Icons.chevron_right), onTap: si(_conPc)),
+          trailing: const Icon(Icons.chevron_right), onTap: si(() => _conPc())),
+        ListTile(leading: const Icon(Icons.terminal),
+          title: const Text('Vincular solo para pruebas de Code'),
+          subtitle: const Text('Mantener el modelo actual'),
+          trailing: const Icon(Icons.chevron_right), onTap: si(() => _conPc(soloPruebas: true))),
         Divider(height: 1, color: AppColors.line),
         ListTile(leading: const Icon(Icons.add), title: const Text('Añadir servidor propio'),
           trailing: const Icon(Icons.chevron_right), onTap: si(_conServidor)),

@@ -138,6 +138,7 @@ void main() {
   test('emparejar, preguntar y generar', () async {
     final d = await emparejar();
     expect(d.huella, pc.huella);
+    expect(d.dispositivo, pc.equipos.todos.single.id.substring(0, 6));
     expect(pc.equipos.todos.single.nombre, 'Mi móvil');
     // La clave no queda escrita en el PC.
     expect(File('${dir.path}/equipos.json').readAsStringSync(), isNot(contains(d.token)));

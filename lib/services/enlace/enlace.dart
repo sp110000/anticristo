@@ -20,6 +20,7 @@ class DestinoRemoto {
   /// Raíz del servicio, sin `/v1`.
   final Uri url;
   final String token;
+  final String? dispositivo;
 
   /// SHA-256 del certificado del PC emparejado. `null`: un servidor con un
   /// certificado público normal.
@@ -30,7 +31,7 @@ class DestinoRemoto {
   final int? ventana;
 
   DestinoRemoto({required this.nombre, required this.url, required this.token,
-      this.huella, this.plantilla, this.ventana}) {
+      this.huella, this.plantilla, this.ventana, this.dispositivo}) {
     if (!(url.isScheme('https') || url.isScheme('http') && _local.contains(url.host)) ||
         url.host.isEmpty || url.userInfo.isNotEmpty || url.hasQuery || url.hasFragment) {
       throw const FormatException('La dirección debe empezar por https://');
@@ -52,6 +53,7 @@ class DestinoRemoto {
 
   Map<String, Object?> toJson() => {
         'nombre': nombre, 'url': '$url', 'token': token, 'huella': huella,
+        if (dispositivo != null) 'dispositivo': dispositivo,
         'plantilla': plantilla?.name, 'ventana': ventana,
       };
   factory DestinoRemoto.fromJson(Map j) => DestinoRemoto(
@@ -59,6 +61,7 @@ class DestinoRemoto {
         url: Uri.parse(j['url'] as String),
         token: j['token'] as String,
         huella: j['huella'] as String?,
+        dispositivo: j['dispositivo'] as String?,
         plantilla: ChatTemplate.values.asNameMap()[j['plantilla']],
         ventana: (j['ventana'] as num?)?.toInt(),
       );

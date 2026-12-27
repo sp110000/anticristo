@@ -38,7 +38,7 @@ class BotonPruebaPc extends StatelessWidget {
                 'El resultado no verifica el encargo completo.'),
             for (final d in destinos)
               ListTile(leading: const Icon(Icons.computer), title: const Text('Enviar y probar'),
-                subtitle: Text('${d.nombre} · ${d.url.authority}'),
+                subtitle: Text([d.nombre, d.url.authority, if (d.dispositivo != null) 'ID ${d.dispositivo}'].join(' · ')),
                 onTap: () => Navigator.pop(ctx, d)),
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
           ],

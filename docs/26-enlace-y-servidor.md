@@ -46,9 +46,9 @@ abrir puertos en el router: las direcciones de internet se rechazan.
 
 Solo en la edición Enlace, con la misma versión en ambos extremos.
 
-1. En el PC comparte el modelo y empareja el teléfono. Si el teléfono ya está
+1. En el PC activa Compartir. En el teléfono elige **Vincular solo para pruebas de Code** para mantener el modelo actual. Si el teléfono ya está
    emparejado, no hace falta repetir el proceso.
-2. Bajo el dispositivo en Ajustes → Otro equipo, activa **Autorizar una prueba
+2. Compara el ID de seis caracteres en ambos equipos. Bajo el dispositivo en Ajustes → Otro equipo, activa **Autorizar una prueba
    de Code**. Caduca a los cinco minutos, al usarlo o al dejar de compartir.
 3. En el teléfono abre Code → Terminal → **Probar en mi PC**. Revisa los nombres,
    el tamaño y el destino. Pulsa **Enviar y probar** solo si quieres transferir

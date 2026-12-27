@@ -207,6 +207,7 @@ class ServidorEnlace {
     res.headers.contentType = ContentType.json;
     res.write(jsonEncode({
       'clave': clave,
+      'dispositivo': equipos.de(clave)!.id.substring(0, 6),
       'prueba': pruebaDe(codigo, 'pc', nonce, _huella, clave),
     }));
     await res.close();

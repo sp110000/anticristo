@@ -81,7 +81,8 @@ class ClienteEnlace {
       if (!igual('${j['prueba']}', pruebaDe(codigo, 'pc', nonce, huella, clave))) {
         throw const EnlaceException('Ese equipo no es tu PC. No se ha guardado nada.');
       }
-      return DestinoRemoto(nombre: 'PC', url: base, token: clave, huella: huella);
+      return DestinoRemoto(nombre: 'PC', url: base, token: clave, huella: huella,
+          dispositivo: j['dispositivo'] as String?);
     } on HandshakeException {
       throw const EnlaceException('La conexión no es segura.');
     } on SocketException {

@@ -38,9 +38,16 @@ void main() {
     addTearDown(t.view.reset);
     await tester(const SettingsScreen());
     await t.pump();
-    expect(find.text('OTRO EQUIPO'), enlaceHabilitado ? findsOneWidget : findsNothing);
+    expect(find.text('Otro equipo'), enlaceHabilitado ? findsOneWidget : findsNothing);
+    if (enlaceHabilitado) {
+      await t.tap(find.text('Otro equipo'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+      expect(find.text('Vincular solo para pruebas de Code'), findsOneWidget);
+    }
     expect(find.textContaining('Conectar con mi PC'), enlaceHabilitado ? findsOneWidget : findsNothing);
     expect(find.textContaining('servidor propio'), enlaceHabilitado ? findsOneWidget : findsNothing);
+    await t.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('Code solo ofrece el PC en la edición Enlace', (t) async {
