@@ -66,9 +66,9 @@ const casos = [
       if (process.env.CAPTURA && n.endsWith('.pdf')) {
         await p.screenshot({ path: `${process.env.CAPTURA}.${n}.png` });
       }
-      // La flecha de volver es el primer botón de la pantalla.
-      await p.locator('flt-semantics[role="button"]').first().click({ force: true });
-      await p.waitForTimeout(600);
+      // El panel lateral también tiene botones antes del visor.
+      await p.getByRole('button', { name: /^(Back|Atrás|Volver|Regresar)$/i }).last().click();
+      await esperar(/inventario\.xlsx/, 'lista tras cerrar ' + n);
     }
     if (process.env.CAPTURA) await p.screenshot({ path: process.env.CAPTURA });
     assert.deepEqual(errores, []);

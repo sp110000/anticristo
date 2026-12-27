@@ -6,6 +6,7 @@ import 'package:test/test.dart';
 import 'package:vierordt/services/code/app_datos.dart';
 import 'package:vierordt/services/code/context_policy.dart';
 import 'package:vierordt/services/code/memoria_proyecto.dart';
+import 'package:vierordt/services/code/js_local.dart';
 import 'package:vierordt/services/code/memory_repo.dart';
 import 'package:vierordt/services/code/repository.dart';
 import 'package:vierordt/services/code/code_agent.dart';
@@ -118,7 +119,7 @@ void main() {
     expect(res.verificado, isFalse);
     expect(res.respuesta, contains('He parado'));
     expect(n, lessThanOrEqualTo(5));
-  }, testOn: 'linux');
+  }, testOn: 'linux', skip: JsLocal.disponible ? false : 'requiere QuickJS nativo');
 
   group('elige modelo', () {
     const gb = 1000000000;
