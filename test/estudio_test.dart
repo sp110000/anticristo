@@ -21,6 +21,44 @@ class _Memoria implements AlmacenSesion {
 }
 
 void main() {
+  test('terminal: trabaja en la copia, limita comandos y separa sesiones', () async {
+    final m = _Memoria();
+    final e = Estudio(almacen: m);
+    addTearDown(e.dispose);
+    const ruta = 'src/con espacio.js';
+    await e.abrirArchivos({ruta: 'const a = 1;\nconst b = 2;\n'});
+    await e.terminal('ls src');
+    expect(e.consola.last, contains(ruta));
+    expect(e.editar(ruta, 'const a = 1;\nconst b = 7;\n'), isTrue);
+    await e.terminal('read $ruta:2');
+    expect(e.consola.last, contains('2: const b = 7;'));
+    await e.terminal('search b = 7');
+    expect(e.consola.last, contains('$ruta:2'));
+    await e.terminal('diff $ruta');
+    expect(e.consola.last, contains('+const b = 7;'));
+    expect(e.repo!.original(ruta), contains('b = 2'));
+    await e.terminal('git status');
+    expect(e.consola.last, contains('carpeta local'));
+    await e.terminal('git commit');
+    expect(e.consola.last, contains('Usa git status'));
+    await e.terminal('write $ruta');
+    expect(e.consola.last, contains('Orden no disponible'));
+    expect(e.files!.contents(ruta), contains('b = 7'));
+    await e.terminal('test');
+    expect(e.consola.last, contains('No hay pruebas'));
+    expect(e.verificado, isFalse);
+    await e.terminal('search solo-en-terminal');
+    await e.guardarSesion();
+    expect(m.d['sesion'], isNot(contains('solo-en-terminal')));
+    await e.abrirArchivos({'otro.js':'const x = 1;'});
+    expect(e.historialTerminal, isEmpty);
+    expect(e.consola, isEmpty);
+    await e.terminal('status');
+    await e.terminal('clear');
+    expect(e.historialTerminal, isEmpty);
+    expect(e.consola, isEmpty);
+  });
+
   test('misma etiqueta, proyectos separados y memoria opcional tras reabrir', () async {
     final m = _Memoria();
     final e = Estudio(almacen: m);
