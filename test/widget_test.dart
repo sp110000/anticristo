@@ -18,6 +18,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:provider/provider.dart';
+import 'package:vierordt/screens/knowledge_screen.dart';
 import 'package:vierordt/main.dart';
 import 'package:vierordt/services/database_service.dart';
 import 'package:vierordt/services/rag_service.dart';
@@ -91,6 +93,19 @@ void main() {
       embedding: const [],
     ));
   }
+
+  testWidgets('Fuentes permite abrir el importador mientras Chat genera', (t) async {
+    final estado = AppState()..isLoading = true;
+    addTearDown(estado.dispose);
+    await t.pumpWidget(ChangeNotifierProvider.value(value: estado,
+      child: const MaterialApp(home: KnowledgeScreen())));
+    await t.tap(find.text('Añadir documentos'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.text('Documentos'), findsOneWidget);
+    expect(find.text('Ficheros de código'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
 
   testWidgets('El primer toque abre el teclado sin crear un chat', (t) async {
     await launchApp(t);
