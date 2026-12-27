@@ -10,6 +10,9 @@ void main() {
     final base = PoseCara.de(EstadoCara.espera, 0);
     expect(PoseCara.saludar(base, 0), same(base));
     expect(PoseCara.saludar(base, 0.4).sonrisa, 1);
+    expect(PoseCara.saludar(base, 0.4).guino, greaterThan(.8));
+    expect(PoseCara.saludar(base, 1.2).guino, 0);
+    expect(PoseCara.de(EstadoCara.espera, 1).cejaIzq, lessThan(-8));
     expect(PoseCara.saludar(base, 1.2), same(base));
     expect(PoseCara.de(EstadoCara.espera, 0.3).y, isNot(base.y));
   });

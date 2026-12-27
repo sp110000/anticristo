@@ -129,7 +129,8 @@ class _LogoIntelligenceState extends State<LogoIntelligence> with WidgetsBinding
     if (punto != null && widget.estado == EstadoCara.espera) {
       meta = PoseCara.entre(_pose.value, PoseCara(
         x: punto.dx * 28, y: punto.dy * 17 + meta.y * .45,
-        giro: punto.dx * .12, ojos: meta.ojos, sonrisa: .7,
+        giro: punto.dx * .12, ojos: meta.ojos, sonrisa: .85,
+        cejaIzq: meta.cejaIzq, cejaDer: meta.cejaDer,
       ), .26);
     }
     final inicio = _saludo;
@@ -211,6 +212,7 @@ class PoseCara {
     this.y = 0,
     this.giro = 0,
     this.ojos = 88,
+    this.guino = 0,
     this.cejaIzq = 0,
     this.cejaDer = 0,
     this.bocaAncho = 46,
@@ -221,7 +223,7 @@ class PoseCara {
     this.fase = 0,
   });
 
-  final double x, y, giro, ojos, cejaIzq, cejaDer, bocaAncho, bocaAlto;
+  final double x, y, giro, ojos, guino, cejaIzq, cejaDer, bocaAncho, bocaAlto;
 
   /// De 0 (no se ve) a 1.
   final double sonrisa, ondas, puntos;
@@ -253,7 +255,9 @@ class PoseCara {
           x: 16 * _mirada(c, 0.7, 1.9) - 16 * _mirada(c, 3.4, 4.8),
           y: 11 * _onda(t, 0.32) - 6 * _mirada(c, 3.4, 4.8),
           giro: 0.045 * _onda(t, 0.21),
-          sonrisa: t >= 45 ? 1 - _pulso(c, 0, 2) : .85,
+          sonrisa: t >= 45 ? 1 - _pulso(c, 0, 2) : .82 + .15 * _onda(t, .33),
+          cejaIzq: -14 * _mirada(c, .7, 1.9) + 3 * _onda(t, .4),
+          cejaDer: -13 * _mirada(c, 3.4, 4.8) - 3 * _onda(t, .4),
           ojos: 88 - 76 * cierre - (t >= 45 ? 42 * _pulso(c, 0, 2) : 0),
           bocaAlto: 18 + (t >= 45 ? 36 * _pulso(c, 0, 2) : 0),
         );
@@ -311,6 +315,7 @@ class PoseCara {
       y: -9 * _onda(segundos, 1.5),
       giro: 0.08 * _onda(segundos, 1),
       sonrisa: 1,
+      guino: _pulso(segundos, .24, .62),
       cejaIzq: -12,
       cejaDer: -8,
     ), Curves.easeOut.transform(peso));
@@ -323,6 +328,7 @@ class PoseCara {
       y: m(a.y, b.y),
       giro: m(a.giro, b.giro),
       ojos: m(a.ojos, b.ojos),
+      guino: m(a.guino, b.guino),
       cejaIzq: m(a.cejaIzq, b.cejaIzq),
       cejaDer: m(a.cejaDer, b.cejaDer),
       bocaAncho: m(a.bocaAncho, b.bocaAncho),
@@ -335,7 +341,7 @@ class PoseCara {
   }
 
   List<double> get _v => [
-        x, y, giro, ojos, cejaIzq, cejaDer, bocaAncho, bocaAlto, //
+        x, y, giro, ojos, guino, cejaIzq, cejaDer, bocaAncho, bocaAlto, //
         sonrisa, ondas, puntos, fase
       ];
 
@@ -387,8 +393,6 @@ class PintorCara extends CustomPainter {
         ..rotate(p.giro * .42)
         ..scale(.80)
         ..translate(-306, -238.5);
-      pieza(-44, 152, 62, 174, 24);
-      pieza(594, 152, 62, 174, 24);
       pieza(0, 0, ancho, alto, 78);
       canvas.drawRRect(pantalla, Paint()..color = AppColors.sidebar);
     }
@@ -431,7 +435,7 @@ class PintorCara extends CustomPainter {
         continue;
       }
       canvas.drawOval(
-          Rect.fromCenter(center: Offset(x, 251), width: 59, height: p.ojos),
+          Rect.fromCenter(center: Offset(x, 251), width: 59, height: p.ojos * (x > 0 ? 1 - .87 * p.guino : 1)),
           naranja);
     }
 

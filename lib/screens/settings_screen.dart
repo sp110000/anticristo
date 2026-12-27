@@ -13,6 +13,7 @@ import 'package:provider/provider.dart';
 import '../app_colors.dart';
 import '../widgets/marca_autor.dart';
 import '../app_state.dart';
+import '../services/model_manager.dart';
 import '../app_version.dart';
 import 'model_management_screen.dart';
 import 'mis_modelos_screen.dart';
@@ -42,8 +43,16 @@ class SettingsScreen extends StatelessWidget {
         child: Center(child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 680),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Entrada(child: Text('Ajustes', style: TextStyle(
-              fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: -1))),
+            SizedBox(width: double.infinity, child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 10,
+              children: [
+                const Entrada(child: Text('Ajustes', style: TextStyle(
+                  fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: -1))),
+                _EstadoMotor(app: context.read<AppState>()),
+              ],
+            )),
             const SizedBox(height: 16),
             const _Apariencia(),
             const SizedBox(height: 16),
@@ -59,67 +68,12 @@ class SettingsScreen extends StatelessWidget {
             _detalle(context, Icons.wifi, 'Internet', const _InternetSection()),
             const _LegalSection(),
             const SizedBox(height: 22),
-            _buildEngineStatus(context.watch<AppState>()),
-            const SizedBox(height: 18),
+
             Center(child: Text('Intelligence v$kAppVersion', style: TextStyle(color: AppColors.muted))),
             Center(child: MarcaAutor(color: AppColors.muted)),
           ],
         ),
         )),
-      ),
-    );
-  }
-
-  Widget _buildEngineStatus(AppState state) {
-    String label;
-    Color color;
-    IconData icon;
-
-    if (state.nativeModelAvailable) {
-      label = 'Motor IA Local (GGUF) — Offline 100%';
-      color = AppColors.success;
-      icon = Icons.memory_rounded;
-    } else {
-      label = 'Modo Offline Básico (sin motor IA)';
-      color = AppColors.danger;
-      icon = Icons.key_off_rounded;
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.4)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, color: color, size: 20),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Motor activo',
-                    style: TextStyle(
-                        color: color,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600)),
-                Text(label,
-                    style:
-                        TextStyle(color: AppColors.text, fontSize: 13)),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -135,10 +89,16 @@ class SettingsScreen extends StatelessWidget {
 
   Widget _detalle(BuildContext context, IconData icon, String title, Widget child) =>
     _fila(context, icon, title, Scaffold(
-      appBar: AppBar(title: Text(title), centerTitle: true),
+      appBar: AppBar(),
       body: Align(alignment: Alignment.topCenter, child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 680),
-        child: ListView(padding: const EdgeInsets.all(16), children: [Entrada(child: child)]))),
+        child: ListView(padding: const EdgeInsets.symmetric(horizontal: 20), children: [
+          Entrada(child: Text(title, style: const TextStyle(fontSize: 28,
+            fontWeight: FontWeight.w700, letterSpacing: -.8))),
+          const SizedBox(height: 20),
+          Entrada(child: child),
+          const SizedBox(height: 24),
+        ]))),
     ));
 }
 
@@ -170,40 +130,29 @@ class _ApiSectionState extends State<_ApiSection> {
   @override
   Widget build(BuildContext context) {
     Widget fila(String etiqueta, String valor) => Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 90,
-                child: Text(etiqueta,
-                    style: TextStyle(
-                        color: AppColors.textMuted, fontSize: 12)),
-              ),
-              Expanded(
-                child: SelectableText(etiqueta == 'Token' ? '••••••••••••' : valor,
-                    style: const TextStyle(
-                        fontFamily: 'JetBrainsMono', fontSize: 12)),
-              ),
-              IconButton(
-                tooltip: 'Copiar',
-                iconSize: 16,
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.copy_rounded),
-                onPressed: () => _copiar(valor, etiqueta),
-              ),
-            ],
-          ),
-        );
-    return Container(
-      padding: const EdgeInsets.fromLTRB(4, 4, 12, 12),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-      ),
+      padding: const EdgeInsets.only(top: 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(etiqueta, style: const TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 6),
+        Container(
+          padding: const EdgeInsets.only(left: 12),
+          decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: AppColors.line)),
+          child: Row(children: [
+            Expanded(child: SelectableText(etiqueta == 'Token' ? '••••••••••••' : valor,
+              style: const TextStyle(fontFamily: 'JetBrainsMono', fontSize: 13))),
+            IconButton(tooltip: 'Copiar', icon: const Icon(Icons.copy_rounded, size: 18),
+              onPressed: () => _copiar(valor, etiqueta)),
+          ]),
+        ),
+      ]));
+    return SizedBox(
+      width: double.infinity,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SwitchListTile(
+            contentPadding: EdgeInsets.zero,
             value: _api.running,
             onChanged: _ocupado ? null : _cambiar,
             title: const Text('API compatible con OpenAI',
@@ -231,6 +180,7 @@ class _ApiSectionState extends State<_ApiSection> {
                   fila('URL base', _api.baseUrl),
                   fila('Token', _api.token),
                   fila('Modelo', 'vierordt'),
+                  const SizedBox(height: 14),
                   TextButton(
                     onPressed: () async {
                       await _api.regenerarToken();
@@ -351,9 +301,10 @@ class _InternetSection extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: BusquedaInternet.instance,
         builder: (context, _) => Material(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(12),
-          child: SwitchListTile(
+        color: AppColors.bg,
+        child: SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          secondary: const Icon(Icons.wifi),
             title: Text('Buscar en internet',
                 style: TextStyle(color: AppColors.text)),
             subtitle: Text(
@@ -391,11 +342,8 @@ class _GpuSection extends StatelessWidget {
         }
         final pendiente = gpu.enabled != gpu.activeThisRun;
         return Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(12),
-          ),
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: AppColors.line))),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -426,4 +374,120 @@ class _GpuSection extends StatelessWidget {
       },
     );
   }
+}
+
+class _EstadoMotor extends StatelessWidget {
+  const _EstadoMotor({required this.app, this.detalle = false});
+  final AppState app;
+  final bool detalle;
+
+  @override
+  Widget build(BuildContext context) {
+    final motor = ModelManager.instance;
+    return ListenableBuilder(
+      listenable: Listenable.merge([motor, app]),
+      builder: (context, _) {
+        const id = ModelId.general;
+        final estado = app.isLoadingModel ? ModelState.loading : motor.getState(id);
+        final (texto, color, mensaje) = switch (estado) {
+          ModelState.ready => ('IA activa', AppColors.success, 'El motor está listo para responder.'),
+          ModelState.loading => ('Cargando', AppColors.teal, 'Preparando el modelo.'),
+          ModelState.downloading => ('Cargando', AppColors.teal, 'Descargando el modelo.'),
+          ModelState.error => ('Error', AppColors.danger, motor.getError(id) ?? 'El modelo no se pudo cargar.'),
+          ModelState.unloading => ('IA inactiva', AppColors.muted, 'Liberando memoria.'),
+          ModelState.downloaded => ('IA inactiva', AppColors.muted, 'Modelo disponible, aún sin cargar.'),
+          ModelState.notDownloaded => ('IA inactiva', AppColors.muted, 'Elige un modelo para empezar.'),
+        };
+        if (detalle) {
+          final nombre = app.loadingModelName != null && app.isLoadingModel
+              ? app.loadingModelName : motor.activeModelName ?? motor.fichaActiva?.nombre;
+          return SafeArea(child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(22, 0, 22, 24),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(texto, style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 22)),
+              const SizedBox(height: 12),
+              if (nombre != null) Text(nombre, style: const TextStyle(fontWeight: FontWeight.w600)),
+              Text(mensaje),
+              const SizedBox(height: 20),
+              FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Mis modelos')),
+            ]),
+          ));
+        }
+        return TextButton(
+          style: TextButton.styleFrom(
+            foregroundColor: color, backgroundColor: color.withValues(alpha: .10),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            shape: const StadiumBorder(), minimumSize: const Size(48, 36),
+          ),
+          onPressed: () async {
+            final abrir = await showModalBottomSheet<bool>(
+              context: context, showDragHandle: true,
+              builder: (_) => _EstadoMotor(app: app, detalle: true));
+            if (abrir == true && context.mounted) {
+              Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const MisModelosScreen()));
+            }
+          },
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            _Pulso(estado: estado, color: color),
+            const SizedBox(width: 6),
+            Flexible(child: Text(texto, style: const TextStyle(fontWeight: FontWeight.w700))),
+            const Icon(Icons.chevron_right, size: 18),
+          ]),
+        );
+      },
+    );
+  }
+}
+
+class _Pulso extends StatefulWidget {
+  const _Pulso({required this.estado, required this.color});
+  final ModelState estado;
+  final Color color;
+
+  @override
+  State<_Pulso> createState() => _PulsoState();
+}
+
+class _PulsoState extends State<_Pulso> with SingleTickerProviderStateMixin {
+  late final reloj = AnimationController(vsync: this, duration: const Duration(milliseconds: 2100));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (WidgetsBinding.instance is WidgetsFlutterBinding &&
+        TickerMode.of(context) && !MediaQuery.disableAnimationsOf(context)) {
+      if (!reloj.isAnimating) reloj.repeat();
+    } else {
+      reloj.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    reloj.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(dimension: 18,
+    child: AnimatedBuilder(animation: reloj, builder: (_, _) {
+      final t = reloj.isAnimating ? reloj.value : 0.0;
+      final color = widget.color;
+      if (widget.estado == ModelState.loading || widget.estado == ModelState.downloading) {
+        return Transform.rotate(angle: t * 12.56637, child: CircularProgressIndicator(
+          value: .72, strokeWidth: 2, color: AppColors.orange));
+      }
+      final error = widget.estado == ModelState.error;
+      final activo = widget.estado == ModelState.ready;
+      final fase = error ? (t < .44 ? (t / .22) % 1 : 1.0) : t;
+      final aire = Curves.easeInOut.transform(1 - (2 * t - 1).abs());
+      return Stack(alignment: Alignment.center, children: [
+        if (activo || error)
+          _punto(10 + 8 * fase, color.withValues(alpha: .25 * (1 - fase))),
+        _punto(activo || error ? 9 : 8 + 2 * aire, color),
+      ]);
+    }));
+
+  Widget _punto(double lado, Color color) => Container(width: lado, height: lado,
+    decoration: BoxDecoration(shape: BoxShape.circle, color: color));
 }

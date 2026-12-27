@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 
 import '../widgets/movimiento.dart';
+import '../app_colors.dart';
 import 'package:vierordt/services/catalog/model_catalog.dart';
 import 'package:vierordt/services/embedding/embedding_model.dart';
 import 'package:vierordt/services/model_manager.dart';
@@ -48,7 +49,7 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
       ),
       body: ListView(
         padding: EdgeInsets.symmetric(vertical: 16, horizontal:
-          ((MediaQuery.sizeOf(context).width - 1040) / 2).clamp(16.0, 360.0).toDouble()),
+          ((MediaQuery.sizeOf(context).width - 760) / 2).clamp(16.0, 360.0).toDouble()),
         children: [
           ..._buildCatalogSection(),
           const Divider(height: 40),
@@ -303,21 +304,13 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
           else if (e.codigo > 0) 'sirve para programar',
           if (tooBig) 'puede ir lento o no caber en memoria',
         ].join(' · ')),
-        leading: Icon(
-          installed
-              ? Icons.check_circle
-              : recommended
-                  ? Icons.star
-                  : Icons.memory,
-          color: installed
-              ? Colors.green
-              : recommended
-                  ? Colors.amber.shade700
-                  : null,
-        ),
+        leading: const Icon(Icons.view_in_ar_outlined),
         trailing: installed
-            ? const Text('Instalado')
-            : TextButton(
+            ? Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                decoration: BoxDecoration(color: AppColors.success.withValues(alpha: .1),
+                  borderRadius: BorderRadius.circular(8)),
+                child: Text('✓ Instalado', style: TextStyle(color: AppColors.success, fontWeight: FontWeight.w600)))
+            : OutlinedButton(
                 onPressed: busy ? null : () => _confirmInstall(e),
                 child:
                     const Text('Instalar'),
