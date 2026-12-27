@@ -5,6 +5,10 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.16.1] - 2026-12-27
+
+- Monitor con peana, expresión e inclinación animada en ambos temas. Separación entre acciones de proyecto y modelos.
+
 ## [1.16.0] - 2026-12-27
 
 - Inicio con monitor animado, acceso directo al chat y acciones compactas. Menú lateral adaptado al tema.

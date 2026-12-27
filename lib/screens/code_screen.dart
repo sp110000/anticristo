@@ -698,8 +698,8 @@ class _CodeScreenState extends State<CodeScreen> {
 
   Widget _inicio() => Center(child: ConstrainedBox(
     constraints: const BoxConstraints(maxWidth: 420),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const SizedBox(height: 18),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [
+      const SizedBox(height: 10),
       const Icon(Icons.folder_open_outlined, size: 72),
       const SizedBox(height: 14),
       const Text('Abre un proyecto', textAlign: TextAlign.center,
@@ -710,9 +710,9 @@ class _CodeScreenState extends State<CodeScreen> {
             'proyecto no cambia hasta que lo aceptes.',
         textAlign: TextAlign.center,
         style: TextStyle(color: AppColors.textMuted, height: 1.45)),
-    const SizedBox(height: 22),
+    const SizedBox(height: 6),
           if (LocalRepo.supported || kIsWeb)
-            FilledButton.icon(
+            OutlinedButton.icon(
                 onPressed: e.bloqueado ? null : () => _intentar(_carpeta),
                 icon: const Icon(Icons.folder_open, size: 18),
                 label: const Text(kIsWeb ? 'Abrir carpeta' : 'Abrir repositorio')),

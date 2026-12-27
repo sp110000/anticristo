@@ -155,7 +155,7 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
               ),
 
             if (!widget.soloMotor) ...[
-        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [
               if (_selector.isSupported)
                 FilledButton.icon(
                     onPressed: ocupado
