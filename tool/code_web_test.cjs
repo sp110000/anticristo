@@ -9,6 +9,22 @@ const {execFileSync} = require('node:child_process');
    page.on('pageerror',e=>console.error(e));
    await page.goto('http://127.0.0.1:8188/');
    await page.waitForFunction(()=>!!window.anticristoWorkspace);
+   const map = (file,src)=>page.evaluate(async ([f,s])=>
+     JSON.parse(await window.intelligenceSymbols(f,s)),[file,src]);
+   for(const [file,src] of [
+     ['a.js','// function fake() {}\nfunction real() {}'],
+     ['a.jsx','const real = <b/>;'],['a.ts','interface real {}'],
+     ['a.tsx','const real = () => <b/>;'],['a.py','def real():\n    pass'],
+     ['a.json','{"real":true}']
+   ]) {
+     const tree = await map(file,src);
+     assert.equal(tree.items.length,0,file);
+     assert.equal(tree.symbols.length,1,file);
+     assert.match(tree.symbols[0].name,/real/);
+     if(file==='a.js') assert.equal(tree.symbols[0].selectionRange.start.line,1);
+   }
+   assert((await map('a.js','function broken( {')).items.length>0);
+   console.log('Tree-sitter LSP OK');
    const run=files=>page.evaluate(async data=>JSON.parse(
       await window.anticristoWorkspace.test(JSON.stringify(data))),files);
    const sample={'lib/add.js':'module.exports=(a,b)=>a-b;',
