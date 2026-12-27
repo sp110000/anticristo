@@ -5,12 +5,12 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
-## [Sin publicar]
+## [1.14.0] - 2026-12-26
 
 ### Intelligence
 - **Anticristo pasa a llamarse Intelligence**, y Anticristo Code, Intelligence Code. Las carpetas de
-  datos, el paquete de Android y los nombres de las descargas no cambian: al actualizar no se
-  pierde nada. En Linux la orden es `intelligence-code`; `anticristo-code` sigue valiendo.
+  datos, el paquete de Android y los nombres de las descargas no cambian: al actualizar se
+  conservan los datos locales de las apps instaladas. En la web, cada dominio tiene su propio almacenamiento. En Linux la orden es `intelligence-code`; `anticristo-code` sigue valiendo.
 - **Logo nuevo que reacciona**: en espera parpadea y mira a los lados, escucha mientras escribes,
   piensa, mueve la boca al responder o al leer en voz alta, y sonríe al terminar.
 - **Naranja #FF6A13** de historiasclinicas.net en lugar del rojo.
@@ -23,7 +23,10 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - El catálogo se pide a la dirección nueva y, si no responde, a la anterior.
 
 ### Intelligence Code
-- **Proyectos desde cero en cualquier lenguaje.** Reconoce el lenguaje del encargo, pone la
+- Memoria por proyecto, límites de gasto, puntos de control y evaluación de candidatos.
+- Generación de pruebas compatible con Java 11 y ejecución de Dart con el SDK de Flutter de solo lectura.
+- En [22 tareas con Qwen 3.5 4B](https://github.com/sp110000/anticristo/actions/runs/52028743648), la revisión preliminar y 1.13.0 resolvieron 18 cada una. El tiempo acumulado aumentó un 24 %. La prueba excluye proyectos nuevos.
+- **Proyectos desde cero en varios lenguajes.** Reconoce el lenguaje del encargo, pone la
   configuración, reparte el código en archivos y los escribe de uno en uno. Una carpeta vacía ya se
   puede abrir; antes daba error. En el escritorio, «Proyecto nuevo» crea una carpeta en
   Documentos/Intelligence, donde se compila y se prueba lo que haya instalado.

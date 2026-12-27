@@ -6,7 +6,7 @@
 // Fuente única de verdad para la versión visible de la app.
 //
 // Debe mantenerse alineada con el campo `version` de `pubspec.yaml`
-// (actualmente `1.13.0+29`; lo comprueba test/app_version_test.dart). No se usa `package_info_plus` para no añadir una
+// (actualmente `1.14.0+30`; lo comprueba test/app_version_test.dart). No se usa `package_info_plus` para no añadir una
 // dependencia nueva a un proyecto offline; al actualizar la versión, cambia
 // AMBOS sitios (este archivo y `pubspec.yaml`).
-const String kAppVersion = '1.13.0';
+const String kAppVersion = '1.14.0';

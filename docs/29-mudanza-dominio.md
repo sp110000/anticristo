@@ -1,49 +1,15 @@
-# Mudanza a intelligence.historiasclinicas.net
+# Intelligence en producción
 
-Qué hay hoy (comprobado el 26-12-2026):
+La dirección oficial es https://intelligence.historiasclinicas.net/ desde el 26 de diciembre de 2026. GitHub Pages despliega desde main en sp110000/anticristo. El nombre del repositorio y los identificadores internos se conservan por compatibilidad.
 
-| Dirección | Quién la sirve |
-|---|---|
-| `anticristo.historiasclinicas.net` | GitHub Pages del repositorio `sp110000/anticristo` (`.github/workflows/pages.yml`) |
-| `vierordt.historiasclinicas.net` | GitHub Pages de `sp110000/vierordt-redirect`: solo redirige a `anticristo.` |
-| `historiasclinicas.net/vierordt/` | Aviso de mudanza, del repositorio `sp110000/historiasclinicas_net` |
+## Datos del navegador
 
-Las dos primeras son un CNAME a `sp110000.github.io.` en Namecheap.
+El navegador separa chats, documentos y modelos por origen. Si todavía tienes acceso al dominio anterior, exporta las conversaciones que quieras conservar antes de borrar datos. Los modelos pueden requerir otra descarga. Las instalaciones nativas mantienen sus carpetas.
 
-## Antes de empezar
+## Catálogo y actualizaciones
 
-- **Los datos no se mudan solos.** El navegador guarda chats, documentos y modelos por dirección.
-  En la nueva se empieza de cero: exporta antes las conversaciones que quieras conservar. Las apps
-  de Windows, Linux y Android no se ven afectadas.
-- Las apps ≤ 1.13.0 piden el catálogo nuevo a `anticristo.`. Sin esa dirección, el botón
-  «Actualizar catálogo» falla en ellas y siguen con el que traen. Las posteriores usan la nueva.
+A partir de 1.14.0 el catálogo se solicita al dominio nuevo con respaldo en el anterior. Las versiones hasta 1.13.0 dependen del anterior para actualizar el catálogo. Si falla, mantienen la copia incluida. Los archivos de [descarga](https://github.com/sp110000/anticristo/releases/latest) conservan sus nombres.
 
-## 1. Crear la nueva
+## Comprobación tras publicar
 
-1. Namecheap → Domain List → `historiasclinicas.net` → **Manage** → **Advanced DNS** →
-   **Add New Record**: tipo `CNAME Record`, host `intelligence`, valor `sp110000.github.io.`, TTL
-   automático.
-2. GitHub → repositorio `anticristo` → Settings → Pages → **Custom domain**: escribe
-   `intelligence.historiasclinicas.net` y pulsa **Save**. Desde ese momento `anticristo.` deja de
-   abrir la app.
-3. Cuando termine la comprobación de DNS, marca **Enforce HTTPS**. El certificado puede tardar.
-4. Abre la dirección nueva y comprueba que carga. Si no, en Actions lanza **Publicar web**.
-
-## 2. Retirar las antiguas
-
-Primero el DNS y después GitHub: un CNAME que apunta a GitHub Pages sin que nadie lo use lo puede
-reclamar otra persona y publicar en tu dirección.
-
-1. Namecheap → Advanced DNS → borra el CNAME con host `anticristo`.
-2. Borra también el CNAME con host `vierordt`.
-3. GitHub → repositorio `vierordt-redirect` → Settings → Pages → **Unpublish site**.
-
-Para que los enlaces antiguos sigan llegando un tiempo, en lugar de borrarlas: cambia la dirección
-de destino en `vierordt-redirect` y deja su CNAME. Cada repositorio admite un solo dominio, así que
-`anticristo.` necesitaría su propio repositorio de redirección.
-
-## 3. Lo que apunta a la dirección antigua
-
-En `sp110000/historiasclinicas_net`: `.github/workflows/pages.yml`,
-`lib/core/vierordt/abrir_vierordt_web.dart`, `tool/vierordt_mudanza.html` y `web/conoce.html`.
-Conviene cambiarlo entre los pasos 1 y 2.
+Verifica la ejecución de Pages, abre la web en una sesión limpia y comprueba la identidad de Intelligence, el menú de Code y la versión en Ajustes. Comprueba los instaladores con SHA256SUMS.txt de la misma versión.

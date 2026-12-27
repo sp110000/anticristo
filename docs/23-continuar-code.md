@@ -1,6 +1,6 @@
 # Continuar Intelligence Code
 
-Estado de la 1.11.0. Uso:
+Versión 1.14.0. [Auditoría y resultados por tarea](https://github.com/sp110000/anticristo/blob/a97854c8adfe9323921d399d88149c87e398dd13/docs/auditoria-intelligence.md). Prioridades de la siguiente fase: medir de nuevo js-tildes y js-duracion, reducir latencia y validar proyectos Flutter completos. Uso:
 [anticristo-code.md](anticristo-code.md).
 
 > Fusionar en `main` actualiza la web (`pages.yml`); si además cambia
