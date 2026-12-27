@@ -56,9 +56,13 @@ class CuadernoScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: Entrada(child: ListView(
+      body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760),
+        child: Entrada(child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
+          const SizedBox(height: 12),
+          const Text('Cuaderno', style: TextStyle(fontSize: 26, letterSpacing: -.7, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 16),
           FilledButton.icon(
             onPressed: listo ? () => _abrirChat(context) : null,
             icon: const Icon(Icons.forum_outlined),
@@ -134,7 +138,7 @@ class CuadernoScreen extends StatelessWidget {
                   onChanged: (v) => state.ponerFuente(id, d.id, v)),
             ]),
         ],
-      )),
+      )))),
     );
   }
 

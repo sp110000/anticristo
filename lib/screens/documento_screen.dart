@@ -130,7 +130,7 @@ class _DocumentoScreenState extends State<DocumentoScreen> {
     return Center(
       child: Container(
         key: citado ? _citado : null,
-        constraints: const BoxConstraints(maxWidth: 760),
+        constraints: const BoxConstraints(maxWidth: 690),
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -169,7 +169,7 @@ class _DocumentoScreenState extends State<DocumentoScreen> {
                             ? _tabla(t)
                             : Text(t,
                                 style:
-                                    const TextStyle(fontSize: 16, height: 1.62)),
+                                    const TextStyle(fontSize: 18, height: 1.72)),
                     ]),
           ),
         ]),

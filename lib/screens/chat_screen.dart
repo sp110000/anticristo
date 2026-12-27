@@ -613,14 +613,14 @@ class _ChatScreenState extends State<ChatScreen> {
         constraints: const BoxConstraints(maxWidth: 640),
         child: Column(
         children: [
-          CaraViva(cambios: _senales, estado: _cara, escritura: _controller, size: 76),
+          CaraViva(cambios: _senales, estado: _cara, escritura: _controller, size: 126),
           const SizedBox(height: 18),
           Text('¿En qué te ayudo?',
               textAlign: TextAlign.center,
               style: TextStyle(
                   color: AppColors.text,
-                  fontSize: 26,
-                  letterSpacing: -0.6,
+                  fontSize: 32,
+                  letterSpacing: -1.1,
                   fontWeight: FontWeight.w700)),
           const SizedBox(height: 6),
           Text(
@@ -696,7 +696,8 @@ class _ChatScreenState extends State<ChatScreen> {
             12, 4, 12, 12 + MediaQuery.of(context).padding.bottom),
         child: MarcoEntrada(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ConstrainedBox(
+          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Expanded(child: ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 180),
             child: Focus(
               onKeyEvent: _tecla,
@@ -719,23 +720,8 @@ class _ChatScreenState extends State<ChatScreen> {
                 textInputAction: TextInputAction.newline,
               ),
             ),
-          ),
-          Row(children: [
-            IconButton(
-              tooltip: 'Buscar en internet',
-              onPressed: state.isLoading ? null : _buscar,
-              icon: Icon(Icons.travel_explore_rounded,
-                  size: 22, color: AppColors.textMuted),
-            ),
-            Expanded(
-              child: ElegirFuentes(
-                  state: state,
-                  conversationId: widget.conversationId,
-                  aFondo: _aFondo,
-                  alCambiar: (v) => setState(() => _aFondo = v)),
-            ),
-            const SizedBox(width: 6),
-            // Mientras genera, el botón detiene. Sin texto se ve apagado.
+            )),
+                        // Mientras genera, el botón detiene. Sin texto se ve apagado.
             ValueListenableBuilder(
               valueListenable: _controller,
               builder: (_, valor, __) => IconButton.filled(
@@ -763,6 +749,22 @@ class _ChatScreenState extends State<ChatScreen> {
                     key: ValueKey(state.isLoading), size: 22)),
               ),
             ),
+          ]),
+          Row(children: [
+            IconButton(
+              tooltip: 'Buscar en internet',
+              onPressed: state.isLoading ? null : _buscar,
+              icon: Icon(Icons.travel_explore_rounded,
+                  size: 22, color: AppColors.textMuted),
+            ),
+            Expanded(
+              child: ElegirFuentes(
+                  state: state,
+                  conversationId: widget.conversationId,
+                  aFondo: _aFondo,
+                  alCambiar: (v) => setState(() => _aFondo = v)),
+            ),
+
           ]),
         ]),
         ),

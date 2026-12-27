@@ -41,12 +41,16 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
       backgroundColor: AppColors.bg,
       appBar: AppBar(
         title: Row(children: [
-          LogoIntelligence(size: 31, estado: state.isImportingDocument
+          LogoIntelligence(size: 42, estado: state.isImportingDocument
               ? EstadoCara.pensando : EstadoCara.espera),
           const SizedBox(width: 10),
           const Flexible(child: Text('Fuentes')),
         ]),
         actions: [
+          FilledButton.icon(
+            onPressed: state.isImportingDocument ? null : () => _elegirImportacion(state),
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: Text(state.isImportingDocument ? 'Procesando…' : 'Añadir')),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             onPressed: () => state.loadDocuments(),
@@ -55,30 +59,14 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
       ),
       body: Stack(
         children: [
-          Entrada(child: _buildBody(state)),
+          Align(alignment: Alignment.topCenter, child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 820),
+            child: Entrada(child: _buildBody(state)))),
           // Overlay de importación: feedback claro mientras se sube/indexa.
           if (state.isImportingDocument) _buildImportOverlay(state),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed:
-            state.isImportingDocument ? null : () => _elegirImportacion(state),
-        backgroundColor:
-            state.isImportingDocument ? AppColors.textMuted : AppColors.orange,
-        icon: state.isImportingDocument
-            ? const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                    strokeWidth: 2, color: Colors.white),
-              )
-            : const Icon(Icons.add_rounded, color: Colors.white),
-        label: Text(
-          state.isImportingDocument ? 'Procesando…' : 'Añadir',
-          style:
-              const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-      ),
+
     );
   }
 
@@ -140,9 +128,13 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
     }
 
     if (state.documents.isEmpty && state.cuadernos.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
+      return Center(child: SingleChildScrollView(
+        padding: const EdgeInsets.all(26),
+        child: Column(children: [
+          Icon(Icons.folder_copy_outlined, size: 58, color: AppColors.teal),
+          const SizedBox(height: 18),
+          const Text('Tu biblioteca', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 27)),
+          const SizedBox(height: 10),
           child: Text(
             'Añade PDF, Word, Excel, presentaciones, libros, imágenes, texto o '
             'tu código, y pregunta sobre ellos.\nTodo se queda en tu '
@@ -150,8 +142,11 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.textMuted, height: 1.5),
           ),
-        ),
-      );
+          const SizedBox(height: 18),
+          OutlinedButton.icon(onPressed: () => _nuevoCuaderno(state),
+            icon: const Icon(Icons.add), label: const Text('Nuevo cuaderno')),
+        ]),
+      ));
     }
 
     final q = _query.trim().toLowerCase();
@@ -263,15 +258,16 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
     // borrado del fichero físico para estas rutas sintéticas.
 
     return Card(
-      color: AppColors.bg,
-      margin: EdgeInsets.zero,
-      shape: Border(bottom: BorderSide(color: AppColors.line)),
+      color: AppColors.surface,
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: ListTile(
         onTap: () => Navigator.push(
             context,
             MaterialPageRoute<void>(
                 builder: (_) => DocumentoScreen(documentId: doc.id))),
-        leading: Icon(iconoDocumento(doc.name), color: AppColors.orange),
+        leading: CircleAvatar(backgroundColor: AppColors.surface2,
+          child: Icon(iconoDocumento(doc.name), color: AppColors.teal)),
         title: Text(
           doc.name,
           style: TextStyle(

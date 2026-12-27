@@ -47,12 +47,14 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
         title: const Entrada(child: Text('Gestión de Modelos')),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16.0),
+        padding: EdgeInsets.symmetric(vertical: 16, horizontal:
+          ((MediaQuery.sizeOf(context).width - 1040) / 2).clamp(16.0, 360.0).toDouble()),
         children: [
+          ..._buildCatalogSection(),
+          const Divider(height: 40),
           _buildSemanticCard(),
           if (LectorVision.motor != null) const TarjetaVision(),
           ..._modelManager.models.values.map(_buildModelTile),
-          ..._buildCatalogSection(),
         ],
       ),
     );

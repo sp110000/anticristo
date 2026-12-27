@@ -223,8 +223,8 @@ class PoseCara {
         final cierre = math.max(_pulso(c, 2.2, 2.42), _pulso(c, 5.6, 5.82));
         return PoseCara(
           x: 16 * _mirada(c, 0.7, 1.9) - 16 * _mirada(c, 3.4, 4.8),
-          y: 5 * _onda(t, 0.32) - 6 * _mirada(c, 3.4, 4.8),
-          giro: 0.022 * _onda(t, 0.21),
+          y: 11 * _onda(t, 0.32) - 6 * _mirada(c, 3.4, 4.8),
+          giro: 0.045 * _onda(t, 0.21),
           ojos: 88 - 76 * cierre - (t >= 45 ? 42 * _pulso(c, 0, 2) : 0),
           bocaAlto: 18 + (t >= 45 ? 36 * _pulso(c, 0, 2) : 0),
         );

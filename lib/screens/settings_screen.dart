@@ -35,7 +35,7 @@ class SettingsScreen extends StatelessWidget {
       backgroundColor: AppColors.bg,
       appBar: AppBar(
         title: const Row(children: [
-          LogoIntelligence(size: 31),
+          LogoIntelligence(size: 42),
           SizedBox(width: 10),
           Flexible(child: Text('Ajustes')),
         ]),
@@ -47,10 +47,23 @@ class SettingsScreen extends StatelessWidget {
           child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const _SectionHeader(label: 'APARIENCIA'),
             const _Apariencia(),
+            const SizedBox(height: 22),
+            Material(color: AppColors.surface, borderRadius: BorderRadius.circular(18),
+              clipBehavior: Clip.antiAlias, child: Column(children: [
+                            Entrada(child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+              leading: const Icon(Icons.memory_outlined),
+              title: const Text('Mis modelos'),
+              subtitle: const Text('Importar GGUF y ajustar el motor'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const MisModelosScreen())),
+            )),
+                Divider(height: 1, indent: 54, color: AppColors.line),
+                _buildNativeSection(context),
+              ])),
             const SizedBox(height: 20),
-            const _SectionHeader(label: 'MOTOR IA ACTIVO'),
             // Usamos ListenableBuilder para reconstruir solo este widget
             // cuando cambie `nativeModelAvailable` en AppState.
             ListenableBuilder(
@@ -60,17 +73,7 @@ class SettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 20),
 
-            _buildNativeSection(context),
-            Entrada(child: ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.memory_outlined),
-              title: const Text('Mis modelos'),
-              subtitle: const Text('Importar GGUF y ajustar el motor'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => const MisModelosScreen())),
-            )),
-            const SizedBox(height: 20),
+
 
             if (GpuSettings.instance.supported) ...[
               const _SectionHeader(label: 'ACELERACIÓN POR GPU'),
@@ -160,43 +163,13 @@ class SettingsScreen extends StatelessWidget {
   }
 
   Widget _buildNativeSection(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        children: [
-          Text(
-            'Elige el modelo de IA del catálogo según la memoria de tu equipo, '
-            'activa la búsqueda por significado en tus documentos o libera '
-            'espacio.',
-            style: TextStyle(
-                color: AppColors.textMuted, fontSize: 12, height: 1.5),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              icon: const Icon(Icons.data_object_rounded),
-              label: const Text('Gestionar Modelos de IA'),
-              onPressed: () {
-                Navigator.of(context).push(MaterialPageRoute(
-                  builder: (context) => const ModelManagementScreen(),
-                ));
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.orange,
-                foregroundColor: AppColors.onOrange,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10)),
-                padding: const EdgeInsets.symmetric(vertical: 12),
-              ),
-            ),
-          ),
-        ],
-      ),
+    return ListTile(
+      leading: const Icon(Icons.download_outlined),
+      title: const Text('Gestionar Modelos de IA'),
+      subtitle: const Text('Catálogo, visión y búsqueda por significado'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => const ModelManagementScreen())),
     );
   }
 }
@@ -376,7 +349,8 @@ class _Apariencia extends StatelessWidget {
             style: SegmentedButton.styleFrom(
               selectedBackgroundColor: AppColors.orange,
               selectedForegroundColor: AppColors.black,
-              side: BorderSide(color: AppColors.lineStrong),
+          backgroundColor: AppColors.surface,
+          side: BorderSide.none,
             ),
             segments: const [
               ButtonSegment(
@@ -407,12 +381,10 @@ class _SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Text(label,
-          style: TextStyle(
-              color: AppColors.textMuted,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.65)),
+      child: Text(label[0] + label.substring(1).toLowerCase()
+          .replaceAll('gpu', 'GPU').replaceAll('ia activo', 'IA activo'),
+          style: TextStyle(color: AppColors.text, fontSize: 18,
+            fontWeight: FontWeight.w700, letterSpacing: -.35)),
     );
   }
 }

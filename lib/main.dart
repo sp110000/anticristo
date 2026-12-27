@@ -202,7 +202,7 @@ class VierordtApp extends StatelessWidget {
       error: AppColors.danger,
     );
     final pill =
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
+      RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
     OutlineInputBorder borde(Color c, [double ancho = 1]) => OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: c, width: ancho));
@@ -216,7 +216,7 @@ class VierordtApp extends StatelessWidget {
       appBarTheme: AppBarTheme(
         centerTitle: false,
         titleTextStyle: TextStyle(fontFamily: 'InstrumentSans',
-            fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.45,
+          fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -0.8,
             color: AppColors.text),
         backgroundColor: AppColors.bg,
         foregroundColor: AppColors.text,
@@ -308,9 +308,9 @@ class VierordtApp extends StatelessWidget {
         elevation: 0,
         backgroundColor: AppColors.bg,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: AppColors.orange.withValues(alpha: 0.09),
+        indicatorColor: Colors.transparent,
         iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
-            size: 22,
+          size: s.contains(WidgetState.selected) ? 26 : 23,
             color: s.contains(WidgetState.selected)
                 ? AppColors.orange
                 : AppColors.muted)),
@@ -583,7 +583,7 @@ class _MenuLateral extends StatelessWidget {
       Padding(
         padding: const EdgeInsets.only(bottom: 2),
         child: Material(
-          color: activo ? AppColors.sidebarActive : Colors.transparent,
+        color: activo ? AppColors.fondoAviso : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
           child: InkWell(
             borderRadius: BorderRadius.circular(12),
@@ -596,7 +596,7 @@ class _MenuLateral extends StatelessWidget {
                   Icon(icono,
                       size: 20,
                       color:
-                          activo ? AppColors.orange : AppColors.onBlackText),
+                  activo ? AppColors.teal : AppColors.muted),
                   const SizedBox(width: 12),
                 ],
                 Expanded(
@@ -607,9 +607,7 @@ class _MenuLateral extends StatelessWidget {
                           fontSize: 14,
                           fontWeight:
                               activo ? FontWeight.w600 : FontWeight.w400,
-                          color: activo
-                              ? AppColors.white
-                              : AppColors.onBlackText)),
+                  color: activo ? AppColors.teal : AppColors.text)),
                 ),
               ]),
             ),
@@ -621,7 +619,8 @@ class _MenuLateral extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: 268,
-      color: AppColors.sidebar,
+      decoration: BoxDecoration(color: AppColors.surface,
+        border: Border(right: BorderSide(color: AppColors.line))),
       child: SafeArea(
         right: false,
         child: Padding(
@@ -638,21 +637,21 @@ class _MenuLateral extends StatelessWidget {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 8),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: Row(children: [
-                      LogoIntelligence(size: 38),
-                      SizedBox(width: 10),
+                  const LogoIntelligence(size: 46),
+                  const SizedBox(width: 8),
                       Text('Intelligence',
                           style: TextStyle(
-                              color: AppColors.white,
+                      color: AppColors.text,
                               fontSize: 19,
                               letterSpacing: -0.4,
                               fontWeight: FontWeight.w700)),
-                      Spacer(),
+                  const Spacer(),
                       Text('v$kAppVersion',
                           style: TextStyle(
-                              color: AppColors.onBlackMuted, fontSize: 11)),
+                      color: AppColors.muted, fontSize: 11)),
                     ]),
                   ),
                   const SizedBox(height: 18),
@@ -672,11 +671,11 @@ class _MenuLateral extends StatelessWidget {
                         activo: i == seccion.value && abierta.value == null),
                   const SizedBox(height: 14),
                   if (recientes.isNotEmpty)
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(12, 0, 12, 6),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
                       child: Text('Recientes',
                           style: TextStyle(
-                              color: AppColors.onBlackMuted,
+                        color: AppColors.muted,
                               fontSize: 12,
                               fontWeight: FontWeight.w600)),
                     ),
@@ -689,7 +688,7 @@ class _MenuLateral extends StatelessWidget {
                           activo: recientes[i].id == abierta.value),
                     ),
                   ),
-                  const Divider(color: AppColors.sidebarActive, height: 20),
+              Divider(color: AppColors.line, height: 20),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: Row(children: [
@@ -701,12 +700,11 @@ class _MenuLateral extends StatelessWidget {
                             BusquedaInternet.instance.activo
                                 ? 'Solo salen las búsquedas que apruebas'
                                 : 'Nada sale de este equipo',
-                            style: const TextStyle(
-                                color: AppColors.onBlackMuted, fontSize: 12)),
+                      style: TextStyle(color: AppColors.muted, fontSize: 12)),
                       ),
                     ]),
                   ),
-                  const MarcaAutor(color: AppColors.onBlackText, fontSize: 12),
+              MarcaAutor(color: AppColors.muted, fontSize: 12),
                 ],
               );
             },

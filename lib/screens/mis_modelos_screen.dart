@@ -151,13 +151,7 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Text(err, style: TextStyle(color: AppColors.danger)),
               ),
-            if (m.biblioteca.isEmpty)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 12),
-                child: Text(
-                    'Aún no hay modelos. Importa un archivo .gguf o descarga uno del catálogo.'),
-              ),
-            for (final f in m.biblioteca) _ficha(f, ocupado),
+
             Wrap(spacing: 8, runSpacing: 8, children: [
               if (_selector.isSupported)
                 FilledButton.icon(
@@ -189,9 +183,17 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
                             }),
                     child: const Text('Liberar memoria')),
             ]),
-            const SizedBox(height: 24),
-            const Text('Ajustes del motor',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 20),
+            if (m.biblioteca.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: Text(
+                    'Aún no hay modelos. Importa un archivo .gguf o descarga uno del catálogo.'),
+              ),
+            for (final f in m.biblioteca) _ficha(f, ocupado),
+        const SizedBox(height: 24),
+        const Text('Ajustes del motor',
+            style: TextStyle(fontSize: 23, letterSpacing: -.6, fontWeight: FontWeight.w700)),
             _ajustes(ocupado),
             const SizedBox(height: 16),
             Text(motorDescripcion(),

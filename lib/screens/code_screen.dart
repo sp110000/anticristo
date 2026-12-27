@@ -346,7 +346,7 @@ class _CodeScreenState extends State<CodeScreen> {
               title: Row(children: [
                 CaraViva(
                     cambios: e,
-                    size: 32,
+              size: 43,
                     codigo: true,
                     estado: () => e.ocupado
                         ? EstadoCara.pensando
@@ -492,8 +492,9 @@ class _CodeScreenState extends State<CodeScreen> {
   Widget _pestanas(List<_Panel> que, _Panel actual) {
     final n = e.files?.modified.length ?? 0;
     return Container(
-      decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: AppColors.line))),
+      margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16)),
       child: Row(children: [
         for (final p in que)
           Expanded(
@@ -502,15 +503,13 @@ class _CodeScreenState extends State<CodeScreen> {
               child: AnimatedContainer(
                 duration: ritmo(context),
                 curve: Curves.easeOut,
-                height: 48,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                    border: Border(
-                        bottom: BorderSide(
-                            width: 2,
-                            color: p == actual
-                                ? AppColors.orange
-                                : Colors.transparent))),
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                color: p == actual ? AppColors.surface2 : Colors.transparent,
+                border: Border.all(color: p == actual ? AppColors.line : Colors.transparent)),
+              
                 child: FittedBox(fit: BoxFit.scaleDown, child: Text(
                     switch (p) {
                       _Panel.proyecto => 'Proyecto',
@@ -674,16 +673,19 @@ class _CodeScreenState extends State<CodeScreen> {
       );
 
   Widget _inicio() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const SizedBox(height: 8),
-        const Text('Abre un proyecto',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+    const SizedBox(height: 16),
+    const Center(child: Icon(Icons.folder_open_rounded, size: 56, color: AppColors.orange)),
+    const SizedBox(height: 14),
+    const Center(child: Text('Abre un proyecto',
+        style: TextStyle(fontSize: 26, letterSpacing: -.8, fontWeight: FontWeight.w700))),
         const SizedBox(height: 4),
         Text(
             'Todo ocurre en este dispositivo. Se trabaja sobre una copia; tu '
             'proyecto no cambia hasta que lo aceptes.',
-            style: TextStyle(color: AppColors.textMuted, height: 1.45)),
-        const SizedBox(height: 14),
-        Wrap(spacing: 8, runSpacing: 8, children: [
+      textAlign: TextAlign.center,
+      style: TextStyle(color: AppColors.textMuted, height: 1.45)),
+    const SizedBox(height: 22),
+    Center(child: Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
           if (LocalRepo.supported || kIsWeb)
             FilledButton.icon(
                 onPressed: e.bloqueado ? null : () => _intentar(_carpeta),
@@ -708,7 +710,7 @@ class _CodeScreenState extends State<CodeScreen> {
                       _trasAbrir();
                     },
               child: const Text('Probar ejemplo')),
-        ]),
+    ])),
         const SizedBox(height: 8),
       ]);
 

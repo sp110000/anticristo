@@ -41,7 +41,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
     final state = context.watch<AppState>();
     final items = _filteredSorted(state);
     final mostrarTitulo = state.conversations.isNotEmpty &&
-        MediaQuery.sizeOf(context).width < 900 &&
+
         MediaQuery.viewInsetsOf(context).bottom == 0 &&
         MediaQuery.sizeOf(context).height >= 600 &&
         MediaQuery.textScalerOf(context).scale(14) <= 20;
@@ -51,9 +51,9 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
       appBar: AppBar(
         // En el ordenador, el logo ya está en el menú lateral.
         title: MediaQuery.sizeOf(context).width >= 900
-            ? const Text('Chat', style: TextStyle(fontWeight: FontWeight.w700))
+            ? const Text('Conversaciones')
             : Row(children: [
-          const LogoIntelligence(size: 34),
+                const LogoIntelligence(size: 45),
           const SizedBox(width: 10),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -84,15 +84,17 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
               alProgramar: widget.alProgramar,
               alPreguntar: () => _newChat(context),
               alInvestigar: () => _investigar(context))
-          : Column(
+          : Align(alignment: Alignment.topCenter, child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 800),
+              child: Column(
               children: [
-                const PrepararIA(),
+
                 if (mostrarTitulo)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(18, 4, 14, 8),
                     child: Row(children: [
                       const Expanded(child: Text('Chat',
-                          style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700))),
+                    style: TextStyle(fontSize: 34, letterSpacing: -1.2, fontWeight: FontWeight.w700))),
                       FilledButton.icon(
                         onPressed: () => _newChat(context),
                         icon: const Icon(Icons.add, size: 18),
@@ -101,6 +103,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                     ]),
                   ),
                 _buildSearchField(),
+                const PrepararIA(),
                 Expanded(
                   child: items.isEmpty
                       ? Center(
@@ -110,7 +113,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                       : _buildList(context, state, items),
                 ),
               ],
-            ),
+            ))),
     );
   }
 
@@ -183,7 +186,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
     return ListView.separated(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       itemCount: items.length,
-      separatorBuilder: (_, __) => Divider(height: 1, color: AppColors.line),
+      separatorBuilder: (_, __) => const SizedBox(height: 6),
       itemBuilder: (_, i) {
         final conv = items[i];
         final encabezado = grupo(conv);
@@ -364,23 +367,21 @@ class _ConvTile extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(16),
           ),
           child: Row(
             children: [
+              Icon(isFavorite ? Icons.star_rounded : Icons.chat_bubble_outline_rounded,
+                color: isFavorite ? AppColors.teal : AppColors.muted, size: 19),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        if (isFavorite)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 4),
-                            child: Icon(Icons.star_rounded,
-                                size: 13, color: AppColors.warning),
-                          ),
+
                         Expanded(
                           child: Text(
                             conversation.title,
