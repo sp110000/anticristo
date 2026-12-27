@@ -6,6 +6,10 @@
 // Editor de código: resaltado, números de línea, búsqueda y sangría. Un
 // TextField normal, para que funcione igual con teclado físico y virtual.
 
+import 'dart:convert';
+import '../../services/code/simbolos_stub.dart'
+    if (dart.library.io) '../../services/code/simbolos_io.dart'
+    if (dart.library.js_interop) '../../services/code/simbolos_web.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -147,6 +151,65 @@ class _EditorCodigoState extends State<EditorCodigo> {
           TextSelection(baseOffset: ini, extentOffset: ini + lineas[i].length);
       _mostrarLinea(i);
     });
+  }
+
+  bool _analizando = false;
+
+  Future<void> _mapa() async {
+    final original = _c.text;
+    final ruta = widget.ruta;
+    setState(() => _analizando = true);
+    try {
+      final datos = jsonDecode(await sintaxis(ruta, original)) as Map;
+      if (!mounted || ruta != widget.ruta || original != _c.text) return;
+      final errores = datos['items'] as List;
+      final entradas = [...errores, ...datos['symbols'] as List];
+      final lugar = await showModalBottomSheet<(int, int)>(
+        context: context,
+        showDragHandle: true,
+        backgroundColor: AppColors.surface,
+        builder: (ctx) => SafeArea(child: Column(children: [
+          ListTile(
+            title: const Text('Mapa del archivo'),
+            subtitle: Text('$motorSintaxis · Diagnósticos: ${errores.length}'),
+          ),
+          if (entradas.isEmpty) const ListTile(title: Text('Sin símbolos ni errores detectados')),
+          Expanded(child: ListView.builder(
+            itemCount: entradas.length,
+            itemBuilder: (context, i) {
+              final item = entradas[i];
+              final inicio = (item['selectionRange'] ?? item['range'])['start'];
+              final fila = inicio['line'] as int;
+              final col = inicio['character'] as int;
+              final error = i < errores.length;
+              return ListTile(
+                leading: Icon(error ? Icons.error_outline : Icons.code,
+                  color: error ? AppColors.danger : Theme.of(context).colorScheme.primary),
+                title: Text((item['message'] ?? item['name']) as String,
+                  maxLines: 1, overflow: TextOverflow.ellipsis),
+                trailing: Text('${fila + 1}:${col + 1}'),
+                onTap: () => Navigator.pop(ctx, (fila, col)),
+              );
+            },
+          )),
+        ])),
+      );
+      if (lugar == null || !mounted || ruta != widget.ruta || original != _c.text) return;
+      final lineas = original.split('\n');
+      final (fila, col) = lugar;
+      if (fila >= lineas.length) return;
+      final offset = lineas.take(fila).fold<int>(0, (n, s) => n + s.length + 1);
+      _c.selection = TextSelection.collapsed(offset: offset + math.min(col, lineas[fila].length));
+      _foco.requestFocus();
+      _mostrarLinea(fila);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('No se pudo analizar este archivo. Puedes seguir usando la búsqueda.')));
+      }
+    } finally {
+      if (mounted) setState(() => _analizando = false);
+    }
   }
 
   void _mostrarLinea(int i) {
@@ -343,6 +406,18 @@ class _EditorCodigoState extends State<EditorCodigo> {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
           ),
+          if (!hay && admiteSintaxis(widget.ruta) && _c.text.length <= 500000)
+            IconButton(
+              tooltip: 'Símbolos y diagnósticos',
+              visualDensity: VisualDensity.compact,
+              onPressed: _analizando ? null : _mapa,
+              icon: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 180),
+                child: _analizando
+                    ? const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.account_tree_outlined, size: 18),
+              ),
+            ),
           if (!hay && widget.alEscribir != null)
             TextButton.icon(
                 onPressed: _escribirAqui,
