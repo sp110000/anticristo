@@ -1,19 +1,9 @@
 {
-  "comparar_con": "58767ec075c8f144977eab9ffa05d9274d38130c",
-  "partes": 3,
+  "comparar_con": "b5a8f1e962a00afbda6a5759cc3ca0de336624f7",
+  "partes": 6,
   "segundos": 900,
-  "tareas": "",
+  "tareas": "js-tildes,js-descuento,js-paginas,js-iniciales,py-factura,py-csv,py-mediana,go-intervalos,rust-pila,dart-reservas,rb-slug,js-rangos,js-precio,py-horas,py-agrupa,js-cache,js-duracion,js-contactos,py-carrito,py-palabras,rb-telefono,js-config",
   "modelos": [
-    {
-      "nombre": "qwen2.5-coder-3b-q4_k_m",
-      "url": "https://huggingface.co/bartowski/Qwen2.5-Coder-3B-Instruct-GGUF/resolve/main/Qwen2.5-Coder-3B-Instruct-Q4_K_M.gguf",
-      "sha256": "3da3afe6cf5c674ac195803ea0dd6fee7e1c228c2105c1ce8c66890d1d4ab460"
-    },
-    {
-      "nombre": "gemma-4-e2b-q4_k_m",
-      "url": "https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/main/gemma-4-E2B-it-Q4_K_M.gguf",
-      "sha256": "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8"
-    },
     {
       "nombre": "qwen3.5-4b-q4_k_m",
       "url": "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf",

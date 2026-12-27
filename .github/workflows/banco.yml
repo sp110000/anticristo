@@ -53,6 +53,10 @@ jobs:
           antes=$(jq -r '.comparar_con // ""' tool/banco_ci.json)
           if [ -n "$antes" ]; then
             git worktree add -q /tmp/antes "$antes"
+            cmake -S /tmp/antes/packages/vierordt_llm/src -B /tmp/native-old -DCMAKE_BUILD_TYPE=Release > /dev/null
+            cmake --build /tmp/native-old -j 4 > /dev/null
+            mkdir -p banco/lib-antes
+            find /tmp/native-old -name '*.so' -exec cp -L {} banco/lib-antes/ \;
             (cd /tmp/antes && flutter pub get --enforce-lockfile > /dev/null && dart compile exe bin/anticristo_code.dart -o "$GITHUB_WORKSPACE/banco/antes")
           fi
           cp tool/banco_code.py banco/
@@ -108,7 +112,10 @@ jobs:
       - name: Medir, sin red
         run: |
           chmod +x "banco/$VERSION"
-          export VIERORDT_LLM_LIB="$PWD/banco/lib/libvierordt_llm.so" LD_LIBRARY_PATH="$PWD/banco/lib"
+          motor="$PWD/banco/lib"
+          if [ "$VERSION" = antes ]; then motor="$PWD/banco/lib-antes"; fi
+          test -s "$motor/libvierordt_llm.so"
+          export VIERORDT_LLM_LIB="$motor/libvierordt_llm.so" LD_LIBRARY_PATH="$motor"
           export DART_SDK="$FLUTTER_ROOT/bin/cache/dart-sdk" ANTICRISTO_TRACE="$PWD/res/traza-$PARTE.txt"
           mkdir -p res
           sudo unshare -n -- runuser -u "$(id -un)" -- env HOME="$HOME" PATH="$DART_SDK/bin:$PATH" \
