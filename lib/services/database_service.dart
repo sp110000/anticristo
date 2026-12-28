@@ -37,6 +37,8 @@ class DatabaseService {
   /// reasignación lanzaba `LateInitializationError` dentro del `FutureProvider`
   /// de `main.dart`, dejando la app sin arrancar.
   Future<void>? _initialization;
+  bool _lista = false;
+  bool get lista => _lista;
 
   /// Abre la base de datos. Llamarla varias veces es seguro: devuelve siempre la
   /// misma inicialización.
@@ -54,6 +56,7 @@ class DatabaseService {
     _db = base ?? drift.AppDatabase();
     // Fuerza la apertura de la base y la ejecución de las migraciones.
     await _db.initialize();
+    _lista = true;
   }
 
   // Mantiene la instancia de la DB de Drift para tests si es necesario.

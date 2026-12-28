@@ -646,13 +646,14 @@ class _MenuLateral extends StatelessWidget {
                     child: Row(children: [
                   const LogoIntelligence(size: 46),
                   const SizedBox(width: 8),
-                      Text('Intelligence',
+                      Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
+                        child: Text('Intelligence',
                           style: TextStyle(
                       color: AppColors.text,
                               fontSize: 19,
                               letterSpacing: -0.4,
-                              fontWeight: FontWeight.w700)),
-                  const Spacer(),
+                              fontWeight: FontWeight.w700)))),
+                  const SizedBox(width: 4),
                       Text('v$kAppVersion',
                           style: TextStyle(
                       color: AppColors.muted, fontSize: 11)),

@@ -200,7 +200,7 @@ class AppState extends ChangeNotifier {
 
   /// Carga todas las conversaciones históricas desde SQLite.
   Future<void> loadConversations() async {
-    await DatabaseService.instance.initialize();
+    if (!DatabaseService.instance.lista) await DatabaseService.instance.initialize();
     final guardadas = await DatabaseService.instance.getConversations();
     conversations = [
       ...conversations.where((c) => temporal(c.id)),
@@ -211,7 +211,7 @@ class AppState extends ChangeNotifier {
 
   /// Carga la lista de documentos desde la base de datos.
   Future<void> loadDocuments() async {
-    await DatabaseService.instance.initialize();
+    if (!DatabaseService.instance.lista) await DatabaseService.instance.initialize();
     documents = await DatabaseService.instance.getDocuments();
     cuadernos = await DatabaseService.instance.getCuadernos();
     notifyListeners();
@@ -556,7 +556,7 @@ class AppState extends ChangeNotifier {
   @protected
   Future<Conversation> crearPersistente(String? cuaderno) async {
     final db = DatabaseService.instance;
-    await db.initialize();
+    if (!db.lista) await db.initialize();
     return db.createConversation('Nueva conversación', cuadernoId: cuaderno);
   }
 
