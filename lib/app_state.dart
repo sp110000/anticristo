@@ -138,9 +138,17 @@ class AppState extends ChangeNotifier {
 
   /// Inicializa los servicios base: Base de datos, RAG y Modelos Nativos.
   Future<void> init() async {
-    await FavoritesStore.instance.load();
-    await loadConversations();
-    await loadDocuments();
+    // Un fallo local no debe impedir la inicialización del motor.
+    for (final cargar in <Future<void> Function()>[
+      () async { await FavoritesStore.instance.load(); },
+      loadConversations, loadDocuments,
+    ]) {
+      try {
+        await cargar();
+      } catch (error) {
+        _log.warning('Lectura local no disponible: ${error.runtimeType}');
+      }
+    }
 
     // GPU: se decide ANTES de que nada cargue el motor nativo (el embedder
     // también lo inicializa).
@@ -192,12 +200,18 @@ class AppState extends ChangeNotifier {
 
   /// Carga todas las conversaciones históricas desde SQLite.
   Future<void> loadConversations() async {
-    conversations = await DatabaseService.instance.getConversations();
+    await DatabaseService.instance.initialize();
+    final guardadas = await DatabaseService.instance.getConversations();
+    conversations = [
+      ...conversations.where((c) => temporal(c.id)),
+      ...guardadas,
+    ];
     notifyListeners();
   }
 
   /// Carga la lista de documentos desde la base de datos.
   Future<void> loadDocuments() async {
+    await DatabaseService.instance.initialize();
     documents = await DatabaseService.instance.getDocuments();
     cuadernos = await DatabaseService.instance.getCuadernos();
     notifyListeners();
@@ -535,10 +549,30 @@ class AppState extends ChangeNotifier {
   }
 
   /// Crea una nueva conversación y la inserta al inicio de la lista.
+  final _temporales = <String, List<ChatMessage>>{};
+  final _favoritosTemporales = <String>{};
+  bool temporal(String id) => _temporales.containsKey(id);
+
+  @protected
+  Future<Conversation> crearPersistente(String? cuaderno) async {
+    final db = DatabaseService.instance;
+    await db.initialize();
+    return db.createConversation('Nueva conversación', cuadernoId: cuaderno);
+  }
+
   Future<Conversation> newConversation({String? cuaderno}) async {
-    final conv = await DatabaseService.instance
-        .createConversation('Nueva conversación', cuadernoId: cuaderno);
-    conversations.insert(0, conv);
+    Conversation conv;
+    try {
+      conv = await crearPersistente(cuaderno);
+    } catch (error) {
+      if (cuaderno != null) rethrow;
+      _log.warning('Chat temporal por fallo al crear: ${error.runtimeType}');
+      final ahora = DateTime.now();
+      conv = Conversation(id: const Uuid().v4(), title: 'Nueva conversación',
+          createdAt: ahora, updatedAt: ahora);
+      _temporales[conv.id] = [];
+    }
+    conversations = [conv, ...conversations.where((c) => c.id != conv.id)];
     notifyListeners();
     return conv;
   }
@@ -546,7 +580,9 @@ class AppState extends ChangeNotifier {
   /// Carga los mensajes de una conversación específica.
   Future<void> loadMessages(String conversationId) async {
     activeConversationId = conversationId;
-    final result = await DatabaseService.instance.getMessages(conversationId);
+    final result = await (_temporales.containsKey(conversationId)
+        ? Future.value(_temporales[conversationId]!)
+        : DatabaseService.instance.getMessages(conversationId));
     if (activeConversationId != conversationId) return;
     activeMessages = result;
     notifyListeners();
@@ -599,7 +635,13 @@ class AppState extends ChangeNotifier {
         content: text,
         timestamp: DateTime.now(),
       );
-      final userMsgCount = await DatabaseService.instance.saveMessage(userMsg);
+      final enMemoria = temporal(userMsg.conversationId);
+      final userMsgCount = enMemoria ? activeMessages.length + 1
+          : await DatabaseService.instance.saveMessage(userMsg);
+      if (activeConversationId != userMsg.conversationId) {
+        _cleanupGenerationState();
+        return;
+      }
       activeMessages.add(userMsg);
 
       // F8: sincronizar el contador en memoria con el valor real de la BD.
@@ -611,8 +653,9 @@ class AppState extends ChangeNotifier {
       // Auto‑título en el primer mensaje de la conversación.
       if (conv.title == 'Nueva conversación') {
         final title = text.length > 45 ? '${text.substring(0, 45)}...' : text;
-        await DatabaseService.instance
-            .updateConversationTitle(activeConversationId!, title);
+        if (!enMemoria) {
+          await DatabaseService.instance.updateConversationTitle(conv.id, title);
+        }
         conv.title = title;
         notifyListeners();
       }
@@ -621,7 +664,7 @@ class AppState extends ChangeNotifier {
 
       // «Recuerda que …»: se guarda en la memoria local antes de responder.
       final recuerdo = Memoria.extraer(text);
-      if (recuerdo != null) await Memoria.instance.agregar(recuerdo);
+      if (!enMemoria && recuerdo != null) await Memoria.instance.agregar(recuerdo);
 
       // Historial
       final history = activeMessages
@@ -676,7 +719,8 @@ class AppState extends ChangeNotifier {
       // Lo que lee el modelo y con qué se comprueban sus frases: coinciden,
       // salvo cuando lee un resumen por partes.
       var (contexto, citables) =
-          await _leerFuentes(text, fuentes, anterior, guia, aFondo, detenido);
+          enMemoria ? (<KnowledgeChunk>[], <KnowledgeChunk>[])
+              : await _leerFuentes(text, fuentes, anterior, guia, aFondo, detenido);
       if (detenido()) return;
       streamingText.value = '';
       trace.phase('rag.fin', data: {
@@ -750,10 +794,11 @@ class AppState extends ChangeNotifier {
               activeMessages[idx] = finalMsg;
               // F8: sincronizar el contador con la BD.
               conv.messageCount =
-                  await DatabaseService.instance.saveMessage(finalMsg);
+                  enMemoria ? activeMessages.length : await DatabaseService.instance.saveMessage(finalMsg);
               notifyListeners();
 
               // Registrar los fragmentos citados (alimenta las citas de la UI).
+              if (enMemoria) return;
               await _logCitationTrace(
                 messageId: aiMsgId,
                 userQuery: text,
@@ -996,7 +1041,7 @@ class AppState extends ChangeNotifier {
               content: partial.content + _enlaces, isStreaming: false);
           activeMessages[idx] = saved;
           try {
-            final count = await DatabaseService.instance.saveMessage(saved);
+            final count = temporal(saved.conversationId) ? activeMessages.length : await DatabaseService.instance.saveMessage(saved);
             if (conv != null) conv.messageCount = count;
           } catch (e, st) {
             _log.severe('No se pudo guardar la respuesta parcial', e, st);
@@ -1036,24 +1081,32 @@ class AppState extends ChangeNotifier {
   Future<void> renameConversation(String id, String title) async {
     final trimmed = title.trim();
     if (trimmed.isEmpty) return;
-    await DatabaseService.instance.updateConversationTitle(id, trimmed);
+    if (!temporal(id)) await DatabaseService.instance.updateConversationTitle(id, trimmed);
     final idx = conversations.indexWhere((c) => c.id == id);
     if (idx != -1) conversations[idx].title = trimmed;
     notifyListeners();
   }
 
   /// Indica si la conversación [id] está marcada como favorita.
-  bool isFavorite(String id) => FavoritesStore.instance.contains(id);
+  bool isFavorite(String id) => temporal(id) ? _favoritosTemporales.contains(id) : FavoritesStore.instance.contains(id);
 
   /// Alterna el estado de favorito de una conversación y persiste.
   Future<void> toggleFavorite(String id) async {
-    await FavoritesStore.instance.toggle(id);
+    if (temporal(id)) {
+      if (!_favoritosTemporales.add(id)) _favoritosTemporales.remove(id);
+    } else {
+      await FavoritesStore.instance.toggle(id);
+    }
     notifyListeners();
   }
 
   Future<void> deleteConversation(String id) async {
-    await DatabaseService.instance.deleteConversation(id);
-    await FavoritesStore.instance.remove(id); // no dejar favoritos huérfanos
+    if (_temporales.remove(id) != null) {
+      _favoritosTemporales.remove(id);
+    } else {
+      await DatabaseService.instance.deleteConversation(id);
+      await FavoritesStore.instance.remove(id);
+    }
     conversations.removeWhere((c) => c.id == id);
     if (activeConversationId == id) {
       activeConversationId = null;

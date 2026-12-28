@@ -5,6 +5,10 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.24.2] - 2026-12-27
+
+- Chat espera la apertura de SQLite. Si falla la creación de una conversación general, se abre una sesión temporal en memoria sin fuentes locales y con aviso de pérdida al recargar.
+
 ## [1.24.1] - 2026-12-27
 
 - Chat permite escribir desde el inicio y crea la conversación al enviar. Evita lecturas duplicadas y respuestas tardías de otra conversación.

@@ -332,7 +332,11 @@ class VierordtApp extends StatelessWidget {
     return FutureProvider<DatabaseService>(
       initialData: databaseService,
       create: (_) async {
-        await databaseService.initialize();
+        try {
+          await databaseService.initialize();
+        } catch (error) {
+          debugPrint('Base local no disponible: ${error.runtimeType}');
+        }
         return databaseService;
       },
       // 2. ChangeNotifierProvider ahora envuelve a MaterialApp.
