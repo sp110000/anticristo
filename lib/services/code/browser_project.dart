@@ -44,7 +44,9 @@ class BrowserProject extends MemoryRepo {
     var auxiliares = 0, omitidos = 0;
     for (final (i, (n, tam)) in rutas.indexed) {
       if (tam < 0 || n.split('/').any((p) => p == '..' || p.isEmpty ||
-          p == '.git' || FiltroFuentes.carpetasGeneradas.contains(p))) continue;
+          p == '.git' || FiltroFuentes.carpetasGeneradas.contains(p))) {
+        continue;
+      }
       if (indices.containsKey(n)) throw FormatException('Ruta duplicada: $n');
       indices[n] = i;
       if ((n == '.gitignore' || n.endsWith('/.gitignore')) && tam <= maxBytesArchivo) {
@@ -97,8 +99,10 @@ class BrowserProject extends MemoryRepo {
       for (final e in datos.entries) e.key: (tamano:e.value.length, leer:()=>e.value)
     });
     if (omitidos > 0) leido.avisos.add('$omitidos archivos excluidos por formato, reglas o tamaño.');
-    if (parcial) leido.avisos.add('Selección de ${elegidos.length} de ${fuentes.length} fuentes. '
+    if (parcial) {
+      leido.avisos.add('Selección de ${elegidos.length} de ${fuentes.length} fuentes. '
         'El ZIP contiene solo la copia abierta. Usa Parche Git sobre el original.');
+    }
     return BrowserProject(leido.archivos, nombre: parcial ? '$nombre (selección)' : nombre,
         avisos: leido.avisos, recursos: leido.recursos, revisables: leido.revisables);
   }

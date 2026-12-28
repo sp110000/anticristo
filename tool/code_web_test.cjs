@@ -29,6 +29,41 @@ with zipfile.ZipFile(sys.argv[1],'w',allowZip64=True) as z:
        assert(ok);
        console.log('ZIP',name,entries,'entradas: lib/main.dart correcto');
      }
+     const p=await browser.newPage({viewport:{width:1300,height:1100}});
+     await p.goto('http://127.0.0.1:8188/');
+    const semantica = p.locator('flt-semantics-placeholder');
+    await semantica.waitFor({ state: 'attached', timeout: 60000 });
+    await semantica.evaluate((e) => e.click());
+    const texto = () => p.evaluate(() => [...document.querySelectorAll('flt-semantics')]
+      .map((e) => (e.getAttribute('aria-label') || '') + ' ' + (e.textContent || '')).join('\n'));
+    const esperar = async (re) => {
+      for (let i = 0; i < 360; i++) {
+        if (re.test(await texto())) return;
+        await p.waitForTimeout(250);
+      }
+      throw new Error(`no aparece ${re}. En pantalla:\n${(await texto()).slice(0, 3000)}`);
+    };
+    const tocar = async (re) => {
+      const l = p.getByRole('button', { name: re }).or(p.getByText(re)).first();
+      await l.waitFor({ state: 'attached' });
+      // Mientras se abre un proyecto los botones están desactivados.
+      for (let i = 0; i < 120 && await l.getAttribute('aria-disabled') === 'true'; i++) {
+        await p.waitForTimeout(100);
+      }
+      const c = await l.boundingBox();
+      await p.mouse.click(c.x + Math.min(c.width / 2, 200), c.y + Math.min(c.height / 2, 20));
+      await p.waitForTimeout(600);
+    };
+
+    await tocar(/^(?:Intelligence )?Code/);
+    const selector = p.waitForEvent('filechooser');
+    await tocar(/ZIP/);
+
+     await (await selector).setFiles(tmp+'/repo.zip');
+     await esperar(/\d+ archivos ·/);
+     const resumen=(await texto()).match(/\d+ archivos ·/)[0];
+     console.log('Code: repo real abierto desde la interfaz',resumen);
+     await p.close();
    } finally {fs.rmSync(tmp,{recursive:true,force:true});}
    const map = (file,src)=>page.evaluate(async ([f,s])=>
      JSON.parse(await window.intelligenceSymbols(f,s)),[file,src]);
