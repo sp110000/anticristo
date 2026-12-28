@@ -29,6 +29,12 @@ import 'package:vierordt/models/knowledge_chunk.dart';
 import 'package:vierordt/screens/model_management_screen.dart';
 import 'package:vierordt/services/import/document_importer.dart';
 
+class _SinEscritura extends AppState {
+  @override
+  Future<Never> crearPersistente(String? cuaderno) async =>
+      throw StateError('Almacenamiento bloqueado');
+}
+
 void main() {
   late Directory tempDir;
 
@@ -118,6 +124,51 @@ void main() {
     await t.pump();
     expect(find.text('Hola desde inicio'), findsOneWidget);
     expect(find.text('Nueva conversación'), findsNothing);
+  });
+
+  testWidgets('Fallo de escritura: primer mensaje y aviso de chat temporal', (t) async {
+    AppState.testMode = true;
+    final estado = _SinEscritura();
+    addTearDown(estado.dispose);
+    await t.pumpWidget(ChangeNotifierProvider<AppState>.value(value: estado,
+      child: const MaterialApp(home: MainScreen())));
+    await t.pump();
+    final campo = find.byKey(const ValueKey('primer-mensaje'));
+    await t.ensureVisible(campo);
+    await t.enterText(campo, 'Hola sin almacenamiento');
+    await t.testTextInput.receiveAction(TextInputAction.send);
+    for (var i = 0; i < 15; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.textContaining('Chat temporal'), findsOneWidget);
+    expect(estado.activeMessages.first.content, 'Hola sin almacenamiento');
+    final id = estado.conversations.single.id;
+    await estado.loadMessages(id);
+    expect(estado.activeMessages.first.content, 'Hola sin almacenamiento');
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('Inicio de escritorio: la flecha guarda el primer mensaje una sola vez', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(1280, 636);
+    addTearDown(t.view.reset);
+    await launchApp(t);
+    final campo = find.byKey(const ValueKey('primer-mensaje'));
+    await t.ensureVisible(campo);
+    await t.enterText(campo, 'jjj');
+    final boton = find.byTooltip('Enviar mensaje');
+    await t.ensureVisible(boton);
+    await t.tap(boton);
+    for (var i = 0; i < 30; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+      if (find.byType(MessageBubble).evaluate().length >= 2) break;
+    }
+    expect(find.textContaining('Chat temporal'), findsNothing);
+    final db = DatabaseService.instance;
+    final chats = await db.getConversations();
+    final mensajes = await db.getMessages(chats.single.id);
+    expect(mensajes.where((m) => m.content == 'jjj'), hasLength(1));
+    expect(t.takeException(), isNull);
   });
 
   // ── V1: Smoke test ──────────────────────────────────────────

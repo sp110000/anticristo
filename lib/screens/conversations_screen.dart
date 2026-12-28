@@ -330,10 +330,10 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
       } else {
         widget.onOpenChat(conv.id, buscar: buscar);
       }
-    } catch (_) {
+    } catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No se pudo abrir el chat. Revisa el almacenamiento e inténtalo de nuevo.')));
+          SnackBar(content: Text('No se pudo abrir el chat (${error.runtimeType}). Inténtalo de nuevo.')));
       }
     } finally {
       _creando = false;

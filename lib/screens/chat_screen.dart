@@ -412,6 +412,12 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
             body: Column(
               children: [
+                if (state.temporal(widget.conversationId))
+                  Container(width: double.infinity, color: AppColors.fondoAviso,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                    child: const Text('Chat temporal · No se pudo guardar. Sin fuentes locales. '
+                        'Copia lo importante antes de recargar o cerrar.',
+                        style: TextStyle(fontSize: 12))),
                 Expanded(
                   child: Stack(children: [
                     ListenableBuilder(
