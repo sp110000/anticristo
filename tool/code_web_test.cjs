@@ -9,6 +9,27 @@ const {execFileSync} = require('node:child_process');
    page.on('pageerror',e=>console.error(e));
    await page.goto('http://127.0.0.1:8188/');
    await page.waitForFunction(()=>!!window.anticristoWorkspace);
+   const tmp=fs.mkdtempSync('/tmp/intelligence-zip-');
+   try {
+     execFileSync('git',['archive','--format=zip','--prefix=anticristo/','-o',tmp+'/repo.zip','HEAD']);
+     execFileSync('python3',['-c',`import zipfile,sys
+with zipfile.ZipFile(sys.argv[1],'w',allowZip64=True) as z:
+ z.writestr('repo/modelo.gguf',bytes(70*1024*1024))
+ z.writestr('repo/lib/main.dart','void main() {}',compress_type=zipfile.ZIP_DEFLATED)
+`,tmp+'/pesado.zip']);
+     for(const name of ['repo','pesado']){
+       const choice=page.waitForEvent('filechooser');
+       const loaded=page.evaluate(async()=>{
+         const s=await window.intelligenceFiles('zip');
+         const index=s.rows.findIndex(([path])=>path==='lib/main.dart');
+         return [s.rows.length,new TextDecoder().decode(await s.read(index)).includes('main(')];
+       });
+       await (await choice).setFiles(tmp+'/'+name+'.zip');
+       const [entries,ok]=await loaded;
+       assert(ok);
+       console.log('ZIP',name,entries,'entradas: lib/main.dart correcto');
+     }
+   } finally {fs.rmSync(tmp,{recursive:true,force:true});}
    const map = (file,src)=>page.evaluate(async ([f,s])=>
      JSON.parse(await window.intelligenceSymbols(f,s)),[file,src]);
    for(const [file,src] of [

@@ -9,11 +9,11 @@
 
 import 'package:path/path.dart' as p;
 
-const int maxArchivosProyecto = 1500;
+const int maxArchivosProyecto = 5000;
 const int maxBytesArchivo = 200000;
-const int maxBytesProyecto = 8000000;
+const int maxBytesProyecto = 40000000;
 
-/// En escritorio caben repositorios mayores. Lo que no entra en el índice se
+/// En escritorio se conserva el resto en disco. Lo que no entra en el índice se
 /// copia igualmente para las pruebas, pero el modelo no lo ve.
 const int maxArchivosEscritorio = 5000;
 const int maxBytesEscritorio = 40000000;

@@ -122,7 +122,7 @@ class ZipProyecto {
       total += datos.length;
       if (total > maxBytesProyecto || archivos.length >= maxArchivosProyecto) {
         throw const FormatException(
-            'El proyecto supera $maxArchivosProyecto archivos u 8 MB de fuentes. '
+            'El proyecto supera $maxArchivosProyecto archivos o 40 MB de fuentes. '
             'Comprime solo la subcarpeta en la que vas a trabajar.');
       }
       archivos[n] = texto;

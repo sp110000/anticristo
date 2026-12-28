@@ -277,6 +277,9 @@ class Estudio extends ChangeNotifier {
       MemoryRepo.zip(bytes, nombre: nombre.replaceFirst(RegExp(r'\.zip$', caseSensitive: false), '')));
   Future<void> abrirArchivos(Map<String, String> archivos) =>
       _abrir(() async => MemoryRepo(archivos, nombre: 'Archivos'));
+  Future<void> importarWeb(String modo, Future<List<String>?> Function(Map<String,int>) seleccionar) =>
+      _abrir(() => BrowserProject.abrir(modo, seleccionar));
+
   Future<void> abrirWeb({required bool carpeta}) =>
       _abrir(() => BrowserProject.pick(carpeta));
 
