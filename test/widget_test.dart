@@ -148,6 +148,29 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('Inicio de escritorio: la flecha guarda el primer mensaje una sola vez', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(1280, 636);
+    addTearDown(t.view.reset);
+    await launchApp(t);
+    final campo = find.byKey(const ValueKey('primer-mensaje'));
+    await t.ensureVisible(campo);
+    await t.enterText(campo, 'jjj');
+    final boton = find.byTooltip('Enviar mensaje');
+    await t.ensureVisible(boton);
+    await t.tap(boton);
+    for (var i = 0; i < 30; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+      if (find.byType(MessageBubble).evaluate().length >= 2) break;
+    }
+    expect(find.textContaining('Chat temporal'), findsNothing);
+    final db = DatabaseService.instance;
+    final chats = await db.getConversations();
+    final mensajes = await db.getMessages(chats.single.id);
+    expect(mensajes.where((m) => m.content == 'jjj'), hasLength(1));
+    expect(t.takeException(), isNull);
+  });
+
   // ── V1: Smoke test ──────────────────────────────────────────
   testWidgets('V1 - App arranca y muestra pantalla principal', (tester) async {
     await launchApp(tester);

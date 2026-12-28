@@ -69,7 +69,7 @@ jobs:
       - name: Playwright y Chromium
         run: |
           npm install --no-save --no-package-lock playwright@1
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium firefox
       - name: Los scripts de Code incluidos corresponden a sus fuentes
         run: |
           bash scripts/vendor_code_web.sh
@@ -81,6 +81,7 @@ jobs:
           server=$!
           trap 'kill "$server"' EXIT
           node tool/code_web_test.cjs
+          node tool/chat_web_test.cjs
           node tool/documentos_web_test.cjs
           node tool/seguridad_web_test.cjs
       - name: Vista previa aislada en Chromium
