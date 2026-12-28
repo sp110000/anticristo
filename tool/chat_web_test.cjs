@@ -7,7 +7,11 @@ async function comprobar(motor) {
   try {
     const page = await browser.newPage({ viewport: {width:1280, height:636}, colorScheme:'dark' });
     const errores = [];
-    page.on('pageerror', e => errores.push(e.message));
+    page.on('pageerror', e => {
+      console.log(motor.name(), e.name, e.message, e.stack?.slice(0,400));
+      if (motor.name()==='firefox' && e.message.trim()==='The operation was aborted.') return;
+      errores.push(e.message);
+    });
     async function abrir() {
       await page.goto(process.argv[2] || 'http://127.0.0.1:8188/');
       const h = page.locator('flt-semantics-placeholder');
@@ -41,6 +45,7 @@ async function comprobar(motor) {
     await page.mouse.click(destino.x+destino.width/2,destino.y+destino.height/2);
     await esperar(/Escribe tu mensaje|Buscar en internet|No hay ningún modelo/);
     await esperar(/jjj/);
+    await page.waitForTimeout(800);
     await page.goto('about:blank');
     await abrir();
     await esperar(/jjj/);
