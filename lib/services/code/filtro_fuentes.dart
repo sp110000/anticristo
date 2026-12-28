@@ -11,7 +11,7 @@ import 'package:path/path.dart' as p;
 
 const int maxArchivosProyecto = 5000;
 const int maxBytesArchivo = 200000;
-const int maxBytesProyecto = 40000000;
+const int maxBytesProyecto = 64000000;
 
 /// En escritorio se conserva el resto en disco. Lo que no entra en el índice se
 /// copia igualmente para las pruebas, pero el modelo no lo ve.

@@ -60,7 +60,11 @@ with zipfile.ZipFile(sys.argv[1],'w',allowZip64=True) as z:
     await tocar(/ZIP/);
 
      await (await selector).setFiles(tmp+'/repo.zip');
-     await esperar(/\d+ archivos ·/);
+     await esperar(/Elegir código para editar|\d+ archivos ·/);
+     if (/Elegir código para editar/.test(await texto())) {
+       await tocar(/Abrir grupo 1/);
+       await esperar(/\d+ archivos ·/);
+     }
      const resumen=(await texto()).match(/\d+ archivos ·/)[0];
      console.log('Code: repo real abierto desde la interfaz',resumen);
      await p.close();

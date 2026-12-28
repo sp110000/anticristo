@@ -7,7 +7,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [1.24.3] - 2026-12-28
 
-- Code web abre carpetas y lee ZIP y ZIP64 locales por rangos. Se pueden elegir grupos de fuentes y buscar rutas sin recomprimir el proyecto. Cada grupo admite 5000 archivos y 40 MB de texto.
+- Code web abre carpetas y lee ZIP y ZIP64 locales por rangos. Se pueden elegir grupos de fuentes y buscar rutas sin recomprimir el proyecto. Cada grupo admite 5000 archivos y 64 MB de texto.
 - Los parches conservan las rutas del proyecto. El ZIP exportado representa la selección editable.
 
 ## [1.24.2] - 2026-12-27

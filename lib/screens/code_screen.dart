@@ -277,7 +277,7 @@ class _CodeScreenState extends State<CodeScreen> {
     final repo = e.repo!;
     final base = repo.nombre.replaceAll(RegExp(r'[^\w\-. ]'), '_');
     final nombre = parche ? '$base.patch' : '$base.zip';
-    if (!parche && repo is MemoryRepo && repo.avisos.isNotEmpty) {
+    if (!parche && repo is MemoryRepo && (repo.avisos.isNotEmpty || repo.nombre.endsWith('(selección)'))) {
       final ok = await _preguntar('Exportar copia abierta',
         'El ZIP incluye solo archivos importados y creados. Para conservar el resto del proyecto, aplica Parche Git sobre el original.',
         'Exportar ZIP');
