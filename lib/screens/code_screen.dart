@@ -97,8 +97,17 @@ class _CodeScreenState extends State<CodeScreen> {
 
   // ──────────────────────────── Abrir y cerrar ────────────────────────────
 
+  Future<void> _importarWeb(String modo) async {
+    await e.importarWeb(modo, (fuentes) async {
+      if (!mounted) return null;
+      return showDialog<List<String>>(context: context,
+          builder: (_) => _ElegirFuentes(fuentes));
+    });
+    _trasAbrir();
+  }
+
   Future<void> _carpeta() async {
-    if (kIsWeb) return e.abrirWeb(carpeta: true);
+    if (kIsWeb) return _importarWeb('folder');
     final ruta = await elegirOEscribir<String>(context,
         selector: FilePicker.getDirectoryPath,
         porRuta: (r) async => r,
@@ -128,6 +137,7 @@ class _CodeScreenState extends State<CodeScreen> {
   }
 
   Future<void> _zip() async {
+    if (kIsWeb) return _importarWeb('zip');
     const maximo = 64 * 1024 * 1024;
     final elegido = await elegirOEscribir<(String, Uint8List?)>(context,
         selector: () async {
@@ -153,7 +163,7 @@ class _CodeScreenState extends State<CodeScreen> {
   }
 
   Future<void> _sueltos() async {
-    if (kIsWeb) return e.abrirWeb(carpeta: false);
+    if (kIsWeb) return _importarWeb('files');
     final r = await FilePicker.pickFiles(allowMultiple: true, withReadStream: true);
     if (r == null) return;
     final m = <String, String>{};
@@ -267,8 +277,14 @@ class _CodeScreenState extends State<CodeScreen> {
     final repo = e.repo!;
     final base = repo.nombre.replaceAll(RegExp(r'[^\w\-. ]'), '_');
     final nombre = parche ? '$base.patch' : '$base.zip';
-    final bytes = parche ? utf8.encode(repo.parche()) : repo.zip();
+    if (!parche && repo is MemoryRepo && (repo.avisos.isNotEmpty || repo.nombre.endsWith('(selección)'))) {
+      final ok = await _preguntar('Exportar copia abierta',
+        'El ZIP incluye solo archivos importados y creados. Para conservar el resto del proyecto, aplica Parche Git sobre el original.',
+        'Exportar ZIP');
+      if (!mounted || ok != true) return;
+    }
     try {
+      final bytes = parche ? utf8.encode(repo.parche()) : repo.zip();
       if (kIsWeb) {
         nav.guardar(nombre, bytes, parche ? 'text/plain' : 'application/zip');
         return;
@@ -854,4 +870,55 @@ class _CodeScreenState extends State<CodeScreen> {
                 alPreparar: _consultaTerminal),
           )),
       ]);
+}
+
+class _ElegirFuentes extends StatefulWidget {
+  const _ElegirFuentes(this.fuentes);
+  final Map<String,int> fuentes;
+  @override
+  State<_ElegirFuentes> createState() => _ElegirFuentesState();
+}
+
+class _ElegirFuentesState extends State<_ElegirFuentes> {
+  late final rutas = widget.fuentes.keys.toList()..sort();
+  String filtro = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final incluir = filtro.toLowerCase().split(',').map((s)=>s.trim()).where((s)=>s.isNotEmpty).toList();
+    final bloques = <List<String>>[];
+    var bytes = 0;
+    for (final n in rutas) {
+      if (incluir.isNotEmpty && !incluir.any(n.toLowerCase().contains)) continue;
+      final tam = widget.fuentes[n]!;
+      if (bloques.isEmpty || bloques.last.length >= maxArchivosProyecto ||
+          bytes + tam > maxBytesProyecto) {
+        bloques.add([]);
+        bytes = 0;
+      }
+      bloques.last.add(n);
+      bytes += tam;
+    }
+    return AlertDialog(
+      title: const Text('Elegir código para editar'),
+      content: SizedBox(width: 520, height: 390,
+        child: Column(children: [
+          Text('${rutas.length} fuentes. Elige un grupo o filtra varias rutas con comas. '
+              'Usa Parche Git para conservar el resto del proyecto.',
+              style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
+          const SizedBox(height: 10),
+          TextField(decoration: const InputDecoration(hintText: 'lib/, test/, pubspec.yaml'),
+            onChanged: (s)=>setState(()=>filtro=s)),
+          Expanded(child: bloques.isEmpty ? const Center(child: Text('Sin coincidencias'))
+            : ListView.builder(itemCount: bloques.length, itemBuilder: (_,i) {
+              final b = bloques[i];
+              return ListTile(contentPadding: EdgeInsets.zero,
+                title: Text('Abrir grupo ${i+1} · ${b.length} archivos'),
+                subtitle: Text('${b.first} → ${b.last}', maxLines: 3, overflow: TextOverflow.ellipsis),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: ()=>Navigator.pop(context,b));
+            })),
+        ])),
+      actions: [TextButton(onPressed: ()=>Navigator.pop(context), child: const Text('Cancelar'))]);
+  }
 }

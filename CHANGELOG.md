@@ -5,6 +5,11 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.24.3] - 2026-12-28
+
+- Code web abre carpetas y lee ZIP y ZIP64 locales por rangos. Se pueden elegir grupos de fuentes y buscar rutas sin recomprimir el proyecto. Cada grupo admite 5000 archivos y 64 MB de texto.
+- Los parches conservan las rutas del proyecto. El ZIP exportado representa la selección editable.
+
 ## [1.24.2] - 2026-12-27
 
 - Chat espera la apertura de SQLite. Si falla la creación de una conversación general, se abre una sesión temporal en memoria sin fuentes locales y con aviso de pérdida al recargar.

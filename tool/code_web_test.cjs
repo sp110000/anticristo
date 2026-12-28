@@ -9,6 +9,66 @@ const {execFileSync} = require('node:child_process');
    page.on('pageerror',e=>console.error(e));
    await page.goto('http://127.0.0.1:8188/');
    await page.waitForFunction(()=>!!window.anticristoWorkspace);
+   const tmp=fs.mkdtempSync('/tmp/intelligence-zip-');
+   try {
+     execFileSync('git',['archive','--format=zip','--prefix=anticristo/','-o',tmp+'/repo.zip','HEAD']);
+     execFileSync('python3',['-c',`import zipfile,sys
+with zipfile.ZipFile(sys.argv[1],'w',allowZip64=True) as z:
+ z.writestr('repo/modelo.gguf',bytes(70*1024*1024))
+ z.writestr('repo/lib/main.dart','void main() {}',compress_type=zipfile.ZIP_DEFLATED)
+`,tmp+'/pesado.zip']);
+     for(const name of ['repo','pesado']){
+       const choice=page.waitForEvent('filechooser');
+       const loaded=page.evaluate(async()=>{
+         const s=await window.intelligenceFiles('zip');
+         const index=s.rows.findIndex(([path])=>path==='lib/main.dart');
+         return [s.rows.length,new TextDecoder().decode(await s.read(index)).includes('main(')];
+       });
+       await (await choice).setFiles(tmp+'/'+name+'.zip');
+       const [entries,ok]=await loaded;
+       assert(ok);
+       console.log('ZIP',name,entries,'entradas: lib/main.dart correcto');
+     }
+     const p=await browser.newPage({viewport:{width:1300,height:1100}});
+     await p.goto('http://127.0.0.1:8188/');
+    const semantica = p.locator('flt-semantics-placeholder');
+    await semantica.waitFor({ state: 'attached', timeout: 60000 });
+    await semantica.evaluate((e) => e.click());
+    const texto = () => p.evaluate(() => [...document.querySelectorAll('flt-semantics')]
+      .map((e) => (e.getAttribute('aria-label') || '') + ' ' + (e.textContent || '')).join('\n'));
+    const esperar = async (re) => {
+      for (let i = 0; i < 360; i++) {
+        if (re.test(await texto())) return;
+        await p.waitForTimeout(250);
+      }
+      throw new Error(`no aparece ${re}. En pantalla:\n${(await texto()).slice(0, 3000)}`);
+    };
+    const tocar = async (re) => {
+      const l = p.getByRole('button', { name: re }).or(p.getByText(re)).first();
+      await l.waitFor({ state: 'attached' });
+      // Mientras se abre un proyecto los botones están desactivados.
+      for (let i = 0; i < 120 && await l.getAttribute('aria-disabled') === 'true'; i++) {
+        await p.waitForTimeout(100);
+      }
+      const c = await l.boundingBox();
+      await p.mouse.click(c.x + Math.min(c.width / 2, 200), c.y + Math.min(c.height / 2, 20));
+      await p.waitForTimeout(600);
+    };
+
+    await tocar(/^(?:Intelligence )?Code/);
+    const selector = p.waitForEvent('filechooser');
+    await tocar(/ZIP/);
+
+     await (await selector).setFiles(tmp+'/repo.zip');
+     await esperar(/Elegir código para editar|\d+ archivos ·/);
+     if (/Elegir código para editar/.test(await texto())) {
+       await tocar(/Abrir grupo 1/);
+       await esperar(/\d+ archivos ·/);
+     }
+     const resumen=(await texto()).match(/\d+ archivos ·/)[0];
+     console.log('Code: repo real abierto desde la interfaz',resumen);
+     await p.close();
+   } finally {fs.rmSync(tmp,{recursive:true,force:true});}
    const map = (file,src)=>page.evaluate(async ([f,s])=>
      JSON.parse(await window.intelligenceSymbols(f,s)),[file,src]);
    for(const [file,src] of [
