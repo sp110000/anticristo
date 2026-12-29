@@ -646,7 +646,7 @@ class _MenuLateral extends StatelessWidget {
         child: SafeArea(right: false, child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(vertical: 16),
           child: ValueListenableBuilder<int>(valueListenable: seccion,
-            builder: (_, actual, _) => Column(children: [
+            builder: (_, actual, __) => Column(children: [
               control,
               const SizedBox(height: 16),
               IconButton(tooltip: 'Chat nuevo', onPressed: alCrear,
