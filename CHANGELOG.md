@@ -5,6 +5,11 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.24.4] - 2026-12-28
+
+- Preguntar y Planificar tienen instrucciones propias de solo lectura. Al preguntar por un archivo identificado se evita indexar el proyecto entero. Las órdenes sueltas se reintentan como texto.
+- El menú lateral se puede plegar a una barra de iconos y volver a expandir.
+
 ## [1.24.3] - 2026-12-28
 
 - Code web abre carpetas y lee ZIP y ZIP64 locales por rangos. Se pueden elegir grupos de fuentes y buscar rutas sin recomprimir el proyecto. Cada grupo admite 5000 archivos y 64 MB de texto.

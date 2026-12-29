@@ -148,6 +148,33 @@ void main() {
     return (res, log);
   }
 
+  test('Preguntar explica el archivo nombrado en lugar de imprimir read', () async {
+    final r = MemoryRepo({
+      'lib/screens/code_screen.dart': 'class CodeScreen extends StatefulWidget {}',
+      'lib/services/code/tarea_code.dart': 'class TareaCode {}',
+    });
+    final vistas = <String>[];
+    final (res, _) = await correr(r, 'Explicame la pantalla code_screen.dart',
+      ['read lib/services/code/tarea_code.dart', 'CodeScreen es una pantalla con estado.'],
+      modo: ModoCode.preguntar, vistas: vistas);
+    expect(vistas, hasLength(2));
+    for (final entrada in vistas) {
+      expect(entrada, contains('class CodeScreen'));
+      expect(entrada, isNot(contains('tarea_code.dart')));
+    }
+    expect(res.respuesta, startsWith('CodeScreen'));
+    expect(r.files.modified, isEmpty);
+  });
+
+  test('Una orden final repetida nunca se muestra como respuesta', () async {
+    final r = proyecto();
+    final (res, _) = await correr(r, 'Explica suma.js',
+      ['read src/suma.js', '{"tool":"read","file":"src/suma.js"}'],
+      modo: ModoCode.preguntar);
+    expect(res.respuesta, contains('no produjo'));
+    expect(res.respuesta, isNot(contains('"tool"')));
+  });
+
   group('acciones', () {
     test('replace truncado nunca se convierte en write', () {
       final a = AccionModelo.leerTodas(

@@ -171,6 +171,26 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('Plegar el menú conserva el borrador de Code', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(1280, 720);
+    addTearDown(t.view.reset);
+    await launchApp(t);
+    await t.tap(find.text('Code').first);
+    await t.pumpAndSettle();
+    final campo = find.byType(TextField).last;
+    await t.enterText(campo, 'Explicame la pantalla code_screen.dart');
+    final ancho = t.getSize(campo).width;
+    await t.tap(find.byTooltip('Minimizar menú'));
+    await t.pumpAndSettle();
+    expect(t.getSize(campo).width, greaterThanOrEqualTo(ancho));
+    expect(find.text('Explicame la pantalla code_screen.dart'), findsOneWidget);
+    await t.tap(find.byTooltip('Expandir menú'));
+    await t.pumpAndSettle();
+    expect(find.byTooltip('Minimizar menú'), findsOneWidget);
+    expect(find.text('Explicame la pantalla code_screen.dart'), findsOneWidget);
+  });
+
   // ── V1: Smoke test ──────────────────────────────────────────
   testWidgets('V1 - App arranca y muestra pantalla principal', (tester) async {
     await launchApp(tester);
