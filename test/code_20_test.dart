@@ -6,6 +6,36 @@ import 'package:vierordt/services/code/reparacion_literal.dart';
 import 'package:vierordt/services/code/source_map.dart';
 
 void main() {
+  test('impacto en proyecto grande, altas, bajas y lotes sin índice obsoleto', () async {
+    final f = CodeWorkspace(limit: 5000);
+    for (var i = 0; i < 3800; i++) {
+      f.add('x$i.js', 'export const x$i = $i;');
+    }
+    f.add('app.js', "require('./x3799');");
+    f.add('test/run.js', "require('../app');");
+    expect(f.graph.impacto('x3799.js').last, ['x3799.js', 'app.js', 'test/run.js']);
+    await f.execute({'tool': 'batch', 'edits': [
+      {'file': 'app.js', 'old': 'x3799', 'new': 'nuevo'},
+    ]}, (n, a, b) async => true);
+    expect(f.graph.impacto('x3799.js'), isEmpty);
+    f.create('nuevo.js', 'export const y = 4;');
+    expect(f.graph.impacto('nuevo.js').length, 2);
+    f.discard('nuevo.js');
+    expect(f.graph.usa('app.js'), isEmpty);
+    f.updateCopy('app.js', "require('./x19');", '');
+    expect(f.graph.impacto('x19.js').length, 2);
+  });
+
+  test('una declaración ambigua o fuera del símbolo no se escribe', () async {
+    final f = CodeWorkspace()..add('tarifa.py',
+        'def base():\n    return 1\ndef precio():\n    return 2\ndef base():\n    return 3');
+    for (final symbol in ['base', 'precio', 'desconocido']) {
+      await f.execute({'tool': 'replace', 'symbol': symbol, 'file': 'tarifa.py',
+          'old': 'return 1', 'new': 'return 9'}, (n, a, b) async => true);
+      expect(f.modified, isEmpty);
+    }
+  });
+
   test('un lote no pisa un archivo tocado durante la aprobación', () async {
     final f = CodeWorkspace()..add('a.js', 'x')..add('b.js', 'x');
     final estado = await f.execute({'tool': 'batch', 'edits': [

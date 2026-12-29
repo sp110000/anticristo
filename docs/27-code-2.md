@@ -24,7 +24,7 @@
 Para evaluar inferencia prepara el entorno de la tarea agent-gguf de CI (Dart, Node 22, node-llama-cpp 3 y un GGUF ChatML local). Desde la raíz:
 
 ```sh
-CODE_MATRIX=consulta-7,python-6,correccion-9 bash scripts/agent_gguf.sh /ruta/modelo.gguf
+CODE_MATRIX=consulta-7,python-6,correccion-9,flutter-3,web-4 bash scripts/agent_gguf.sh /ruta/modelo.gguf
 CODE_MATRIX=all bash scripts/agent_gguf.sh /ruta/modelo.gguf
 ```
 

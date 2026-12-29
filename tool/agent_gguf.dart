@@ -48,6 +48,8 @@ Future<void> main(List<String> args) async {
         if (correcto) aprobados++;
         stdout.writeln('CODE_MATRIX ${jsonEncode({
           'id': caso.id, 'ok': correcto, 'calls': llamadas, 'ms': reloj.elapsedMilliseconds,
+          if (!correcto) 'modified': copia.files.modified.toList(),
+          if (!correcto) 'unexpected': copia.files.names.where((p) => !caso.resultado.containsKey(p)).toList(),
         })}');
       }
       stdout.writeln('CODE_MATRIX_TOTAL $aprobados/${casos.length}');
@@ -175,7 +177,7 @@ void main() {
       exitCode = 1;
     }
     // Muestra fija informativa. El caso Linux y las demás puertas siguen siendo obligatorios.
-    await medir('consulta-7,python-6,correccion-9');
+    await medir('consulta-7,python-6,correccion-9,flutter-3,web-4');
   } finally {
     await node.stdin.close();
     await lines.cancel();

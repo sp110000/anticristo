@@ -25,7 +25,16 @@ class CodeWorkspace {
   String contents(String name) => _files[name]!;
 
   final _graph = SourceMap();
-  SourceMap get graph => _graph..refresh(_files);
+  bool _indicePendiente = false;
+
+  /// Rank, revisión e impacto comparten el índice hasta la próxima mutación.
+  SourceMap get graph {
+    if (_indicePendiente) {
+      _graph.refresh(_files);
+      _indicePendiente = false;
+    }
+    return _graph;
+  }
 
   // Solo en propuestas del modelo. No bloquear ejemplos ya presentes,
   // cercas Markdown legítimas ni texto escrito a mano en el editor.
@@ -120,6 +129,7 @@ class CodeWorkspace {
     if (initial.keys.any((name) => _files[name] != initial[name] || dePersona.contains(name))) {
       return 'El archivo cambió';
     }
+    _indicePendiente = true;
     _files.addAll(staged);
     modified.addAll(staged.keys);
     return 'Cambio aplicado en ${staged.keys.join(", ")}';
@@ -181,6 +191,7 @@ class CodeWorkspace {
     if (!created.remove(name)) {
       throw StateError('Solo se quitan archivos creados en esta copia.');
     }
+    _indicePendiente = true;
     _files.remove(name);
     modified.remove(name);
   }
@@ -209,6 +220,7 @@ class CodeWorkspace {
       create(name, text);
       return 'Cambio aplicado: creado $name';
     }
+    _indicePendiente = true;
     _files[name] = text;
     modified.add(name);
     return 'Cambio aplicado: $name reescrito';
@@ -216,6 +228,7 @@ class CodeWorkspace {
 
   void updateCopy(String name, String text, String original) {
     if (!_files.containsKey(name)) throw ArgumentError(name);
+    _indicePendiente = true;
     _files[name] = text;
     if (text == original && !created.contains(name)) {
       modified.remove(name);
@@ -229,6 +242,7 @@ class CodeWorkspace {
         _files.length >= limit || text.length > 200000 || text.contains('\x00')) {
       throw const FormatException('Nombre repetido, archivo binario o límite excedido.');
     }
+    _indicePendiente = true;
     _files[name] = text;
   }
 
@@ -291,6 +305,7 @@ class CodeWorkspace {
     if (contieneRegistro(file, text, updated)) return _rechazo;
     if (!await review(file, text, updated)) return 'Cambio rechazado';
     if (_files[file] != text || dePersona.contains(file)) return 'El archivo cambió';
+    _indicePendiente = true;
     _files[file] = updated;
     modified.add(file);
     return 'Cambio aplicado en la copia de $file';

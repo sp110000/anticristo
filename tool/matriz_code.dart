@@ -98,10 +98,10 @@ Iterable<CasoCode> matrizCode() sync* {
               'la operación a x + $i.';
         case 'larga':
           for (var j = 0; j < 6; j++) {
-            final ruta = 'src/paso$j.js';
+            final ruta = 'src/lote$i/paso$j.js';
             cambiar(ruta, 'export const factor$j = ${i + j};\n', '= ${i + j};', '= ${i + j + 1};');
           }
-          tarea = 'En @src/ incrementa en uno cada factor de los seis pasos. Conserva el formato.';
+          tarea = 'En @src/lote$i/ incrementa en uno cada factor de los seis pasos. Conserva el formato.';
       }
       yield CasoCode(id, tarea, antes, {...antes, ...despues}, acciones, dato: dato);
     }
