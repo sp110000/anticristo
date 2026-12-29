@@ -175,6 +175,60 @@ void main() {
     expect(res.respuesta, isNot(contains('"tool"')));
   });
 
+  group('El registro no se convierte en código', () {
+    const ruta = 'lib/services/code/code_agent.dart';
+    const fuente = 'class CodeWorkspace {\n  final int limite = 20;\n}\n';
+    const eco = '``\n\nResultados:\nwrite $ruta →\nFalta el contenido: añade un bloque\n';
+
+    test('el eco tras un write truncado no se aplica y se puede reintentar', () async {
+      final repo = MemoryRepo({ruta: fuente});
+      final vistas = <String>[];
+      final (_, log) = await correr(repo, 'Cambia limite a 21 en $ruta', [
+        'Actualizar la constante.',
+        '{"tool":"write","file":"$ruta"}',
+        '{"tool":"replace","file":"$ruta","old":"  final int limite = 20;",'
+            '"new":"$eco  final int limite = 20;"}',
+        '{"tool":"replace","file":"$ruta","old":"limite = 20","new":"limite = 21"}',
+      ], vistas: vistas);
+      expect(log.any((l) => l.contains('registro del agente')), isTrue);
+      expect(vistas.join('\n'), isNot(contains('Falta el contenido: añade un bloque')));
+      expect(repo.files.contents(ruta), fuente.replaceFirst('20','21'));
+      expect(repo.files.modified, {ruta});
+    });
+
+    test('write, reemplazo y lote dejan intacta la copia ante el eco', () async {
+      final w = CodeWorkspace()..add(ruta, fuente)..add('b.dart','int b = 1;');
+      final edicion = {'file':ruta, 'old':'limite', 'new':'\n${eco}limite'};
+      for (final a in <Map<String,dynamic>>[
+        {'tool':'write','file':ruta,'content':'$eco$fuente'},
+        {'tool':'replace',...edicion},
+        {'tool':'batch','edits':[
+          {'file':'b.dart','old':'1','new':'2'}, edicion,
+        ]},
+      ]) {
+        final r = await w.execute(a, (_,x,y) async => true);
+        expect(r, contains('rechazado'));
+        expect(w.modified, isEmpty);
+        expect(w.contents(ruta), fuente);
+        expect(w.contents('b.dart'), 'int b = 1;');
+      }
+    });
+
+    test('replace revisa el resultado completo y conserva texto legítimo', () async {
+      const antes = 'class A {\n  int n = 1;\n}\n';
+      final w = CodeWorkspace()..add('a.dart',antes);
+      await w.execute({'tool':'replace','file':'a.dart','old':'1','new':'2'}, (n,x,y) async {
+        expect(x, antes);
+        expect(y, antes.replaceFirst('1','2'));
+        return false;
+      });
+      expect(w.contents('a.dart'), antes);
+      expect(CodeWorkspace.contieneRegistro('README.md','','```dart\nint n;\n```'), isFalse);
+      expect(CodeWorkspace.contieneRegistro('a.dart',eco,'$eco$antes'), isFalse);
+      expect(CodeWorkspace.contieneRegistro('a.dart','','print("Resultados:");'), isFalse);
+    });
+  });
+
   group('acciones', () {
     test('replace truncado nunca se convierte en write', () {
       final a = AccionModelo.leerTodas(

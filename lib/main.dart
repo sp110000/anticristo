@@ -641,6 +641,7 @@ class _MenuLateral extends StatelessWidget {
     if (compacto) {
       return Container(
         width: 56,
+        height: double.infinity,
         decoration: BoxDecoration(color: AppColors.surface,
           border: Border(right: BorderSide(color: AppColors.line))),
         child: SafeArea(right: false, child: SingleChildScrollView(
