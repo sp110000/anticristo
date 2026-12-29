@@ -23,6 +23,24 @@ MemoryRepo proyecto() => MemoryRepo({
     });
 
 void main() {
+  for (final falsa in [false, true]) {
+    test('editor enfocado tras dos rondas sin avance · acción ajena=$falsa', () async {
+      final r = MemoryRepo({'src/mod.py': 'def cuota():\n    return 1\n', 'otro.py': 'x = 2\n'});
+      var enfocado = false;
+      final tarea = TareaCode(r, const ContextPolicy(4096), (s, x, {maxTokens, temperatura}) async {
+        if (!s.contains('Eres un editor de código')) return 'No encuentro la ruta';
+        enfocado = true;
+        expect(s, isNot(contains('"tool"')));
+        expect(x, contains('def cuota()'));
+        return falsa ? write('otro.py', 'x = 5') : '$_f\ndef cuota():\n    return 3\n$_f';
+      }, (_) {}, () => false);
+      await tarea.ejecutar('Cambia el retorno de cuota en @src/mod.py a 3', ModoCode.programar);
+      expect(enfocado, isTrue);
+      expect(r.files.contents('otro.py'), 'x = 2\n');
+      expect(r.files.contents('src/mod.py'), contains(falsa ? 'return 1' : 'return 3'));
+    });
+  }
+
   test('fin inmediato solo para una respuesta final completa', () {
     expect(AccionModelo.finalCompleto(' {"final":"terminé"}\n'), isTrue);
     expect(AccionModelo.finalCompleto('{"final":"texto con }'), isFalse);

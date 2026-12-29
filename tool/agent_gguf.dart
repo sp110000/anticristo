@@ -31,6 +31,7 @@ Future<void> main(List<String> args) async {
         final copia = MemoryRepo(Map.of(caso.archivos));
         var llamadas = 0;
         var correcto = false;
+        final diagnostico = <String>[];
         try {
           final r = await TareaCode(copia, const ContextPolicy(4096),
               (s, x, {maxTokens, temperatura}) async {
@@ -39,7 +40,12 @@ Future<void> main(List<String> args) async {
                 node.stdin.writeln(jsonEncode({'prompt': prompt, 'limit': maxTokens}));
                 if (!await lines.moveNext()) throw StateError('Motor detenido');
                 return jsonDecode(lines.current) as String;
-              }, (_) {}, () => reloj.elapsed > const Duration(minutes: 5))
+              }, (linea) {
+                if (linea.startsWith('Sin aplicar') || linea.startsWith('Respuesta sin acciones') ||
+                    linea.startsWith('Edición enfocada') || linea.startsWith('Rechazado')) {
+                  diagnostico.add(linea.split('\n').first);
+                }
+              }, () => reloj.elapsed > const Duration(minutes: 5))
               .ejecutar(caso.objetivo, caso.dato == null ? ModoCode.programar : ModoCode.preguntar);
           correcto = caso.acepta(copia.files, r.respuesta);
         } catch (e) {
@@ -48,6 +54,8 @@ Future<void> main(List<String> args) async {
         if (correcto) aprobados++;
         stdout.writeln('CODE_MATRIX ${jsonEncode({
           'id': caso.id, 'ok': correcto, 'calls': llamadas, 'ms': reloj.elapsedMilliseconds,
+          'focused': diagnostico.any((s) => s.startsWith('Edición enfocada')),
+          if (!correcto) 'events': diagnostico.take(6).toList(),
           if (!correcto) 'modified': copia.files.modified.toList(),
           if (!correcto) 'unexpected': copia.files.names.where((p) => !caso.resultado.containsKey(p)).toList(),
         })}');
