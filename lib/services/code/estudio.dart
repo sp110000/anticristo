@@ -840,7 +840,11 @@ class Estudio extends ChangeNotifier {
         equipo = await TareaCode(proyecto, ContextPolicy(modelos.contextSize),
                 _generar, _registro, () => detenido || _cerrado,
                 alDelegar: (papel, n) {
-                  actividadEquipo = '${papel.nombre} · turno $n';
+                  actividadEquipo = switch (modoReal) {
+                    ModoCode.preguntar => n == 1 ? 'Preparando respuesta…' : 'Revisando respuesta…',
+                    ModoCode.planificar => 'Preparando plan…',
+                    ModoCode.programar => '${papel.nombre} · turno $n',
+                  };
                   avisar(false);
                 },
                 guiado: _guiado, indice: _indice, conMemoria: usarMemoria, encode: codificar, externas: externas,

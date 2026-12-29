@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:vierordt/services/code/code_agent.dart';
+import 'package:vierordt/services/code/tarea_code.dart';
+import 'package:vierordt/services/code/memory_repo.dart';
 import 'package:vierordt/services/code/context_policy.dart';
 import 'package:vierordt/services/code/repository.dart';
 import 'package:vierordt/services/code/subagentes.dart';
@@ -58,6 +60,25 @@ void main() {
     if (!agent.verified || !exact || calls == 0) {
       exitCode = 1;
       return;
+    }
+
+    const pantalla = 'lib/screens/code_screen.dart';
+    final copia = MemoryRepo({pantalla: await File(pantalla).readAsString(),
+        'lib/services/code/tarea_code.dart': 'class TareaCode {}'});
+    final consulta = await TareaCode(copia, const ContextPolicy(4096),
+        (s,x,{maxTokens,temperatura}) async {
+          final prompt = const PromptBuilder().build(
+              systemPrompt:s, history:const [], userMessage:x);
+          node.stdin.writeln(jsonEncode({'prompt':prompt,'limit':maxTokens}));
+          if (!await lines.moveNext()) throw StateError('Motor detenido');
+          return jsonDecode(lines.current) as String;
+        }, stdout.writeln, () => false)
+        .ejecutar('Explicame la pantalla code_screen.dart', ModoCode.preguntar);
+    stdout.writeln('PREGUNTA GGUF: ${consulta.respuesta}');
+    if (consulta.respuesta.length < 70 ||
+        !RegExp('CodeScreen|code_screen|Flutter|Widget').hasMatch(consulta.respuesta) ||
+        consulta.respuesta.contains('no produjo una respuesta') || copia.files.modified.isNotEmpty) {
+      throw StateError('Falta una explicación de la pantalla');
     }
 
     final informes = await Subagentes.revisar(

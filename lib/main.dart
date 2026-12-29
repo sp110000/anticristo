@@ -380,6 +380,7 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> {
   final _seccion = ValueNotifier(0);
+  bool _compacto = false;
 
   /// Conversación abierta, para marcarla en el menú lateral.
   final _abierta = ValueNotifier<String?>(null);
@@ -466,12 +467,18 @@ class _MainScreenState extends State<MainScreen> {
       child: Scaffold(
         body: Row(children: [
           if (ancho)
-            _MenuLateral(
+            AnimatedSize(
+              duration: ritmo(context, 220),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.centerLeft,
+              child: _MenuLateral(
+                compacto: _compacto,
+                alternar: () => setState(() => _compacto = !_compacto),
                 seccion: _seccion,
                 abierta: _abierta,
                 alElegir: _ir,
                 alAbrir: _abrirChat,
-                alCrear: _nuevoChat),
+                alCrear: _nuevoChat)),
           Expanded(
             // Sin este límite, el navegador oculta el menú a los lectores de
             // pantalla (su barrera tapa todo lo pintado antes).
@@ -570,8 +577,10 @@ const _destinos = [
 
 /// Menú lateral (268 px): chat nuevo, secciones y conversaciones recientes.
 class _MenuLateral extends StatelessWidget {
+  final bool compacto;
+  final VoidCallback alternar;
   const _MenuLateral(
-      {required this.seccion,
+      {required this.compacto, required this.alternar, required this.seccion,
       required this.abierta,
       required this.alElegir,
       required this.alAbrir,
@@ -621,6 +630,37 @@ class _MenuLateral extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final control = IconButton.filled(
+      tooltip: compacto ? 'Expandir menú' : 'Minimizar menú',
+      style: IconButton.styleFrom(backgroundColor: AppColors.orange,
+        foregroundColor: Colors.black, minimumSize: const Size.square(40)),
+      onPressed: alternar,
+      icon: AnimatedRotation(turns: compacto ? .5 : 0,
+        duration: ritmo(context), child: const Icon(Icons.menu_open_rounded, size: 23)),
+    );
+    if (compacto) {
+      return Container(
+        width: 56,
+        decoration: BoxDecoration(color: AppColors.surface,
+          border: Border(right: BorderSide(color: AppColors.line))),
+        child: SafeArea(right: false, child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: ValueListenableBuilder<int>(valueListenable: seccion,
+            builder: (_, actual, _) => Column(children: [
+              control,
+              const SizedBox(height: 16),
+              IconButton(tooltip: 'Chat nuevo', onPressed: alCrear,
+                icon: const Icon(Icons.add_rounded)),
+              const Divider(indent: 8, endIndent: 8),
+              for (final (i, destino) in _destinos.indexed)
+                IconButton(tooltip: destino.label, isSelected: actual == i,
+                  onPressed: () => alElegir(i),
+                  icon: Icon(destino.icon),
+                  selectedIcon: Icon(destino.activeIcon, color: AppColors.teal)),
+            ])),
+        )),
+      );
+    }
     return Container(
       width: 268,
       decoration: BoxDecoration(color: AppColors.surface,
@@ -644,7 +684,7 @@ class _MenuLateral extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: Row(children: [
-                  const LogoIntelligence(size: 46),
+                  const LogoIntelligence(size: 38),
                   const SizedBox(width: 8),
                       Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
                         child: Text('Intelligence',
@@ -654,12 +694,11 @@ class _MenuLateral extends StatelessWidget {
                               letterSpacing: -0.4,
                               fontWeight: FontWeight.w700)))),
                   const SizedBox(width: 4),
-                      Text('v$kAppVersion',
-                          style: TextStyle(
-                      color: AppColors.muted, fontSize: 11)),
+                      control,
                     ]),
                   ),
-                  const SizedBox(height: 18),
+                  Padding(padding: const EdgeInsets.only(left: 50, bottom: 10),
+                    child: Text('v$kAppVersion', style: TextStyle(color: AppColors.muted, fontSize: 11))),
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
