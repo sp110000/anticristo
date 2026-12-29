@@ -105,6 +105,7 @@ class LlamaCppEngine implements InferenceEngine {
     final usage = options?.usage;
     if (usage != null) {
       usage
+        ..reusedTokens = model.lastReusedTokens
         ..completionTokens = model.lastGeneratedTokens
         ..truncated = model.lastGeneratedTokens >= sampling.nPredict;
     }

@@ -2685,7 +2685,551 @@ void main() {
     }
     final ruta = _refs.single.ruta;
     if (!repo.editable(ruta) || Proteccion.esPrueba(ruta) ||
-        !RegExp(r'\.(dart|[jt]s|py|go|java|rs|c|cpp|cs|kt|php)$').hasMatch(ruta)) return null;
+        !RegExp(r'\.(dart|[jt]s|py|go|java|rs|c|cpp|cs|kt|php)
+    final antes = _files.contents(ruta);
+    final propuesta = ReparacionLiteral.proponer(antes, error, _files.names
+        .where((n) => Proteccion.esPrueba(n) && !_files.modified.contains(n))
+        .map(_files.contents));
+    if (propuesta == null) return null;
+    final r = await _files.execute({'tool': 'replace', 'file': ruta,
+        'old': propuesta.antes, 'new': propuesta.despues}, _revision);
+    if (!r.startsWith('Cambio aplicado')) return null;
+    final candidato = _files.contents(ruta);
+    var conservar = false;
+    try {
+      log('Hipótesis local · comprobando un retorno literal en $ruta');
+      final ensayo = await _probar();
+      conservar = ensayo.passed && !stopped() && _files.dePersona.isEmpty &&
+          _files.contents(ruta) == candidato;
+      if (conservar) {
+        log('Archivo · modificado $ruta');
+        return 'Cambio mínimo en $ruta. La prueba fallaba antes y ahora pasa.';
+      }
+      return null;
+    } finally {
+      if (!conservar && !_files.dePersona.contains(ruta) && _files.contents(ruta) == candidato) {
+        _files.updateCopy(ruta, antes, repo.original(ruta));
+        log('Hipótesis descartada · se restauró $ruta');
+      }
+    }
+  }
+
+  Future<ResultadoTarea> _programar() async {
+    final prueba = repo.puedeProbar;
+    var fallo = '';
+    if (prueba && repo.canTest) {
+      final base = await _probar();
+      if (!base.passed) {
+        fallo = base.output;
+        final pruebas = _files.names
+            .where((n) => Proteccion.esPrueba(n) && fallo.contains(n))
+            .take(2)
+            .toList();
+        if (pruebas.isNotEmpty) {
+          _delFallo = [...pruebas, ..._sinTocar(fallo).take(4)];
+          log('Contexto · ${_delFallo.join(', ')} (por el fallo)');
+        }
+      }
+    }
+    await _demostrarFallos();
+    if (stopped()) return const ResultadoTarea(false, 'Cancelado');
+    final demostrado = _fallos.isEmpty
+        ? ''
+        : 'Prueba del fallo: ${_fallos.map((d) => d.explicacion).join('\n')}\n';
+
+    _curado = await _curar();
+    if (stopped()) return const ResultadoTarea(false, 'Cancelado');
+    final obra = _obra;
+    _papel = Papel.planificador;
+    final literal = !_curado && obra == null ? await _intentarLiteral(fallo) : null;
+    if (stopped()) return const ResultadoTarea(false, 'Cancelado');
+    final plan = literal ?? (obra != null ? await _construir(obra) : _curado ? 'Arreglo conocido de ${_hallazgo!.cwe}.' : ProjectTeam.clip(
+        AccionModelo.sinPensar(await _planificar(
+            '${fallo.isEmpty ? '' : 'Las pruebas fallan ahora:\n${ProjectTeam.clip(fallo, 1200)}\n'}$demostrado'
+            // Pedirle ejemplos concretos antes del código fue peor: los inventa
+            // mal y luego los defiende (medido con Qwen2.5-Coder 3B).
+            'Antes de editar, escribe en texto normal, sin código, un plan de dos a '
+            'cuatro pasos. Enumera TODO lo que pide la tarea, incluidos los detalles.',
+            maxTokens: 220)),
+        900));
+    if (stopped()) return ResultadoTarea(false, 'Cancelado', plan: plan);
+    if (obra == null) log('Plan · $plan');
+    _papel = Papel.programador;
+    if (_rotos.isNotEmpty && !stopped()) {
+      final e = _rotos.entries.first;
+      return ResultadoTarea(false, 'No he conseguido un ${e.key} que compile. Te dejo la mejor versión. '
+          'Prueba con un modelo mayor o divide el encargo en partes.',
+          plan: plan, evidencia: ['${e.key} tiene este error:\n${ProjectTeam.clip(e.value, 600)}']);
+    }
+
+    var respuesta = literal ?? (_curado ? 'Arreglo aplicado sin modelo.' : '');
+    var notas = '';
+    var ok = false;
+    Map<String, String>? mejor;
+    final inicio = _copia();
+
+    // 1. El cambio. Si rompe pruebas que pasaban, se vuelve al código anterior
+    // y se intenta de otra manera: un modelo pequeño acierta más empezando de
+    // nuevo con el fallo delante que parcheando su propio error.
+    var rotos = 0;
+    TestResult? ensayo;
+    var parcheEnsayado = '';
+    String? directo;
+    for (var i = 0; i < 7 && literal == null && !_curado && obra == null && !stopped(); i++) {
+      final r = await _ronda('Plan:\n$plan\n$demostrado'
+          '${fallo.isEmpty ? '' : '\nLas pruebas fallan ahora:\n${ProjectTeam.clip(fallo, 1400)}\n'}'
+          '${notas.isEmpty ? '' : '\nResultados:\n$notas\n'}'
+          '\nPaso actual: ${directo == null ? rotos == 0 ? 'para archivos existentes prioriza replace con líneas exactas y únicas. Usa write para archivos nuevos o completos. Nunca copies el registro ni los diagnósticos en el código.' : 'NO repitas el código deshecho. Escribe primero «Causa: …» y razona con un dato '
+                  'de la prueba qué valor hay a cada lado. Después, el código corregido con write.' : 'responde SOLO con un bloque ``` que contenga $directo '
+              'completo y ya cambiado, de la primera a la última línea. Sin JSON.'}'
+          '${_pidePruebas && prueba ? ' Las pruebas se escriben en el paso siguiente.' : ''}',
+          destino: directo, solo: directo != null,
+          temperatura: rotos == 0 ? null : math.min(.8, .2 + rotos * .2));
+      if (r.cambios > 0 && _soloDocs) {
+        log('Solo ha cambiado documentación. Se deshace.');
+        _restaurar(inicio);
+        _estancado++;
+        notas = 'Has cambiado solo documentación. La tarea pide cambiar el código.';
+        continue;
+      }
+      if (r.cambios > 0 && !(prueba && repo.canTest && rotos < 3)) break;
+      if (r.cambios > 0) {
+        final candidato = repo.parche();
+        final t = await _probar();
+        if (stopped() || t.passed || !_rompeOriginales(t.output, fallo)) {
+          ensayo = t;
+          parcheEnsayado = candidato;
+          break;
+        }
+        rotos++;
+        log('El cambio introduce un fallo nuevo. Se deshace y se intenta de otra forma.');
+        // Sin enseñarle su diff: un modelo pequeño copia lo que ve, también
+        // cuando se le dice que está mal (medido con Qwen2.5-Coder 3B).
+        // Solo se enseña cuando no hay un diagnóstico concreto que darle.
+        final perdidas = _llamadasPerdidas();
+        notas = 'Un intento anterior se deshizo porque rompió pruebas que antes pasaban:\n'
+            '${ProjectTeam.clip(t.output, 500)}\n'
+            '${perdidas.isEmpty ? 'El cambio deshecho, que está MAL, era:\n${ProjectTeam.clip(repo.parche(), 1100)}\n' : perdidas}'
+            'Si transformas un valor antes de compararlo, transforma igual el otro lado de la comparación.\n'
+            'El código nuevo debe seguir haciendo lo mismo que antes y además lo que pide la tarea.';
+        _restaurar(inicio);
+        continue;
+      }
+      notas = ProjectTeam.clip('${r.notas}\n$notas', 2600);
+      // Ni con el formato libre ni pidiendo solo el código: insistir gasta batería.
+      if (_estancado >= 4) {
+        log('El modelo no avanza: se deja de insistir.');
+        break;
+      }
+      // Dos rondas sin acertar con el formato: se pide solo el código del
+      // archivo más probable, si es corto.
+      if (_estancado >= 2) {
+        directo = _orden
+            .where((n) =>
+                _files.names.contains(n) &&
+                _puede(n) &&
+                !Proteccion.esPrueba(n) &&
+                RegExp(r'\.(?!md|txt|json|ya?ml)\w+$').hasMatch(n) &&
+                _files.contents(n).length < 5000)
+            .firstOrNull;
+        notas = '';
+      }
+    }
+    if (stopped()) return ResultadoTarea(false, 'Cancelado', plan: plan);
+
+    _papel = Papel.verificador;
+    // 2. Pruebas nuevas, si se piden o el proyecto es nuevo y no tiene.
+    final conPruebas = _pidePruebas || obra != null;
+    if (repo.puedeProbar && conPruebas && _cambiados.isNotEmpty) {
+      notas = '';
+      if (obra != null && !await _verificarObra(obra)) await _piezaPrueba(obra);
+      for (var i = 0; i < 4 && obra == null && _pruebasNuevas.isEmpty && !stopped(); i++) {
+        final ruta = rutaPrueba();
+        final r = await _ronda('El código ya está cambiado (arriba tienes la versión actual).\n'
+            '$notas\nPaso actual: escribe SOLO el archivo de pruebas nuevo $ruta, completo, '
+            'con el mismo estilo y los mismos require/import que las pruebas existentes. '
+            '${_comoProbar(ruta)}Entre 2 y 4 pruebas cortas, cada una con un caso distinto. Los datos de cada prueba '
+            'tienen que contener de verdad lo que dice su nombre. '
+            'Cubre cada detalle que pide la tarea con un caso que antes fallaría.',
+            destino: ruta, solo: true);
+        notas = r.notas;
+        // Una prueba cortada a medias o mal escrita se tira y se repite: un
+        // modelo pequeño no sabe repararla y se queda atascado.
+        if (i < 3 && _pruebasNuevas.isNotEmpty && !stopped()) {
+          final t = await _probar();
+          final roto = !t.passed && _noCarga.hasMatch(t.output) &&
+              _files.created.any((n) => Proteccion.esPrueba(n) && t.output.contains(n.split('/').last));
+          if (roto) {
+            _tirarPruebas();
+            _estancado = i + 1;
+            notas = 'Tu archivo de pruebas anterior no se podía ejecutar:\n'
+                '${ProjectTeam.clip(t.output, 400)}\nEscribe otro más corto y ciérralo bien.\n';
+          }
+        }
+      }
+    }
+
+    // 3. Probar, interpretar el fallo y corregir.
+    // Un proyecto sin ninguna prueba no «falla»: se comprueba que compila y se
+    // dice que nadie ha comprobado lo que hace.
+    final hayPruebas = repo.puedeProbar &&
+        (obra != null ? _pruebasNuevas.isNotEmpty : repo.canTest || _pidePruebas);
+    _papel = Papel.depurador;
+    _estancado = 0;
+    final mirados = <String>{};
+    var reiniciado = false;
+    var trasMejor = 0, soloNuevas = 0;
+    var reescritas = false;
+    var revisado = obra != null || literal != null, avisado = _curado;
+    var arreglos = 0, cierres = 0;
+    var dudas = <({String caso, String salida})>[];
+    Map<String, String>? antesDeDudar;
+    TestResult? ultimo = ensayo;
+    var probado = parcheEnsayado;
+    for (var intento = 1; intento <= 8 && !stopped(); intento++) {
+      if (_cambiados.isEmpty && !reiniciado) break;
+      if (!hayPruebas) break;
+      // Sin cambios nuevos el resultado sería el mismo.
+      final firma = repo.parche();
+      final r = ultimo != null && firma == probado ? ultimo : await _probar();
+      ultimo = r;
+      probado = firma;
+      if (stopped()) break;
+      ok = r.passed;
+      // Sus casos ya han pasado por el concurso y el árbitro: repetirlo con
+      // mutantes gasta minutos y sigue siendo el mismo modelo quien opina.
+      if (ok && obra != null && _cumplidos.isNotEmpty) break;
+      final falta = ok ? await pendiente() : null;
+      if (ok && falta == null) {
+        mejor = _copia();
+        final sinDato = _datosPerdidos();
+        if (sinDato.isNotEmpty && !avisado) {
+          avisado = true;
+          final e = sinDato.entries.first;
+          final l = e.value.join(', ');
+          log('El cambio deja de usar $l en ${e.key}. Se pide recuperarlo.');
+          final rec = await _ronda('${_cambiosHechos()}Las pruebas pasan, pero el código '
+              'original de ${e.key} usaba $l y el tuyo ya no: se ha perdido algo que funcionaba.\n'
+              'Paso actual: reescribe esa parte de ${e.key} con replace o write para que siga usando '
+              '$l y cumpla además la tarea.');
+          if (rec.cambios > 0) continue;
+        }
+        if (_soloSeguridad && _fallos.isEmpty) break;
+        if (_fallos.isNotEmpty) {
+          final abierto = await _sigueAbierto();
+          if (stopped()) break;
+          if (abierto != null && cierres++ < 3) {
+            log('$abierto Se corrige.');
+            await _ronda('${_cambiosHechos()}Las pruebas del proyecto pasan, pero $abierto\n'
+                'Paso actual: corrige esa línea con write o replace para que el dato no pueda '
+                'cambiar lo que se ejecuta, sin cambiar el resultado con datos normales.',
+                temperatura: cierres > 1 ? .2 * cierres : null);
+            continue;
+          }
+          if (_soloSeguridad) break;
+        }
+        if (_prepararCasos()) {
+          final fallan = await _contrastar();
+          if (stopped()) break;
+          if (fallan.isNotEmpty) {
+            if (dudas.isNotEmpty && fallan.length >= dudas.length) {
+              // El arreglo no mejora nada: se queda lo anterior y lo dice.
+              _restaurar(mejor = antesDeDudar!);
+              ultimo = null;
+              break;
+            }
+            dudas = fallan;
+            antesDeDudar = _copia();
+            if (++arreglos > 2) break;
+            final f = fallan.first;
+            log('Un caso del encargo no se cumple. Se corrige.');
+            final n = await _ronda('Las pruebas del proyecto pasan, pero esta comprobación '
+                'del encargo falla:\n${ProjectTeam.clip(f.caso, 700)}\n\n'
+                '${ProjectTeam.clip(f.salida, 500)}\n\nPaso actual: relee la tarea y corrige '
+                'el código con write o replace para que también cumpla eso, sin romper lo demás.');
+            if (n.cambios == 0) break;
+            final t = await _probar();
+            if (stopped()) break;
+            if (!t.passed) {
+              // Cumplir el caso rompe las pruebas del proyecto: se contradicen y
+              // el que está mal es el caso.
+              for (final e in _exigencias!) {
+                final c = e.caso;
+                if (c == null || !dudas.any((d) => d.caso == Contraste.cuerpo(c, _rutaCasos))) {
+                  continue;
+                }
+                final cumple = (await repo.probarCon({
+                  for (final n in _files.names)
+                    if (!Proteccion.esSuite(n)) n: _files.contents(n),
+                  _rutaCasos: c
+                })).passed;
+                if (cumple) {
+                  e.caso = null;
+                  _contrastado = null;
+                  log('Encargo · descartado un caso que contradice las pruebas del proyecto.');
+                }
+              }
+              _restaurar(antesDeDudar);
+              dudas = const [];
+            }
+            continue;
+          }
+          dudas = const [];
+          // Sin pruebas nuevas que ampliar, el contraste ya ha hecho el repaso.
+          if (!_pidePruebas) revisado = true;
+        }
+        if (revisado) break;
+        // 4. Un repaso de la tarea contra el código, una sola vez.
+        revisado = true;
+        _papel = Papel.revisor;
+        final nueva = _pruebasNuevas.where(_files.created.contains).firstOrNull;
+        final rep = nueva != null
+            ? await _ronda('Las pruebas pasan, pero puede haber casos sin cubrir. Paso actual: '
+                'piensa en una entrada que el código actual aún resuelva mal. Mira los DOS lados: '
+                'el dato guardado puede tener lo que la tarea manda ignorar y la consulta no, o al '
+                'revés. Escribe otra vez $nueva completo: los casos que ya tiene y uno o dos más '
+                'de ese tipo. Si de verdad no queda ninguno, responde solo '
+                '{"final":"resumen breve de lo hecho"}.', maxTokens: 900)
+            : await _ronda('Las pruebas pasan. Repasa la tarea punto por punto '
+            'contra el código actual. Si falta algo, corrígelo con acciones. Si está todo, '
+            'responde solo {"final":"resumen breve de lo hecho"}.');
+        _papel = Papel.depurador;
+        respuesta = rep.fin ?? respuesta;
+        if (rep.cambios == 0) break;
+        continue;
+      }
+      if (intento == 8) break;
+      // Ya hubo una versión buena y el repaso la ha estropeado: dos intentos de
+      // arreglarlo y se vuelve a ella, en vez de gastar el resto del tiempo.
+      if (mejor != null && ++trasMejor > 2) break;
+      // El proyecto pasa y solo falla lo que ha escrito el modelo, dos veces: lo
+      // más probable es que su valor esperado sea imposible. Escribe otras.
+      if (!ok && _soloFallanNuevas(r.output) && ++soloNuevas == 2 && mejor == null) {
+        for (final n in _pruebasDelAgente) {
+          _files.discard(n);
+          log('Archivo · descartado $n: sus valores esperados no cuadran con el código.');
+        }
+        reescritas = true;
+        final ruta = rutaPrueba();
+        final n = await _ronda('Las pruebas nuevas que escribiste fallaban:\n'
+            '${ProjectTeam.clip(r.output, 700)}\n\nPaso actual: escribe SOLO $ruta, completo, '
+            'con 2 o 3 pruebas nuevas y sencillas de lo que pide la tarea. Un solo dato y una sola '
+            'comprobación por prueba. Calcula a mano cada valor esperado.',
+            destino: ruta, solo: true, temperatura: .7);
+        notas = n.notas;
+        ultimo = null;
+        continue;
+      }
+      if (!ok && reescritas && soloNuevas >= 4) break; // que decida la persona
+      // Atascado: primero, otro archivo de los que ejecuta la prueba; si no
+      // queda ninguno, se empieza de cero una sola vez.
+      final otro = ok || _estancado == 0
+          ? null
+          : _sinTocar(r.output).where(mirados.add).firstOrNull;
+      if (!ok && otro == null && _estancado >= 2 && !reiniciado) {
+        reiniciado = true;
+        log('Sin avances. Se vuelve al código original y se intenta de otra forma.');
+        _restaurar(inicio);
+        var cambios = 0;
+        for (var i = 0; i < 3 && cambios == 0 && !stopped(); i++) {
+          final n = await _ronda('Las pruebas dan este resultado con el código original '
+            'o con un intento anterior que no sirvió:\n${ProjectTeam.clip(r.output, 1200)}\n\n'
+            'Paso actual: aplica el cambio completo que pide la tarea, en todos los archivos '
+            'que haga falta, con write y el archivo completo.', temperatura: .5 + i * .15);
+          cambios = n.cambios;
+        }
+        notas = '';
+        ultimo = null;
+        if (_files.modified.isEmpty) {
+          _estancado = 1;
+        } else if (_pidePruebas && _pruebasNuevas.isEmpty) {
+          final ruta = rutaPrueba();
+          await _ronda('Paso actual: escribe SOLO el archivo de pruebas nuevo $ruta, '
+              'completo, con 2 o 3 pruebas cortas.', destino: ruta, solo: true);
+        }
+        continue;
+      }
+      final paso = ok
+          ? 'Las pruebas pasan, pero $falta'
+          : 'Las pruebas fallan:\n${ProjectTeam.clip(r.output, 1600)}\n\n${_yaVisto(r.output)}'
+              '${_cambiosHechos()}${_llamadasPerdidas()}'
+              '${_rompeOriginales(r.output, fallo) ? 'Tu cambio ha ROTO pruebas originales que antes pasaban: el error está en el código, no en las pruebas.\n' : ''}'
+              '${otro != null ? 'Lo que ya has cambiado está escrito; el error que queda está en otro sitio.\n'
+                  'Paso actual: revisa $otro línea a línea contra la tarea. Escribe una línea '
+                  '«Causa: …» y corrige $otro con write.' : 'Paso actual: escribe primero una línea «Causa: …» comparando lo que hacía el '
+                  'código antes con lo que hace ahora. Debajo, corrige solo el archivo que falla con '
+                  'write o replace.'} Las pruebas originales no se pueden cambiar.'
+                  '${_soloFallanNuevas(r.output) ? ' Las originales pasan: comprueba también a mano si el valor '
+                      'esperado de tu prueba nueva es correcto; si no lo es, corrígelo en ella.' : ''}';
+      final c = await _ronda('${notas.isEmpty ? '' : 'Resultados:\n$notas\n'}$paso',
+          destino: ok ? (_pruebasNuevas.firstOrNull ?? rutaPrueba()) : null);
+      notas = c.cambios > 0 ? '' : ProjectTeam.clip(c.notas, 1600);
+    }
+    // Sin pruebas que ejecutar, al menos que compile.
+    if (!hayPruebas) {
+      for (var i = 0; i < 4 && !stopped(); i++) {
+        final c = await _comprobar();
+        if (c == null || c.passed || i == 3) break;
+        final r = await _ronda('${ProjectTeam.clip(c.output, 1600)}\n\n${_cambiosHechos()}'
+            '${notas.isEmpty ? '' : 'Resultados:\n$notas\n'}'
+            'Paso actual: corrige esos errores con write o replace, sin quitar lo que pide la tarea.');
+        notas = r.cambios > 0 ? '' : ProjectTeam.clip(r.notas, 1200);
+      }
+      for (var i = 0; i < 3 && _fallos.isNotEmpty && !stopped(); i++) {
+        final abierto = await _sigueAbierto();
+        if (abierto == null || stopped()) break;
+        log('$abierto Se corrige.');
+        await _ronda('${_cambiosHechos()}$abierto\nPaso actual: corrige esa línea con write o '
+            'replace para que el dato no pueda cambiar lo que se ejecuta.');
+      }
+    }
+    if (stopped()) return ResultadoTarea(false, 'Cancelado', plan: plan);
+
+    // Si el último intento empeoró algo que ya funcionaba, vuelve a lo bueno.
+    if (!ok && mejor != null && mejor.length >= inicio.length) {
+      log('Se conserva la última versión que pasaba las pruebas.');
+      _restaurar(mejor);
+      ok = (await _probar()).passed;
+    }
+    // Lo que se devuelve puede no ser la versión que se contrastó.
+    if (ok && _suiteCasos.isNotEmpty) dudas = await _contrastar();
+    final abierto = _fallos.isEmpty || _files.modified.isEmpty ? null : await _sigueAbierto();
+    if (stopped()) return ResultadoTarea(false, 'Cancelado', plan: plan);
+
+    var duda = false;
+    final evidencia = <String>[];
+    if (_cambiados.isEmpty) {
+      evidencia.add('No se ha modificado ningún archivo.');
+      return ResultadoTarea(false, 'El modelo no propuso ningún cambio válido. Prueba con un '
+          'encargo más concreto o con un modelo mayor.',
+          plan: plan, evidencia: evidencia);
+    }
+    if (obra != null) {
+      evidencia.add(hayPruebas
+          ? _cumplidos.isNotEmpty
+              ? 'Cumple ${_cumplidos.length} casos escritos a partir del encargo, sin mirar el código.'
+              : 'El proyecto es nuevo y sus pruebas las ha escrito el mismo modelo que el código: '
+              'comprueba que hace lo que pediste.'
+          : _pruebasDescartadas > 0
+              ? 'El modelo escribió pruebas que contradecían dos versiones del código y se han descartado.'
+              : 'El proyecto es nuevo y no tiene pruebas.');
+    }
+    if (!hayPruebas) {
+      final c = await _comprobar();
+      evidencia.add(switch (c?.passed) {
+        null => prueba
+            ? 'No se encontraron pruebas ejecutables aquí. El cambio está sin comprobar. Míralo en la '
+                'vista previa o pide al agente que escriba pruebas.'
+            : 'Este dispositivo no puede ejecutar las pruebas de este '
+                'proyecto: el cambio está sin comprobar.',
+        true => 'El cambio no añade errores de compilación, pero no hay pruebas '
+            'que ejecutar: falta comprobar que hace lo que pides.',
+        false => 'El cambio tiene errores:\n${ProjectTeam.clip(c!.output, 600)}',
+      });
+      if (_fallos.isNotEmpty) {
+        duda = abierto == null && (c?.passed ?? true);
+        evidencia.insert(0, abierto ?? _cierre);
+      } else if (_soloSeguridad) {
+        duda = c?.passed ?? true;
+        evidencia.insert(0, _sinDemostrar);
+      }
+    } else if (ok) {
+      evidencia.add('Todas las pruebas pasan (${repo.suite})'
+          '${_comprobado ? ' y el analizador no ve errores nuevos' : ''}.');
+      final falta = await pendiente();
+      if (falta != null) {
+        ok = false;
+        evidencia.add('Atención: $falta');
+      }
+      if (_fallos.isNotEmpty) evidencia.add(abierto ?? _cierre);
+      if (_soloSeguridad && _fallos.isEmpty) evidencia.add(_sinDemostrar);
+      final ejemplos = _cumplidos.where((c) => c.delEncargo).length;
+      if (abierto != null) {
+        ok = false;
+      } else if (obra != null) {
+        // Que el código y sus pruebas estén de acuerdo no demuestra nada: los
+        // ha escrito el mismo modelo. Solo cuentan los ejemplos de la persona.
+        duda = ok;
+        if (_compilada != null) {
+          evidencia.add(_compilada!.passed ? 'La app compila entera (web), arranca y sus botones responden.'
+              : 'La app no compila:\n${ProjectTeam.clip(_compilada!.output, 600)}');
+          if (!_compilada!.passed) duda = ok = false;
+        }
+        ok = ok && ejemplos > 0 && _incumplidos.isEmpty;
+        if (ok) duda = false;
+        if (_incumplidos.isNotEmpty) {
+          evidencia.add('No cumple este caso, sacado del encargo. Mira quién tiene razón:\n'
+              '${_incumplidos.first.texto}');
+        }
+        evidencia.add(ejemplos > 0
+            ? 'Cumple los $ejemplos ejemplos que da tu encargo.'
+            : 'Nadie ajeno al modelo lo ha comprobado. Añade al encargo un ejemplo, como '
+                '«f(2) devuelve 4», y se usará como prueba.');
+      } else if (_soloSeguridad) {
+        var cubierto = fallo.isEmpty && _fallos.isNotEmpty;
+        for (final d in _fallos) {
+          cubierto = cubierto && await _cubierto(d);
+        }
+        if (cubierto) {
+          evidencia.add('Las pruebas del proyecto pasan por esa línea: con datos normales sigue '
+              'haciendo lo mismo.');
+        } else if (_fallos.isEmpty) {
+          duda = ok;
+          ok = false;
+        } else {
+          duda = ok;
+          ok = false;
+          evidencia.add('Ninguna prueba del proyecto pasa por esa línea: comprueba tú que con '
+              'datos normales sigue haciendo lo mismo.');
+        }
+      } else if (dudas.isNotEmpty) {
+        duda = ok;
+        ok = false;
+        evidencia.add('Atención: un caso escrito a partir del encargo no se cumple. '
+            'Comprueba quién tiene razón:\n${ProjectTeam.clip(dudas.first.caso, 500)}');
+      } else if ((_exigencias?.isEmpty ?? false) && fallo.isNotEmpty) {
+        evidencia.add('El encargo era que pasaran las pruebas: antes fallaban y ahora pasan.');
+      } else if (_suiteCasos.isEmpty) {
+        // Que pasen las pruebas del proyecto no dice nada de lo que no cubren.
+        duda = ok;
+        ok = false;
+        evidencia.add('El encargo está sin comprobar: aquí Intelligence no sabe escribir '
+            'pruebas propias. Revisa tú que hace todo lo que has pedido.');
+      } else if (sinProbar.isNotEmpty || casosContraste == 0) {
+        duda = ok;
+        ok = false;
+        evidencia.add('Sin comprobar, míralo tú:\n'
+            '${sinProbar.map((t) => '· «$t»').join('\n')}');
+      } else {
+        evidencia.add('Cada cosa del encargo ($casosContraste) tiene una prueba propia que '
+            'pasa, y que falla si se estropea esa parte a propósito.');
+      }
+      if (_pruebasNuevas.isNotEmpty && _detectan) {
+        evidencia.add('Las pruebas nuevas fallan con el código original.');
+      }
+      _datosPerdidos().forEach((n, l) => evidencia.add('Revisa $n: el código nuevo '
+          'ya no usa ${l.join(', ')} y ninguna prueba lo comprueba.'));
+      if (reescritas) {
+        evidencia.add('El agente descartó sus primeras pruebas nuevas porque '
+            'fallaban y escribió otras: revísalas.');
+      }
+    } else {
+      evidencia.add('Las pruebas no pasan: el cambio no está verificado.');
+      final u = ultimo;
+      if (u != null && !u.passed && _soloFallanNuevas(u.output)) {
+        final casos = u.output.split('\n')
+            .where((l) => RegExp(r'not ok|FAIL|\[E\]').hasMatch(l))
+            .take(3).map((l) => ProjectTeam.clip(l.trim(), 220)).join('\n');
+        evidencia.add('Las pruebas del proyecto pasan. Solo fallan las que ha escrito '
+            'el modelo; comprueba si su valor esperado es correcto:\n$casos');
+      }
+    }
+    return ResultadoTarea(ok, respuesta, duda: duda, plan: plan, evidencia: evidencia);
+  }
+}
+).hasMatch(ruta)) {
+      return null;
+    }
     final antes = _files.contents(ruta);
     final propuesta = ReparacionLiteral.proponer(antes, error, _files.names
         .where((n) => Proteccion.esPrueba(n) && !_files.modified.contains(n))

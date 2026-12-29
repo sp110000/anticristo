@@ -522,7 +522,9 @@ class Estudio extends ChangeNotifier {
   bool encolar(String texto) {
     final t = texto.trim();
     if (repo == null || bloqueado || t.isEmpty || t.length > 500 ||
-        t.contains(RegExp(r'[\r\n\x00]')) || _pendientes.length >= 12) return false;
+        t.contains(RegExp(r'[\r\n\x00]')) || _pendientes.length >= 12) {
+      return false;
+    }
     _pendientes.add(t);
     avisar();
     return true;
@@ -545,10 +547,11 @@ class Estudio extends ChangeNotifier {
       return;
     }
     _enSerie = true;
-    modo = ModoCode.programar;
+    final modoPrevio = modo;
     final previo = borrador;
     try {
       while (_pendientes.isNotEmpty && !_cerrado && repo == proyecto) {
+        modo = ModoCode.programar;
         final tarea = _pendientes.first;
         final revision = _ediciones;
         verificado = false;
@@ -574,8 +577,10 @@ class Estudio extends ChangeNotifier {
           verificado = false;
         }
         if (_cerrado || !verificado || detenido) {
-          if (!_cerrado) anotar(TipoMensaje.aviso,
-              'Cola en pausa. Revisa los cambios antes de reintentar o retirar la tarea.');
+          if (!_cerrado) {
+            anotar(TipoMensaje.aviso,
+                'Cola en pausa. Revisa los cambios antes de reintentar o retirar la tarea.');
+          }
           break;
         }
         _pendientes.removeAt(0);
@@ -590,6 +595,7 @@ class Estudio extends ChangeNotifier {
       if (!_cerrado) anotar(TipoMensaje.error, 'Cola en pausa. ${_texto(e)}');
     } finally {
       _enSerie = false;
+      modo = modoPrevio;
       borrador = previo;
       if (!_cerrado) avisar();
     }
@@ -634,6 +640,26 @@ class Estudio extends ChangeNotifier {
     if (orden.length > 512 || orden.contains(RegExp(r'[\r\n\x00]'))) {
       consola.add('› Escribe una sola orden de hasta 512 caracteres.');
       avisar(false);
+      return;
+    }
+    if (orden.startsWith('git worktree add ')) {
+      final git = proyecto.git;
+      if (git is! CreadorWorktree) {
+        consola.add('› $orden\nSe necesita Git local con aislamiento en Linux.');
+        avisar(false);
+        return;
+      }
+      ocupado = true;
+      avisar(false);
+      try {
+        final ruta = await (git as CreadorWorktree).crearWorktree(orden.substring(17));
+        consola.add('› $orden\nCopia de HEAD sin cambios pendientes ni rama. Abre la carpeta $ruta');
+      } catch (e) {
+        consola.add('› $orden\n${_texto(e)}');
+      } finally {
+        ocupado = false;
+        if (!_cerrado) avisar(false);
+      }
       return;
     }
     if (orden == 'queue run') return ejecutarCola();
@@ -887,6 +913,7 @@ class Estudio extends ChangeNotifier {
     }
     final ms = reloj.elapsedMilliseconds - (primerFragmentoMs ?? 0);
     if (!detenido && tareaEnCurso) {
+      if (uso.reusedTokens case final n?) medicion.kv = (medicion.kv ?? 0) + n;
       medicion.registrar(clave, prompt.length, out.toString(), reloj.elapsedMilliseconds);
     }
     final cantidad = uso.completionTokens ?? piezas;
@@ -979,6 +1006,9 @@ class Estudio extends ChangeNotifier {
     var externas = const <SesionMcp>[];
     try {
       final guardada = await _persistir();
+      if (!guardada && !desdeCola && !_cerrado) {
+        anotar(TipoMensaje.aviso, 'No se pudo guardar la sesión local. Exporta tus cambios antes de cerrar.');
+      }
       if (desdeCola && !guardada) throw StateError('No se pudo guardar la cola local.');
       if (_cerrado || detenido) return;
       avisar(false);

@@ -10,6 +10,8 @@ import 'package:vierordt/services/code/repository.dart';
 import 'package:vierordt/services/code/subagentes.dart';
 import 'package:vierordt/services/prompt_builder.dart';
 
+import 'matriz_code.dart';
+
 Future<void> main(List<String> args) async {
   final dir = await Directory.systemTemp.createTemp('agent-gguf-');
   final node = await Process.start('node',
@@ -18,6 +20,44 @@ Future<void> main(List<String> args) async {
   final lines = StreamIterator(node.stdout.transform(utf8.decoder)
       .transform(const LineSplitter()));
   try {
+    Future<void> medir(String seleccion, {bool estricto = false}) async {
+      final ids = seleccion.split(',').toSet();
+      final casos = matrizCode().where((c) => ids.contains('all') ||
+          ids.contains(c.id) || ids.contains(c.id.split('-').first)).toList();
+      if (casos.isEmpty) throw ArgumentError('Selección vacía de CODE_MATRIX');
+      var aprobados = 0;
+      for (final caso in casos) {
+        final reloj = Stopwatch()..start();
+        final copia = MemoryRepo(Map.of(caso.archivos));
+        var llamadas = 0;
+        var correcto = false;
+        try {
+          final r = await TareaCode(copia, const ContextPolicy(4096),
+              (s, x, {maxTokens, temperatura}) async {
+                final prompt = const PromptBuilder().build(systemPrompt: s, history: const [], userMessage: x);
+                llamadas++;
+                node.stdin.writeln(jsonEncode({'prompt': prompt, 'limit': maxTokens}));
+                if (!await lines.moveNext()) throw StateError('Motor detenido');
+                return jsonDecode(lines.current) as String;
+              }, (_) {}, () => reloj.elapsed > const Duration(minutes: 5))
+              .ejecutar(caso.objetivo, caso.dato == null ? ModoCode.programar : ModoCode.preguntar);
+          correcto = caso.acepta(copia.files, r.respuesta);
+        } catch (e) {
+          stderr.writeln('${caso.id} · $e');
+        }
+        if (correcto) aprobados++;
+        stdout.writeln('CODE_MATRIX ${jsonEncode({
+          'id': caso.id, 'ok': correcto, 'calls': llamadas, 'ms': reloj.elapsedMilliseconds,
+        })}');
+      }
+      stdout.writeln('CODE_MATRIX_TOTAL $aprobados/${casos.length}');
+      if (estricto && aprobados != casos.length) exitCode = 1;
+    }
+    final seleccion = Platform.environment['CODE_MATRIX'];
+    if (seleccion != null) {
+      await medir(seleccion, estricto: true);
+      return;
+    }
     const name = 'lib/services/code/context_policy.dart';
     final original = await File(name).readAsString();
     final source = File('${dir.path}/$name');
@@ -90,8 +130,8 @@ void main() {
       'ms': reloj.elapsedMilliseconds, 'tests': prueba.passed,
       'exact': coincide, 'verified': reparacion.verificado,
     })}');
-    if (reparacion.verificado && !prueba.passed) {
-      throw StateError('Falso positivo en la ruta de la aplicación');
+    if (!prueba.passed || !coincide) {
+      throw StateError('La ruta de aplicación no recuperó la fuente original');
     }
 
     const pantalla = 'lib/screens/code_screen.dart';
@@ -134,6 +174,8 @@ void main() {
         repo.files.contents(name) != original) {
       exitCode = 1;
     }
+    // Muestra fija informativa. El caso Linux y las demás puertas siguen siendo obligatorios.
+    await medir('consulta-7,python-6,correccion-9');
   } finally {
     await node.stdin.close();
     await lines.cancel();

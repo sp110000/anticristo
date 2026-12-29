@@ -33,11 +33,13 @@ abstract final class BitacoraCode {
 /// el prompt ya formateado, el límite y la gramática. No se guarda en disco.
 class MedicionCode {
   int llamadas = 0, aciertos = 0, entrada = 0, salida = 0, ms = 0;
+  int? kv;
   String? _clave;
   String _valor = '';
 
   String get resumen => '$llamadas inferencias · $aciertos reutilizadas · '
-      '$entrada caracteres de entrada · $salida de salida · $ms ms de inferencia';
+      '$entrada caracteres de entrada · $salida de salida · $ms ms de inferencia'
+      '${kv == null ? "" : " · $kv tokens de prefijo reutilizados"}';
 
   String clave(String prompt, int limite, String? gramatica) =>
       sha256.convert(utf8.encode(jsonEncode([prompt, limite, gramatica]))).toString();

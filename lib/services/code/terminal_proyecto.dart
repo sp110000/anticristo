@@ -21,6 +21,7 @@ test               ejecutar las pruebas disponibles
 check              analizar archivos modificados
 build              compilar Flutter web en una copia compatible
 git status | git diff | git log | git branches | git worktree list
+git worktree add nombre   crear copia de HEAD en disco (Linux)
 clear              limpiar la consola y el historial
 help               ver esta ayuda''';
 

@@ -60,6 +60,21 @@ void main() {
     expect(await git(['status', '--porcelain']), '?? b.txt');
   });
 
+  test('worktree aislado parte de HEAD y no altera la carpeta activa', () async {
+    final g = (await GitLocal.detect(dir.path))!;
+    for (final invalido in ['', '../otro', 'uno dos', 'a;rm', '-x']) {
+      await expectLater(g.crearWorktree(invalido), throwsFormatException);
+    }
+    File('${dir.path}/a.txt').writeAsStringSync('sin confirmar');
+    final ruta = await g.crearWorktree('prueba');
+    expect(File('$ruta/a.txt').readAsStringSync(), 'uno\n');
+    expect(await git(['-C', ruta, 'rev-parse', 'HEAD']), g.head);
+    expect(await g.rama(), 'main');
+    expect(File('${dir.path}/a.txt').readAsStringSync(), 'sin confirmar');
+    expect(await g.inspect('worktree list'), contains('detached'));
+    expect(await g.inspect('branches'), contains('main'));
+  });
+
   test('crea ramas con nombre válido', () async {
     final g = (await GitLocal.detect(dir.path))!;
     expect(await g.rama(), 'main');
