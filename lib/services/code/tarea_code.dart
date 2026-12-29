@@ -480,7 +480,7 @@ class TareaCode {
     final existe = _files.names.contains(ruta);
     if (RegExp(r'^\s*\{\s*"(tool|final)"\s*:').hasMatch(despues)) {
       _motivo = 'el contenido de $ruta sería una acción JSON, no el archivo. '
-          'La acción va fuera de los bloques ```';
+          'La acción va fuera del código.';
     } else if (_files.dePersona.contains(ruta)) {
       _motivo = 'la persona está editando $ruta ahora mismo: no lo toques';
     } else if (existe && !repo.editable(ruta)) {
@@ -700,7 +700,9 @@ Reglas:
       if (tool == 'write' && archivo is String && a['content'] is String &&
           CodeWorkspace.contieneRegistro(archivo,
               _files.names.contains(archivo) ? _files.contents(archivo) : '', a['content'] as String)) {
-        log('Rechazado · $archivo contiene texto del registro del agente.');
+        final accion = RegExp(r'^\s*\{\s*"(tool|final)"\s*:').hasMatch(a['content'] as String);
+        log(accion ? 'Rechazado · el contenido de $archivo sería una acción JSON.'
+            : 'Rechazado · $archivo contiene texto del registro del agente.');
         notas.add('Corrige $archivo con replace. Incluye solo código fuente.');
         continue;
       }
