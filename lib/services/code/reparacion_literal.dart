@@ -3,6 +3,12 @@
 /// Propuesta limitada a un valor numérico devuelto literalmente. El mensaje
 /// de una prueba no puede seleccionar rutas, operadores ni código ejecutable.
 abstract final class ReparacionLiteral {
+  static bool esEncargo(String objetivo) =>
+      RegExp(r'\b(corrige|repara|arregla|fix|repair)\b', caseSensitive: false).hasMatch(objetivo) &&
+      RegExp(r'\b(fallo|pruebas?|tests?|failing)\b', caseSensitive: false).hasMatch(objetivo);
+
+  static bool hayRetorno(String texto) => _retorno.hasMatch(texto);
+
   static final _fallo = RegExp(
       r'\b(?:expected|esperado)\s*:?\s*<?(-?(?:0|[1-9]\d{0,8}))>?\s*[,;]?\s*'
       r'(?:but was|got|actual|obtenido|recibido)\s*:?\s*<?(-?(?:0|[1-9]\d{0,8}))>?(?=\s|$)',

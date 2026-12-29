@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vierordt/services/code/almacen_sesion.dart';
 import 'package:vierordt/services/code/estudio.dart';
+import 'package:vierordt/services/code/code_agent.dart';
+import 'package:vierordt/services/code/memory_repo.dart';
 import 'package:vierordt/services/code/js_local.dart';
 import 'package:vierordt/services/code/repository.dart';
 
@@ -20,7 +22,52 @@ class _Memoria implements AlmacenSesion {
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
+class _RepoCola extends MemoryRepo {
+  _RepoCola() : super({
+    'lib/iva.dart': 'int iva() {\n  return 7;\n}\n',
+    'lib/otro.dart': 'int otro() {\n  return 8;\n}\n',
+    'test/run.dart': 'if (iva() != 19) throw StateError("iva");\n'
+        'if (otro() != 25) throw StateError("otro");\n',
+  });
+  int ejecuciones = 0;
+  bool rechazarFinal = false;
+  @override
+  bool get puedeProbar => true;
+  @override
+  bool get canTest => true;
+  @override
+  Future<TestResult> test() async {
+    ejecuciones++;
+    if (files.contents('lib/iva.dart').contains('return 7;')) {
+      return (passed: false, output: 'expected 19, got 7');
+    }
+    if (rechazarFinal && ejecuciones >= 4) return (passed: false, output: 'prueba inestable');
+    return (passed: true, output: 'OK');
+  }
+}
+
 void main() {
+  for (final inestable in [false, true]) {
+    test('la cola contrasta cada paso sin cargar GGUF · inestable=$inestable', () async {
+      final e = Estudio(almacen: _Memoria());
+      addTearDown(e.dispose);
+      final repo = _RepoCola()..rechazarFinal = inestable;
+      e.repo = repo;
+      e.borrador = 'sin enviar';
+      e.encolar('Corrige la prueba en @lib/iva.dart');
+      await e.ejecutarCola();
+      expect(e.borrador, 'sin enviar');
+      expect(e.bloqueado, isFalse);
+      expect(e.medicion.llamadas, 0);
+      expect(repo.files.contents('lib/iva.dart'), contains('return 19;'),
+          reason: e.mensajes.map((m) => m.texto).join('\n'));
+      expect(repo.original('lib/iva.dart'), contains('return 7;'));
+      expect(repo.ejecuciones, greaterThanOrEqualTo(4), reason: e.mensajes.map((m) => m.texto).join('\n'));
+      expect(e.verificado, !inestable);
+      expect(e.pendientes.isNotEmpty, inestable);
+    });
+  }
+
   test('cola persiste sin arrancar y se detiene sin ejecutor', () async {
     final m = _Memoria();
     final e = Estudio(almacen: m);

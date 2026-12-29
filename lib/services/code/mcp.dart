@@ -41,6 +41,45 @@ class HerramientaMcp {
   const HerramientaMcp(this.servidor, this.nombre, this.descripcion, this.parametros);
   String get id => '$servidor/$nombre';
 
+  /// Comprobación local de las restricciones básicas de JSON Schema.
+  /// Las extensiones del protocolo siguen a cargo del servidor.
+  String? validar(Map<String, dynamic> argumentos) {
+    final obligatorios = parametros['required'];
+    if (obligatorios is List) {
+      for (final k in obligatorios.whereType<String>()) {
+        if (!argumentos.containsKey(k)) return 'Falta el argumento $k';
+      }
+    }
+    final props = parametros['properties'];
+    if (props is! Map) return null;
+    for (final e in argumentos.entries) {
+      final regla = props[e.key];
+      if (regla is! Map) {
+        if (parametros['additionalProperties'] == false && !parametros.containsKey('patternProperties')) {
+          return 'Argumento desconocido ${e.key}';
+        }
+        continue;
+      }
+      final v = e.value;
+      final valido = switch (regla['type']) {
+        'string' => v is String,
+        'boolean' => v is bool,
+        'integer' => v is num && v.isFinite && v == v.truncate(),
+        'number' => v is num && v.isFinite,
+        'object' => v is Map,
+        'array' => v is List,
+        'null' => v == null,
+        _ => true,
+      };
+      if (!valido) return 'Tipo incorrecto en ${e.key}';
+      final opciones = regla['enum'];
+      if (opciones is List && v is String && !opciones.contains(v)) {
+        return 'Opción no disponible en ${e.key}';
+      }
+    }
+    return null;
+  }
+
   /// Una línea para el modelo.
   String get ficha {
     final props = parametros['properties'];

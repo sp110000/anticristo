@@ -850,6 +850,9 @@ class Estudio extends ChangeNotifier {
   Future<String> _generar(String sistema, String entrada,
       {int? maxTokens, double? temperatura, String? gramatica}) async {
     const id = ModelId.general;
+    if (!modelos.isModelReady(id) && modelos.getState(id) != ModelState.downloaded) {
+      throw StateError('Esta tarea necesita un modelo GGUF. Elígelo en «Mis modelos».');
+    }
     final ctx = await modelos.getContext(id);
     if (detenido) return '';
     if (ctx == null) throw StateError('Carga un modelo GGUF.');
@@ -1100,7 +1103,9 @@ class Estudio extends ChangeNotifier {
                 : 'Has editado durante la tarea y las pruebas no pasan con tus cambios.',
           ];
         }
-        if (r.verificado || r.duda) await modelos.anotarNivel(NivelModelo.resuelve);
+        if ((r.verificado || r.duda) && (medicion.llamadas > 0 || paralelo)) {
+          await modelos.anotarNivel(NivelModelo.resuelve);
+        }
         final hechos = [
           if (r.respuesta.isNotEmpty) r.respuesta,
           if (proyecto.files.modified.isNotEmpty)

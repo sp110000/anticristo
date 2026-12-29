@@ -5,6 +5,15 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [2.0.0-rc.1] - 2026-12-29
+
+- Code incorpora una cola local con verificación independiente, pausa y recuperación manual.
+- Los reemplazos se pueden limitar por símbolo. El índice inverso sigue dependencias y estima el impacto del parche.
+- Reparación de retornos numéricos a partir de aserciones corroboradas, con descarte si falla la prueba.
+- Variantes reversibles en memoria, árboles de trabajo Git en Linux y métricas locales de inferencia.
+- El agente valida los argumentos MCP antes de solicitar autorización. La cola no abre servidores MCP.
+- Banco reproducible de 300 contratos sintéticos y modo de evaluación opcional con GGUF. Alcance y límites en [la guía](docs/27-code-2.md).
+
 ## [1.24.5] - 2026-12-29
 
 - Code rechaza propuestas que copian diagnósticos de herramientas. La revisión de reemplazos recibe ambos archivos completos y los lotes siguen siendo atómicos.
