@@ -251,6 +251,16 @@ class _PanelAgenteState extends State<PanelAgente> {
               secondary: Icon(Icons.bookmarks_outlined, color: AppColors.textMuted, size: 21),
               title: const Text('Recordar este proyecto'),
               value: e.usarMemoria, onChanged: (v) => cambiar(() { e.cambiarMemoria(v); })),
+            ListTile(contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.playlist_play_rounded),
+              title: const Text('Cola de tareas'),
+              subtitle: Text(e.pendientes.isEmpty ? 'Ejecutar y verificar paso a paso'
+                  : '${e.pendientes.length} pendientes'),
+              onTap: () => Navigator.pop(ctx, 'cola')),
+            ListTile(contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.insights_outlined),
+              title: const Text('Impacto y rendimiento'),
+              onTap: () => Navigator.pop(ctx, 'impacto')),
             if (ClienteMcp.disponible)
               ListTile(leading: const Icon(Icons.extension_outlined), title: const Text('Herramientas externas (MCP)…'),
                 onTap: () => Navigator.pop(ctx, 'mcp')),
@@ -263,12 +273,81 @@ class _PanelAgenteState extends State<PanelAgente> {
           ])));
       }));
     if (!mounted || e.repo == null || e.bloqueado) return;
+    if (opcion == 'cola') return _cola();
+    if (opcion == 'impacto') {
+      final f = e.repo!.files;
+      final grafo = f.graph;
+      final rutas = {if (e.activo != null) e.activo!, ...f.modified};
+      return showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+        title: const Text('Impacto y rendimiento'),
+        content: SizedBox(width: 520, child: SingleChildScrollView(
+          child: SelectableText([
+            'Última tarea · motor principal', e.medicion.resumen,
+            'Pruebas · ${e.repo?.suite ?? "sin proyecto"}',
+            if (rutas.isEmpty) 'Abre un archivo para ver sus dependientes.',
+            for (final n in rutas.take(8)) '\n$n\n${grafo.informe(n)}',
+          ].join('\n')))),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cerrar'))],
+      ));
+    }
     if (opcion == 'mcp') mostrarMcp(context, e);
     if (opcion == 'recuerdos') _verMemoria(context);
     if (opcion == 'olvidar') {
       e.cambiarMemoria(true, borrar: true);
       e.avisar();
     }
+  }
+
+  Future<void> _cola() async {
+    final formulario = GlobalKey<FormState>();
+    var texto = '';
+    final iniciar = await showModalBottomSheet<bool>(
+      context: context, isScrollControlled: true, useSafeArea: true, showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, actualizar) {
+        final tareas = e.pendientes;
+        final disponible = e.repo?.canTest == true && e.conflictos.isEmpty && e.interrumpida == null;
+        return SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.viewInsetsOf(ctx).bottom + 24),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Cola de tareas', style: Theme.of(ctx).textTheme.headlineSmall),
+              const SizedBox(height: 8),
+              const Text('Cada paso se prueba en la copia local. Ante una duda se pausa. '
+                  'Sin herramientas externas ni guardado en el proyecto.'),
+              const SizedBox(height: 12),
+              Form(key: formulario, child: TextFormField(
+                maxLength: 500, onChanged: (v) => texto = v,
+                enabled: tareas.length < 12,
+                decoration: InputDecoration(hintText: 'Añade una tarea',
+                  suffixIcon: IconButton(tooltip: 'Añadir a la cola', icon: const Icon(Icons.add),
+                    onPressed: () {
+                      if (!e.encolar(texto)) return;
+                      formulario.currentState?.reset();
+                      actualizar(() => texto = '');
+                    })))),
+              AnimatedSize(duration: const Duration(milliseconds: 220), child: Column(children: [
+                for (final (i, t) in tareas.indexed)
+                  ListTile(contentPadding: EdgeInsets.zero, leading: Text('${i + 1}'),
+                    title: Text(t), trailing: IconButton(tooltip: 'Quitar de la cola',
+                      onPressed: () => actualizar(() => e.quitarTarea(i)),
+                      icon: const Icon(Icons.close))),
+              ])),
+              SwitchListTile(contentPadding: EdgeInsets.zero,
+                title: const Text('Exigir también análisis estático'),
+                subtitle: const Text('Se pausará si el analizador no está disponible.'),
+                value: e.exigirAnalisis, onChanged: (v) {
+                  actualizar(() => e.exigirAnalisis = v);
+                  e.avisar();
+                }),
+              if (!disponible) const Text('Se necesitan pruebas ejecutables, una copia sin conflictos '
+                  'y ninguna tarea interrumpida.'),
+              const SizedBox(height: 12),
+              FilledButton.icon(icon: const Icon(Icons.play_arrow_rounded),
+                onPressed: disponible && tareas.isNotEmpty ? () => Navigator.pop(ctx, true) : null,
+                label: Text('Ejecutar en orden (${tareas.length})')),
+            ]));
+      }));
+    if (mounted && iniciar == true) await e.ejecutarCola();
   }
 
   Future<void> _verMemoria(BuildContext context) async {

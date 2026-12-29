@@ -30,6 +30,7 @@ import 'lenguajes.dart';
 import 'memoria_proyecto.dart';
 import 'mutantes.dart';
 import 'vigilante.dart';
+import 'reparacion_literal.dart';
 import 'repository.dart';
 import '../seguridad/auditor.dart';
 import '../seguridad/cura.dart';
@@ -557,6 +558,8 @@ líneas nuevas que las sustituyen
 ```
 
 Ver más código: {"tool":"read","file":"ruta","line":1} o {"tool":"search","query":"texto literal"}
+Si hay líneas repetidas, añade "symbol":"nombre" al replace para limitarlo a una declaración.
+Para ver dependientes: {"tool":"impact","file":"ruta"}
 Dónde se define y se usa algo: {"tool":"refs","query":"nombre"}
 
 Reglas:
@@ -689,7 +692,7 @@ Reglas:
         notas.add('${a['name']} →\n${ProjectTeam.clip(r, 2000)}');
         continue;
       }
-      if (!const {'write', 'replace', 'batch', 'read', 'search', 'refs', 'map', 'list'}
+      if (!const {'write', 'replace', 'batch', 'read', 'search', 'refs', 'map', 'impact', 'list'}
           .contains(tool)) {
         notas.add('Herramienta no disponible: $tool');
         continue;
@@ -719,7 +722,7 @@ Reglas:
       final que = archivo ?? a['query'] ?? '';
       log(aplicado
           ? 'Archivo · ${_files.created.contains(archivo) ? 'creado' : 'modificado'} $que'
-          : const {'read', 'search', 'refs', 'map', 'list'}.contains(tool)
+          : const {'read', 'search', 'refs', 'map', 'impact', 'list'}.contains(tool)
               ? 'Consulta · $tool $que'
               : 'Sin aplicar · $tool $que · ${_motivo.isEmpty ? r : _motivo}');
       if (!aplicado) {
@@ -1869,7 +1872,16 @@ Reglas:
             '${ProjectTeam.clip(d, policy.inputChars ~/ 5)}\n\n';
       }
     }
-    if (!enfocada) _rutas = {..._definidos(objetivo), ..._rutas}.toList();
+    if (!enfocada) {
+      final foco = _refs.length == 1 ? _refs.first.ruta : null;
+      final caminos = foco == null ? const <List<String>>[] : _files.graph.impacto(foco);
+      _rutas = {
+        ..._definidos(objetivo),
+        ...caminos.map((c) => c.last).where(Proteccion.esPrueba).take(2),
+        ..._rutas,
+        ...caminos.map((c) => c.last).take(4),
+      }.toList();
+    }
     final rutas = {..._refs.map((r) => r.ruta), ..._rutas}.toList();
     log('Contexto · ${rutas.take(8).join(', ')}');
     return modo == ModoCode.programar
@@ -2624,7 +2636,7 @@ void main() {
       if (stopped()) return const ResultadoTarea(false, 'Cancelado');
       final a = AccionModelo.leer(r);
       final consulta = a != null &&
-          const {'read', 'search', 'refs', 'map', 'list'}.contains(a['tool']);
+          const {'read', 'search', 'refs', 'map', 'impact', 'list'}.contains(a['tool']);
       final externa = a?['tool'] == 'mcp' && _herramientasMcp.isNotEmpty && permiso != null;
       final enDocs = a?['tool'] == 'document' && documentos != null;
       if ((consulta || externa || enDocs) && !ultimo) {
@@ -2664,6 +2676,44 @@ void main() {
     return generate(sistema, _entrada(paso, sistema: sistema), maxTokens: maxTokens);
   }
 
+  Future<String?> _intentarLiteral(String error) async {
+    if (error.isEmpty || _refs.length != 1 || _refs.single.desde != null ||
+        _pidePruebas || _fallos.isNotEmpty || stopped() ||
+        !RegExp(r'\b(corrige|repara|arregla|fix|repair)\b', caseSensitive: false).hasMatch(_objetivo) ||
+        !RegExp(r'\b(fallo|pruebas?|tests?|failing)\b', caseSensitive: false).hasMatch(_objetivo)) {
+      return null;
+    }
+    final ruta = _refs.single.ruta;
+    if (!repo.editable(ruta) || Proteccion.esPrueba(ruta) ||
+        !RegExp(r'\.(dart|[jt]s|py|go|java|rs|c|cpp|cs|kt|php)$').hasMatch(ruta)) return null;
+    final antes = _files.contents(ruta);
+    final propuesta = ReparacionLiteral.proponer(antes, error, _files.names
+        .where((n) => Proteccion.esPrueba(n) && !_files.modified.contains(n))
+        .map(_files.contents));
+    if (propuesta == null) return null;
+    final r = await _files.execute({'tool': 'replace', 'file': ruta,
+        'old': propuesta.antes, 'new': propuesta.despues}, _revision);
+    if (!r.startsWith('Cambio aplicado')) return null;
+    final candidato = _files.contents(ruta);
+    var conservar = false;
+    try {
+      log('Hipótesis local · comprobando un retorno literal en $ruta');
+      final ensayo = await _probar();
+      conservar = ensayo.passed && !stopped() && _files.dePersona.isEmpty &&
+          _files.contents(ruta) == candidato;
+      if (conservar) {
+        log('Archivo · modificado $ruta');
+        return 'Cambio mínimo en $ruta. La prueba fallaba antes y ahora pasa.';
+      }
+      return null;
+    } finally {
+      if (!conservar && !_files.dePersona.contains(ruta) && _files.contents(ruta) == candidato) {
+        _files.updateCopy(ruta, antes, repo.original(ruta));
+        log('Hipótesis descartada · se restauró $ruta');
+      }
+    }
+  }
+
   Future<ResultadoTarea> _programar() async {
     final prueba = repo.puedeProbar;
     var fallo = '';
@@ -2691,7 +2741,9 @@ void main() {
     if (stopped()) return const ResultadoTarea(false, 'Cancelado');
     final obra = _obra;
     _papel = Papel.planificador;
-    final plan = obra != null ? await _construir(obra) : _curado ? 'Arreglo conocido de ${_hallazgo!.cwe}.' : ProjectTeam.clip(
+    final literal = !_curado && obra == null ? await _intentarLiteral(fallo) : null;
+    if (stopped()) return const ResultadoTarea(false, 'Cancelado');
+    final plan = literal ?? (obra != null ? await _construir(obra) : _curado ? 'Arreglo conocido de ${_hallazgo!.cwe}.' : ProjectTeam.clip(
         AccionModelo.sinPensar(await _planificar(
             '${fallo.isEmpty ? '' : 'Las pruebas fallan ahora:\n${ProjectTeam.clip(fallo, 1200)}\n'}$demostrado'
             // Pedirle ejemplos concretos antes del código fue peor: los inventa
@@ -2699,7 +2751,7 @@ void main() {
             'Antes de editar, escribe en texto normal, sin código, un plan de dos a '
             'cuatro pasos. Enumera TODO lo que pide la tarea, incluidos los detalles.',
             maxTokens: 220)),
-        900);
+        900));
     if (stopped()) return ResultadoTarea(false, 'Cancelado', plan: plan);
     if (obra == null) log('Plan · $plan');
     _papel = Papel.programador;
@@ -2710,7 +2762,7 @@ void main() {
           plan: plan, evidencia: ['${e.key} tiene este error:\n${ProjectTeam.clip(e.value, 600)}']);
     }
 
-    var respuesta = _curado ? 'Arreglo aplicado sin modelo.' : '';
+    var respuesta = literal ?? (_curado ? 'Arreglo aplicado sin modelo.' : '');
     var notas = '';
     var ok = false;
     Map<String, String>? mejor;
@@ -2723,7 +2775,7 @@ void main() {
     TestResult? ensayo;
     var parcheEnsayado = '';
     String? directo;
-    for (var i = 0; i < 7 && !_curado && obra == null && !stopped(); i++) {
+    for (var i = 0; i < 7 && literal == null && !_curado && obra == null && !stopped(); i++) {
       final r = await _ronda('Plan:\n$plan\n$demostrado'
           '${fallo.isEmpty ? '' : '\nLas pruebas fallan ahora:\n${ProjectTeam.clip(fallo, 1400)}\n'}'
           '${notas.isEmpty ? '' : '\nResultados:\n$notas\n'}'
@@ -2828,7 +2880,7 @@ void main() {
     var reiniciado = false;
     var trasMejor = 0, soloNuevas = 0;
     var reescritas = false;
-    var revisado = obra != null, avisado = _curado;
+    var revisado = obra != null || literal != null, avisado = _curado;
     var arreglos = 0, cierres = 0;
     var dudas = <({String caso, String salida})>[];
     Map<String, String>? antesDeDudar;

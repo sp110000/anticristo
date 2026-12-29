@@ -30,7 +30,7 @@ class CodeWorkspace {
   // Solo en propuestas del modelo. No bloquear ejemplos ya presentes,
   // cercas Markdown legítimas ni texto escrito a mano en el editor.
   static final _registro = RegExp(
-      r'^(?:(?:write|read|replace|batch|search|refs|map|list)\s+.*(?:→|->)\s*$|'
+      r'^(?:(?:write|read|replace|batch|search|refs|map|impact|list)\s+.*(?:→|->)\s*$|'
       r'Falta el contenido:|No se aplicó (?:write|replace|batch) en |'
       r'Sin aplicar · |Rechazado · |Paso actual: |Tu respuesta no contenía ninguna acción válida|'
       r'\{\s*"(?:tool|final)"\s*:)', caseSensitive: false);
@@ -59,6 +59,38 @@ class CodeWorkspace {
   static const _rechazo = 'Cambio rechazado: incluye texto del registro del agente. '
       'Propón solo código fuente con un reemplazo localizado.';
 
+  // Ancla opcional de replace y batch. Exige una declaración inequívoca,
+  // coincidencia literal y cuerpo delimitado por sangría. Ante duda abstenerse.
+  static String? _anclado(String name, String text, Map item) {
+    final old = item['old'], next = item['new'], symbol = item['symbol'];
+    if (!item.containsKey('symbol')) return _sustituir(text, old, next);
+    if (symbol is! String || !RegExp(r'^[a-zA-Z_]\w*$').hasMatch(symbol) ||
+        old is! String || next is! String || old.trim().isEmpty || old == next) {
+      return null;
+    }
+    final index = SourceMap()..refresh({name: text});
+    final defs = index.definiciones(symbol);
+    // El índice de símbolos está truncado a 400 por fichero.
+    if (defs.length != 1 || index.simbolos(name).length >= 400) return null;
+    final lines = text.split('\n');
+    final first = defs.single.$2 - 1;
+    final head = lines[first].trimRight();
+    final indent = head.length - head.trimLeft().length;
+    var end = first + 1;
+    if (head.endsWith('{') || (name.endsWith('.py') && head.endsWith(':'))) {
+      while (end < lines.length) {
+        final l = lines[end];
+        if (l.trim().isNotEmpty && l.length - l.trimLeft().length <= indent) break;
+        end++;
+      }
+    }
+    final scope = lines.sublist(first, end).join('\n');
+    final at = scope.indexOf(old);
+    if (at < 0 || at != scope.lastIndexOf(old)) return null;
+    final offset = lines.take(first).fold<int>(0, (n, l) => n + l.length + 1) + at;
+    return text.replaceRange(offset, offset + old.length, next);
+  }
+
   // Publish the whole batch only after every edit has passed review.
   Future<String> _batch(dynamic edits, Review review) async {
     if (edits is! List || edits.isEmpty || edits.length > 12) {
@@ -69,12 +101,10 @@ class CodeWorkspace {
     for (final item in edits) {
       if (item is! Map) return 'Cambio inválido';
       final name = item['file'];
-      final old = item['old'];
-      final next = item['new'];
       if (name is! String || !_files.containsKey(name)) return 'Archivo no disponible';
       initial[name] = contents(name);
       final text = staged[name] ?? contents(name);
-      final result = _sustituir(text, old, next);
+      final result = _anclado(name, text, item);
       if (result == null) return 'Se necesita una coincidencia única en $name';
       if (utf8.encode(result).length > 200000 || result.contains('\x00')) {
         return 'Cambio inválido';
@@ -87,7 +117,7 @@ class CodeWorkspace {
       if (contieneRegistro(e.key, initial[e.key]!, e.value)) return _rechazo;
       if (!await review(e.key, initial[e.key]!, e.value)) return 'Cambio rechazado';
     }
-    if (initial.keys.any((name) => contents(name) != initial[name])) {
+    if (initial.keys.any((name) => _files[name] != initial[name] || dePersona.contains(name))) {
       return 'El archivo cambió';
     }
     _files.addAll(staged);
@@ -174,7 +204,7 @@ class CodeWorkspace {
     }
     if (contieneRegistro(name, previous ?? '', text)) return _rechazo;
     if (!await review(name, previous ?? '', text)) return 'Cambio rechazado';
-    if (_files[name] != previous) return 'El archivo cambió';
+    if (_files[name] != previous || dePersona.contains(name)) return 'El archivo cambió';
     if (previous == null) {
       create(name, text);
       return 'Cambio aplicado: creado $name';
@@ -206,6 +236,9 @@ class CodeWorkspace {
     final tool = call['tool'];
     if (tool == 'batch') return _batch(call['edits'], review);
     if (tool == 'write') return _write(call, review);
+    if (tool == 'impact' && call['file'] is String) {
+      return graph.informe(call['file'] as String);
+    }
     if (tool == 'map' && call['file'] is String) {
       return graph.describe(call['file'] as String);
     }
@@ -252,14 +285,12 @@ class CodeWorkspace {
           '${i + 1}: ${lines[i]}'
       ].join('\n');
     }
-    final old = call['old'];
-    final next = call['new'];
-    final updated = _sustituir(text, old, next);
+    final updated = _anclado(file, text, call);
     if (updated == null) return 'Se necesita una coincidencia única y un cambio real';
     if (utf8.encode(updated).length > maxBytesArchivo || updated.contains('\x00')) return 'Cambio inválido';
     if (contieneRegistro(file, text, updated)) return _rechazo;
     if (!await review(file, text, updated)) return 'Cambio rechazado';
-    if (_files[file] != text) return 'El archivo cambió';
+    if (_files[file] != text || dePersona.contains(file)) return 'El archivo cambió';
     _files[file] = updated;
     modified.add(file);
     return 'Cambio aplicado en la copia de $file';

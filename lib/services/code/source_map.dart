@@ -57,8 +57,40 @@ class SourceMap {
     return null;
   }
 
+  final _inverso = <String, Set<String>>{};
+
+  /// Caminos mínimos desde un archivo hasta quienes dependen de él.
+  /// Una sola visita por nodo, incluso en ciclos o dependencias en diamante.
+  List<List<String>> impacto(String origen, {int max = 24, int profundidad = 4}) {
+    if (!_rows.containsKey(origen) || max <= 0) return [];
+    final vistos = {origen};
+    final caminos = <List<String>>[[origen]];
+    for (var i = 0; i < caminos.length; i++) {
+      final camino = caminos[i];
+      if (camino.length > profundidad) break;
+      for (final uso in _inverso[camino.last] ?? const <String>{}) {
+        if (!vistos.add(uso)) continue;
+        caminos.add([...camino, uso]);
+        if (caminos.length > max) return caminos.sublist(1);
+      }
+    }
+    return caminos.sublist(1);
+  }
+
+  String informe(String ruta) {
+    if (!_rows.containsKey(ruta)) return 'Archivo no disponible';
+    final rutas = impacto(ruta);
+    return rutas.isEmpty ? 'Sin dependientes detectados en la copia de $ruta' :
+        ['Impacto estimado · hasta 24 rutas y 4 saltos',
+          for (final c in rutas) c.join(' ← ')].join('\n');
+  }
+
   void refresh(Map<String,String> files) {
-    if (_rows.length != files.length) _rows.clear();
+    if (_rows.length != files.length || !files.keys.every(_rows.containsKey)) {
+      // Al cambiar el conjunto de rutas también se resuelven imports antiguos.
+      _rows.clear();
+      _inverso.clear();
+    }
     for (final entry in files.entries) {
       if (_rows[entry.key]?.$1 == entry.value) continue;
       final edges = <String>{};
@@ -87,6 +119,12 @@ class SourceMap {
         final nombre = match?[1] ?? _metodo.firstMatch(line)?[1];
         if (nombre != null) symbols.add('$nombre:$i');
         if (symbols.length >= 400) break;
+      }
+      for (final anterior in _rows[entry.key]?.$2 ?? const <String>{}) {
+        _inverso[anterior]?.remove(entry.key);
+      }
+      for (final destino in edges) {
+        (_inverso[destino] ??= <String>{}).add(entry.key);
       }
       _rows[entry.key] = (entry.value, edges, symbols);
     }
@@ -124,7 +162,7 @@ class SourceMap {
 
   List<String> related(String name) => [
     ...?_rows[name]?.$2,
-    for (final e in _rows.entries) if (e.value.$2.contains(name)) e.key,
+    ...?_inverso[name],
   ];
 
   String describe(String name) {
@@ -134,7 +172,7 @@ class SourceMap {
       'file': name,
       'symbols': row.$3.take(100).toList(),
       'imports': row.$2.toList(),
-      'usedBy': [for (final e in _rows.entries) if (e.value.$2.contains(name)) e.key],
+      'usedBy': [...?_inverso[name]],
     });
   }
 }

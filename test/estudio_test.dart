@@ -21,6 +21,56 @@ class _Memoria implements AlmacenSesion {
 }
 
 void main() {
+  test('cola persiste sin arrancar y se detiene sin ejecutor', () async {
+    final m = _Memoria();
+    final e = Estudio(almacen: m);
+    addTearDown(e.dispose);
+    await e.abrirArchivos({'fn.dart': 'int a() => 9;'});
+    await e.terminal('queue add Corrige @fn.dart');
+    expect(e.encolar('segunda'), isTrue);
+    expect(e.encolar('dos\nlíneas'), isFalse);
+    await e.ejecutarCola();
+    expect(e.pendientes.length, 2);
+    expect(e.files!.modified, isEmpty);
+    e.exigirAnalisis = true;
+    await e.guardarSesion();
+    final f = Estudio(almacen: m);
+    addTearDown(f.dispose);
+    expect(await f.recuperar(), isTrue);
+    expect(f.pendientes, ['Corrige @fn.dart', 'segunda']);
+    expect(f.exigirAnalisis, isTrue);
+    await f.terminal('queue drop');
+    expect(f.pendientes, ['segunda']);
+    f.nuevaSesion();
+    expect(f.pendientes, isEmpty);
+  });
+
+  test('variantes en RAM conservan archivos nuevos, permiten deshacer e invalidan pruebas', () async {
+    final e = Estudio(almacen: _Memoria());
+    addTearDown(e.dispose);
+    await e.abrirArchivos({'x.js': 'const x = 1;'});
+    await e.terminal('snapshot base');
+    e.crear('y.js');
+    expect(e.editar('x.js', 'const x = 2;'), isTrue);
+    await e.terminal('snapshot idea');
+    e.verificado = true;
+    await e.terminal('restore base');
+    expect(e.verificado, isFalse);
+    expect(e.files!.names, ['x.js']);
+    expect(e.files!.modified, isEmpty);
+    e.deshacer();
+    expect(e.files!.created, contains('y.js'));
+    await e.terminal('restore base');
+    await e.terminal('restore idea');
+    expect(e.files!.contents('x.js'), contains('2'));
+    expect(e.repo!.original('x.js'), contains('1'));
+    await e.terminal('review');
+    expect(e.consola.last, contains('Alcance estimado'));
+    await e.abrirArchivos({'otro.dart': ''});
+    await e.terminal('restore idea');
+    expect(e.files!.names, ['otro.dart']);
+  });
+
   test('el resultado del PC no verifica la copia y se puede cancelar', () async {
     final m = _Memoria();
     final e = Estudio(almacen: m);

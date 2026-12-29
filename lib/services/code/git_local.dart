@@ -47,6 +47,8 @@ class GitLocal implements GitSession {
   Future<String> inspect(String command) async {
     // Fixed argv only. No input from the model is interpolated into a shell.
     final result = switch (command) {
+      'branches' => await _run(['branch', '--no-color', '--format=%(HEAD) %(refname:short) %(objectname:short)']),
+      'worktree list' => await _run(['worktree', 'list', '--porcelain']),
       'status' => await _run(['status', '--short', '--branch', '-uno']),
       'log' => await _run(['log', '-8', '--no-show-signature', '--format=%h %s']),
       'diff' => await _run(['diff', '--no-ext-diff', '--no-textconv', '--stat', 'HEAD']),

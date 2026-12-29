@@ -9,12 +9,18 @@ read ruta[:línea]  leer desde una línea
 search texto       buscar texto literal
 refs símbolo       definiciones y usos
 map ruta           símbolos y dependencias
+impact ruta        ver cadenas de importaciones inversas
+review             revisar el alcance del parche
+doctor             ver las capacidades disponibles
+queue add tarea | queue | queue run | queue drop
+snapshot nombre | snapshots | restore nombre | forget nombre
+metrics            consumo de la última tarea
 status             resumen de la copia
 diff [ruta]        parche sin guardar
 test               ejecutar las pruebas disponibles
 check              analizar archivos modificados
 build              compilar Flutter web en una copia compatible
-git status | git diff | git log   consultar el disco
+git status | git diff | git log | git branches | git worktree list
 clear              limpiar la consola y el historial
 help               ver esta ayuda''';
 
@@ -35,6 +41,7 @@ help               ver esta ayuda''';
         final rutas = f.names.where((n) => n.startsWith(arg)).toList()..sort();
         return rutas.isEmpty ? 'Sin archivos' : rutas.join('\n');
       case 'read':
+      case 'impact':
       case 'map':
         var ruta = arg;
         var linea = 1;
@@ -49,6 +56,25 @@ help               ver esta ayuda''';
       case 'search':
         if (arg.isEmpty) return 'Uso: $verbo texto';
         return f.execute({'tool': verbo, 'query': arg}, (_, a, b) async => false);
+      case 'doctor':
+        return [
+          'Copia · ${f.names.length} archivos',
+          'Pruebas · ${repo.canTest ? repo.suite : "sin ejecutor compatible"}',
+          'Git · ${repo.git == null ? "no disponible" : "carpeta local"}',
+          'Edición local · replace, batch, ancla por símbolo',
+          'Terminal · órdenes internas sin shell',
+        ].join('\n');
+      case 'review':
+        if (f.modified.isEmpty) return 'Sin cambios';
+        final g = f.graph;
+        return [
+          'Alcance estimado · ${f.modified.length} archivos · ${repo.suite}',
+          for (final path in f.modified.take(12)) ...[
+            '\n$path · ${f.contents(path).length - repo.original(path).length} caracteres netos',
+            g.informe(path),
+          ],
+          if (f.modified.length > 12) 'Solo se muestran los primeros 12 archivos.',
+        ].join('\n');
       case 'status':
         return [
           '${f.names.length} archivos · ${repo.suite}',
@@ -61,7 +87,7 @@ help               ver esta ayuda''';
         final parche = repo.parche(arg.isEmpty ? null : [arg]);
         return parche.isEmpty ? 'Sin cambios' : parche;
       case 'git':
-        if (!const {'status', 'diff', 'log'}.contains(arg)) return 'Usa git status, git diff o git log.';
+        if (!const {'status', 'diff', 'log', 'branches', 'worktree list'}.contains(arg)) return 'Usa git status, git diff, git log, git branches o git worktree list.';
         final git = repo.git;
         if (git == null) return 'Git requiere una carpeta local con repositorio.';
         final salida = await git.inspect(arg);
