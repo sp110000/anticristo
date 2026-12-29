@@ -684,7 +684,14 @@ Reglas:
     if (stopped()) return (cambios: 0, notas: '', fin: null);
     _repetidas = salida.trim() == _anterior ? _repetidas + 1 : 0;
     _anterior = salida.trim();
-    var acciones = encargo == null ? AccionModelo.leerTodas(salida) : <Map<String, dynamic>>[];
+    var acciones = AccionModelo.leerTodas(salida);
+    // Algunos motores siguen el formato de los turnos previos. Una única
+    // edición explícita sobre el destino sigue pasando la revisión normal.
+    if (encargo != null && acciones.isNotEmpty &&
+        (acciones.length != 1 || acciones.single['file'] != destino ||
+            !const {'replace', 'write'}.contains(acciones.single['tool']))) {
+      acciones = [];
+    }
     final limpio = AccionModelo.sinPensar(salida).trim();
     final soloBloque = limpio.startsWith('```') && limpio.endsWith('```') &&
         '```'.allMatches(limpio).length == 2;
