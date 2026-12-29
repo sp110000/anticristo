@@ -62,6 +62,38 @@ void main() {
       return;
     }
 
+    // Repetir desde el fallo inicial por la ruta de la interfaz, sin pistas
+    // sobre línea, constante ni herramienta. La comparación es byte a byte.
+    final app = await LocalRepo.open(dir.path);
+    final reloj = Stopwatch()..start();
+    var turnos = 0, entrada = 0, salida = 0;
+    final reparacion = await TareaCode(app, const ContextPolicy(4096),
+        (s, x, {maxTokens, temperatura}) async {
+          final prompt = const PromptBuilder().build(
+              systemPrompt: s, history: const [], userMessage: x);
+          turnos++;
+          entrada += prompt.length;
+          node.stdin.writeln(jsonEncode({'prompt': prompt, 'limit': maxTokens}));
+          if (!await lines.moveNext()) throw StateError('Motor detenido');
+          final respuesta = jsonDecode(lines.current) as String;
+          salida += respuesta.length;
+          return respuesta;
+        }, stdout.writeln, () => false)
+        .ejecutar('Corrige en @$name el fallo de la prueba de Linux. '
+            'Conserva los demás comportamientos.', ModoCode.programar);
+    final prueba = await app.test();
+    final coincide = app.files.contents(name) == original &&
+        app.files.modified.every((p) => p == name);
+    stdout.writeln('CODE_BENCH ${jsonEncode({
+      'case': 'linux-window', 'context': 4096, 'calls': turnos,
+      'input_chars': entrada, 'output_chars': salida,
+      'ms': reloj.elapsedMilliseconds, 'tests': prueba.passed,
+      'exact': coincide, 'verified': reparacion.verificado,
+    })}');
+    if (reparacion.verificado && !prueba.passed) {
+      throw StateError('Falso positivo en la ruta de la aplicación');
+    }
+
     const pantalla = 'lib/screens/code_screen.dart';
     final copia = MemoryRepo({pantalla: await File(pantalla).readAsString(),
         'lib/services/code/tarea_code.dart': 'class TareaCode {}'});
