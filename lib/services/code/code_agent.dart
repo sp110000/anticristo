@@ -27,6 +27,38 @@ class CodeWorkspace {
   final _graph = SourceMap();
   SourceMap get graph => _graph..refresh(_files);
 
+  // Solo en propuestas del modelo. No bloquear ejemplos ya presentes,
+  // cercas Markdown legítimas ni texto escrito a mano en el editor.
+  static final _registro = RegExp(
+      r'^(?:(?:write|read|replace|batch|search|refs|map|list)\s+.*(?:→|->)\s*$|'
+      r'Falta el contenido:|No se aplicó (?:write|replace|batch) en |'
+      r'Sin aplicar · |Rechazado · |Paso actual: |Tu respuesta no contenía ninguna acción válida|'
+      r'\{\s*"(?:tool|final)"\s*:)', caseSensitive: false);
+  static final _cerca = RegExp(r'^`{2,}(?:[\w.+-]+)?$');
+  static final _codigo = RegExp(
+      r'\.(?:dart|[cm]?[jt]sx?|py|rs|go|java|kt|swift|c|cpp|h|hpp|cs|php|rb|scala|lua|sql)$',
+      caseSensitive: false);
+
+  static bool contieneRegistro(String ruta, String antes, String despues) {
+    final codigo = _codigo.hasMatch(ruta);
+    bool marca(String l) => _registro.hasMatch(l) ||
+        (codigo && (_cerca.hasMatch(l) || l == 'Resultados:'));
+    final anteriores = <String,int>{};
+    for (final l in const LineSplitter().convert(antes).map((l)=>l.trim())) {
+      if (marca(l)) anteriores[l] = (anteriores[l] ?? 0) + 1;
+    }
+    for (final l in const LineSplitter().convert(despues).map((l)=>l.trim())) {
+      if (!marca(l)) continue;
+      final n = anteriores[l] ?? 0;
+      if (n == 0) return true;
+      anteriores[l] = n - 1;
+    }
+    return false;
+  }
+
+  static const _rechazo = 'Cambio rechazado: incluye texto del registro del agente. '
+      'Propón solo código fuente con un reemplazo localizado.';
+
   // Publish the whole batch only after every edit has passed review.
   Future<String> _batch(dynamic edits, Review review) async {
     if (edits is! List || edits.isEmpty || edits.length > 12) {
@@ -52,6 +84,7 @@ class CodeWorkspace {
     staged.removeWhere((name,text) => initial[name] == text);
     if (staged.isEmpty) return 'Sin cambios';
     for (final e in staged.entries) {
+      if (contieneRegistro(e.key, initial[e.key]!, e.value)) return _rechazo;
       if (!await review(e.key, initial[e.key]!, e.value)) return 'Cambio rechazado';
     }
     if (initial.keys.any((name) => contents(name) != initial[name])) {
@@ -127,7 +160,7 @@ class CodeWorkspace {
     final text = call['content'];
     if (name is! String) return 'Falta file';
     if (text is! String || text.trim().isEmpty) {
-      return 'Falta el contenido: añade un bloque ``` con el archivo completo tras el JSON';
+      return 'Contenido ausente. Usa replace con un fragmento único y su sustitución. tras el JSON';
     }
     if (utf8.encode(text).length > maxBytesArchivo || text.contains('\x00')) {
       return 'Cambio inválido';
@@ -139,6 +172,7 @@ class CodeWorkspace {
             _files.length >= limit)) {
       return 'Nombre de archivo no permitido';
     }
+    if (contieneRegistro(name, previous ?? '', text)) return _rechazo;
     if (!await review(name, previous ?? '', text)) return 'Cambio rechazado';
     if (_files[name] != previous) return 'El archivo cambió';
     if (previous == null) {
@@ -222,8 +256,9 @@ class CodeWorkspace {
     final next = call['new'];
     final updated = _sustituir(text, old, next);
     if (updated == null) return 'Se necesita una coincidencia única y un cambio real';
-    if (updated.length > 200000 || updated.contains('\x00')) return 'Cambio inválido';
-    if (!await review(file, old as String, next as String)) return 'Cambio rechazado';
+    if (utf8.encode(updated).length > maxBytesArchivo || updated.contains('\x00')) return 'Cambio inválido';
+    if (contieneRegistro(file, text, updated)) return _rechazo;
+    if (!await review(file, text, updated)) return 'Cambio rechazado';
     if (_files[file] != text) return 'El archivo cambió';
     _files[file] = updated;
     modified.add(file);

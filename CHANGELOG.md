@@ -5,6 +5,11 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.24.5] - 2026-12-29
+
+- Code rechaza propuestas que copian diagnósticos de herramientas. La revisión de reemplazos recibe ambos archivos completos y los lotes siguen siendo atómicos.
+- El planificador recibe instrucciones de solo lectura. El modo compacto del menú ocupa toda la altura.
+
 ## [1.24.4] - 2026-12-28
 
 - Preguntar y Planificar tienen instrucciones propias de solo lectura. Al preguntar por un archivo identificado se evita indexar el proyecto entero. Las órdenes sueltas se reintentan como texto.
