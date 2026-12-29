@@ -563,6 +563,9 @@ class Estudio extends ChangeNotifier {
           // La prueba se ejecuta sobre la copia final incluso si la respuesta
           // del agente anunció éxito. El diagnóstico extra nunca es implícito.
           verificado = false;
+          ocupado = true;
+          actividadEquipo = 'Cola · verificando el paso antes de continuar';
+          avisar(false);
           final prueba = await proyecto.test();
           ultimaPrueba = prueba;
           if (prueba.passed && !detenido && !_cerrado && revision == _ediciones) {
@@ -576,6 +579,8 @@ class Estudio extends ChangeNotifier {
         } else {
           verificado = false;
         }
+        ocupado = false;
+        actividadEquipo = null;
         if (_cerrado || !verificado || detenido) {
           if (!_cerrado) {
             anotar(TipoMensaje.aviso,
@@ -584,6 +589,7 @@ class Estudio extends ChangeNotifier {
           break;
         }
         _pendientes.removeAt(0);
+        ocupado = true;
         if (!await _persistir()) {
           anotar(TipoMensaje.aviso, 'Cola en pausa. No se pudo guardar el avance local.');
           break;
@@ -595,6 +601,8 @@ class Estudio extends ChangeNotifier {
       if (!_cerrado) anotar(TipoMensaje.error, 'Cola en pausa. ${_texto(e)}');
     } finally {
       _enSerie = false;
+      ocupado = false;
+      actividadEquipo = null;
       modo = modoPrevio;
       borrador = previo;
       if (!_cerrado) avisar();
@@ -1414,7 +1422,7 @@ class Estudio extends ChangeNotifier {
           'segundaOpinion': segundaOpinion,
           'borrador': borrador,
           'interrumpida': interrumpida,
-          'verificado': verificado,
+          'verificado': verificado && !_enSerie,
           'duda': duda,
           'evidencia': evidencia,
         }));
