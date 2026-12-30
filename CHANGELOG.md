@@ -5,6 +5,14 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [2.0.0] - 2026-12-29
+
+- Integración de la cola verificada, variantes, mapa de impacto y recuperación de ediciones de las candidatas.
+- Consultas de definiciones y referencias con Jedi y TypeScript en Linux aislado. Dart vuelve a consultar archivos en proceso de indexación.
+- Los renombrados de módulos sencillos conservan los alias y respetan la lista explícita de archivos.
+- Arranque de Flutter coordinado con el aislamiento en Firefox. Se protege la copia de rutas de ejemplo generadas por el modelo.
+- [Evaluación de RC2 y límites conocidos](docs/28-code-evaluacion.md). Revisar el parche y ejecutar las pruebas antes de guardar.
+
 ## [2.0.0-rc.2] - 2026-12-29
 
 - Renombrado por lotes de constantes exportadas en módulos ES sencillos, con comprobación de colisiones y reversión ante regresiones.
