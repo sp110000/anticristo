@@ -31,6 +31,17 @@ for l in sys.stdin:
 ''';
 
 void main() {
+  test('valida los argumentos antes de pedir permiso', () {
+    const h = HerramientaMcp('repo', 'abrir', 'Leer', {
+      'required': ['ruta'], 'additionalProperties': false,
+      'properties': {'ruta': {'type': 'string'}, 'linea': {'type': 'integer'}},
+    });
+    expect(h.validar({}), contains('Falta'));
+    expect(h.validar({'ruta': 2}), contains('Tipo'));
+    expect(h.validar({'ruta': 'x', 'linea': 1.2}), contains('Tipo'));
+    expect(h.validar({'ruta': 'x', 'otra': true}), contains('desconocido'));
+    expect(h.validar({'ruta': 'x', 'linea': 1}), isNull);
+  });
   test('la orden no pasa por ningún shell', () {
     expect(ServidorMcp.palabras('node "mi servidor.js" --a=\$HOME; rm'),
         ['node', 'mi servidor.js', r'--a=$HOME;', 'rm']);

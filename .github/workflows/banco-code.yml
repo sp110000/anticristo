@@ -1,0 +1,117 @@
+name: Banco GGUF local
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: 3.38.10
+
+jobs:
+  medir:
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.event.pull_request.title, '[banco]'))
+    runs-on: ubuntu-22.04
+    timeout-minutes: 65
+    name: Qwen ${{ matrix.size }}B · ${{ matrix.lote }}/10
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        size: ['1.5', '3']
+        lote: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        include:
+          - size: '1.5'
+            digest: 6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e
+          - size: '3'
+            digest: 626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: sudo apt-get update -qq && sudo apt-get install -y bubblewrap
+      - run: flutter pub get --enforce-lockfile
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock --ignore-scripts node-llama-cpp@3
+      - uses: actions/cache@v4
+        with:
+          path: .e2e-modelos/qwen.gguf
+          key: qwen-${{ matrix.digest }}
+      - run: |
+          mkdir -p .e2e-modelos
+          model=.e2e-modelos/qwen.gguf
+          test -f "$model" || curl -fLsS --retry 3 -o "$model" https://huggingface.co/Qwen/Qwen2.5-${{ matrix.size }}B-Instruct-GGUF/resolve/main/qwen2.5-${{ matrix.size }}b-instruct-q4_k_m.gguf
+          echo "${{ matrix.digest }}  $model" | sha256sum -c -
+          CODE_SHARD=${{ matrix.lote }}/10 CODE_MATRIX=all CODE_REPORT_ONLY=1 bash scripts/agent_gguf.sh "$model" | tee banco.log
+          test "$(grep -c '^CODE_MATRIX {' banco.log)" = 30
+          grep '^CODE_MATRIX_TOTAL' banco.log >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qwen-${{ matrix.size }}-${{ matrix.lote }}
+          path: banco.log
+          retention-days: 14
+
+  comparar:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.event.pull_request.title, '[real]')
+    runs-on: ubuntu-22.04
+    timeout-minutes: 85
+    name: CLI · Qwen ${{ matrix.size }}B · base y candidata
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - size: '1.5'
+            digest: 6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e
+          - size: '3'
+            digest: 626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: sudo apt-get update -qq && sudo apt-get install -y bubblewrap python3-pytest ninja-build
+      - name: Compilar ambos agentes con el mismo motor local
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git worktree add --detach /tmp/code-base "$BASE"
+          (cd /tmp/code-base && flutter pub get --enforce-lockfile && dart compile exe bin/anticristo_code.dart -o /tmp/base-code)
+          flutter pub get --enforce-lockfile
+          dart compile exe bin/anticristo_code.dart -o /tmp/candidate-code
+          cmake -G Ninja -S packages/anticristo_js/src -B /tmp/js -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/js -j 3
+          cmake -G Ninja -S packages/vierordt_llm/src -B /tmp/llm -DVLLM_SINGLE_CPU=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/llm --target vierordt_llm -j 3
+          test -s /tmp/llm/libvierordt_llm.so
+      - uses: actions/cache@v4
+        with:
+          path: .e2e-modelos/qwen.gguf
+          key: qwen-${{ matrix.digest }}
+      - run: |
+          mkdir -p .e2e-modelos
+          model=.e2e-modelos/qwen.gguf
+          test -f "$model" || curl -fLsS --retry 3 -o "$model" https://huggingface.co/Qwen/Qwen2.5-${{ matrix.size }}B-Instruct-GGUF/resolve/main/qwen2.5-${{ matrix.size }}b-instruct-q4_k_m.gguf
+          echo "${{ matrix.digest }}  $model" | sha256sum -c -
+      - name: Contrastar los parches con pruebas reservadas
+        env:
+          VIERORDT_LLM_LIB: /tmp/llm/libvierordt_llm.so
+          ANTICRISTO_JS_LIB: /tmp/js/libanticristo_js.so
+        run: PATH="/usr/bin:$PATH" python3 tool/comparar_cli.py /tmp/base-code /tmp/candidate-code .e2e-modelos/qwen.gguf /tmp/medida --preparar
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: comparacion-cli-${{ matrix.size }}
+          path: /tmp/medida/comparacion.json
+          retention-days: 14

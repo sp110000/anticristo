@@ -184,6 +184,26 @@ void main() {
     await t.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('la cola se abre desde el panel de agente y conserva el editor', (t) async {
+    final e = await montar(t, const Size(820, 1180));
+    await t.tap(find.byTooltip('Opciones del agente'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    await t.ensureVisible(find.text('Cola de tareas'));
+    await t.tap(find.text('Cola de tareas'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    await t.pump(const Duration(milliseconds: 500));
+    await t.enterText(find.byType(TextFormField).last, 'Mejora @src/suma.js');
+    await t.tap(find.byTooltip('Añadir a la cola'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    expect(e.pendientes, ['Mejora @src/suma.js']);
+    expect(e.activo, 'src/suma.js');
+    expect(t.takeException(), isNull);
+    await t.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('especialistas opcionales y resultados plegables en el agente', (t) async {
     final e = await montar(t, const Size(820, 1180));
     expect(e.segundaOpinion, isFalse);

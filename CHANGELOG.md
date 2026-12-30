@@ -5,6 +5,31 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [2.0.0] - 2026-12-29
+
+- Integración de la cola verificada, variantes, mapa de impacto y recuperación de ediciones de las candidatas.
+- Consultas de definiciones y referencias con Jedi y TypeScript en Linux aislado. Dart vuelve a consultar archivos en proceso de indexación.
+- Los renombrados de módulos sencillos conservan los alias y respetan la lista explícita de archivos.
+- Arranque de Flutter coordinado con el aislamiento en Firefox. Se protege la copia de rutas de ejemplo generadas por el modelo.
+- [Evaluación de RC2 y límites conocidos](docs/28-code-evaluacion.md). Revisar el parche y ejecutar las pruebas antes de guardar.
+
+## [2.0.0-rc.2] - 2026-12-29
+
+- Renombrado por lotes de constantes exportadas en módulos ES sencillos, con comprobación de colisiones y reversión ante regresiones.
+- F12 y las consultas por posición usan el servidor de lenguaje de Dart sobre una copia aislada del proyecto en Linux. La navegación por índice sigue disponible sin SDK.
+- La terminal muestra accesos a las consultas de impacto, cola, variantes y métricas.
+- Se amplían las pruebas de Firefox a la apertura de repositorios, ejecución de QuickJS, exportación y lectura de fuentes.
+- El banco admite lotes reproducibles y una evaluación manual de los 300 casos por modelo.
+
+## [2.0.0-rc.1] - 2026-12-29
+
+- Code incorpora una cola local con verificación independiente, pausa y recuperación manual.
+- Los reemplazos se pueden limitar por símbolo. El índice inverso sigue dependencias y estima el impacto del parche.
+- Reparación de retornos numéricos a partir de aserciones corroboradas, con descarte si falla la prueba.
+- Variantes reversibles en memoria, árboles de trabajo Git en Linux y métricas locales de inferencia.
+- El agente valida los argumentos MCP antes de solicitar autorización. La cola no abre servidores MCP.
+- Banco reproducible de 300 contratos sintéticos y modo de evaluación opcional con GGUF. Alcance y límites en [la guía](docs/27-code-2.md).
+
 ## [1.24.5] - 2026-12-29
 
 - Code rechaza propuestas que copian diagnósticos de herramientas. La revisión de reemplazos recibe ambos archivos completos y los lotes siguen siendo atómicos.

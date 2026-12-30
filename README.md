@@ -6,6 +6,8 @@ internet y nada sale de tu equipo.
 
 **[Abrir en el navegador](https://intelligence.historiasclinicas.net/)** · **[Descargar la última versión](https://github.com/sp110000/anticristo/releases/latest)**
 
+**[Intelligence Code 2.0 · guía de la versión candidata](docs/27-code-2.md)**
+
 ## Empezar
 
 1. Abre la web o descarga la app:

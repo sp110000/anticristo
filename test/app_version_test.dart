@@ -8,7 +8,7 @@ import 'package:vierordt/app_version.dart';
 
 void main() {
   test('kAppVersion coincide con la versión de pubspec.yaml', () {
-    final m = RegExp(r'^version:\s*([0-9.]+)', multiLine: true)
+    final m = RegExp(r'^version:\s*([^+\s]+)', multiLine: true)
         .firstMatch(File('pubspec.yaml').readAsStringSync());
     expect(kAppVersion, m!.group(1));
   });

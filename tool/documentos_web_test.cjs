@@ -1,6 +1,6 @@
-// Documentos en la web de verdad (build/web en Chromium): se sueltan archivos en
+// Documentos en la web de verdad (build/web en Chromium y Firefox): se sueltan archivos en
 // la ventana, se importan y se abren. Uso: node tool/documentos_web_test.cjs [url]
-const { chromium } = require('playwright');
+const { chromium, firefox } = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -15,8 +15,9 @@ const casos = [
   ['chayuan_zh.pdf', /[\u4e00-\u9fff]{4}/],
 ];
 
-(async () => {
-  const navegador = await chromium.launch();
+async function comprobar(motor) {
+  console.log('Fuentes ·', motor.name());
+  const navegador = await motor.launch();
   try {
     const p = await navegador.newPage({ viewport: { width: 1100, height: 800 } });
     const errores = [];
@@ -79,4 +80,5 @@ const casos = [
   } finally {
     await navegador.close();
   }
-})().catch((e) => { console.error(e.message ?? e); process.exitCode = 1; });
+}
+(async () => { for (const motor of [chromium, firefox]) await comprobar(motor); })().catch((e) => { console.error(e.message ?? e); process.exitCode = 1; });

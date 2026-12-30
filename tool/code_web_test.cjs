@@ -1,13 +1,17 @@
-const { chromium } = require('playwright');
+const { chromium, firefox } = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {execFileSync} = require('node:child_process');
-(async()=>{
- const browser=await chromium.launch();
+async function comprobar(motor) {
+ console.log('Code ·', motor.name());
+ const browser=await motor.launch();
  try {
    const page=await browser.newPage({viewport:{width:390,height:840}});
    page.on('pageerror',e=>console.error(e));
    await page.goto('http://127.0.0.1:8188/');
+   // El puente JS ya existe antes de la posible recarga de aislamiento.
+   // Esperar al motor evita perder el selector ZIP al cambiar de documento.
+   await page.locator('flt-semantics-placeholder').waitFor({state:'attached', timeout:60000});
    await page.waitForFunction(()=>!!window.anticristoWorkspace);
    const tmp=fs.mkdtempSync('/tmp/intelligence-zip-');
    try {
@@ -111,4 +115,5 @@ with zipfile.ZipFile(sys.argv[1],'w',allowZip64=True) as z:
    }
    console.log('QuickJS, ZIP y git apply correctos');
  }finally{await browser.close();}
-})().catch(e=>{console.error(e);process.exitCode=1});
+}
+(async()=>{ for (const motor of [chromium, firefox]) await comprobar(motor); })().catch(e=>{console.error(e);process.exitCode=1});

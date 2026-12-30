@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../app_colors.dart';
 import '../../services/code/estudio.dart';
+import '../../services/code/semantica.dart';
 import '../../services/enlace/enlace.dart';
 import '../movimiento.dart';
 import 'prueba_pc_stub.dart' if (dart.library.io) 'prueba_pc_io.dart';
@@ -79,10 +80,13 @@ class _TerminalCodeState extends State<TerminalCode> {
             onSelected: (v) { posicion = -1; _poner(v); },
             itemBuilder: (context) => [
               for (final comando in ['help', 'ls', 'read ', 'search ', 'refs ', 'map ',
+                'impact ', 'doctor', 'review', 'metrics', 'queue', 'snapshot ', 'snapshots', 'restore ',
+                if (e.repo case ProyectoSemantico motor when motor.admiteLsp)
+                  ...['definition ', 'references '],
                 'status', 'diff', if (e.repo?.canTest == true) 'test',
                 if (e.repo?.puedeComprobar == true) 'check',
                 if (e.enDisco && e.files!.names.contains('pubspec.yaml')) 'build',
-                if (e.repo?.git != null) ...['git status','git diff','git log'], 'clear'])
+                if (e.repo?.git != null) ...['git status','git diff','git log','git branches','git worktree list'], 'clear'])
                 PopupMenuItem(value: comando, child: Text(comando, style: estilo)),
               if (e.historialTerminal.isNotEmpty) const PopupMenuDivider(),
               for (final h in e.historialTerminal)

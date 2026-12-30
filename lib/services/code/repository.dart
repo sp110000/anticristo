@@ -75,6 +75,11 @@ abstract class LocalRepo {
   void cancel();
 }
 
+/// Solo una orden humana explícita, nunca desde la interfaz de herramientas.
+abstract interface class CreadorWorktree {
+  Future<String> crearWorktree(String nombre);
+}
+
 abstract class GitSession {
   String get head;
   Future<String> status();

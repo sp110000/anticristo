@@ -44,9 +44,10 @@ $_comun''';
 root ::= pienso? causa? ${bloque ? '(bloque | acciones)' : 'acciones'}
 causa ::= "Causa: " [^\\n]+ "\\n"+
 acciones ::= accion (accion (accion (accion (accion accion?)?)?)?)?
-accion ::= (escribe | cambia | mira | busca | acaba) "\\n"*
+accion ::= (escribe | cambia | impacto | mira | busca | acaba) "\\n"*
 escribe ::= "{\\"tool\\":\\"write\\",\\"file\\":\\"" nueva "\\"}\\n" bloque
-cambia ::= "{\\"tool\\":\\"replace\\",\\"file\\":\\"" editable "\\"}\\n" bloque bloque
+cambia ::= "{\\"tool\\":\\"replace\\",\\"file\\":\\"" editable ("\\",\\"symbol\\":\\"" [a-zA-Z_] [a-zA-Z0-9_]*)? "\\"}\\n" bloque bloque
+impacto ::= "{\\"tool\\":\\"impact\\",\\"file\\":\\"" cualquiera "\\"}\\n"
 mira ::= "{\\"tool\\":\\"read\\",\\"file\\":\\"" cualquiera "\\",\\"line\\":" [0-9]+ "}\\n"
 busca ::= "{\\"tool\\":\\"" ("search" | "refs") "\\",\\"query\\":\\"" [^"\\\\\\n]+ "\\"}\\n"
 acaba ::= "{\\"final\\":\\"" [^"\\\\\\n]+ "\\"}\\n"

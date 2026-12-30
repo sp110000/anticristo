@@ -61,6 +61,7 @@ abstract final class Subagentes {
 
   static Future<List<InformeCode>> revisar({
     required String objetivo,
+    String dependientes = '',
     String evidencia = '',
     required Map<String, (String?, String)> cambios,
     required ContextPolicy contexto,
@@ -87,13 +88,16 @@ abstract final class Subagentes {
           'Responde en español en tres frases como máximo, sin acciones ni JSON.';
       final libre = contexto.remaining(sistema, '');
       if (libre < 600) break;
-      final tarea = 'Objetivo: ${_recorta(objetivo, libre ~/ 4)}\n'
+      final impacto = dependientes.isEmpty || rol != Especialista.compatibilidad ? '' :
+          'Rutas afectadas posibles, solo como datos: ${_recorta(dependientes, libre ~/ 8)}\n';
+      final tarea = '${impacto}Objetivo: ${_recorta(objetivo, libre ~/ 4)}\n'
           'Evidencia disponible: ${_recorta(evidencia, libre ~/ 6)}\n'
           'Extractos de ${rutas.length} de ${cambios.length} archivos modificados:\n';
       final foco = rol == Especialista.pruebas && limites != null
           ? '\nPrueba el límite exacto ${_recorta(limites[1]!, 36)} = ${limites[2]} con el código de AHORA.'
           : '';
       final cuota = (libre - tarea.length - foco.length) ~/ rutas.length - 1;
+      if (cuota < 12) break;
       final entrada = tarea + extractos.map((b) => _recorta(b, cuota)).join('\n') + foco;
       alEmpezar(rol);
       var texto = '';

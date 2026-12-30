@@ -111,7 +111,7 @@ class SdkWorkspace {
     }
 
     for (final name in ['pubspec.yaml', 'pubspec.lock', 'dart_test.yaml', 'catalog/models.json',
-      'tool/gramaticas_code.dart', 'tool/e2e_web/gramaticas.json',
+      'tool/gramaticas_code.dart', 'tool/e2e_web/gramaticas.json', 'tool/matriz_code.dart',
       '.dart_tool/package_config.json', '.dart_tool/package_graph.json',
       '.dart_tool/version', '.flutter-plugins-dependencies']) {
       await copy(name);

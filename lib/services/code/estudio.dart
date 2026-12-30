@@ -22,6 +22,7 @@ import '../rag_service.dart';
 import '../uso_modelo.dart';
 import 'accion_modelo.dart';
 import 'almacen_sesion.dart';
+import 'bitacora_code.dart';
 import 'browser_project.dart';
 import 'code_agent.dart';
 import 'ficheros_proyecto.dart';
@@ -39,6 +40,7 @@ import 'second_context_stub.dart' if (dart.library.io) 'second_context.dart';
 import 'subagentes.dart';
 import 'tarea_code.dart';
 import 'terminal_proyecto.dart';
+import 'semantica.dart';
 import 'vista_web.dart';
 
 enum TipoMensaje { persona, agente, plan, paso, prueba, aviso, error }
@@ -138,8 +140,8 @@ class Estudio extends ChangeNotifier {
   int _ediciones = 0;
 
   CodeWorkspace? get files => repo?.files;
-  bool get bloqueado => ocupado || abriendo;
-  bool get puedeEditar => !abriendo && (!ocupado || tareaEnCurso);
+  bool get bloqueado => ocupado || abriendo || _enSerie;
+  bool get puedeEditar => !abriendo && ((!ocupado && !_enSerie) || tareaEnCurso);
   bool get enDisco => raiz != null;
   bool get hayCambios => files?.modified.isNotEmpty ?? false;
   bool get puedeDeshacer => _deshacer.isNotEmpty && !bloqueado;
@@ -225,6 +227,10 @@ class Estudio extends ChangeNotifier {
     ejecucion = null;
     arranque = null;
     herramientaActiva = null;
+    _pendientes.clear();
+    _variantes.clear();
+    exigirAnalisis = false;
+    medicion = MedicionCode();
     repo = r;
     raiz = carpeta;
     if (r is MemoryRepo) {
@@ -300,6 +306,8 @@ class Estudio extends ChangeNotifier {
 
   void nuevaSesion() {
     if (bloqueado) return;
+    _pendientes.clear();
+    medicion = MedicionCode();
     mensajes.clear();
     interrumpida = null;
     borrador = parcial = '';
@@ -502,6 +510,156 @@ class Estudio extends ChangeNotifier {
     }
   }
 
+  final _pendientes = <String>[];
+  final _variantes = <String, _Punto>{};
+  List<String> get pendientes => List.unmodifiable(_pendientes);
+  bool _enSerie = false;
+  bool exigirAnalisis = false;
+  MedicionCode medicion = MedicionCode();
+
+  String get estadoCola => _pendientes.isEmpty ? 'Sin tareas pendientes' :
+      [for (final (i, t) in _pendientes.indexed) '${i + 1}. $t'].join('\n');
+
+  bool encolar(String texto) {
+    final t = texto.trim();
+    if (repo == null || bloqueado || t.isEmpty || t.length > 500 ||
+        t.contains(RegExp(r'[\r\n\x00]')) || _pendientes.length >= 12) {
+      return false;
+    }
+    _pendientes.add(t);
+    avisar();
+    return true;
+  }
+
+  void quitarTarea(int i) {
+    if (bloqueado || i < 0 || i >= _pendientes.length) return;
+    _pendientes.removeAt(i);
+    avisar();
+  }
+
+  /// Solo se inicia desde una acción explícita de la persona. Una edición
+  /// concurrente, duda, fallo, cancelación o pérdida de persistencia la pausa.
+  Future<void> ejecutarCola() async {
+    final proyecto = repo;
+    if (bloqueado || proyecto == null || _pendientes.isEmpty || _cerrado) return;
+    if (conflictos.isNotEmpty || !proyecto.canTest || interrumpida != null) {
+      anotar(TipoMensaje.aviso, 'Cola en pausa. Se requieren pruebas ejecutables, '
+          'una copia sin conflictos y ninguna tarea interrumpida.');
+      return;
+    }
+    _enSerie = true;
+    final modoPrevio = modo;
+    final previo = borrador;
+    try {
+      while (_pendientes.isNotEmpty && !_cerrado && repo == proyecto) {
+        modo = ModoCode.programar;
+        final tarea = _pendientes.first;
+        final revision = _ediciones;
+        verificado = false;
+        detenido = false;
+        await _enviar(tarea, desdeCola: true);
+        if (_cerrado || repo != proyecto) return;
+        if (verificado && !duda && !detenido && revision == _ediciones &&
+            conflictos.isEmpty && proyecto.canTest) {
+          // La prueba se ejecuta sobre la copia final incluso si la respuesta
+          // del agente anunció éxito. El diagnóstico extra nunca es implícito.
+          verificado = false;
+          ocupado = true;
+          actividadEquipo = 'Cola · verificando el paso antes de continuar';
+          avisar(false);
+          final prueba = await proyecto.test();
+          ultimaPrueba = prueba;
+          if (prueba.passed && !detenido && !_cerrado && revision == _ediciones) {
+            final analisis = exigirAnalisis ? await proyecto.comprobar() : null;
+            verificado = (!exigirAnalisis || analisis?.passed == true) &&
+                !detenido && !_cerrado && revision == _ediciones;
+            if (exigirAnalisis && analisis?.passed != true) {
+              anotar(TipoMensaje.aviso, analisis?.output ?? 'Análisis no disponible.');
+            }
+          }
+        } else {
+          verificado = false;
+        }
+        ocupado = false;
+        actividadEquipo = null;
+        if (_cerrado || !verificado || detenido) {
+          if (!_cerrado) {
+            anotar(TipoMensaje.aviso,
+                'Cola en pausa. Revisa los cambios antes de reintentar o retirar la tarea.');
+          }
+          break;
+        }
+        _pendientes.removeAt(0);
+        ocupado = true;
+        if (!await _persistir()) {
+          anotar(TipoMensaje.aviso, 'Cola en pausa. No se pudo guardar el avance local.');
+          break;
+        }
+        if (detenido) break;
+      }
+    } catch (e) {
+      verificado = false;
+      if (!_cerrado) anotar(TipoMensaje.error, 'Cola en pausa. ${_texto(e)}');
+    } finally {
+      _enSerie = false;
+      ocupado = false;
+      actividadEquipo = null;
+      modo = modoPrevio;
+      borrador = previo;
+      if (!_cerrado) avisar();
+    }
+  }
+
+  String _variante(String orden) {
+    final nombre = orden.substring(orden.indexOf(' ') + 1).trim();
+    if (orden == 'snapshots') {
+      return _variantes.isEmpty ? 'Sin variantes en memoria' :
+          [for (final v in _variantes.values) '${v.nombre} · ${v.cambios.length} cambios'].join('\n');
+    }
+    if (conflictos.isNotEmpty || !RegExp(r'^[\w.-]{1,48}$').hasMatch(nombre)) {
+      return 'Resuelve los conflictos y usa un nombre corto sin espacios.';
+    }
+    if (orden.startsWith('snapshot ')) {
+      if (_variantes.containsKey(nombre)) return 'Ya existe una variante con ese nombre';
+      if (_variantes.length >= 8) return 'Ocho variantes en memoria. Usa forget nombre.';
+      _variantes[nombre] = _foto(nombre);
+      return 'Variante $nombre en memoria hasta guardar en disco o cerrar el proyecto.';
+    }
+    final puntoGuardado = _variantes[nombre];
+    if (puntoGuardado == null) return 'Variante desconocida';
+    if (orden.startsWith('forget ')) {
+      _variantes.remove(nombre);
+      return 'Variante retirada';
+    }
+    punto('Restaurar $nombre');
+    _volver(puntoGuardado);
+    return 'Variante restaurada. Vuelve a probar la copia.';
+  }
+
+  /// F12 puede consultar el SDK sin enviar el proyecto ni la ruta al modelo.
+  Future<UbicacionCode?> definicionExacta(UbicacionCode punto) async {
+    if (_cerrado || bloqueado || !Semantica.compatible(punto.ruta)) return null;
+    if (repo case ProyectoSemantico motor when motor.admiteLsp) {
+      ocupado = true;
+      detenido = false;
+      herramientaActiva = Semantica.motor(punto.ruta);
+      avisar(false);
+      try {
+        final lista = await motor.localizar(punto);
+        if (lista.length == 1 && !detenido && !_cerrado) return lista.single;
+      } catch (_) {
+        if (!detenido && !_cerrado) {
+          consola.add('› ${Semantica.motor(punto.ruta)} · sin resultado. Se usará el índice local.');
+        }
+      } finally {
+        ocupado = false;
+        herramientaActiva = null;
+        avisar(false);
+      }
+    }
+    return null;
+  }
+
   Future<void> terminal(String entrada) async {
     final proyecto = repo;
     final orden = entrada.trim();
@@ -515,6 +673,45 @@ class Estudio extends ChangeNotifier {
     if (orden.length > 512 || orden.contains(RegExp(r'[\r\n\x00]'))) {
       consola.add('› Escribe una sola orden de hasta 512 caracteres.');
       avisar(false);
+      return;
+    }
+    if (orden.startsWith('git worktree add ')) {
+      final git = proyecto.git;
+      if (git is! CreadorWorktree) {
+        consola.add('› $orden\nSe necesita Git local con aislamiento en Linux.');
+        avisar(false);
+        return;
+      }
+      ocupado = true;
+      avisar(false);
+      try {
+        final ruta = await (git as CreadorWorktree).crearWorktree(orden.substring(17));
+        consola.add('› $orden\nCopia de HEAD sin cambios pendientes ni rama. Abre la carpeta $ruta');
+      } catch (e) {
+        consola.add('› $orden\n${_texto(e)}');
+      } finally {
+        ocupado = false;
+        if (!_cerrado) avisar(false);
+      }
+      return;
+    }
+    if (orden == 'queue run') return ejecutarCola();
+    if (orden == 'queue' || orden == 'queue drop' || orden.startsWith('queue add ') ||
+        orden == 'metrics' || orden == 'snapshots' ||
+        RegExp(r'^(snapshot|restore|forget) ').hasMatch(orden)) {
+      var salida = '';
+      if (orden == 'metrics') {
+        salida = medicion.resumen;
+      } else if (orden.startsWith('queue')) {
+        if (orden == 'queue drop') quitarTarea(0);
+        salida = orden.startsWith('queue add ') && !encolar(orden.substring(10))
+            ? 'Máximo 12 tareas de 500 caracteres' : estadoCola;
+      } else {
+        salida = _variante(orden);
+      }
+      consola.add('› $orden\n$salida');
+      if (consola.length > 60) consola.removeRange(0, consola.length - 60);
+      avisar();
       return;
     }
     historialTerminal.remove(orden);
@@ -633,6 +830,7 @@ class Estudio extends ChangeNotifier {
       final cambios = {for (final n in files!.modified) n: files!.contents(n)};
       final comprobado = verificado;
       await repo!.save(sinPruebas: sinVerificar);
+      _variantes.clear();
       guardados.addAll(cambios);
       _deshacer.clear();
       _rehacer.clear();
@@ -685,6 +883,9 @@ class Estudio extends ChangeNotifier {
   Future<String> _generar(String sistema, String entrada,
       {int? maxTokens, double? temperatura, String? gramatica}) async {
     const id = ModelId.general;
+    if (!modelos.isModelReady(id) && modelos.getState(id) != ModelState.downloaded) {
+      throw StateError('Esta tarea necesita un modelo GGUF. Elígelo en «Mis modelos».');
+    }
     final ctx = await modelos.getContext(id);
     if (detenido) return '';
     if (ctx == null) throw StateError('Carga un modelo GGUF.');
@@ -695,14 +896,22 @@ class Estudio extends ChangeNotifier {
         history: const [],
         userMessage: entrada,
         template: plantillaForzada ?? modelos.activeTemplate);
+    final limite = maxTokens ?? (n > 4096 ? 1536 : n > 2048 ? 1024 : 512);
+    final temp = temperatura ?? modelos.ajustes.temperatura ?? 0;
+    final clave = temp == 0 && tareaEnCurso && !paralelo
+        ? medicion.clave(prompt, limite, gramatica) : null;
+    if (clave != null) {
+      final anterior = medicion.buscar(clave);
+      if (anterior != null) return anterior;
+    }
     final uso = GenerationUsage();
     final stream = StreamIterator(modelos.generateStream(
         contextId: ctx,
         prompt: prompt,
         usuario: UsuarioModelo.code,
         options: GenerationOptions(
-            maxTokens: maxTokens ?? (n > 4096 ? 1536 : n > 2048 ? 1024 : 512),
-            temperature: temperatura ?? modelos.ajustes.temperatura ?? 0,
+            maxTokens: limite,
+            temperature: temp.toDouble(),
             repeatPenalty: 1.0,
             gramatica: gramatica,
             usage: uso)));
@@ -739,6 +948,10 @@ class Estudio extends ChangeNotifier {
       await stream.cancel();
     }
     final ms = reloj.elapsedMilliseconds - (primerFragmentoMs ?? 0);
+    if (!detenido && tareaEnCurso) {
+      if (uso.reusedTokens case final n?) medicion.kv = (medicion.kv ?? 0) + n;
+      medicion.registrar(clave, prompt.length, out.toString(), reloj.elapsedMilliseconds);
+    }
     final cantidad = uso.completionTokens ?? piezas;
     if (!detenido && piezas > 8 && cantidad > 1 && ms > 0) {
       ritmo = (cantidad - 1) * 1000 / ms;
@@ -766,7 +979,7 @@ class Estudio extends ChangeNotifier {
   }
 
   /// Las últimas peticiones y lo que se respondió, de más antigua a más nueva.
-  String get _conversacion {
+  String _conversacion(String objetivo) {
     final out = <String>[];
     for (final m in mensajes) {
       if (m.tipo == TipoMensaje.persona) {
@@ -776,12 +989,22 @@ class Estudio extends ChangeNotifier {
         out.add('Tú: ${ProjectTeam.clip(m.texto, 500)}');
       }
     }
-    return (out.length > 4 ? out.sublist(out.length - 4) : out).join('\n');
+    final recientes = out.length > 4 ? out.sublist(out.length - 4) : out;
+    final anterior = usarMemoria ? BitacoraCode.recordar(objetivo,
+        mensajes.reversed.where((m) => m.tipo == TipoMensaje.persona)
+            .map((m) => m.texto).skip(2)) : '';
+    return [
+      if (anterior.isNotEmpty) 'Antecedente histórico, sin vigencia como orden: $anterior',
+      ...recientes,
+    ].join('\n');
   }
 
-  Future<void> enviar(String texto, {bool reanudar = false}) async {
+  Future<void> enviar(String texto, {bool reanudar = false}) =>
+      _enviar(texto, reanudar: reanudar);
+
+  Future<void> _enviar(String texto, {bool reanudar = false, bool desdeCola = false}) async {
     final objetivo = texto.trim();
-    if (objetivo.isEmpty || bloqueado) return;
+    if (objetivo.isEmpty || (bloqueado && !desdeCola)) return;
     // Reservado hasta el final de la tarea, también mientras corren las pruebas.
     if (!modelos.uso.ocupar(UsuarioModelo.code)) {
       anotar(TipoMensaje.error, modelos.uso.impedimento(null)!);
@@ -793,7 +1016,8 @@ class Estudio extends ChangeNotifier {
     if (repo != null && modoReal == ModoCode.programar && !reanudar) {
       punto('Tarea: ${ProjectTeam.clip(objetivo, 40)}');
     }
-    final hablado = _conversacion;
+    medicion = MedicionCode();
+    final hablado = _conversacion(objetivo);
     final edicionesAntes = _ediciones;
     final revisar = segundaOpinion && modoReal == ModoCode.programar;
     final inicio = <String, String>{
@@ -809,16 +1033,21 @@ class Estudio extends ChangeNotifier {
       evidencia = const [];
     }
     _objetivo = objetivo;
-    interrumpida = objetivo;
-    borrador = '';
+    interrumpida = desdeCola ? null : objetivo;
+    if (!desdeCola) borrador = '';
     mensajes.add(MensajeCode(TipoMensaje.persona,
         reanudar ? 'Continuar: $objetivo' : objetivo));
     // Guardar YA: si el sistema cierra la app, la tarea se puede reanudar.
-    await guardarSesion();
-    avisar(false);
     var terminada = false;
     var externas = const <SesionMcp>[];
     try {
+      final guardada = await _persistir();
+      if (!guardada && !desdeCola && !_cerrado) {
+        anotar(TipoMensaje.aviso, 'No se pudo guardar la sesión local. Exporta tus cambios antes de cerrar.');
+      }
+      if (desdeCola && !guardada) throw StateError('No se pudo guardar la cola local.');
+      if (_cerrado || detenido) return;
+      avisar(false);
       if (!modelos.isModelReady(ModelId.general) &&
           modelos.getState(ModelId.general) != ModelState.downloaded &&
           !(modoReal == ModoCode.programar && TareaCode.sinModelo(proyecto, objetivo))) {
@@ -836,7 +1065,7 @@ class Estudio extends ChangeNotifier {
       if (equipo == null && !detenido && !_cerrado) {
         tareaEnCurso = true;
         actividadEquipo = null;
-        externas = await _abrirExternas(proyecto);
+        if (!desdeCola) externas = await _abrirExternas(proyecto);
         equipo = await TareaCode(proyecto, ContextPolicy(modelos.contextSize),
                 _generar, _registro, () => detenido || _cerrado,
                 alDelegar: (papel, n) {
@@ -869,7 +1098,9 @@ class Estudio extends ChangeNotifier {
               n: (inicio[n], archivos.contents(n)),
         };
         final revision = _ediciones;
+        final mapa = archivos.graph;
         final informes = await Subagentes.revisar(
+          dependientes: cambios.keys.take(4).map(mapa.informe).join('\n'),
           evidencia: r.evidencia.join('\n'),
           objetivo: objetivo, cambios: cambios, contexto: ContextPolicy(modelos.contextSize),
           generar: _generar, cancelar: () => detenido || _cerrado || revision != _ediciones,
@@ -905,7 +1136,9 @@ class Estudio extends ChangeNotifier {
                 : 'Has editado durante la tarea y las pruebas no pasan con tus cambios.',
           ];
         }
-        if (r.verificado || r.duda) await modelos.anotarNivel(NivelModelo.resuelve);
+        if ((r.verificado || r.duda) && (medicion.llamadas > 0 || paralelo)) {
+          await modelos.anotarNivel(NivelModelo.resuelve);
+        }
         final hechos = [
           if (r.respuesta.isNotEmpty) r.respuesta,
           if (proyecto.files.modified.isNotEmpty)
@@ -924,6 +1157,7 @@ class Estudio extends ChangeNotifier {
       }
     } finally {
       actividadEquipo = null;
+      medicion.liberar();
       modelos.uso.liberar(UsuarioModelo.code);
       if (terminada) interrumpida = null;
       if (repo == null) interrumpida = null;
@@ -1178,11 +1412,15 @@ class Estudio extends ChangeNotifier {
   }
 
   Future<void> guardarSesion() async {
+    await _persistir();
+  }
+
+  Future<bool> _persistir() async {
     _reloj?.cancel();
     final r = repo;
-    if (r == null) return;
+    if (r == null) return false;
     final f = r.files;
-    await almacen.escribir(
+    return almacen.escribir(
         'sesion',
         jsonEncode({
           'v': 1,
@@ -1202,12 +1440,14 @@ class Estudio extends ChangeNotifier {
               m.toJson()
           ],
           'consola': _registroPersistente,
+          'pendientes': _pendientes,
+          'exigirAnalisis': exigirAnalisis,
           'modo': modo.name,
           'usarMemoria': usarMemoria,
           'segundaOpinion': segundaOpinion,
           'borrador': borrador,
           'interrumpida': interrumpida,
-          'verificado': verificado,
+          'verificado': verificado && !_enSerie,
           'duda': duda,
           'evidencia': evidencia,
         }));
@@ -1260,10 +1500,17 @@ class Estudio extends ChangeNotifier {
           if (MensajeCode.leer(m) case final x?) x
       ]);
       consola.addAll((j['consola'] as List).cast<String>());
+      final pendientes = j['pendientes'];
+      if (pendientes is List) {
+        _pendientes.addAll(pendientes.whereType<String>().where((t) =>
+            t.trim().isNotEmpty && t.length <= 500 && !t.contains(RegExp(r'[\r\n\x00]'))).take(12));
+      }
+      exigirAnalisis = j['exigirAnalisis'] == true;
       modo = ModoCode.values.asNameMap()[j['modo']] ?? ModoCode.programar;
       borrador = '${j['borrador'] ?? ''}';
       interrumpida = j['interrumpida'] as String?;
-      verificado = j['verificado'] == true && conflictos.isEmpty;
+      // Las dependencias en disco pueden haber cambiado fuera del parche.
+      verificado = carpeta == null && j['verificado'] == true && conflictos.isEmpty;
       duda = j['duda'] == true && conflictos.isEmpty;
       evidencia = verificado || duda ? (j['evidencia'] as List? ?? []).cast<String>() : const [];
       if (conflictos.isNotEmpty) {

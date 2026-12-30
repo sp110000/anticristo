@@ -29,33 +29,42 @@
     // inyecta las cabeceras. La primera visita aún no está aislada, así que se
     // recarga UNA vez cuando el SW toma el control (guarda en sessionStorage
     // para no entrar en bucle si el navegador no lo permite).
-    (function () {
-      if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
-      var KEY = 'vierordt-coi-reload';
-      navigator.serviceWorker.register('coi_sw.js').then(function (reg) {
-        if (window.crossOriginIsolated) {
-          try { sessionStorage.removeItem(KEY); } catch (e) {}
-          return;
-        }
-        var reload = function () {
-          try {
-            if (sessionStorage.getItem(KEY)) return;
-            sessionStorage.setItem(KEY, '1');
-          } catch (e) { return; }
+    // Evitar que la recarga interrumpa la descarga de CanvasKit en Firefox.
+    // Una vez iniciado Flutter, un cambio tardío de controlador no recarga la app.
+    window.intelligenceCoiReady = new Promise(function (resolve) {
+      if (!('serviceWorker' in navigator) || !window.isSecureContext) return resolve();
+      var sw = navigator.serviceWorker;
+      var key = 'vierordt-coi-reload';
+      var registro = sw.register('coi_sw.js');
+      if (window.crossOriginIsolated) {
+        registro.catch(function () {});
+        try { sessionStorage.removeItem(key); } catch (e) {}
+        return resolve();
+      }
+      var listo = false;
+      var limite = setTimeout(iniciar, 3000);
+      function iniciar() {
+        listo = true;
+        clearTimeout(limite);
+        sw.removeEventListener('controllerchange', comprobar);
+        resolve();
+      }
+      function comprobar() {
+        var c = sw.controller;
+        if (listo || !c || !/\/coi_sw\.js$/.test(c.scriptURL)) return;
+        try {
+          if (sessionStorage.getItem(key)) return iniciar();
+          sessionStorage.setItem(key, '1');
+          sw.removeEventListener('controllerchange', comprobar);
           location.reload();
-        };
-        // Solo cuando controla NUESTRO SW (no el antiguo de Flutter, que puede
-        // seguir activo en quien ya visitó la app).
-        var ours = function () {
-          var c = navigator.serviceWorker.controller;
-          return !!c && /coi_sw\.js/.test(c.scriptURL);
-        };
-        if (ours()) reload();
-        else navigator.serviceWorker.addEventListener('controllerchange', function () {
-          if (ours()) reload();
-        });
-      }).catch(function () {});
-    })();
+        } catch (e) { iniciar(); }
+      }
+      registro.then(function () {
+        if (listo) return;
+        sw.addEventListener('controllerchange', comprobar);
+        comprobar();
+      }).catch(iniciar);
+    }).catch(function () {});
   </script>
   <link rel="manifest" href="manifest.json?v=6">
 </head>

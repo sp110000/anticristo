@@ -3,7 +3,7 @@ import 'parche.dart';
 import 'repository.dart';
 import 'zip_proyecto.dart';
 
-class GitLocal implements GitSession {
+class GitLocal implements GitSession, CreadorWorktree {
   final String root;
   GitLocal._(this.root);
   @override
@@ -40,6 +40,44 @@ class GitLocal implements GitSession {
     return result.stdout.toString().trimRight();
   }
 
+  /// Se conservan las rutas canónicas para que los dos enlaces de Git sigan
+  /// siendo válidos al salir del aislamiento. No se usa --relative-paths:
+  /// cambiaría el formato del repositorio para versiones de Git anteriores.
+  @override
+  Future<String> crearWorktree(String nombre) async {
+    if (!RegExp(r'^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$').hasMatch(nombre)) {
+      throw const FormatException('Usa letras, números, _ o - (máximo 40).');
+    }
+    if (!root.startsWith('/') || root == '/' ||
+        Directory(root).resolveSymbolicLinksSync() != root ||
+        FileSystemEntity.typeSync('$root/.git', followLinks: false) != FileSystemEntityType.directory ||
+        await _run(['rev-parse', '--verify', 'HEAD']) != head) {
+      throw StateError('El repositorio cambió. Vuelve a abrirlo.');
+    }
+    final destino = await Directory(root).createTemp('.intelligence-$nombre-');
+    // Un destino recién creado evita sobrescribir incluso una carpeta vacía.
+    // El checkout no puede ejecutar hooks ni modificar la copia principal.
+    final ruta = destino.path;
+    final r = await Process.run('/usr/bin/bwrap', [
+      '--unshare-all', '--new-session', '--cap-drop', 'ALL',
+      for (final p in ['/usr', '/lib', '/lib64', '/bin'])
+        if (Directory(p).existsSync()) ...['--ro-bind', p, p],
+      '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp',
+      '--ro-bind', root, root, '--bind', '$root/.git', '$root/.git',
+      '--bind', ruta, ruta, '--chdir', root,
+      '--', '/usr/bin/git', '--no-pager', '-c', 'core.fsmonitor=false',
+      '-c', 'core.hooksPath=/dev/null', 'worktree', 'add', '--detach', ruta, head,
+    ], includeParentEnvironment: false, environment: {
+      'HOME': '/tmp', 'PATH': '/usr/bin:/bin', 'LANG': 'C.UTF-8',
+      'GIT_TERMINAL_PROMPT': '0', 'GIT_CONFIG_NOSYSTEM': '1',
+    });
+    if (r.exitCode != 0) {
+      // Nunca eliminar recursivamente una carpeta tras un fallo de Git.
+      throw StateError('Git no terminó en $ruta. ${r.stderr}');
+    }
+    return ruta;
+  }
+
   @override
   Future<String> status() => _run(['status', '--porcelain=v1', '-uno']);
 
@@ -47,6 +85,8 @@ class GitLocal implements GitSession {
   Future<String> inspect(String command) async {
     // Fixed argv only. No input from the model is interpolated into a shell.
     final result = switch (command) {
+      'branches' => await _run(['branch', '--no-color', '--format=%(HEAD) %(refname:short) %(objectname:short)']),
+      'worktree list' => await _run(['worktree', 'list', '--porcelain']),
       'status' => await _run(['status', '--short', '--branch', '-uno']),
       'log' => await _run(['log', '-8', '--no-show-signature', '--format=%h %s']),
       'diff' => await _run(['diff', '--no-ext-diff', '--no-textconv', '--stat', 'HEAD']),

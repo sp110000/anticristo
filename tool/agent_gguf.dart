@@ -10,6 +10,8 @@ import 'package:vierordt/services/code/repository.dart';
 import 'package:vierordt/services/code/subagentes.dart';
 import 'package:vierordt/services/prompt_builder.dart';
 
+import 'matriz_code.dart';
+
 Future<void> main(List<String> args) async {
   final dir = await Directory.systemTemp.createTemp('agent-gguf-');
   final node = await Process.start('node',
@@ -18,6 +20,53 @@ Future<void> main(List<String> args) async {
   final lines = StreamIterator(node.stdout.transform(utf8.decoder)
       .transform(const LineSplitter()));
   try {
+    Future<void> medir(String seleccion, {bool estricto = false}) async {
+      final casos = seleccionarCasos(seleccion, lote: Platform.environment['CODE_SHARD']);
+      var aprobados = 0;
+      var errores = 0;
+      for (final caso in casos) {
+        final reloj = Stopwatch()..start();
+        final copia = MemoryRepo(Map.of(caso.archivos));
+        var llamadas = 0;
+        var correcto = false;
+        final diagnostico = <String>[];
+        try {
+          final r = await TareaCode(copia, const ContextPolicy(4096),
+              (s, x, {maxTokens, temperatura}) async {
+                final prompt = const PromptBuilder().build(systemPrompt: s, history: const [], userMessage: x);
+                llamadas++;
+                node.stdin.writeln(jsonEncode({'prompt': prompt, 'limit': maxTokens}));
+                if (!await lines.moveNext()) throw StateError('Motor detenido');
+                return jsonDecode(lines.current) as String;
+              }, (linea) {
+                if (linea.startsWith('Sin aplicar') || linea.startsWith('Respuesta sin acciones') ||
+                    linea.startsWith('Edición enfocada') || linea.startsWith('Rechazado')) {
+                  diagnostico.add(linea.split('\n').first);
+                }
+              }, () => reloj.elapsed > const Duration(minutes: 5))
+              .ejecutar(caso.objetivo, caso.dato == null ? ModoCode.programar : ModoCode.preguntar);
+          correcto = caso.acepta(copia.files, r.respuesta);
+        } catch (e) {
+          errores++;
+          stderr.writeln('${caso.id} · $e');
+        }
+        if (correcto) aprobados++;
+        stdout.writeln('CODE_MATRIX ${jsonEncode({
+          'id': caso.id, 'ok': correcto, 'calls': llamadas, 'ms': reloj.elapsedMilliseconds,
+          'focused': diagnostico.any((s) => s.startsWith('Edición enfocada')),
+          if (!correcto) 'events': diagnostico.take(6).toList(),
+          if (!correcto) 'modified': copia.files.modified.toList(),
+          if (!correcto) 'unexpected': copia.files.names.where((p) => !caso.resultado.containsKey(p)).toList(),
+        })}');
+      }
+      stdout.writeln('CODE_MATRIX_TOTAL $aprobados/${casos.length}');
+      if (errores != 0 || (estricto && aprobados != casos.length)) exitCode = 1;
+    }
+    final seleccion = Platform.environment['CODE_MATRIX'];
+    if (seleccion != null) {
+      await medir(seleccion, estricto: Platform.environment['CODE_REPORT_ONLY'] != '1');
+      return;
+    }
     const name = 'lib/services/code/context_policy.dart';
     final original = await File(name).readAsString();
     final source = File('${dir.path}/$name');
@@ -62,6 +111,38 @@ void main() {
       return;
     }
 
+    // Repetir desde el fallo inicial por la ruta de la interfaz, sin pistas
+    // sobre línea, constante ni herramienta. La comparación es byte a byte.
+    final app = await LocalRepo.open(dir.path);
+    final reloj = Stopwatch()..start();
+    var turnos = 0, entrada = 0, salida = 0;
+    final reparacion = await TareaCode(app, const ContextPolicy(4096),
+        (s, x, {maxTokens, temperatura}) async {
+          final prompt = const PromptBuilder().build(
+              systemPrompt: s, history: const [], userMessage: x);
+          turnos++;
+          entrada += prompt.length;
+          node.stdin.writeln(jsonEncode({'prompt': prompt, 'limit': maxTokens}));
+          if (!await lines.moveNext()) throw StateError('Motor detenido');
+          final respuesta = jsonDecode(lines.current) as String;
+          salida += respuesta.length;
+          return respuesta;
+        }, stdout.writeln, () => false)
+        .ejecutar('Corrige en @$name el fallo de la prueba de Linux. '
+            'Conserva los demás comportamientos.', ModoCode.programar);
+    final prueba = await app.test();
+    final coincide = app.files.contents(name) == original &&
+        app.files.modified.every((p) => p == name);
+    stdout.writeln('CODE_BENCH ${jsonEncode({
+      'case': 'linux-window', 'context': 4096, 'calls': turnos,
+      'input_chars': entrada, 'output_chars': salida,
+      'ms': reloj.elapsedMilliseconds, 'tests': prueba.passed,
+      'exact': coincide, 'verified': reparacion.verificado,
+    })}');
+    if (!prueba.passed || !coincide) {
+      throw StateError('La ruta de aplicación no recuperó la fuente original');
+    }
+
     const pantalla = 'lib/screens/code_screen.dart';
     final copia = MemoryRepo({pantalla: await File(pantalla).readAsString(),
         'lib/services/code/tarea_code.dart': 'class TareaCode {}'});
@@ -102,6 +183,8 @@ void main() {
         repo.files.contents(name) != original) {
       exitCode = 1;
     }
+    // Muestra fija informativa. El caso Linux y las demás puertas siguen siendo obligatorios.
+    await medir('consulta-7,python-6,correccion-9,flutter-3,web-4');
   } finally {
     await node.stdin.close();
     await lines.cancel();

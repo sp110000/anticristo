@@ -70,6 +70,9 @@ class GenerationUsage {
   /// Tokens generados según el motor nativo, o `null` si no lo informa.
   int? completionTokens;
 
+  /// Tokens de prefijo reutilizados por llama.cpp. Nulo si no se midió.
+  int? reusedTokens;
+
   /// `true` si la generación terminó por agotar `maxTokens`.
   bool truncated = false;
 }
