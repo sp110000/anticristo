@@ -7,6 +7,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [2.0.0-rc.2] - 2026-12-29
 
+- Renombrado por lotes de constantes exportadas en módulos ES sencillos, con comprobación de colisiones y reversión ante regresiones.
 - F12 y las consultas por posición usan el servidor de lenguaje de Dart sobre una copia aislada del proyecto en Linux. La navegación por índice sigue disponible sin SDK.
 - La terminal muestra accesos a las consultas de impacto, cola, variantes y métricas.
 - Se amplían las pruebas de Firefox a la apertura de repositorios, ejecución de QuickJS, exportación y lectura de fuentes.

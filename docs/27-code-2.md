@@ -41,3 +41,13 @@ También puedes ejecutar el flujo **Banco GGUF local** manualmente o sincronizar
 El modelo solo recibe el proyecto inicial y el objetivo. El evaluador compara la copia final, sin enviar el resultado de referencia al modelo. Se puede elegir una familia o varios identificadores. Cada línea CODE_MATRIX registra identificador, éxito, llamadas y tiempo. La ejecución completa puede tardar horas en CPU. El tiempo de cinco minutos por caso se comprueba entre operaciones. En CI se mide una muestra fija y una reparación Dart con prueba real y comparación exacta.
 
 La base de comparación de la PR es el commit 6f878b3. En el fallo inyectado de Linux, ambos Qwen2.5 Instruct Q4_K_M a 4096 tokens hicieron cinco llamadas sin resolverlo por la ruta TareaCode. Este ensayo aislado no establece equivalencia con otros agentes ni representa la precisión global.
+
+## Renombrar en la copia local
+
+En Programar escribe `Renombra aforo por cupo en @datos/limites.ts y @ui/control.ts`. Code puede resolverlo sin solicitar tokens. Admite de dos a doce módulos planos .js, .mjs o .ts con una constante exportada e importaciones directas por ruta relativa con extensión. Las declaraciones deben ocupar una línea y terminar en punto y coma. El agente conserva los comentarios y las cadenas. Las pruebas o la comprobación disponible se ejecutan sobre la copia. Una regresión descarta el lote conservando las ediciones manuales.
+
+La ruta rápida se limita a identificadores sencillos y módulos pequeños. No resuelve alias, ámbitos anidados, plantillas, importaciones dinámicas ni referencias fuera del proyecto abierto. Las colisiones y posibles referencias adicionales requieren revisión. Los encargos más complejos siguen el flujo del modelo. Las 40 variantes de renombrado del banco se usan como pruebas de regresión desde esta revisión, no como evaluación independiente.
+
+## Comparación del agente
+
+En una PR del mismo repositorio, el prefijo temporal `[real]` al subir un commit ejecuta la CLI de la base y la de la candidata sobre las mismas tareas con las mismas pruebas reservadas. El prefijo `[banco]` activa los 300 contratos por modelo. El éxito del flujo de medición indica que terminó la ejecución. Revisa los aciertos en los registros. Las variantes sintéticas comparan texto y pueden penalizar soluciones funcionalmente equivalentes.
