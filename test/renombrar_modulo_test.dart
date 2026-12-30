@@ -42,6 +42,20 @@ Future<ResultadoTarea> ejecutar(MemoryRepo repo, [String orden = _orden]) =>
     }, (_) {}, () => false).ejecutar(orden, ModoCode.programar);
 
 void main() {
+  test('el modelo tampoco puede escribir fuera del renombrado explícito', () async {
+    final repo = MemoryRepo({..._base, _b: '${_base[_b]}function f() { return aforo; }\n',
+      'README.md': 'original\n'});
+    var llamadas = 0;
+    final eventos = <String>[];
+    await TareaCode(repo, const ContextPolicy(4096), (s, x, {maxTokens, temperatura}) async {
+      llamadas++;
+      return '{"tool":"replace","file":"README.md","old":"original","new":"ajeno"}';
+    }, eventos.add, () => llamadas > 5).ejecutar(_orden, ModoCode.programar);
+    expect(llamadas, greaterThan(0));
+    expect(repo.files.contents('README.md'), 'original\n');
+    expect(eventos.any((x) => x.contains('no figura entre los archivos')), isTrue);
+  });
+
   test('conserva Unicode, comentarios, cadenas, finales de línea y prefijos', () async {
     final repo = MemoryRepo(_base);
     final r = await ejecutar(repo);

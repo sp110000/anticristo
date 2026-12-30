@@ -333,7 +333,7 @@ class _CodeScreenState extends State<CodeScreen> {
   Future<void> _definicionEn(String nombre, UbicacionCode punto) async {
     final proyecto = e.repo;
     if (proyecto case ProyectoSemantico motor when motor.admiteLsp &&
-        !e.bloqueado && punto.ruta.endsWith('.dart')) {
+        !e.bloqueado && Semantica.compatible(punto.ruta)) {
       final exacta = await e.definicionExacta(punto);
       if (!mounted || e.repo != proyecto || e.activo != punto.ruta || e.detenido) return;
       if (exacta != null) return _abrir(exacta.ruta, exacta.linea);

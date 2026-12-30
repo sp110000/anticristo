@@ -10,8 +10,12 @@ abstract interface class ProyectoSemantico {
 }
 
 abstract final class Semantica {
+  static bool compatible(String ruta) => RegExp(r'\.(dart|py|tsx?)$').hasMatch(ruta);
+  static String motor(String ruta) => ruta.endsWith('.dart') ? 'Dart LSP'
+      : ruta.endsWith('.py') ? 'Python · Jedi' : 'TypeScript';
+
   static UbicacionCode? posicion(String texto) {
-    final m = RegExp(r'^(.+\.dart):([1-9]\d{0,6}):([1-9]\d{0,6})$').firstMatch(texto);
+    final m = RegExp(r'^(.+\.(?:dart|py|tsx?)):([1-9]\d{0,6}):([1-9]\d{0,6})$').firstMatch(texto);
     if (m == null) return null;
     return (ruta: m[1]!, linea: int.parse(m[2]!), columna: int.parse(m[3]!));
   }

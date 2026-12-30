@@ -9,8 +9,8 @@ ls [carpeta]       listar archivos
 read ruta[:línea]  leer desde una línea
 search texto       buscar texto literal
 refs símbolo       definiciones y usos
-definition ruta:línea:columna   definición exacta en Dart
-references ruta:línea:columna   usos en el proyecto Dart (hasta 40)
+definition ruta:línea:columna   definición en Dart, Python o TypeScript
+references ruta:línea:columna   usos en el proyecto (hasta 40)
 map ruta           símbolos y dependencias
 impact ruta        ver cadenas de importaciones inversas
 review             revisar el alcance del parche
@@ -62,14 +62,14 @@ help               ver esta ayuda''';
         if (punto == null) return 'Uso: $verbo lib/archivo.dart:línea:columna (desde 1)';
         if (repo case ProyectoSemantico motor when motor.admiteLsp) {
           final resultados = await motor.localizar(punto, referencias: verbo == 'references');
-          if (resultados.isEmpty) return 'Sin resultados del SDK dentro de la copia.';
+          if (resultados.isEmpty) return 'Sin resultados del analizador dentro de la copia.';
           return [
-            'Dart LSP · $arg',
+            '${Semantica.motor(punto.ruta)} · $arg',
             for (final u in resultados)
               '${Semantica.mostrar(u)}  ${f.contents(u.ruta).split("\n")[u.linea - 1].trim()}',
           ].join('\n');
         }
-        return 'Requiere una carpeta con SDK de Dart en Linux aislado. Usa refs símbolo.';
+        return 'Requiere una carpeta con analizador local en Linux aislado. Usa refs símbolo.';
       case 'refs':
       case 'search':
         if (arg.isEmpty) return 'Uso: $verbo texto';
@@ -81,7 +81,7 @@ help               ver esta ayuda''';
           'Git · ${repo.git == null ? "no disponible" : "carpeta local"}',
           'Edición local · replace, batch, ancla por símbolo',
           if (repo case ProyectoSemantico motor when motor.admiteLsp)
-            'Dart LSP · definition y references disponibles',
+            'Navegación · definition y references según los analizadores instalados',
           'Terminal · órdenes internas sin shell',
         ].join('\n');
       case 'review':

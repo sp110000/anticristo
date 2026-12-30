@@ -7,6 +7,32 @@ import 'package:vierordt/services/code/terminal_proyecto.dart';
 
 void main() {
   if (Platform.environment['ANTICRISTO_BWRAP_TEST'] != '1') return;
+  for (final ext in ['py', 'ts']) {
+    test('Resolución local de $ext con homónimos, Unicode y copia sin guardar', () async {
+      final dir = await Directory.systemTemp.createTemp('consulta-');
+      addTearDown(() => dir.delete(recursive: true));
+      final py = ext == 'py';
+      final original = py ? 'def precio(): return 7\n' : 'export function precio() { return 7; }\n';
+      final uso = py ? "print('🌎', a.precio(), b.precio())" : "console.log('🌎', a.precio(), b.precio());";
+      final imports = py ? 'import a\nimport b' : "import * as a from './a';\nimport * as b from './b';";
+      for (final nombre in ['a', 'b']) {
+        await File('${dir.path}/$nombre.$ext').writeAsString(original);
+      }
+      await File('${dir.path}/uso.$ext').writeAsString('$imports\n$uso\n');
+      final repo = await LocalRepo.open(dir.path);
+      repo.files.updateCopy('a.$ext', '\n$original', original);
+      final col = uso.indexOf('precio') + 1;
+      final def = original.indexOf('precio') + 1;
+      final r = await TerminalProyecto.consultar(repo, 'definition uso.$ext:3:$col');
+      expect(r, contains('a.$ext:2:$def'), reason: r);
+      expect(r, isNot(contains('b.$ext:')));
+      final refs = await TerminalProyecto.consultar(repo, 'references a.$ext:2:$def');
+      expect(refs, contains('uso.$ext:3:$col '), reason: refs);
+      expect(refs, isNot(contains('uso.$ext:3:${uso.lastIndexOf("precio") + 1} ')));
+      expect(await File('${dir.path}/a.$ext').readAsString(), original);
+    });
+  }
+
   test('Flutter sobre el propio proyecto', () async {
     final repo = await LocalRepo.open(Directory.current.path);
     expect(repo.editable('lib/services/code/code_agent.dart'), isTrue);

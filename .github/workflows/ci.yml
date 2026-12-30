@@ -105,7 +105,14 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
-      - run: sudo apt-get update -qq && sudo apt-get install -y bubblewrap
+      - run: sudo apt-get update -qq && sudo apt-get install -y bubblewrap python3-jedi node-typescript nodejs
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Usar Node con soporte para node --test dentro de Bubblewrap
+        run: |
+          sudo install -m 755 "$(command -v node)" /usr/bin/node
+          /usr/bin/node --version
       - run: flutter pub get --enforce-lockfile
       - name: Probar terminal sobre el repositorio (solo lectura)
         run: |
