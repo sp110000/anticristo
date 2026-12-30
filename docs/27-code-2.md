@@ -1,4 +1,4 @@
-# Intelligence Code 2.0 · versión candidata
+# Intelligence Code 2.0 · guía de uso
 
 ## Probar sin tocar el original
 
@@ -59,3 +59,5 @@ En una carpeta local aislada con Bubblewrap, F12, el agente y la terminal pueden
 Usa `definition uso.py:3:15` sobre un identificador o `references src/precio.ts:1:17` sobre su declaración. Las coordenadas empiezan en uno y las columnas cuentan unidades UTF-16. Los resultados están limitados a 40 posiciones de archivos de la copia.
 
 Jedi busca módulos desde la raíz del proyecto. TypeScript admite .ts y .tsx con resolución Node y sin bibliotecas globales, complementos ni configuración de tsconfig. No se garantiza resolución de alias de rutas, paquetes externos ni importaciones dinámicas. Si faltan los analizadores se conserva el índice local y se puede usar `refs precio`.
+
+Consulta los [resultados de la evaluación de RC2](28-code-evaluacion.md) y sus límites.

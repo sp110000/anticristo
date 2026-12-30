@@ -481,6 +481,13 @@ class TareaCode {
     if (stopped()) return false;
     _motivo = '';
     // El alcance explícito sigue vigente si el analizador deriva al modelo.
+    if (ruta.startsWith('ruta/') && !_files.names.contains(ruta) &&
+        !_files.names.any((n) => n.startsWith('ruta/')) &&
+        !_objetivo.contains('ruta/')) {
+      _motivo = 'ruta/ es un ejemplo del formato. Usa la ruta real del proyecto.';
+      log('Rechazado · $_motivo');
+      return false;
+    }
     final limite = RenombrarModulo.pedido(_objetivo);
     if (limite != null && !limite.rutas.contains(ruta)) {
       _motivo = '$ruta no figura entre los archivos del renombrado';
@@ -729,6 +736,17 @@ Reglas:
       if (a['final'] is String) {
         fin = a['final'] as String;
         continue;
+      }
+      // Los modelos pequeños a veces copian el prefijo del ejemplo.
+      // Solo redirigir reemplazos a un archivo citado y existente.
+      final destino = a['file'];
+      if (a['tool'] == 'replace' && destino is String && destino.startsWith('ruta/') &&
+          !_objetivo.contains('ruta/') && !_files.names.any((n) => n.startsWith('ruta/'))) {
+        final real = destino.substring(5);
+        if (_refs.any((ref) => ref.ruta == real) && _files.names.contains(real)) {
+          a['file'] = real;
+          log('Ruta corregida · $destino → $real');
+        }
       }
       final tool = a['tool'], archivo = a['file'];
       if (tool == 'mcp') {

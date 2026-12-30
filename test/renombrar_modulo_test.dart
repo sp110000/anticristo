@@ -42,6 +42,37 @@ Future<ResultadoTarea> ejecutar(MemoryRepo repo, [String orden = _orden]) =>
     }, (_) {}, () => false).ejecutar(orden, ModoCode.programar);
 
 void main() {
+  test('corrige el prefijo del ejemplo solo para reemplazos anclados', () async {
+    for (final real in [false, true]) {
+      const ruta = 'src/dato.js';
+      const original = 'export const dato = 7;\n';
+      final repo = MemoryRepo({ruta: original, if (real) 'ruta/$ruta': original});
+      final objetivo = real ? 'ruta/$ruta' : ruta;
+      var turno = 0;
+      final eventos = <String>[];
+      await TareaCode(repo, const ContextPolicy(4096), (s, x, {maxTokens, temperatura}) async {
+        turno++;
+        if (repo.files.modified.isNotEmpty) return '{"final":"Hecho"}';
+        return '{"tool":"replace","file":"ruta/src/dato.js","old":"dato = 7","new":"dato = 8"}';
+      }, eventos.add, () => turno > 8).ejecutar('Cambia 7 por 8 en @$objetivo', ModoCode.programar);
+      expect(repo.files.contents(objetivo), contains('dato = 8'), reason: '$objetivo $eventos');
+      if (real) expect(repo.files.contents(ruta), original);
+      expect(repo.files.names.length, real ? 2 : 1);
+    }
+  });
+
+  test('no crea un árbol fantasma con la ruta del ejemplo', () async {
+    final repo = MemoryRepo({'README.md': 'Proyecto'});
+    var turno = 0;
+    final eventos = <String>[];
+    await TareaCode(repo, const ContextPolicy(4096), (s, x, {maxTokens, temperatura}) async {
+      turno++;
+      return '{"tool":"write","file":"ruta/archivo.ext","content":"ejemplo"}';
+    }, eventos.add, () => turno > 5).ejecutar('Crea src/dato.js', ModoCode.programar);
+    expect(repo.files.names, isNot(contains('ruta/archivo.ext')));
+    expect(eventos.any((x) => x.contains('ruta/ es un ejemplo')), isTrue);
+  });
+
   test('el modelo tampoco puede escribir fuera del renombrado explícito', () async {
     final repo = MemoryRepo({..._base, _b: '${_base[_b]}function f() { return aforo; }\n',
       'README.md': 'original\n'});
