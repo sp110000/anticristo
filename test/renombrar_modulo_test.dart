@@ -49,11 +49,13 @@ void main() {
       final repo = MemoryRepo({ruta: original, if (real) 'ruta/$ruta': original});
       final objetivo = real ? 'ruta/$ruta' : ruta;
       var turno = 0;
+      final eventos = <String>[];
       await TareaCode(repo, const ContextPolicy(4096), (s, x, {maxTokens, temperatura}) async {
-        if (turno++ > 0) return '{"final":"Hecho"}';
+        turno++;
+        if (repo.files.modified.isNotEmpty) return '{"final":"Hecho"}';
         return '{"tool":"replace","file":"ruta/src/dato.js","old":"dato = 7","new":"dato = 8"}';
-      }, (_) {}, () => turno > 5).ejecutar('Cambia 7 por 8 en @$objetivo', ModoCode.programar);
-      expect(repo.files.contents(objetivo), contains('dato = 8'));
+      }, eventos.add, () => turno > 8).ejecutar('Cambia 7 por 8 en @$objetivo', ModoCode.programar);
+      expect(repo.files.contents(objetivo), contains('dato = 8'), reason: '$objetivo $eventos');
       if (real) expect(repo.files.contents(ruta), original);
       expect(repo.files.names.length, real ? 2 : 1);
     }
