@@ -21,6 +21,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ### API local
 - `POST /v1/responses`, la que usa Codex, y `usage` en las respuestas.
+- Las llamadas a herramientas que un modelo escribe sin su marca (Qwen 2.5 Coder) llegan como llamadas y no como texto.
 
 ### Cambia
 - `intelligence-code task` sale con 3 (antes 2) cuando las pruebas pasan y falta comprobar algo.

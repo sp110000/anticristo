@@ -148,9 +148,21 @@ class LectorLlamadas {
   String leer(String trozo) {
     if (_ofrecidas.isEmpty) return trozo;
     _pendiente += trozo;
+    final t = _leer();
+    _linea = '$_linea$t'.split('\n').last;
+    return t;
+  }
+
+  String _leer() {
     final salida = StringBuffer();
     while (true) {
       final i = _pendiente.indexOf(_abre);
+      final s = _suelta('$_linea$salida'.split('\n').last.trim().isEmpty);
+      if (s >= 0 && (i < 0 || s < i)) {
+        salida.write(_pendiente.substring(0, s));
+        _pendiente = _pendiente.substring(s);
+        return '$salida';
+      }
       if (i < 0) {
         // Lo que podría ser el principio de la marca se retiene.
         var n = _abre.length - 1;
@@ -182,7 +194,75 @@ class LectorLlamadas {
     final p = _pendiente;
     _pendiente = '';
     if (p.startsWith(_abre) && _llamada(p.substring(_abre.length))) return '';
-    return p;
+    return _sinMarca(p) ? '' : p;
+  }
+
+  /// La línea a medias que ya se ha enseñado.
+  var _linea = '';
+
+  /// Qwen 2.5 Coder y otros escriben la llamada sin la marca: el objeto suelto o
+  /// en un bloque de código. Dónde empieza algo que puede serlo, o -1.
+  int _suelta(bool alPrincipio) {
+    for (final m in RegExp(r'^[ \t]*(?=`|\{)', multiLine: true).allMatches(_pendiente)) {
+      if (m.start == 0 && !alPrincipio) continue;
+      final corto = _pendiente.substring(m.end, m.end + 200 > _pendiente.length ? null : m.end + 200)
+          .replaceAll(RegExp(r'\s'), '');
+      for (final cerca in const ['', '```', '```json', '```tool_call']) {
+        for (final n in _ofrecidas.keys) {
+          final e = '$cerca{"name":"$n",';
+          if (corto.startsWith(e) || e.startsWith(corto)) return m.end;
+        }
+      }
+    }
+    return -1;
+  }
+
+  /// Solo si la respuesta acaba ahí y no hay nada más que llamadas: un ejemplo
+  /// en medio de una explicación no es una orden.
+  bool _sinMarca(String t) {
+    final antes = llamadas.length;
+    var resto = t.trim();
+    while (resto.isNotEmpty) {
+      final m = RegExp(r'^```(?:json|tool_call)?\s*(?=\{)').firstMatch(resto);
+      if (m != null) resto = resto.substring(m.end);
+      final fin = _finObjeto(resto);
+      if (fin < 0 || !_soloLlamada(resto.substring(0, fin))) {
+        llamadas.length = antes;
+        return false;
+      }
+      resto = resto.substring(fin).trimLeft();
+      if (m != null && resto.startsWith('```')) resto = resto.substring(3).trimLeft();
+    }
+    return llamadas.length > antes;
+  }
+
+  bool _soloLlamada(String objeto) {
+    try {
+      final j = jsonDecode(objeto);
+      return j is Map && j.length == 2 && j['name'] is String &&
+          (j.containsKey('arguments') || j.containsKey('parameters')) && _llamada(objeto);
+    } on FormatException {
+      return false;
+    }
+  }
+
+  static int _finObjeto(String t) {
+    if (!t.startsWith('{')) return -1;
+    var hondo = 0, texto = false;
+    for (var i = 0; i < t.length; i++) {
+      final c = t[i];
+      if (texto) {
+        if (c == r'\') i++;
+        if (c == '"') texto = false;
+      } else if (c == '"') {
+        texto = true;
+      } else if (c == '{') {
+        hondo++;
+      } else if (c == '}' && --hondo == 0) {
+        return i + 1;
+      }
+    }
+    return -1;
   }
 
   bool _llamada(String bloque) {

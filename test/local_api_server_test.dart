@@ -11,6 +11,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vierordt/services/generation_coordinator.dart';
+import 'package:vierordt/services/server/api_openai.dart';
 import 'package:vierordt/services/server/local_api_server.dart';
 
 void main() {
@@ -182,6 +183,38 @@ void main() {
       final r = await chat({'messages': [{'role': 'user', 'content': 'x'}], 'tools': [leer]});
       expect(jsonDecode(r['message']['tool_calls'][0]['function']['arguments'] as String),
           {'ruta': '12', 'lineas': 30});
+    });
+
+    test('llamadas sin la marca, y lo que solo lo parece', () {
+      List<String> lee(String t) {
+        // Letra a letra: es como más se puede equivocar.
+        final l = LectorLlamadas([leer['function'] as Map]);
+        final b = StringBuffer();
+        t.split('').forEach((c) => b.write(l.leer(c)));
+        b.write(l.terminar());
+        return ['$b', for (final x in l.llamadas) '${x.nombre} ${x.argumentos}'];
+      }
+
+      const una = '{"name": "leer", "arguments": {"ruta": "a}\\"```.txt"}}';
+      const dada = r'leer {"ruta":"a}\"```.txt"}';
+      expect(lee('```json\n$una\n```\n'), ['', dada]);
+      expect(lee('```json\n{\n  "name": "leer",\n  "arguments": {"ruta": "z"}\n}\n```'), ['', 'leer {"ruta":"z"}']);
+      expect(lee('Voy.\n\n$una'), ['Voy.\n\n', dada]);
+      expect(lee('```\n$una\n```\n```json\n$una\n```'), ['', dada, dada]);
+      for (final t in [
+        'Se llama así:\n```json\n$una\n```\ny devuelve el archivo.',
+        'Usa $una',
+        '```json\n{"name": "borrar", "arguments": {}}\n```',
+        '```json\n{"name": "leer", "version": "1.0"}\n```',
+        '```json\n{"name": "leer", "arguments": {}, "private": true}\n```',
+        '```json\n{"name": "leer", "arguments": {"ruta": ',
+        '```js\nconst a = {};\n```\n{\n  b\n}\n``',
+      ]) {
+        expect(lee(t), [t], reason: t);
+      }
+      // Un bloque de código normal no espera al final para verse.
+      final l = LectorLlamadas([leer['function'] as Map]);
+      expect(l.leer('```json\n{"nombre": 1'), '```json\n{"nombre": 1');
     });
 
     test('una llamada a algo que no se ofreció se enseña como texto', () async {
