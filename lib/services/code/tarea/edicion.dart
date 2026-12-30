@@ -366,6 +366,7 @@ mixin _Edicion on _Nucleo {
     final c = r.passed ? await _comprobar() : null;
     final fin = c == null || c.passed ? r : c;
     final ahora = _copia();
+    if (_cambiados.isNotEmpty && !_noCarga.hasMatch(fin.output)) _queCarga = ahora;
     if (fin.passed) {
       vigilante.guarda('pasa las pruebas', ahora, 2);
       _aprender(ahora);
@@ -377,6 +378,9 @@ mixin _Edicion on _Nucleo {
   }
 
   (String, Foto)? _fallaba;
+
+  /// Lo último cambiado que se pudo ejecutar, aunque no pasara.
+  Foto? _queCarga;
 
   /// Antes fallaba, se cambió esto y ahora pasa todo: se recuerda el arreglo.
   void _aprender(Foto ahora) {

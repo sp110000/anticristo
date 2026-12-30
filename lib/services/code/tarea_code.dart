@@ -395,6 +395,7 @@ class TareaCode extends _Nucleo
             '${_reciente(conversacion, math.min(modo == ModoCode.programar ? 700 : 1800, policy.inputChars ~/ 8))}\n\n';
     _exigencias = null;
     _ordenes.clear();
+    _queCarga = null;
     _rutaCasos = _suiteCasos = '';
     _calculados.clear();
     _contrastado = null;
@@ -841,6 +842,17 @@ class TareaCode extends _Nucleo
       log('Se conserva la última versión que pasaba las pruebas.');
       _restaurar(mejor);
       ok = (await _probar()).passed;
+    }
+    // Aunque no pase, mejor entregar código que se puede ejecutar que uno a medias.
+    final carga = _queCarga;
+    if (!ok && carga != null && hayPruebas && _cambiados.isNotEmpty &&
+        !mismaFoto(carga, _copia()) && !stopped()) {
+      final t = await _probar();
+      if (!t.passed && _noCarga.hasMatch(t.output)) {
+        log('La última versión no se puede ejecutar: se deja la anterior, que sí.');
+        _restaurar(carga);
+        ultimo = await _probar();
+      }
     }
     // Lo que se devuelve puede no ser la versión que se contrastó.
     if (ok && _suiteCasos.isNotEmpty) dudas = await _contrastar();

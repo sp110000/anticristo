@@ -189,4 +189,13 @@ void main() {
     r.files.volver(antes, r.original);
     expect(r.files.contents('src/texto.js'), contains('mayus'));
   }, skip: LocalRepo.supported ? false : 'Escritorio');
+
+  test('si nada pasa, se entrega la última versión que se puede ejecutar', () async {
+    final r = proyecto();
+    final x = await tarea(r, (n, _) => write('src/texto.js',
+            n <= 2 ? "exports.mayus = (s) => s;" : 'exports.mayus = (s => ${'(' * n}'))
+        .ejecutar('Haz más rápida la función mayus', ModoCode.programar);
+    expect((x.verificado, x.duda), (false, false));
+    expect(r.files.contents('src/texto.js'), contains('=> s;'), reason: registro.join('\n'));
+  });
 }
