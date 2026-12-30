@@ -134,7 +134,7 @@ endif()
 # stable-diffusion.cpp en su propia librería, sobre el ggml de llama.cpp. Pide
 # nombres de tensor más largos, y todo lo que comparte ggml tiene que compilarse
 # con el mismo tamaño: por eso la definición va aquí y no en su carpeta.
-if ("$ENV{VLLM_IMAGENES}" STREQUAL "1")
+if ("$ENV{VLLM_IMAGENES}" STREQUAL "1" AND NOT ANDROID)
   set(_vllm_img_default ON)
 else()
   set(_vllm_img_default OFF)

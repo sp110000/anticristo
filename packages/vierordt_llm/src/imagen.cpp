@@ -8,6 +8,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <mutex>
+#include <string>
 
 #include "stable-diffusion.h"
 
@@ -27,8 +29,28 @@ using Opciones = std::unique_ptr<sd_opt_t, Libera<sd_opt_free>>;
 using Resultado = std::unique_ptr<sd_result_t, Libera<sd_result_free>>;
 using Tensor = std::unique_ptr<sd_tensor_t, Libera<sd_tensor_free>>;
 
+// El primer error del registro es la causa; el que devuelve la API, su consecuencia.
+std::mutex causa_mx;
+std::string causa;
+
+void registro(sd_log_level_t nivel, const char *texto, void *) {
+  if (nivel != SD_LOG_ERROR || !texto) return;
+  std::lock_guard<std::mutex> l(causa_mx);
+  if (causa.empty()) causa = texto;
+}
+
+void sin_causa() {
+  std::lock_guard<std::mutex> l(causa_mx);
+  causa.clear();
+}
+
 void motivo(char *err, int32_t n, const char *que) {
-  if (err && n > 0) snprintf(err, (size_t)n, "%s", que && *que ? que : "sin detalles");
+  if (!err || n <= 0) return;
+  std::lock_guard<std::mutex> l(causa_mx);
+  while (!causa.empty() && causa.back() == '\n') causa.pop_back();
+  const bool hay = que && *que;
+  snprintf(err, (size_t)n, "%s%s%s", causa.c_str(), hay && !causa.empty() ? " · " : "",
+           hay ? que : causa.empty() ? "sin detalles" : "");
 }
 
 // Encadena opciones y se queda con el primer error.
@@ -59,7 +81,8 @@ int32_t vimg_abi_version(void) { return VIMG_ABI_VERSION; }
 vimg_model *vimg_load(const char *difusion, const char *texto, const char *vae, int32_t hilos,
                       char *err, int32_t err_len) {
   // El registro de la librería no sale por la consola de la app.
-  sd_set_log_callback([](sd_log_level_t, const char *, void *) {}, nullptr, false);
+  sd_set_log_callback(registro, nullptr, false);
+  sin_causa();
   Opciones o(sd_ctx_opt_create());
   auto m = std::make_unique<vimg_model>();
   Pone pon{o.get()};
@@ -87,6 +110,7 @@ int32_t vimg_generate(vimg_model *m, const char *encargo, const vimg_params *p, 
   m->hechos.store(0);
   m->total.store(0);
   m->parar.store(false);
+  sin_causa();
   sd_cancel_generation(m->ctx, SD_CANCEL_RESET);
   Opciones o(sd_img_gen_opt_create());
   Pone pon{o.get()};

@@ -13,6 +13,7 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
+import 'src/bindings.dart';
 import 'vierordt_llm.dart';
 
 /// Píxeles RGB de 8 bits, sin transparencia.
@@ -96,7 +97,6 @@ class MotorImagen {
   static bool get disponible => _hay ??= () {
         if (!Platform.isLinux && !Platform.isWindows) return false;
         try {
-          llamaCppBuild(); // los backends, con el permiso de GPU de la persona
           _Nativo.abrir();
           return true;
         } catch (_) {
@@ -106,7 +106,7 @@ class MotorImagen {
 
   static Future<MotorImagen> cargar(
       {required String difusion, required String texto, required String vae, int hilos = 0}) async {
-    llamaCppBuild();
+    VllmBindings.open().gpuInfo(); // prepara ggml, con el permiso de GPU de la persona
     final puerto = ReceivePort();
     final i = await Isolate.spawn(_trabajo, (puerto.sendPort, difusion, texto, vae, hilos),
         debugName: 'vierordt_imagen');

@@ -27,7 +27,7 @@ typedef struct vimg_model vimg_model;
 VIMG_API int32_t vimg_abi_version(void);
 
 // Comprueba los ficheros y prepara el motor. Los backends de ggml ya tienen que
-// estar cargados: llama antes a vllm_llama_build(). NULL si falla (motivo en err).
+// estar cargados: llama antes a vllm_gpu_info(). NULL si falla (motivo en err).
 VIMG_API vimg_model *vimg_load(const char *difusion, const char *texto, const char *vae,
                                int32_t hilos, char *err, int32_t err_len);
 
