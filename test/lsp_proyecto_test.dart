@@ -1,3 +1,4 @@
+import 'package:vierordt/services/code/analizadores_io.dart';
 import 'package:test/test.dart';
 import 'package:vierordt/services/code/lsp_proyecto_io.dart';
 import 'package:vierordt/services/code/semantica.dart';
@@ -6,6 +7,20 @@ import 'package:vierordt/services/code/terminal_proyecto.dart';
 
 void main() {
   const f = {'lib/á.dart': '🌎 variable\n'};
+  test('Python, TS y TSX admiten coordenadas UTF-16, con límites locales', () {
+    for (final ext in ['py', 'ts', 'tsx']) {
+      final ruta = 'lib/á.$ext';
+      final punto = Semantica.posicion('$ruta:1:4');
+      expect(punto, isNotNull);
+      final resultados = Analizadores.leer(
+        '[["$ruta",1,4],["$ruta",1,4],["$ruta",1,2],["otro.$ext",1,1],["$ruta",2,4]]',
+        {ruta: '🌎 variable'},
+      );
+      expect(resultados, [punto]);
+    }
+    expect(Semantica.posicion('archivo.pyc:1:1'), isNull);
+  });
+
   test('posiciones LSP en UTF-16 y validación de argumentos de la interfaz', () {
     expect(Semantica.posicion('lib/a.dart:0:2'), isNull);
     expect(Semantica.posicion('lib/a.dart:3:-1'), isNull);

@@ -480,6 +480,13 @@ class TareaCode {
   Future<bool> _revision(String ruta, String antes, String despues) async {
     if (stopped()) return false;
     _motivo = '';
+    // El alcance explícito sigue vigente si el analizador deriva al modelo.
+    final limite = RenombrarModulo.pedido(_objetivo);
+    if (limite != null && !limite.rutas.contains(ruta)) {
+      _motivo = '$ruta no figura entre los archivos del renombrado';
+      log('Rechazado · $_motivo');
+      return false;
+    }
     final existe = _files.names.contains(ruta);
     if (RegExp(r'^\s*\{\s*"(tool|final)"\s*:').hasMatch(despues)) {
       _motivo = 'el contenido de $ruta sería una acción JSON, no el archivo. '

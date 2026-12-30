@@ -9,6 +9,9 @@ async function comprobar(motor) {
    const page=await browser.newPage({viewport:{width:390,height:840}});
    page.on('pageerror',e=>console.error(e));
    await page.goto('http://127.0.0.1:8188/');
+   // El puente JS ya existe antes de la posible recarga de aislamiento.
+   // Esperar al motor evita perder el selector ZIP al cambiar de documento.
+   await page.locator('flt-semantics-placeholder').waitFor({state:'attached', timeout:60000});
    await page.waitForFunction(()=>!!window.anticristoWorkspace);
    const tmp=fs.mkdtempSync('/tmp/intelligence-zip-');
    try {
