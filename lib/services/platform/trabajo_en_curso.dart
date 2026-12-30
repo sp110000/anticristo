@@ -37,6 +37,7 @@ class TrabajoEnCurso {
         UsuarioModelo.code => 'Intelligence Code está trabajando',
         UsuarioModelo.chat => 'Escribiendo la respuesta',
         UsuarioModelo.otro => 'Respondiendo a otro programa',
+        UsuarioModelo.imagenes => 'Creando una imagen',
         null => estado == ModelState.downloading ? 'Descargando el modelo' : null,
       };
 

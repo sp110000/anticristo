@@ -129,6 +129,20 @@ if (WIN32 AND DEFINED ENV{VLLM_EP_BASE})
   file(TO_CMAKE_PATH "$ENV{VLLM_EP_BASE}" _vllm_ep_base)
   set_property(DIRECTORY PROPERTY EP_BASE "${_vllm_ep_base}")
 endif()
+
+# Crear imágenes (opcional, -DVLLM_IMAGENES=ON o VLLM_IMAGENES=1 en el entorno):
+# stable-diffusion.cpp en su propia librería, sobre el ggml de llama.cpp. Pide
+# nombres de tensor más largos, y todo lo que comparte ggml tiene que compilarse
+# con el mismo tamaño: por eso la definición va aquí y no en su carpeta.
+if ("$ENV{VLLM_IMAGENES}" STREQUAL "1")
+  set(_vllm_img_default ON)
+else()
+  set(_vllm_img_default OFF)
+endif()
+option(VLLM_IMAGENES "Compilar el motor que crea imágenes" ${_vllm_img_default})
+if (VLLM_IMAGENES)
+  add_compile_definitions(GGML_MAX_NAME=160)
+endif()
 add_subdirectory(llama.cpp llama_build EXCLUDE_FROM_ALL)
 
 if (VLLM_CPU_VARIANTS_DIR AND NOT WIN32)
@@ -202,11 +216,41 @@ if (VLLM_VULKAN)
   add_dependencies(vierordt_llm ggml-vulkan)
   target_compile_definitions(vierordt_llm PRIVATE VLLM_HAS_VULKAN=1)
 endif()
+if (VLLM_IMAGENES)
+  # Solo se compila si se pide, así que se trae y no se copia: su vocabulario de
+  # otros modelos ocupa 140 MB de código. Commit fijo; el ggml suyo no se usa.
+  include(FetchContent)
+  FetchContent_Declare(vllm_sd
+    GIT_REPOSITORY https://github.com/leejet/stable-diffusion.cpp.git
+    GIT_TAG 400a53052b71177602590abfb33f8a39829d7d0a
+    GIT_SUBMODULES "")
+  FetchContent_GetProperties(vllm_sd)
+  if (NOT vllm_sd_POPULATED)
+    FetchContent_Populate(vllm_sd)
+  endif()
+  foreach(o SD_BUILD_EXAMPLES SD_OPENSSL SD_WEBP SD_WEBM SD_OPUS)
+    set(${o} OFF CACHE BOOL "" FORCE)
+  endforeach()
+  set(SD_USE_UPSTREAM_GGML ON CACHE BOOL "" FORCE)
+  set(SD_GGML_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/llama.cpp/ggml" CACHE PATH "" FORCE)
+  add_subdirectory("${vllm_sd_SOURCE_DIR}" sd_build EXCLUDE_FROM_ALL)
+  add_library(vierordt_imagen SHARED imagen.cpp)
+  target_link_libraries(vierordt_imagen PRIVATE stable-diffusion)
+  set_target_properties(vierordt_imagen PROPERTIES CXX_VISIBILITY_PRESET hidden)
+  if (UNIX AND NOT APPLE)
+    # Fuera solo se ve vimg_*: ni stable-diffusion ni sus dependencias.
+    target_link_options(vierordt_imagen PRIVATE -Wl,--no-undefined -Wl,--exclude-libs,ALL)
+    set_target_properties(vierordt_imagen PROPERTIES
+      BUILD_WITH_INSTALL_RPATH ON INSTALL_RPATH "$ORIGIN")
+  endif()
+  add_dependencies(vierordt_llm vierordt_imagen)
+endif()
 # Para los CMakeLists de linux/ y windows/ (que listan qué copiar al bundle).
 get_directory_property(_vllm_parent PARENT_DIRECTORY)
 if (_vllm_parent)
   set(VLLM_X86_VARIANTS ${VLLM_X86_VARIANTS} PARENT_SCOPE)
   set(VLLM_VULKAN ${VLLM_VULKAN} PARENT_SCOPE)
+  set(VLLM_IMAGENES ${VLLM_IMAGENES} PARENT_SCOPE)
 endif()
 target_compile_definitions(vierordt_llm PRIVATE VLLM_LLAMA_TAG="${VLLM_LLAMA_TAG}")
 if (VLLM_CPU_VARIANTS_DIR AND NOT WIN32)

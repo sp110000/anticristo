@@ -10,7 +10,10 @@ enum UsuarioModelo {
 
   /// La API local o el enlace con otro equipo, mientras responden: sin reserva, escribir
   /// en el chat cortaba su respuesta y el programa la daba por completa.
-  otro('Otro programa o equipo');
+  otro('Otro programa o equipo'),
+
+  /// Crear o retocar una imagen: el modelo del chat se suelta mientras dura.
+  imagenes('El creador de imágenes');
 
   const UsuarioModelo(this.nombre);
   final String nombre;
