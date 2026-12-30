@@ -385,8 +385,17 @@ def comprueba_juez(cli):
                                  f'{"rota" if esperado else "buena"}.\n{sal}{err}')
 
 
+def comprueba_modelo(cli, modelo):
+    """Un motor que no abre el modelo daría cero en todo, y parecería que el agente es malo."""
+    rc, sal, err = corre(Path.cwd(), [cli, 'probe', modelo], 300)
+    if rc:
+        raise SystemExit(f'El modelo no responde: «{cli} probe» da {rc}.\n{sal}{err}')
+
+
 def pasada(cli, salida, modelos, tareas, segundos):
     comprueba_juez(str(Path(cli).resolve()))
+    for m in modelos:
+        comprueba_modelo(str(Path(cli).resolve()), str(Path(m).resolve()))
     filas = []
     salida.parent.mkdir(parents=True, exist_ok=True)
     for m in modelos:

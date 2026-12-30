@@ -7,6 +7,13 @@ name: Banco de Code (medida)
 # No publica nada. Se lanza a mano o al cambiar ese archivo en una rama de Code.
 on:
   workflow_dispatch:
+    inputs:
+      tareas:
+        description: Encargos, separados por comas (vacío = los de banco_ci.json)
+        default: ''
+      modelos:
+        description: Expresión regular de los modelos (vacío = todos)
+        default: ''
   push:
     branches: ['claude/code-*']
     paths: ['tool/banco_ci.json']
@@ -41,12 +48,12 @@ jobs:
         run: |
           cmake -S packages/vierordt_llm/src -B /tmp/native -DCMAKE_BUILD_TYPE=Release > /dev/null
           cmake --build /tmp/native -j 4 > /dev/null
-          mkdir -p banco/lib
-          find /tmp/native -name '*.so' -exec cp -L {} banco/lib/ \;
+          mkdir -p banco/lib-ahora
+          find /tmp/native -name '*.so' -exec cp -L {} banco/lib-ahora/ \;
           cmake -S packages/anticristo_js/src -B /tmp/js -DCMAKE_BUILD_TYPE=Release > /dev/null
           cmake --build /tmp/js -j 4 > /dev/null
-          cp "$(find /tmp/js -name 'libanticristo_js.so' | head -1)" banco/lib/
-          ls banco/lib
+          cp "$(find /tmp/js -name 'libanticristo_js.so' | head -1)" banco/lib-ahora/
+          ls banco/lib-ahora
       - name: El programa, y el de la versión con la que se compara
         run: |
           flutter pub get --enforce-lockfile > /dev/null
@@ -55,6 +62,14 @@ jobs:
           if [ -n "$antes" ]; then
             git worktree add -q /tmp/antes "$antes"
             (cd /tmp/antes && flutter pub get --enforce-lockfile > /dev/null && dart compile exe bin/anticristo_code.dart -o "$GITHUB_WORKSPACE/banco/antes")
+            # Cada versión con su motor: la ABI cambia entre versiones.
+            mkdir -p banco/lib-antes
+            cmake -S /tmp/antes/packages/vierordt_llm/src -B /tmp/native-antes -DCMAKE_BUILD_TYPE=Release > /dev/null
+            cmake --build /tmp/native-antes -j 4 > /dev/null
+            find /tmp/native-antes -name '*.so' -exec cp -L {} banco/lib-antes/ \;
+            cmake -S /tmp/antes/packages/anticristo_js/src -B /tmp/js-antes -DCMAKE_BUILD_TYPE=Release > /dev/null
+            cmake --build /tmp/js-antes -j 4 > /dev/null
+            cp "$(find /tmp/js-antes -name 'libanticristo_js.so' | head -1)" banco/lib-antes/
           fi
           cp tool/banco_code.py tool/banco_real.py tool/compara_opencode.py banco/
           oc=$(jq -r '.opencode // ""' tool/banco_ci.json)
@@ -65,17 +80,22 @@ jobs:
       - id: reparto
         run: |
           python3 - >> "$GITHUB_OUTPUT" <<'PY'
-          import json, sys
+          import json, os, re, sys
           sys.path.insert(0, 'tool')
           from banco_code import TAREAS
           c = json.load(open('tool/banco_ci.json'))
-          todas = [t for t in (c.get('tareas') or '').split(',') if t] or list(TAREAS)
+          todas = [t for t in (os.environ['TAREAS'] or c.get('tareas') or '').split(',') if t] or list(TAREAS)
           n = min(c['partes'], len(todas))
           versiones = ['ahora'] + (['antes'] if c.get('comparar_con') else []) + (['opencode'] if c.get('opencode') else [])
           print('matriz=' + json.dumps({'include': [
-              {**m, 'version': v, 'parte': i, 'tareas': ','.join(todas[i::n]), 'segundos': c['segundos']}
-              for m in c['modelos'] for v in versiones for i in range(n)]}))
+              # Las versiones, en la misma máquina: entre máquinas la velocidad cambia hasta el triple.
+              {**m, 'versiones': ' '.join(versiones[i % len(versiones):] + versiones[:i % len(versiones)]),
+               'parte': i, 'tareas': ','.join(todas[i::n]), 'segundos': c['segundos']}
+              for m in c['modelos'] if re.search(os.environ['MODELOS'], m['nombre']) for i in range(n)]}))
           PY
+        env:
+          TAREAS: ${{ inputs.tareas }}
+          MODELOS: ${{ inputs.modelos }}
       - uses: actions/upload-artifact@v4
         with:
           name: programa
@@ -83,10 +103,10 @@ jobs:
           retention-days: 3
 
   mide:
-    name: ${{ matrix.nombre }} · ${{ matrix.version }} · ${{ matrix.parte }}
+    name: ${{ matrix.nombre }} · ${{ matrix.parte }}
     needs: prepara
     runs-on: ubuntu-22.04
-    timeout-minutes: 120
+    timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepara.outputs.matriz) }}
@@ -113,31 +133,34 @@ jobs:
         run: node --version; python3 --version; go version; ruby --version; cargo --version; dart --version
       - name: Medir, sin red
         run: |
-          chmod +x banco/ahora "banco/$VERSION"
-          export VIERORDT_LLM_LIB="$PWD/banco/lib/libvierordt_llm.so" LD_LIBRARY_PATH="$PWD/banco/lib"
-          export DART_SDK="$FLUTTER_ROOT/bin/cache/dart-sdk" ANTICRISTO_TRACE="$PWD/res/traza-$PARTE.txt"
-          mkdir -p res
-          if [ "$VERSION" = opencode ]; then
-            orden=(python3 banco/compara_opencode.py "$PWD/banco/ahora" "$PWD/banco/opencode" "res/p$PARTE.json" "$NOMBRE.gguf")
-          else
-            orden=(python3 banco/banco_code.py "banco/$VERSION" "res/p$PARTE.json" "$NOMBRE.gguf")
-          fi
-          sudo unshare -n -- sh -c 'ip link set lo up; exec "$@"' sh runuser -u "$(id -un)" -- env HOME="$HOME" PATH="$DART_SDK/bin:$PATH" \
-            LD_LIBRARY_PATH="$LD_LIBRARY_PATH" VIERORDT_LLM_LIB="$VIERORDT_LLM_LIB" \
-            DART_SDK="$DART_SDK" ANTICRISTO_TRACE="$ANTICRISTO_TRACE" \
-            ANTICRISTO_JS_LIB="$PWD/banco/lib/libanticristo_js.so" \
-            "${orden[@]}" \
-            --tareas "$TAREAS" --segundos "$SEGUNDOS"
+          export DART_SDK="$FLUTTER_ROOT/bin/cache/dart-sdk"
+          fallo=0
+          for v in $VERSIONES; do
+            mkdir -p "res/$v"
+            chmod +x banco/ahora "banco/$v"
+            # A OpenCode le sirve el modelo, y le juzga, esta versión.
+            lib="$PWD/banco/lib-ahora"; [ "$v" != antes ] || lib="$PWD/banco/lib-antes"
+            if [ "$v" = opencode ]; then
+              orden=(python3 banco/compara_opencode.py "$PWD/banco/ahora" "$PWD/banco/opencode" "res/$v/p$PARTE.json" "$NOMBRE.gguf")
+            else
+              orden=(python3 banco/banco_code.py "banco/$v" "res/$v/p$PARTE.json" "$NOMBRE.gguf")
+            fi
+            sudo unshare -n -- sh -c 'ip link set lo up; exec "$@"' sh runuser -u "$(id -un)" -- env HOME="$HOME" PATH="$DART_SDK/bin:$PATH" \
+              LD_LIBRARY_PATH="$lib" VIERORDT_LLM_LIB="$lib/libvierordt_llm.so" ANTICRISTO_JS_LIB="$lib/libanticristo_js.so" \
+              DART_SDK="$DART_SDK" ANTICRISTO_TRACE="$PWD/res/$v/traza-$PARTE.txt" \
+              "${orden[@]}" --tareas "$TAREAS" --segundos "$SEGUNDOS" || fallo=1
+          done
+          exit $fallo
         env:
           NOMBRE: ${{ matrix.nombre }}
-          VERSION: ${{ matrix.version }}
+          VERSIONES: ${{ matrix.versiones }}
           PARTE: ${{ matrix.parte }}
           TAREAS: ${{ matrix.tareas }}
           SEGUNDOS: ${{ matrix.segundos }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: res-${{ matrix.version }}-${{ matrix.nombre }}-${{ matrix.parte }}
+          name: res-${{ matrix.nombre }}-${{ matrix.parte }}
           path: res
           retention-days: 30
 
@@ -154,5 +177,5 @@ jobs:
           path: res
       - run: |
           mkdir -p v/ahora v/antes v/opencode
-          for v in ahora antes opencode; do for d in res/res-$v-*; do [ ! -d "$d" ] || cp -r "$d" v/$v/; done; done
+          for v in ahora antes opencode; do for d in res/res-*; do [ ! -d "$d/$v" ] || cp -r "$d/$v" "v/$v/$(basename "$d")"; done; done
           python3 tool/banco_resumen.py antes=v/antes opencode=v/opencode ahora=v/ahora --detalle | tee -a "$GITHUB_STEP_SUMMARY"

@@ -14,6 +14,7 @@ import argparse
 import fcntl
 import json
 import os
+import shutil
 import socket
 import struct
 import subprocess
@@ -37,17 +38,52 @@ def enciende_lo():
             fcntl.ioctl(x, 0x8914, struct.pack('16sh', b'lo', flags | 1))
 
 
+LENGUAJES = ('node', 'python3', 'go', 'ruby', 'cargo', 'dart', 'php', 'gcc')
+
+
 def encierra(opencode, proyecto, casa, orden):
-    solo_lectura = [x for d in ('/usr', '/lib', '/lib64', '/bin', '/etc/alternatives', '/opt', '/root/.cargo')
-                    if Path(d).exists() for x in ('--ro-bind', d, d)]
-    modulos = Path(opencode).resolve().parent
-    return ['bwrap', '--die-with-parent', '--unshare-pid', '--unshare-ipc', *solo_lectura,
-            '--tmpfs', '/tmp', '--ro-bind', str(modulos), str(modulos), '--proc', '/proc', '--dev', '/dev',
+    """La jaula: el proyecto, los compiladores de este equipo y el programa. Nada más: ni este banco,
+    que lleva las pruebas reservadas."""
+    ver = ['/usr', '/lib', '/lib64', '/bin', '/etc/alternatives', '/opt']
+    ruta = [d for d in os.environ.get('PATH', '').split(':') if os.path.isdir(d) and os.access(d, os.X_OK)]
+    ruta += [d for d in ('/usr/local/bin', '/usr/bin', '/bin', '/usr/local/go/bin') if d not in ruta]
+    entorno = {'GOFLAGS': '-mod=mod', 'GOTOOLCHAIN': 'local'}
+    for variable, oculta in (('CARGO_HOME', '.cargo'), ('RUSTUP_HOME', '.rustup')):
+        d = os.environ.get(variable) or os.path.expanduser('~/' + oculta)
+        if os.access(d, os.X_OK):
+            ver.append(d)
+            entorno[variable] = d
+    # Los de una carpeta personal, solo si tienen un compilador que haga falta.
+    ver += [d for d in ruta if not d.startswith(tuple(v + '/' for v in ver)) and d not in ver
+            and any(os.path.exists(f'{d}/{x}') for x in LENGUAJES)]
+    programa = str(Path(opencode).resolve())
+    return ['bwrap', '--die-with-parent', '--unshare-pid', '--unshare-ipc', '--tmpfs', '/tmp',
+            *[x for d in ver if os.path.exists(d) for x in ('--ro-bind', d, d)],
+            '--ro-bind', programa, programa, '--proc', '/proc', '--dev', '/dev',
             '--bind', str(casa), '/casa', '--bind', str(proyecto), '/proyecto', '--chdir', '/proyecto',
-            '--clearenv', '--setenv', 'HOME', '/casa', '--setenv', 'PATH',
-            '/usr/local/bin:/usr/bin:/bin:/usr/local/go/bin:/opt/node22/bin',
+            '--clearenv', '--setenv', 'HOME', '/casa', '--setenv', 'PATH', ':'.join(ruta),
             '--setenv', 'OPENCODE_DISABLE_AUTOUPDATE', '1', '--setenv', 'OPENCODE_DISABLE_MODELS_FETCH', '1',
-            '--setenv', 'GOFLAGS', '-mod=mod', '--setenv', 'GOTOOLCHAIN', 'local', *orden]
+            *[x for k, v in entorno.items() for x in ('--setenv', k, v)], *orden]
+
+
+def comprueba_jaula(opencode):
+    """Tiene que arrancar, tener los mismos lenguajes que hay fuera y no ver el banco."""
+    with tempfile.TemporaryDirectory(prefix='jaula') as d:
+        (Path(d) / 'casa').mkdir()
+        (Path(d) / 'p').mkdir()
+        dentro = lambda *o: banco_code.corre(d, encierra(opencode, Path(d) / 'p', Path(d) / 'casa', list(o)), 60)
+        rc, sal, err = dentro(str(Path(opencode).resolve()), '--version')
+        if rc:
+            raise SystemExit(f'OpenCode no arranca en la jaula ({rc}): {sal}{err}')
+        print('OpenCode', sal.strip(), flush=True)
+        for x in LENGUAJES:
+            o = [x, 'version' if x == 'go' else '--version']
+            if shutil.which(x) and banco_code.corre(d, o, 60)[0] == 0:
+                rc, sal, err = dentro(*o)
+                if rc:
+                    raise SystemExit(f'En la jaula no funciona {x}: {sal}{err}')
+        if dentro('cat', str(Path(banco_code.__file__).resolve()))[0] == 0:
+            raise SystemExit('OpenCode puede leer las pruebas reservadas.')
 
 
 def evalua(cli, opencode, url, ventana, t, fila, limite, registro):
@@ -102,7 +138,10 @@ if __name__ == '__main__':
     cli = str(Path(a.cli).resolve())
     nombres = (a.tareas or ','.join(banco_real.ENCARGOS if a.reales else banco_code.TAREAS)).split(',')
     banco_code.comprueba_juez(cli)
+    comprueba_jaula(a.opencode)
     enciende_lo()
+    if not a.url:
+        banco_code.comprueba_modelo(cli, str(Path(a.modelo).resolve()))
     servidor = None
     if not a.url:
         servidor = subprocess.Popen([cli, 'serve', a.modelo, '8917'], stderr=subprocess.PIPE, text=True,
