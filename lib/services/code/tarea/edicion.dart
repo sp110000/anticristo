@@ -1,0 +1,408 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
+// Software propietario: ver el fichero LICENSE en la raíz del repositorio.
+//
+// lib/services/code/tarea/edicion.dart
+//
+// Del texto del modelo a la copia de trabajo: aplicar acciones, rechazar las que
+// dañan, ejecutar las pruebas y volver atrás.
+part of '../tarea_code.dart';
+
+final _noCarga = RegExp(
+    r'SyntaxError|Failed to load|Compilation failed|unexpected EOF|syntax error|'
+    r'build failed|IndentationError|could not compile|Parse error',
+    caseSensitive: false);
+
+final _pideQuitar = RegExp(
+    r'\b(elimin|borr|quit|renombr|simplific|remove|delete|rename)',
+    caseSensitive: false);
+
+final _cabeceraRe = RegExp(
+    r'^(?:#![^\n]*\n)?(?:(?:[ \t]*(?://(?!/)|#(?![!\[a-z]))[^\n]*\n)+|/\*[\s\S]*?\*/[ \t]*\n)?\s*');
+
+mixin _Edicion on _Nucleo {
+  String _motivo = '';
+
+  /// Solo rutas editables, y nunca una reescritura que quite comprobaciones,
+  /// deje partes sin escribir o pierda funciones que nadie pidió quitar.
+  Future<bool> _revision(String ruta, String antes, String despues) async {
+    if (stopped()) return false;
+    _motivo = '';
+    final existe = _files.names.contains(ruta);
+    if (RegExp(r'^\s*\{\s*"(tool|final)"\s*:').hasMatch(despues)) {
+      _motivo = 'el contenido de $ruta sería una acción JSON, no el archivo. '
+          'La acción va fuera del código.';
+    } else if (_files.dePersona.contains(ruta)) {
+      _motivo = 'la persona está editando $ruta ahora mismo: no lo toques';
+    } else if (existe && !repo.editable(ruta)) {
+      _motivo = '$ruta está protegido: no se puede modificar. Las pruebas '
+          'nuevas van en un archivo nuevo, por ejemplo ${rutaPrueba()}.';
+    } else if ((Proteccion.esPrueba(ruta) || antes.contains('#[test]')) &&
+        Proteccion.comprobaciones(despues) < Proteccion.comprobaciones(antes)) {
+      _motivo = 'quitaría comprobaciones de $ruta';
+    } else if (_omision.hasMatch(despues) && !_omision.hasMatch(antes)) {
+      _motivo = 'has dejado partes sin escribir en $ruta («${_omision.firstMatch(despues)![0]!.trim()}»). '
+          'Escribe el contenido completo';
+    } else if (existe) {
+      _motivo = ContratoCode.perdida(ruta, antes, despues, _objetivo);
+    }
+    if (existe && _motivo.isEmpty && !_pideQuitar.hasMatch(_objetivo)) {
+      final perdidas = _definiciones(antes).difference(_definiciones(despues));
+      if (perdidas.isNotEmpty && antes.length > 40) {
+        _motivo = 'la versión nueva de $ruta pierde ${perdidas.take(5).join(', ')}. '
+            'Conserva lo que la tarea no pide quitar';
+      }
+    }
+    if (_motivo.isNotEmpty) log('Rechazado · $_motivo');
+    return _motivo.isEmpty;
+  }
+
+  String _anterior = '';
+  int _repetidas = 0;
+
+  /// Rondas seguidas sin ningún cambio efectivo. Con temperatura 0 y el mismo
+  /// texto delante, el modelo daría la misma respuesta hasta agotar los intentos.
+  int _estancado = 0;
+
+  /// Una ronda de acciones. [destino]: si el modelo devuelve solo un bloque de
+  /// código, sin JSON, se toma como contenido de ese archivo.
+  Future<({int cambios, String notas, String? fin})> _ronda(String paso,
+      {String? destino, bool solo = false, double? temperatura, int? maxTokens}) async {
+    // Si repite la misma respuesta, el siguiente intento explora un poco más.
+    final salida = await _pedir(paso,
+        maxTokens: maxTokens,
+        // Una herramienta externa admite cualquier argumento: ahí va libre.
+        gramatica: solo ? GramaticaCode.codigo : _herramientasMcp.isNotEmpty ? null : GramaticaCode.acciones(
+            _files.names.where(_puede), _files.names, bloque: destino != null),
+        temperatura: math.max(_repetidas, _estancado) == 0
+            ? temperatura
+            : math.min(0.8, 0.2 + math.max(_repetidas, _estancado) * .2));
+    if (stopped()) return (cambios: 0, notas: '', fin: null);
+    _repetidas = salida.trim() == _anterior ? _repetidas + 1 : 0;
+    _anterior = salida.trim();
+    var acciones = AccionModelo.leerTodas(salida);
+    final suelto = destino == null ? null : AccionModelo.bloque(salida);
+    if (suelto != null && acciones.isEmpty) {
+      acciones = [
+        {'tool': 'write', 'file': destino, 'content': suelto}
+      ];
+    }
+    if (acciones.isEmpty) {
+      _estancado++;
+      log('Respuesta sin acciones válidas.');
+      return (
+        cambios: 0,
+        notas: 'Tu respuesta no contenía ninguna acción válida. Usa el formato '
+            '{"tool":"write","file":"ruta"} seguido de un bloque ``` con el archivo completo.',
+        fin: null
+      );
+    }
+    var cambios = 0;
+    String? fin;
+    final notas = <String>[];
+    for (final a in acciones) {
+      if (stopped()) break;
+      if (a['final'] is String) {
+        fin = a['final'] as String;
+        continue;
+      }
+      final tool = a['tool'], archivo = a['file'];
+      if (tool == 'mcp') {
+        final r = await _llamarExterna(a);
+        log('Herramienta · ${a['name']}');
+        notas.add('${a['name']} →\n${ProjectTeam.clip(r, 2000)}');
+        continue;
+      }
+      if (!const {'write', 'replace', 'batch', 'read', 'search', 'refs', 'map', 'list'}
+          .contains(tool)) {
+        notas.add('Herramienta no disponible: $tool');
+        continue;
+      }
+      _motivo = '';
+      // Antes de injertar o restaurar una cabecera, descartar la salida
+      // contaminada completa. El workspace comprueba también el resultado.
+      if (tool == 'write' && archivo is String && a['content'] is String &&
+          CodeWorkspace.contieneRegistro(archivo,
+              _files.names.contains(archivo) ? _files.contents(archivo) : '', a['content'] as String)) {
+        final accion = RegExp(r'^\s*\{\s*"(tool|final)"\s*:').hasMatch(a['content'] as String);
+        log(accion ? 'Rechazado · el contenido de $archivo sería una acción JSON.'
+            : 'Rechazado · $archivo contiene texto del registro del agente.');
+        notas.add('Corrige $archivo con replace. Incluye solo código fuente.');
+        continue;
+      }
+      if (tool == 'write' && archivo is String && _files.names.contains(archivo) &&
+          a['content'] is String) {
+        a['content'] = ContratoCode.minimo(
+            archivo, _files.contents(archivo), a['content'] as String, _objetivo);
+      }
+      _injertar(a);
+      _conCabecera(a);
+      final r = await _files.execute(a, _revision);
+      final aplicado = r.startsWith('Cambio aplicado');
+      if (aplicado) cambios++;
+      final que = archivo ?? a['query'] ?? '';
+      log(aplicado
+          ? 'Archivo · ${_files.created.contains(archivo) ? 'creado' : 'modificado'} $que'
+          : const {'read', 'search', 'refs', 'map', 'list'}.contains(tool)
+              ? 'Consulta · $tool $que'
+              : 'Sin aplicar · $tool $que · ${_motivo.isEmpty ? r : _motivo}');
+      if (!aplicado) {
+        final corto = ProjectTeam.clip(r, 1400);
+        if (tool == 'write' && _motivo.isEmpty) {
+          notas.add('No se pudo escribir $que. $corto');
+          continue;
+        }
+        notas.add(_motivo.isNotEmpty
+            ? 'No se aplicó $tool en $que: $_motivo.'
+            : tool == 'replace'
+                ? 'No se aplicó replace en $que: el primer bloque debe copiar líneas '
+                    'que existan tal cual y una sola vez, y el segundo ser distinto.'
+                : '$tool $que →\n$corto');
+      }
+    }
+    _estancado = cambios > 0 ? 0 : _estancado + 1;
+    return (cambios: cambios, notas: notas.join('\n'), fin: fin);
+  }
+
+  /// Código que usan las pruebas que fallan y que el modelo no ha tocado, lo
+  /// más cercano a la prueba primero. Un modelo pequeño corrige un archivo y no
+  /// ve que el error que queda está en otro.
+  List<String> _sinTocar(String salida) {
+    final g = _files.graph;
+    var cola = [
+      for (final n in _files.names)
+        if (Proteccion.esPrueba(n) && salida.contains(n)) n
+    ];
+    if (cola.isEmpty) cola = _files.names.where(Proteccion.esPrueba).toList();
+    final vistos = cola.toSet();
+    final out = <String>[];
+    while (cola.isNotEmpty && out.length < 8) {
+      cola = [
+        for (final n in cola)
+          for (final d in g.usa(n))
+            if (vistos.add(d)) d
+      ];
+      out.addAll(cola.where((n) =>
+          _puede(n) &&
+          !Proteccion.esPrueba(n) &&
+          !_files.modified.contains(n)));
+    }
+    if (out.isEmpty) {
+      out.addAll(_rutas.where((n) =>
+          _files.names.contains(n) &&
+          _puede(n) &&
+          !Proteccion.esPrueba(n) &&
+          !_files.modified.contains(n)));
+    }
+    return out;
+  }
+
+  /// Falla alguna prueba creada en esta tarea y ninguna de las del proyecto.
+  bool _soloFallanNuevas(String salida) {
+    final fallos = [
+      for (final l in salida.split('\n'))
+        if (RegExp(r'not ok|FAIL|\[E\]|failed').hasMatch(l)) l
+    ];
+    bool cita(Iterable<String> ns) =>
+        ns.any((n) => fallos.any((l) => l.contains(n)));
+    return cita(_files.created.where(Proteccion.esPrueba)) &&
+        !cita(_files.names.where((n) =>
+            Proteccion.esPrueba(n) && !_files.created.contains(n)));
+  }
+
+  List<String> get _pruebasDelAgente => [
+        for (final n in _files.created)
+          if (Proteccion.esPrueba(n) && !_files.dePersona.contains(n)) n
+      ];
+
+  /// Quita las pruebas que creó el modelo, para que las escriba de nuevo.
+  void _tirarPruebas() {
+    for (final n in _pruebasDelAgente) {
+      _files.discard(n);
+      log('Archivo · descartado $n: no se puede ejecutar.');
+    }
+  }
+
+  /// Al reescribir un archivo entero, un modelo pequeño suele comerse la
+  /// licencia del principio. No es suya: se vuelve a poner.
+  void _conCabecera(Map<String, dynamic> a) {
+    final ruta = a['file'], nuevo = a['content'];
+    if (a['tool'] != 'write' || ruta is! String || nuevo is! String ||
+        !_files.names.contains(ruta) || _pideQuitar.hasMatch(_objetivo)) {
+      return;
+    }
+    if (_doc.hasMatch(ruta)) return; // en Markdown, # es un título
+    final vieja = _cabeceraRe.firstMatch(_files.contents(ruta))![0]!;
+    if (vieja.trim().isEmpty ||
+        nuevo.trimLeft().startsWith(vieja.split('\n').first.trim())) {
+      return;
+    }
+    final tiene = _cabeceraRe.firstMatch(nuevo)![0]!.trim().isNotEmpty;
+    if (tiene) return; // la ha cambiado a propósito: que se vea en el diff
+    a['content'] = '$vieja${nuevo.trimLeft()}';
+    log('Se conserva la cabecera de $ruta.');
+  }
+
+  /// Cuántas veces el código colocó en su sitio una función suelta.
+  int injertos = 0;
+
+  /// Veces que se deshizo un intento del modelo por romper las pruebas.
+  int restauraciones = 0;
+
+  /// Un `write` que solo trae algunas funciones del archivo se coloca en él.
+  void _injertar(Map<String, dynamic> a) {
+    final ruta = a['file'], nuevo = a['content'];
+    if (a['tool'] != 'write' || ruta is! String || nuevo is! String ||
+        !_files.names.contains(ruta) || _pideQuitar.hasMatch(_objetivo)) {
+      return;
+    }
+    final actual = _files.contents(ruta);
+    if (_definiciones(actual).difference(_definiciones(nuevo)).isEmpty) return;
+    final r = Injerto.aplicar(actual, nuevo, python: ruta.endsWith('.py'));
+    if (r == null) return;
+    a['content'] = r;
+    injertos++;
+    log('Colocado en su sitio · el modelo escribió solo una parte de $ruta');
+  }
+
+  Future<TestResult> _probar() async {
+    if (_files.modified.isNotEmpty) log('Ejecutando las pruebas…');
+    final r = await repo.test();
+    log('${r.passed ? 'PRUEBAS OK' : 'PRUEBAS FALLIDAS'}'
+        '${_cambiados.isEmpty ? ' · antes de cambiar nada' : ''}\n${r.output}');
+    if (stopped()) return r;
+    // Las pruebas pasan: falta saber si lo cambiado que ellas no tocan compila.
+    final c = r.passed ? await _comprobar() : null;
+    final fin = c == null || c.passed ? r : c;
+    final ahora = _copia();
+    if (fin.passed) {
+      vigilante.guarda('pasa las pruebas', ahora, 2);
+      _aprender(ahora);
+    } else {
+      vigilante.falla(ahora);
+      _fallaba = (fin.output, ahora);
+    }
+    return fin;
+  }
+
+  (String, Map<String, String>)? _fallaba;
+
+  /// Antes fallaba, se cambió esto y ahora pasa todo: se recuerda el arreglo.
+  void _aprender(Map<String, String> ahora) {
+    final f = _fallaba;
+    _fallaba = null;
+    if (f == null || !conMemoria) return;
+    for (final e in ahora.entries) {
+      final antes = f.$2[e.key] ?? repo.original(e.key);
+      if (Proteccion.esPrueba(e.key) || antes == e.value || antes.isEmpty) continue;
+      _memoria.aprende(f.$1, e.key, Parche.unificado({e.key: (antes, e.value)}));
+      return;
+    }
+  }
+
+  /// Cómo se arregló la otra vez este mismo error, si se sabe.
+  String _yaVisto(String salida) {
+    final e = conMemoria ? _memoria.conocido(salida) : null;
+    if (e == null) return '';
+    log('Memoria · este error ya se arregló antes en ${e.archivo}.');
+    return 'En este proyecto un error igual se arregló así (${e.archivo}):\n${e.arreglo}\n\n';
+  }
+
+  bool _comprobado = false;
+
+  /// Analizador o compilador del lenguaje. Solo falla por errores que ha
+  /// introducido el cambio.
+  Future<TestResult?> _comprobar() async {
+    if (!repo.puedeComprobar || _files.modified.isEmpty) return null;
+    final c = await repo.comprobar();
+    if (c == null || stopped()) return null;
+    _comprobado = true;
+    if (c.passed) {
+      vigilante.guarda('compila', _copia(), 1);
+      log('Comprobación · sin errores nuevos.');
+      return c;
+    }
+    log('Comprobación · errores nuevos\n${c.output}');
+    return (passed: false, output: 'El analizador da errores que antes no estaban:\n${c.output}');
+  }
+
+  String rutaPrueba() => _obra?.rutaPrueba ?? _ejemploPrueba();
+
+  /// Lo que el modelo ha cambiado en archivos que ya existían.
+  String _cambiosHechos() {
+    final d = repo.parche(_files.modified.where((n) => !_files.created.contains(n)));
+    return d.isEmpty ? '' : 'Esto es lo que has cambiado hasta ahora:\n${ProjectTeam.clip(d, 1600)}\n\n';
+  }
+
+  /// Datos (`c.ciudad`) que usaban las líneas quitadas y ya no usa el archivo.
+  /// Si ninguna prueba los cubre, el cambio pasa y el programa ha perdido algo.
+  Map<String, List<String>> _datosPerdidos() {
+    if (_pideQuitar.hasMatch(_objetivo)) return const {};
+    final re = RegExp(r'\w\.([A-Za-z_]\w*)\b(?!\s*\()');
+    final out = <String, List<String>>{};
+    for (final n in _files.modified) {
+      if (_files.created.contains(n) || !n.contains('.')) continue;
+      if (RegExp(r'\.(md|txt|json|ya?ml|toml|html|css)$').hasMatch(n)) continue;
+      final ahora = _files.contents(n);
+      final fs = Parche.fragmentos(repo.original(n), ahora);
+      Set<String> usa(Iterable<String> l) => {
+            for (final x in l)
+              if (!RegExp(r'^\s*(//|#|\*|import |from |use |const .*require)').hasMatch(x))
+                for (final m in re.allMatches(x)) m[1]!
+          };
+      final nuevas = fs.expand((f) => f.anadidas).join('\n');
+      final faltan = [
+        for (final d in usa(fs.expand((f) => f.quitadas)))
+          if (!RegExp('\\b${RegExp.escape(d)}\\b').hasMatch(nuevas)) d
+      ];
+      if (faltan.isNotEmpty) out[n] = faltan;
+    }
+    return out;
+  }
+
+  /// Llamadas que estaban en las líneas quitadas y no aparecen en las nuevas.
+  /// Es lo que un modelo pequeño no ve al comparar su cambio: p. ej. sustituir
+  /// `includes` por `===` al reescribir la condición.
+  String _llamadasPerdidas() {
+    final re = RegExp(r'\b([A-Za-z_]\w*)\s*\(');
+    final out = <String>[];
+    for (final n in _files.modified) {
+      if (_files.created.contains(n)) continue;
+      final fs = Parche.fragmentos(repo.original(n), _files.contents(n));
+      Set<String> usa(Iterable<String> l) =>
+          {for (final x in l) for (final m in re.allMatches(x)) m[1]!};
+      final faltan = usa(fs.expand((f) => f.quitadas))
+          .difference(usa(fs.expand((f) => f.anadidas)));
+      if (faltan.isNotEmpty) {
+        final l = faltan.map((f) => '$f()').join(', ');
+        out.add('En $n las líneas originales llamaban a $l y las tuyas no. '
+            'Vuelve a llamar a $l en las líneas nuevas.');
+      }
+    }
+    return out.isEmpty ? '' : '${out.join('\n')}\n';
+  }
+
+  bool _rompeOriginales(String salida, String falloInicial) =>
+      ContratoCode.regresion(falloInicial, salida, {
+        for (final n in _files.names)
+          if (Proteccion.esPrueba(n) && !_files.created.contains(n)) n,
+      });
+
+  Map<String, String> _copia() =>
+      {for (final n in _files.modified) n: _files.contents(n)};
+
+  void _restaurar(Map<String, String> copia) {
+    restauraciones++;
+    for (final n in _files.modified.toList()) {
+      if (copia.containsKey(n) || _files.dePersona.contains(n)) continue;
+      _files.created.contains(n)
+          ? _files.discard(n)
+          : _files.updateCopy(n, repo.original(n), repo.original(n));
+    }
+    copia.forEach((n, t) {
+      if (_files.dePersona.contains(n)) return;
+      _files.names.contains(n)
+          ? _files.updateCopy(n, t, repo.original(n))
+          : _files.create(n, t);
+    });
+  }
+}

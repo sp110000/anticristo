@@ -38,7 +38,7 @@ import banco_real
 
 RAIZ = Path(__file__).resolve().parent.parent
 PERMITIDO = re.compile(
-    r'lib/services/code/(tarea_code|accion_modelo|contraste|mutantes|injerto|comprobador|'
+    r'lib/services/code/(tarea_code|tarea/\w+|accion_modelo|contraste|mutantes|injerto|comprobador|'
     r'code_agent|context_policy|guiones_prueba)\.dart')
 PRUEBAS = ['test/tarea_code_test.dart', 'test/contraste_test.dart', 'test/mutantes_test.dart']
 
@@ -193,7 +193,7 @@ def proponer(carpeta, modelo, modelos, segundos):
         f"- {f['tarea']}: {'correcto, pero con duda: ' + '; '.join(f.get('sinProbar') or []) if f['resuelta'] else f['motivo']}"
         for f in fallos)[:3000]
     objetivo = ('Este proyecto es un agente que programa con modelos pequeños. El trabajo de cada tarea está en '
-                'lib/services/code/tarea_code.dart, y las pruebas que escribe para comprobarse, en contraste.dart y '
+                'lib/services/code/tarea_code.dart y la carpeta tarea/, y las pruebas que escribe para comprobarse, en contraste.dart y '
                 'mutantes.dart. Con estos encargos no acabó bien:\n' + resumen +
                 '\nHaz un solo cambio, pequeño y general, que ayude con varios. No escribas casos especiales para '
                 'estos encargos ni quites comprobaciones.')
