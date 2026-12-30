@@ -43,9 +43,9 @@ Solo CPU: 4 núcleos de un Xeon a 2,3 GHz, el 30-12-2026, una vez cada una.
 | Imagen | Crear | Retocar |
 |---|---|---|
 | 256×256 | 107 s | 132 s |
-| 512×512 | midiéndose | midiéndose |
+| 512×512 (por defecto) | 224 s | 432 s |
 
-Memoria a 256: unos 0,6 GB propios y hasta 2,5 GB contando los ficheros del modelo,
+Memoria a 512: hasta 2,3 GB propios y 3,6 GB contando los ficheros del modelo,
 que se leen del disco sin copiarlos y el sistema puede soltar. El encargo iba en
 español y salió lo pedido: un coche rojo, y al retocarlo el mismo coche en azul.
 

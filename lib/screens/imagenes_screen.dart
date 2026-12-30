@@ -189,7 +189,7 @@ class _ImagenesScreenState extends State<ImagenesScreen> {
                       'Todo pasa en este equipo: ni el texto ni las fotos salen de él.'),
                   const SizedBox(height: 12),
                   Text('Usa ${ModeloImagen.nombre}. Se descarga una vez (${_gb(ModeloImagen.bytes)}) y '
-                      'necesita unos 6 GB de memoria libre. Sin tarjeta gráfica, cada imagen tarda minutos.'),
+                      'necesita unos 4 GB de memoria libre. Sin tarjeta gráfica, cada imagen tarda minutos.'),
                   const SizedBox(height: 16),
                   FilledButton.icon(
                       onPressed: _instalar,
