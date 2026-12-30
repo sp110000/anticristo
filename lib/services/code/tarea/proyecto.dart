@@ -314,7 +314,7 @@ void main() {
       return false;
     }
     final piezas = _codigoNuevo(o).keys.toList();
-    final versiones = <(Map<String, String>, Set<int>)>[];
+    final versiones = <(Foto, Set<int>)>[];
     Future<Set<int>> puntuar() async {
       final f = await _pasar(o, casos) ?? {for (var i = 0; i < casos.length; i++) i};
       _files.discard(o.rutaPrueba);
@@ -335,7 +335,7 @@ void main() {
     }
     if (stopped()) return true;
     // Gana la que más cumple; a igualdad, la que coincide con más versiones.
-    int valor((Map<String, String>, Set<int>) v) => (casos.length - v.$2.length) * 10 +
+    int valor((Foto, Set<int>) v) => (casos.length - v.$2.length) * 10 +
         versiones.where((x) => x.$2.length == v.$2.length && x.$2.containsAll(v.$2)).length -
         (v.$2.any((i) => casos[i].delEncargo) ? 1000 : 0) - (v.$2.any((i) => casos[i].regla) ? 100 : 0);
     var mejor = versiones.reduce((a, b) => valor(b) > valor(a) ? b : a);
@@ -420,7 +420,7 @@ void main() {
       for (final n in _files.created) if (Obra.esCodigo(n) && !o.configuracion.containsKey(n)) n
     ];
     final primera = _copia();
-    Map<String, String>? segunda;
+    Foto? segunda;
     var error = '';
     for (var i = 0; i < 4 && !stopped(); i++) {
       final t = await _escribirPrueba(o, error, i == 0 ? null : .2 + i * .2);

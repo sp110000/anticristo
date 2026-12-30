@@ -34,6 +34,7 @@ mixin _Edicion on _Nucleo {
     } else if (_files.dePersona.contains(ruta)) {
       _motivo = 'la persona está editando $ruta ahora mismo: no lo toques';
     } else if (existe && !repo.editable(ruta)) {
+      if (!Proteccion.esGenerado(ruta)) _pedidos.add(ruta);
       _motivo = '$ruta está protegido: no se puede modificar. Las pruebas '
           'nuevas van en un archivo nuevo, por ejemplo ${rutaPrueba()}.';
     } else if ((Proteccion.esPrueba(ruta) || antes.contains('#[test]')) &&
@@ -56,6 +57,27 @@ mixin _Edicion on _Nucleo {
     return _motivo.isEmpty;
   }
 
+  /// Borrar o mover: solo si lo pide el encargo, y nunca algo que se sigue usando.
+  Future<bool> _revisionArchivo(String ruta, {required bool borrar}) async {
+    if (stopped()) return false;
+    _motivo = '';
+    if (!(borrar ? Permisos.borra(_objetivo) : Permisos.mueve(_objetivo))) {
+      _motivo = 'la tarea no pide ${borrar ? 'borrar' : 'mover'} archivos';
+    } else if (_files.dePersona.contains(ruta)) {
+      _motivo = 'la persona está editando $ruta ahora mismo: no lo toques';
+    } else if (!repo.editable(ruta)) {
+      if (!Proteccion.esGenerado(ruta)) _pedidos.add(ruta);
+      _motivo = '$ruta está protegido';
+    } else if (borrar) {
+      final usan = [for (final n in _files.names) if (n != ruta && _files.graph.usa(n).contains(ruta)) n];
+      if (usan.isNotEmpty) {
+        _motivo = '${usan.take(4).join(', ')} todavía lo importa: cambia eso antes';
+      }
+    }
+    if (_motivo.isNotEmpty) log('Rechazado · $_motivo');
+    return _motivo.isEmpty;
+  }
+
   String _anterior = '';
   int _repetidas = 0;
 
@@ -63,16 +85,31 @@ mixin _Edicion on _Nucleo {
   /// texto delante, el modelo daría la misma respuesta hasta agotar los intentos.
   int _estancado = 0;
 
+  int _cortadas = 0;
+
+  String _noCupo(String ruta) {
+    final existe = _files.names.contains(ruta);
+    return 'Tu respuesta era demasiado larga y se cortó${ruta.isEmpty ? '' : ' al escribir $ruta'}: '
+        'esa parte no se ha guardado. '
+        '${existe ? 'No escribas el archivo entero: cambia solo las líneas necesarias con replace, una acción por cambio.'
+            : 'Escribe menos código cada vez: primero un archivo corto con lo imprescindible y amplíalo después con replace.'}';
+  }
+
   /// Una ronda de acciones. [destino]: si el modelo devuelve solo un bloque de
   /// código, sin JSON, se toma como contenido de ese archivo.
   Future<({int cambios, String notas, String? fin})> _ronda(String paso,
       {String? destino, bool solo = false, double? temperatura, int? maxTokens}) async {
+    // Lo que no cupo la última vez necesita más sitio.
+    final sitio = _cortadas == 0
+        ? maxTokens
+        : math.min((maxTokens ?? policy.salida) * 2, policy.tokens ~/ 2);
     // Si repite la misma respuesta, el siguiente intento explora un poco más.
     final salida = await _pedir(paso,
-        maxTokens: maxTokens,
+        maxTokens: sitio,
         // Una herramienta externa admite cualquier argumento: ahí va libre.
         gramatica: solo ? GramaticaCode.codigo : _herramientasMcp.isNotEmpty ? null : GramaticaCode.acciones(
-            _files.names.where(_puede), _files.names, bloque: destino != null),
+            _files.names.where(_puede), _files.names, bloque: destino != null,
+            borra: Permisos.borra(_objetivo), mueve: Permisos.mueve(_objetivo)),
         temperatura: math.max(_repetidas, _estancado) == 0
             ? temperatura
             : math.min(0.8, 0.2 + math.max(_repetidas, _estancado) * .2));
@@ -81,6 +118,20 @@ mixin _Edicion on _Nucleo {
     _anterior = salida.trim();
     var acciones = AccionModelo.leerTodas(salida);
     final suelto = destino == null ? null : AccionModelo.bloque(salida);
+    String? cortado;
+    if (medidor.cortada && AccionModelo.incompleta(salida)) {
+      _cortadas++;
+      (acciones, cortado) = AccionModelo.enteras(acciones);
+      cortado ??= destino ?? '';
+      log('La respuesta no cabía y se cortó${cortado.isEmpty ? '' : ' en $cortado'}.');
+    } else {
+      _cortadas = 0;
+    }
+    final aviso = cortado == null ? '' : _noCupo(cortado);
+    if (acciones.isEmpty && cortado != null) {
+      _estancado++;
+      return (cambios: 0, notas: aviso, fin: null);
+    }
     if (suelto != null && acciones.isEmpty) {
       acciones = [
         {'tool': 'write', 'file': destino, 'content': suelto}
@@ -98,7 +149,7 @@ mixin _Edicion on _Nucleo {
     }
     var cambios = 0;
     String? fin;
-    final notas = <String>[];
+    final notas = <String>[if (aviso.isNotEmpty) aviso];
     for (final a in acciones) {
       if (stopped()) break;
       if (a['final'] is String) {
@@ -112,8 +163,8 @@ mixin _Edicion on _Nucleo {
         notas.add('${a['name']} →\n${ProjectTeam.clip(r, 2000)}');
         continue;
       }
-      if (!const {'write', 'replace', 'batch', 'read', 'search', 'refs', 'map', 'list'}
-          .contains(tool)) {
+      if (!const {'write', 'replace', 'batch', 'read', 'search', 'refs', 'map', 'list',
+          'delete', 'move'}.contains(tool)) {
         notas.add('Herramienta no disponible: $tool');
         continue;
       }
@@ -136,12 +187,15 @@ mixin _Edicion on _Nucleo {
       }
       _injertar(a);
       _conCabecera(a);
-      final r = await _files.execute(a, _revision);
+      final deArchivo = tool == 'delete' || tool == 'move';
+      final r = await _files.execute(a, deArchivo
+          ? (ruta, _, __) => _revisionArchivo(ruta, borrar: tool == 'delete')
+          : _revision);
       final aplicado = r.startsWith('Cambio aplicado');
       if (aplicado) cambios++;
       final que = archivo ?? a['query'] ?? '';
       log(aplicado
-          ? 'Archivo · ${_files.created.contains(archivo) ? 'creado' : 'modificado'} $que'
+          ? deArchivo ? 'Archivo · ${r.substring(16)}' : 'Archivo · ${_files.created.contains(archivo) ? 'creado' : 'modificado'} $que'
           : const {'read', 'search', 'refs', 'map', 'list'}.contains(tool)
               ? 'Consulta · $tool $que'
               : 'Sin aplicar · $tool $que · ${_motivo.isEmpty ? r : _motivo}');
@@ -265,7 +319,7 @@ mixin _Edicion on _Nucleo {
   }
 
   Future<TestResult> _probar() async {
-    if (_files.modified.isNotEmpty) log('Ejecutando las pruebas…');
+    if (_files.conCambios) log('Ejecutando las pruebas…');
     final r = await repo.test();
     log('${r.passed ? 'PRUEBAS OK' : 'PRUEBAS FALLIDAS'}'
         '${_cambiados.isEmpty ? ' · antes de cambiar nada' : ''}\n${r.output}');
@@ -284,16 +338,16 @@ mixin _Edicion on _Nucleo {
     return fin;
   }
 
-  (String, Map<String, String>)? _fallaba;
+  (String, Foto)? _fallaba;
 
   /// Antes fallaba, se cambió esto y ahora pasa todo: se recuerda el arreglo.
-  void _aprender(Map<String, String> ahora) {
+  void _aprender(Foto ahora) {
     final f = _fallaba;
     _fallaba = null;
     if (f == null || !conMemoria) return;
     for (final e in ahora.entries) {
       final antes = f.$2[e.key] ?? repo.original(e.key);
-      if (Proteccion.esPrueba(e.key) || antes == e.value || antes.isEmpty) continue;
+      if (Proteccion.esPrueba(e.key) || e.value == null || antes == e.value || antes.isEmpty) continue;
       _memoria.aprende(f.$1, e.key, Parche.unificado({e.key: (antes, e.value)}));
       return;
     }
@@ -312,7 +366,7 @@ mixin _Edicion on _Nucleo {
   /// Analizador o compilador del lenguaje. Solo falla por errores que ha
   /// introducido el cambio.
   Future<TestResult?> _comprobar() async {
-    if (!repo.puedeComprobar || _files.modified.isEmpty) return null;
+    if (!repo.puedeComprobar || !_files.conCambios) return null;
     final c = await repo.comprobar();
     if (c == null || stopped()) return null;
     _comprobado = true;
@@ -325,7 +379,10 @@ mixin _Edicion on _Nucleo {
     return (passed: false, output: 'El analizador da errores que antes no estaban:\n${c.output}');
   }
 
-  String rutaPrueba() => _obra?.rutaPrueba ?? _ejemploPrueba();
+  /// Si la persona ha dicho en qué archivo van las pruebas, es ese.
+  String rutaPrueba() => _obra?.rutaPrueba ??
+      _files.autorizados.where((n) => Proteccion.esSuite(n) && _files.names.contains(n)).firstOrNull ??
+      _ejemploPrueba();
 
   /// Lo que el modelo ha cambiado en archivos que ya existían.
   String _cambiosHechos() {
@@ -384,25 +441,14 @@ mixin _Edicion on _Nucleo {
   bool _rompeOriginales(String salida, String falloInicial) =>
       ContratoCode.regresion(falloInicial, salida, {
         for (final n in _files.names)
-          if (Proteccion.esPrueba(n) && !_files.created.contains(n)) n,
+          if (Proteccion.esPrueba(n) && !_files.created.contains(n) &&
+              !(_files.autorizados.contains(n) && _files.modified.contains(n))) n,
       });
 
-  Map<String, String> _copia() =>
-      {for (final n in _files.modified) n: _files.contents(n)};
+  Foto _copia() => _files.foto();
 
-  void _restaurar(Map<String, String> copia) {
+  void _restaurar(Foto copia) {
     restauraciones++;
-    for (final n in _files.modified.toList()) {
-      if (copia.containsKey(n) || _files.dePersona.contains(n)) continue;
-      _files.created.contains(n)
-          ? _files.discard(n)
-          : _files.updateCopy(n, repo.original(n), repo.original(n));
-    }
-    copia.forEach((n, t) {
-      if (_files.dePersona.contains(n)) return;
-      _files.names.contains(n)
-          ? _files.updateCopy(n, t, repo.original(n))
-          : _files.create(n, t);
-    });
+    _files.volver(copia, repo.original);
   }
 }

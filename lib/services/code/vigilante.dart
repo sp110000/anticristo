@@ -5,6 +5,8 @@
 //
 // Un agente que trabaja solo necesita saber cuándo parar y a qué volver.
 
+import 'cambios.dart';
+
 /// Los papeles del equipo. Comparten un solo modelo, uno detrás de otro: cada
 /// uno ve solo lo que necesita y responde con su propio formato, así que no hace
 /// falta memoria para más de uno.
@@ -31,7 +33,7 @@ class Limites {
 /// Estado del proyecto al que se puede volver.
 class PuntoControl {
   final String nombre;
-  final Map<String, String> archivos;
+  final Foto archivos;
 
   /// 0: escrito · 1: compila · 2: pasa las pruebas.
   final int nivel;
@@ -46,6 +48,28 @@ class Vigilante {
 
   final gasto = <Papel, int>{};
   int llamadas = 0;
+
+  /// Encargo con varias partes: cada una tiene sus propios límites, y todas
+  /// juntas un tope, para que una que se atasca no deje a las demás sin turno.
+  int _partes = 1, _llamadasAntes = 0;
+  DateTime? _desde;
+  void reparte(int partes) => _partes = partes.clamp(1, 3);
+
+  /// Empieza otra parte. `false`: se ha gastado el tope de todo el encargo.
+  bool otraParte() {
+    _llamadasAntes += llamadas;
+    if (_llamadasAntes >= limites.llamadas * _partes ||
+        _ahora().difference(_inicio) >= limites.tiempo * _partes) {
+      return false;
+    }
+    llamadas = 0;
+    motivo = null;
+    _desde = _ahora();
+    _respuestas.clear();
+    _estados.clear();
+    puntos.clear();
+    return true;
+  }
   String? motivo;
   final _respuestas = <int, int>{};
   final _estados = <int, int>{};
@@ -56,7 +80,7 @@ class Vigilante {
   bool _mira() {
     if (llamadas >= limites.llamadas) {
       motivo = 'ha usado las ${limites.llamadas} respuestas que tiene por tarea';
-    } else if (_ahora().difference(_inicio) >= limites.tiempo) {
+    } else if (_ahora().difference(_desde ?? _inicio) >= limites.tiempo) {
       motivo = 'ha pasado el tiempo máximo (${limites.tiempo.inMinutes} minutos)';
     }
     return motivo != null;
@@ -78,20 +102,17 @@ class Vigilante {
   }
 
   /// Volver a unos archivos que ya fallaron: A → B → A → B…
-  void falla(Map<String, String> archivos) {
+  void falla(Foto archivos) {
     final h = Object.hashAllUnordered(archivos.entries.map((e) => Object.hash(e.key, e.value)));
     final n = _estados[h] = (_estados[h] ?? 0) + 1;
     if (n >= 5) motivo ??= 'vuelve una y otra vez al mismo código que falla';
   }
 
-  void guarda(String nombre, Map<String, String> archivos, int nivel) {
-    if (puntos.isNotEmpty && puntos.last.nivel == nivel && _iguales(puntos.last.archivos, archivos)) return;
-    puntos.add(PuntoControl(nombre, Map.of(archivos), nivel));
+  void guarda(String nombre, Foto archivos, int nivel) {
+    if (puntos.isNotEmpty && puntos.last.nivel == nivel && mismaFoto(puntos.last.archivos, archivos)) return;
+    puntos.add(PuntoControl(nombre, Foto.of(archivos), nivel));
     if (puntos.length > 12) puntos.remove(puntos.firstWhere((p) => p != mejor, orElse: () => puntos.first));
   }
-
-  static bool _iguales(Map<String, String> a, Map<String, String> b) =>
-      a.length == b.length && a.entries.every((e) => b[e.key] == e.value);
 
   /// El último de los que llegaron más lejos.
   PuntoControl? get mejor {

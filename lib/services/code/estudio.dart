@@ -23,11 +23,13 @@ import '../uso_modelo.dart';
 import 'accion_modelo.dart';
 import 'almacen_sesion.dart';
 import 'browser_project.dart';
+import 'cambios.dart';
 import 'code_agent.dart';
 import 'ficheros_proyecto.dart';
 import 'context_policy.dart';
 import 'ejecucion.dart';
 import 'lanzador.dart';
+import 'medidor.dart';
 import 'memoria_proyecto.dart';
 import 'mcp.dart';
 import 'memory_repo.dart';
@@ -58,7 +60,7 @@ class MensajeCode {
 }
 
 /// Estado de los archivos cambiados en un momento dado.
-typedef _Punto = ({String nombre, Map<String, String> cambios, Set<String> creados});
+typedef _Punto = ({String nombre, Foto cambios});
 
 class Estudio extends ChangeNotifier {
   Estudio({this.almacen = const AlmacenSesion()});
@@ -120,7 +122,7 @@ class Estudio extends ChangeNotifier {
   /// Archivos que cambiaron en disco después de guardar la sesión: contenido
   /// que tenía la copia. No se aplica nada sin que la persona lo decida.
   final Map<String, String> conflictos = {};
-  final Map<String, String> guardados = {};
+  final Foto guardados = {};
 
   final List<_Punto> _deshacer = [], _rehacer = [];
   StreamIterator<String>? _tokens;
@@ -130,6 +132,18 @@ class Estudio extends ChangeNotifier {
   /// Trabaja el agente (y no, por ejemplo, un guardado): la persona puede
   /// seguir editando.
   bool tareaEnCurso = false;
+
+  /// Archivos protegidos que quiso cambiar el agente en el último encargo.
+  List<String> pedidos = const [];
+
+  /// La persona lo permite para repetir ese encargo, y solo para él.
+  Future<void> permitirYRepetir() async {
+    final o = _objetivo;
+    if (bloqueado || o == null || pedidos.isEmpty) return;
+    files!.autorizados.addAll(pedidos);
+    pedidos = const [];
+    await enviar(o);
+  }
 
   /// El editor enseña cada archivo que cambia el agente.
   bool seguir = true;
@@ -141,7 +155,7 @@ class Estudio extends ChangeNotifier {
   bool get bloqueado => ocupado || abriendo;
   bool get puedeEditar => !abriendo && (!ocupado || tareaEnCurso);
   bool get enDisco => raiz != null;
-  bool get hayCambios => files?.modified.isNotEmpty ?? false;
+  bool get hayCambios => files?.conCambios ?? false;
   bool get puedeDeshacer => _deshacer.isNotEmpty && !bloqueado;
   bool get puedeRehacer => _rehacer.isNotEmpty && !bloqueado;
   String? get nombreDeshacer => _deshacer.lastOrNull?.nombre;
@@ -269,6 +283,7 @@ class Estudio extends ChangeNotifier {
     usarMemoria = usarDocumentos = false;
     memoria = '';
     detenido = false;
+    pedidos = const [];
   }
 
   Future<void> abrirCarpeta(String ruta) =>
@@ -351,11 +366,7 @@ class Estudio extends ChangeNotifier {
 
   // ─────────────────────────── Edición y deshacer ──────────────────────────
 
-  _Punto _foto(String nombre) => (
-        nombre: nombre,
-        cambios: {for (final n in files!.modified) n: files!.contents(n)},
-        creados: {...files!.created},
-      );
+  _Punto _foto(String nombre) => (nombre: nombre, cambios: files!.foto());
 
   void punto(String nombre) {
     _deshacer.add(_foto(nombre));
@@ -364,20 +375,9 @@ class Estudio extends ChangeNotifier {
   }
 
   void _volver(_Punto p) {
-    final f = files!;
-    for (final n in f.modified.toList()) {
-      if (p.cambios.containsKey(n)) continue;
-      if (f.created.contains(n)) {
-        f.discard(n);
-        abiertos.remove(n);
-        if (activo == n) activo = abiertos.lastOrNull;
-      } else {
-        f.updateCopy(n, repo!.original(n), repo!.original(n));
-      }
-    }
-    p.cambios.forEach((n, t) => f.names.contains(n)
-        ? f.updateCopy(n, t, repo!.original(n))
-        : f.create(n, t));
+    files!.volver(p.cambios, repo!.original);
+    abiertos.removeWhere((n) => !files!.names.contains(n));
+    if (!abiertos.contains(activo)) activo = abiertos.lastOrNull;
     _tocado();
   }
 
@@ -438,13 +438,34 @@ class Estudio extends ChangeNotifier {
   void restaurar(String n) {
     punto('Descartar cambios de $n');
     final f = files!;
-    if (f.created.contains(n)) {
-      f.discard(n);
-      cerrarArchivo(n);
-    } else {
-      f.updateCopy(n, repo!.original(n), repo!.original(n));
-    }
+    f.volver(f.foto()..remove(n), repo!.original);
+    if (!f.names.contains(n)) cerrarArchivo(n);
     _tocado();
+  }
+
+  /// Quita un archivo de la copia. En el proyecto no se borra hasta guardar.
+  void borrar(String n) {
+    if (bloqueado || !repo!.editableAMano(n)) return;
+    punto('Borrar $n');
+    files!.delete(n, repo!.original(n));
+    cerrarArchivo(n);
+    _tocado();
+  }
+
+  void mover(String de, String a) {
+    if (bloqueado || !repo!.editableAMano(de)) return;
+    punto('Mover $de');
+    unawaited(files!.execute({'tool': 'move', 'file': de, 'to': a}, (_, __, ___) async => true).then((r) {
+      if (r.startsWith('Cambio aplicado')) {
+        final i = abiertos.indexOf(de);
+        if (i >= 0) abiertos[i] = a;
+        if (activo == de) activo = a;
+      } else {
+        _deshacer.removeLast();
+        anotar(TipoMensaje.error, r);
+      }
+      _tocado();
+    }));
   }
 
   void rechazarFragmento(String n, int i) {
@@ -623,6 +644,9 @@ class Estudio extends ChangeNotifier {
     }
   }
 
+  static String _lista(Foto f) =>
+      [for (final e in f.entries) e.value == null ? '${e.key} (borrado)' : e.key].join(', ');
+
   /// Escribe los cambios en la carpeta del proyecto. La persona ya los revisó.
   Future<bool> guardar({bool sinVerificar = false}) async {
     if (bloqueado || !enDisco || !hayCambios) return false;
@@ -630,8 +654,18 @@ class Estudio extends ChangeNotifier {
     ocupado = true;
     avisar(false);
     try {
-      final cambios = {for (final n in files!.modified) n: files!.contents(n)};
+      final cambios = files!.foto();
       final comprobado = verificado;
+      // Si otro programa ha cambiado archivos, lo que se probó era otra cosa.
+      final ajenos = await repo!.sincronizar();
+      if (ajenos.isNotEmpty) {
+        mensajes.add(MensajeCode(TipoMensaje.aviso,
+            'Habían cambiado en el proyecto y ya están al día: ${ajenos.join(', ')}.'));
+        if (comprobado && !(await repo!.test()).passed) {
+          verificado = duda = false;
+          throw StateError('Con esos cambios las pruebas ya no pasan. Revísalo y vuelve a guardar.');
+        }
+      }
       await repo!.save(sinPruebas: sinVerificar);
       guardados.addAll(cambios);
       _deshacer.clear();
@@ -639,14 +673,14 @@ class Estudio extends ChangeNotifier {
       verificado = duda = false;
       evidencia = const [];
       mensajes.add(MensajeCode(TipoMensaje.aviso,
-          'Guardado en el proyecto: ${cambios.keys.join(', ')}.'));
+          'Guardado en el proyecto: ${_lista(cambios)}.'));
       if (usarMemoria && comprobado) {
         await repo!.remember('${_objetivo ?? 'Edición manual'} · ${cambios.keys.join(', ')}');
         memoria = await repo!.recall();
       }
       return true;
     } catch (e) {
-      mensajes.add(MensajeCode(TipoMensaje.error, 'No se guardó todo. ${_texto(e)}'));
+      mensajes.add(MensajeCode(TipoMensaje.error, 'No se guardó. ${_texto(e)}'));
       return false;
     } finally {
       ocupado = false;
@@ -682,6 +716,8 @@ class Estudio extends ChangeNotifier {
 
   String? _objetivo;
 
+  Medidor _medidor = Medidor();
+
   Future<String> _generar(String sistema, String entrada,
       {int? maxTokens, double? temperatura, String? gramatica}) async {
     const id = ModelId.general;
@@ -701,7 +737,7 @@ class Estudio extends ChangeNotifier {
         prompt: prompt,
         usuario: UsuarioModelo.code,
         options: GenerationOptions(
-            maxTokens: maxTokens ?? (n > 4096 ? 1536 : n > 2048 ? 1024 : 512),
+            maxTokens: maxTokens ?? ContextPolicy(n).salida,
             temperature: temperatura ?? modelos.ajustes.temperatura ?? 0,
             repeatPenalty: 1.0,
             gramatica: gramatica,
@@ -738,6 +774,7 @@ class Estudio extends ChangeNotifier {
       _tokens = null;
       await stream.cancel();
     }
+    _medidor.anota(letras: prompt.length, tokens: uso.promptTokens, cortada: uso.truncated);
     final ms = reloj.elapsedMilliseconds - (primerFragmentoMs ?? 0);
     final cantidad = uso.completionTokens ?? piezas;
     if (!detenido && piezas > 8 && cantidad > 1 && ms > 0) {
@@ -837,6 +874,7 @@ class Estudio extends ChangeNotifier {
         tareaEnCurso = true;
         actividadEquipo = null;
         externas = await _abrirExternas(proyecto);
+        _medidor = Medidor();
         equipo = await TareaCode(proyecto, ContextPolicy(modelos.contextSize),
                 _generar, _registro, () => detenido || _cerrado,
                 alDelegar: (papel, n) {
@@ -847,7 +885,7 @@ class Estudio extends ChangeNotifier {
                   };
                   avisar(false);
                 },
-                guiado: _guiado, indice: _indice, conMemoria: usarMemoria, encode: codificar, externas: externas,
+                medidor: _medidor, guiado: _guiado, indice: _indice, conMemoria: usarMemoria, encode: codificar, externas: externas,
                 documentos: usarDocumentos ? buscarEnDocumentos : null,
                 permiso: pedirPermiso == null ? null : (h, a) => pedirPermiso!(h, a))
             .ejecutar(objetivo, modoReal,
@@ -891,6 +929,7 @@ class Estudio extends ChangeNotifier {
       if (modoReal == ModoCode.programar) {
         verificado = r.verificado;
         duda = r.duda;
+        pedidos = r.pedidos;
         evidencia = r.evidencia;
         if ((verificado || duda) && _ediciones != edicionesAntes) {
           // La persona ha escrito mientras tanto: lo probado era otra cosa.
@@ -908,8 +947,7 @@ class Estudio extends ChangeNotifier {
         if (r.verificado || r.duda) await modelos.anotarNivel(NivelModelo.resuelve);
         final hechos = [
           if (r.respuesta.isNotEmpty) r.respuesta,
-          if (proyecto.files.modified.isNotEmpty)
-            'Archivos: ${proyecto.files.modified.join(', ')}',
+          if (proyecto.files.conCambios) 'Archivos: ${_lista(proyecto.files.foto())}',
           ...evidencia,
         ].join('\n');
         mensajes.add(MensajeCode(
@@ -1185,13 +1223,15 @@ class Estudio extends ChangeNotifier {
     await almacen.escribir(
         'sesion',
         jsonEncode({
-          'v': 1,
+          'v': 2,
           'nombre': r.nombre,
           'raiz': raiz,
           'cambios': {for (final n in f.modified) n: f.contents(n)},
           'creados': f.created.toList(),
+          'borrados': f.deleted.toList(),
+          'porRevisar': f.porRevisar.toList(),
           'antes': {
-            for (final n in f.modified)
+            for (final n in f.modified.followedBy(f.deleted))
               if (!f.created.contains(n)) n: r.original(n)
           },
           'conflictos': conflictos,
@@ -1253,6 +1293,11 @@ class Estudio extends ChangeNotifier {
           conflictos[n] = t;
         }
       });
+      for (final n in (j['borrados'] as List? ?? []).cast<String>()) {
+        // Si alguien lo ha cambiado después, no se borra.
+        if (r.files.names.contains(n) && r.original(n) == antes[n]) r.files.delete(n, antes[n]!);
+      }
+      r.files.porRevisar.addAll((j['porRevisar'] as List? ?? []).cast<String>());
       abiertos.addAll((j['abiertos'] as List).cast<String>().where(r.files.names.contains));
       activo = abiertos.contains(j['activo']) ? j['activo'] as String : abiertos.firstOrNull;
       mensajes.addAll([

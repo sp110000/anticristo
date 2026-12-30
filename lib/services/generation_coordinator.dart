@@ -70,7 +70,10 @@ class GenerationUsage {
   /// Tokens generados según el motor nativo, o `null` si no lo informa.
   int? completionTokens;
 
-  /// `true` si la generación terminó por agotar `maxTokens`.
+  /// Tokens que ocupaba el prompt, o `null` si el motor no lo informa.
+  int? promptTokens;
+
+  /// `true` si la generación terminó por agotar `maxTokens` o la ventana.
   bool truncated = false;
 }
 

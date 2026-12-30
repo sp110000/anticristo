@@ -18,6 +18,7 @@ import 'package:vierordt/services/engine/hilos.dart';
 import 'package:vierordt/services/code/code_agent.dart';
 import 'package:vierordt/services/code/context_policy.dart';
 import 'package:vierordt/services/code/project_team.dart';
+import 'package:vierordt/services/code/medidor.dart';
 import 'package:vierordt/services/code/memoria_proyecto.dart';
 import 'package:vierordt/services/code/repository.dart';
 import 'package:vierordt/services/code/selector_modelo.dart';
@@ -319,6 +320,7 @@ Future<void> run(List<String> original) async {
     final template = override != null ? ChatTemplate.values.byName(override) :
         _plantilla(model.chatTemplate, path);
     final policy = ContextPolicy(model.nCtx);
+    final medidor = Medidor();
     Future<String> generate(String system, String input,
         {int? maxTokens, double? temperatura, String gramatica = ''}) async {
       if (cancelled) throw StateError('Cancelado');
@@ -330,7 +332,7 @@ Future<void> run(List<String> original) async {
       var piezas = 0;
       await for (final t in model.generate(prompt, sampling: LlamaSampling(
           temperature: temperatura ?? 0,
-          nPredict: maxTokens ?? (nCtx > 4096 ? 1536 : 768),
+          nPredict: maxTokens ?? policy.salida,
           repeatPenalty: action == 'task' || action == 'plan' ? 1.0 : 1.1,
           gramatica: gramatica),
           stops: allStopSequences)) {
@@ -338,6 +340,7 @@ Future<void> run(List<String> original) async {
         salida.write(t);
         if (++piezas % 16 == 0 && AccionModelo.basta(salida.toString())) break;
       }
+      medidor.anota(letras: prompt.length, tokens: model.lastPromptTokens, cortada: model.lastTruncated);
       llamadas++;
       promptChars += prompt.length;
       tokens += model.lastGeneratedTokens;
@@ -368,7 +371,7 @@ Future<void> run(List<String> original) async {
         if (action == 'task') sesion.guardar(goal, repo);
       }
 
-      agente = TareaCode(repo, policy, generate, registro, stopped, conMemoria: conMemoria,
+      agente = TareaCode(repo, policy, generate, registro, stopped, conMemoria: conMemoria, medidor: medidor,
           guiado: Platform.environment['ANTICRISTO_SIN_GRAMATICA'] != null ? null :
               (s, x, g, {maxTokens, temperatura}) =>
                   generate(s, x, maxTokens: maxTokens, temperatura: temperatura, gramatica: g));
@@ -498,7 +501,8 @@ Future<void> _servir(String gguf, int puerto) async {
                   stops: [...allStopSequences, ...o.stop]);
               o.usage
                 ?..completionTokens = model.lastGeneratedTokens
-                ..truncated = model.lastGeneratedTokens >= (o.maxTokens ?? 8192);
+                ..promptTokens = model.lastPromptTokens
+                ..truncated = model.lastTruncated;
             },
           ));
   await servidor.abrir(puerto);

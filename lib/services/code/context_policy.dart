@@ -7,7 +7,27 @@ class ContextPolicy {
   /// Tope de letras de documentos. En un teléfono leer es lento: más texto
   /// tarda minutos en dar la primera palabra, aunque quepa.
   final int maxDocuments;
-  const ContextPolicy(this.tokens, {this.maxDocuments = 24000});
+
+
+  /// Letras por token. Es una estimación hasta que el motor da la cuenta real.
+  final double letras;
+  static const letrasPorDefecto = 3.0;
+
+  /// Tokens que se guardan para la respuesta.
+  final int reserva;
+  const ContextPolicy(this.tokens,
+      {this.maxDocuments = 24000, this.letras = letrasPorDefecto, int? reserva})
+      : reserva = reserva ?? (tokens <= 2048 ? 512 : 1024);
+
+  ContextPolicy con({double? letras, int? reserva}) => ContextPolicy(tokens,
+      maxDocuments: maxDocuments, letras: letras ?? this.letras, reserva: reserva ?? this.reserva);
+
+  /// Lo que se deja escribir a Code en una respuesta si no se dice otra cosa.
+  int get salida => tokens > 4096 ? 1536 : tokens > 2048 ? 1024 : 512;
+
+  /// La misma ventana dejando sitio de verdad para una respuesta de [maximo].
+  ContextPolicy paraEscribir(int maximo) =>
+      con(reserva: math.min(math.max(reserva, maximo), tokens ~/ 2));
 
   /// Con [bytes] y [kvPorToken] del modelo, la mayor ventana que cabe en la
   /// memoria del equipo; sin ellos, por tramos.
@@ -43,7 +63,7 @@ class ContextPolicy {
   }
 
   // Reserve space for template markers and completion.
-  int get inputChars => (tokens - (tokens <= 2048 ? 512 : 1024) - 128) * 3;
+  int get inputChars => ((tokens - reserva - 128) * letras).floor();
   int remaining(String system, String question) =>
       math.max(0, inputChars - system.length - question.length);
   int documents(int available) =>

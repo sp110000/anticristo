@@ -147,11 +147,29 @@ class _PanelProyectoState extends State<PanelProyecto> {
     ]);
   }
 
+  Future<void> _opciones(String n) async {
+    if (e.bloqueado || !e.repo!.editableAMano(n)) return;
+    final que = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(title: Text(n), children: [
+        for (final (v, t) in [('mover', 'Renombrar o mover'), ('borrar', 'Borrar')])
+          SimpleDialogOption(onPressed: () => Navigator.pop(ctx, v), child: Text(t)),
+      ]),
+    );
+    if (!mounted || que == null) return;
+    if (que == 'borrar') return e.borrar(n);
+    final a = await pedirTexto(context,
+        titulo: 'Renombrar o mover', pista: n, boton: 'Mover', inicial: n);
+    if (a != null && a != n) e.mover(n, a);
+  }
+
   Widget _fila(String n, {double margen = 0, String? nombre}) {
     final f = e.files!;
     final nuevo = f.created.contains(n), cambiado = f.modified.contains(n);
     return InkWell(
       onTap: () => widget.abrir(n),
+      onLongPress: () => _opciones(n),
+      onSecondaryTap: () => _opciones(n),
       child: Container(
         color: e.activo == n ? AppColors.surface : null,
         padding: EdgeInsets.fromLTRB(12 + margen, 7, 12, 7),

@@ -124,6 +124,7 @@ class WebLlamaEngine implements InferenceEngine {
           options?.gramatica ?? '',
         )
         .toDart;
+    options?.usage?.truncated = requireGlue().cortada();
     return result.toDart;
   }
 

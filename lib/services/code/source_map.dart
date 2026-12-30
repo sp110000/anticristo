@@ -58,7 +58,7 @@ class SourceMap {
   }
 
   void refresh(Map<String,String> files) {
-    if (_rows.length != files.length) _rows.clear();
+    if (_rows.length != files.length || !_rows.keys.every(files.containsKey)) _rows.clear();
     for (final entry in files.entries) {
       if (_rows[entry.key]?.$1 == entry.value) continue;
       final edges = <String>{};

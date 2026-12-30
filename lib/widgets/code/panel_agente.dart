@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import '../movimiento.dart';
 
 import '../../app_colors.dart';
+import '../../services/code/memory_repo.dart';
 import '../../services/code/code_agent.dart';
 import '../../services/code/estudio.dart';
 import '../../services/code/mcp.dart';
@@ -152,7 +153,15 @@ class _PanelAgenteState extends State<PanelAgente> {
                   child: TextButton.icon(
                       onPressed: widget.alVerCambios,
                       icon: const Icon(Icons.difference_outlined, size: 18),
-                      label: Text('Revisar ${e.files!.modified.length} archivo(s)')),
+                      label: Text('Revisar ${e.repo!.cambios.length} archivo(s)')),
+                ),
+              if (!e.ocupado && e.pedidos.isNotEmpty)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                      onPressed: e.permitirYRepetir,
+                      icon: const Icon(Icons.lock_open_outlined, size: 18),
+                      label: Text('Permitir cambiar ${e.pedidos.join(', ')} y repetir')),
                 ),
             ],
           ),

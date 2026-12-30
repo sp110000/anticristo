@@ -9,6 +9,7 @@ import 'package:crypto/crypto.dart';
 
 import 'aislamiento.dart';
 import 'aislamiento_windows.dart';
+import 'cambios.dart';
 import 'code_agent.dart';
 import 'comprobador.dart';
 import 'filtro_fuentes.dart';
@@ -294,10 +295,10 @@ class DiskRepo implements LocalRepo {
 
   @override
   bool editable(String name) => files.created.contains(name) ||
-      (_baseline.containsKey(name) && !Proteccion.vedadoAlAgente(name) &&
+      (_baseline.containsKey(name) && (files.autorizados.contains(name) || !Proteccion.vedadoAlAgente(name) &&
       (sdk == null || ((name.startsWith('lib/') || name.startsWith('bin/')) &&
           name.endsWith('.dart'))) &&
-      !_nodeTest.hasMatch(name));
+      !_nodeTest.hasMatch(name)));
 
   @override
   bool editableAMano(String name) =>
@@ -565,7 +566,7 @@ class DiskRepo implements LocalRepo {
 
   @override
   Future<TestResult?> comprobar() async {
-    if (!_aislamiento || sinSdk || files.modified.isEmpty) return null;
+    if (!_aislamiento || sinSdk || !files.conCambios) return null;
     final ahora = {for (final n in files.names) n: files.contents(n)};
     _cancelled = false;
     final despues = await _comprobarCon(ahora);
@@ -573,7 +574,8 @@ class DiskRepo implements LocalRepo {
     // Un proyecto puede no compilar aquí por algo ajeno al cambio (falta una
     // dependencia): solo cuentan los errores que antes no estaban.
     final antes = await _comprobarCon({
-      for (final n in files.names) if (!files.created.contains(n)) n: original(n)
+      for (final n in files.names.followedBy(files.deleted))
+        if (!files.created.contains(n)) n: original(n)
     });
     // Idéntico al de antes: no dice nada del cambio.
     if (antes?.output == despues.output) return null;
@@ -749,39 +751,74 @@ class DiskRepo implements LocalRepo {
   @override
   Future<void> save({bool sinPruebas = false}) async {
     if (!canTest && !sinPruebas) throw UnsupportedError('Solo copias locales');
-    for (final name in _baseline.keys) {
-      _check(name);
+    final cambios = files.cambios(original);
+    for (final c in cambios) {
+      if (Proteccion.esGenerado(c.ruta)) throw StateError('Archivo protegido: ${c.ruta}');
+      c.tipo == TipoCambio.nuevo ? _nuevo(c.ruta) : _check(c.ruta);
     }
-    for (final name in files.modified) {
-      if (!editableAMano(name)) throw StateError('Archivo protegido: $name');
-      if (!_baseline.containsKey(name)) _nuevo(name);
-    }
-    final written = <String>[];
+    // Todo o nada: primero se escribe al lado, y si al ponerlo en su sitio falla
+    // algo se vuelve a lo que había.
+    final temporales = <Directory>[];
+    final listos = <String, File>{};
+    final hechos = <Cambio>[];
     try {
-      for (final name in files.modified) {
-        final nuevo = !_baseline.containsKey(name);
-        final file = nuevo ? _nuevo(name) : _check(name);
-        if (nuevo) file.parent.createSync(recursive: true);
-        final tmp = file.parent.createTempSync('.anticristo-');
-        try {
-          final staged = File(p.join(tmp.path, 'new'));
-          if (!nuevo) file.copySync(staged.path);
-          staged.writeAsStringSync(files.contents(name), flush: true);
-          nuevo ? _nuevo(name) : _check(name);
-          staged.renameSync(file.path);
-          written.add(name);
-        } finally {
-          tmp.deleteSync(recursive: true);
-        }
+      for (final c in cambios) {
+        if (c.despues == null) continue;
+        final destino = File(p.join(root, c.ruta));
+        destino.parent.createSync(recursive: true);
+        final tmp = destino.parent.createTempSync('.anticristo-');
+        temporales.add(tmp);
+        final f = listos[c.ruta] = File(p.join(tmp.path, 'new'));
+        if (c.antes != null) destino.copySync(f.path); // conserva los permisos
+        f.writeAsStringSync(c.despues!, flush: true);
+      }
+      for (final c in cambios) {
+        final destino = c.tipo == TipoCambio.nuevo ? _nuevo(c.ruta) : _check(c.ruta);
+        c.despues == null ? destino.deleteSync() : listos[c.ruta]!.renameSync(destino.path);
+        hechos.add(c);
       }
     } catch (e) {
-      throw StateError('Guardados: $written. Error: $e');
+      final quedan = <String>[];
+      for (final c in hechos.reversed) {
+        try {
+          final f = File(p.join(root, c.ruta));
+          c.antes == null ? f.deleteSync() : f.writeAsStringSync(c.antes!, flush: true);
+        } catch (_) {
+          quedan.add(c.ruta);
+        }
+      }
+      throw StateError(quedan.isEmpty
+          ? 'No se ha guardado nada. $e'
+          : 'Han quedado a medias: ${quedan.join(', ')}. $e');
     } finally {
-      for (final name in written) {
-        _baseline[name] = files.contents(name);
-        files.modified.remove(name);
-        files.created.remove(name);
+      for (final t in temporales) {
+        t.deleteSync(recursive: true);
       }
     }
+    for (final c in cambios) {
+      c.despues == null ? _baseline.remove(c.ruta) : _baseline[c.ruta] = c.despues!;
+      files.guardado(c.ruta);
+    }
+  }
+
+  @override
+  Future<List<String>> sincronizar() async {
+    final suyos = {for (final c in files.cambios(original)) c.ruta};
+    final out = <String>[];
+    for (final n in _baseline.keys.toList()) {
+      if (suyos.contains(n)) continue;
+      final f = File(p.join(root, n));
+      final hay = f.existsSync();
+      if (hay && f.resolveSymbolicLinksSync() != f.path) throw StateError('Fuera del proyecto: $n');
+      final t = hay ? ZipProyecto.decodificar(await f.readAsBytes()) : null;
+      if (hay && t == null || t == _baseline[n]) continue;
+      if (t != null && FiltroFuentes.contieneSecreto(t)) {
+        throw StateError('$n tiene ahora posibles credenciales. Vuelve a abrir el proyecto.');
+      }
+      files.refrescar(n, t);
+      t == null ? _baseline.remove(n) : _baseline[n] = t;
+      out.add(n);
+    }
+    return out;
   }
 }

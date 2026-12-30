@@ -48,6 +48,8 @@ struct vllm_model {
   // y los turnos previos no se vuelven a evaluar.
   std::vector<llama_token> kv_tokens;
   int32_t last_reused = 0;
+  int32_t last_prompt = 0;
+  bool last_truncated = false;
   // Arquitecturas con estado recurrente (Qwen3.5, Mamba, Jamba…): su memoria no
   // se puede recortar a voluntad. Se guardan copias del estado durante el
   // prefill y se vuelve a la más cercana, en vez de releer el prompt entero.
@@ -581,6 +583,8 @@ void vllm_set_lookup(vllm_model *m, int32_t max_draft) {
   m->max_borrador = std::max(0, std::min(max_draft, tope));
 }
 
+int32_t vllm_last_prompt(vllm_model *m) { return m ? m->last_prompt : 0; }
+int32_t vllm_last_truncated(vllm_model *m) { return m && m->last_truncated; }
 int32_t vllm_last_reused(vllm_model *m) { return m ? m->last_reused : 0; }
 
 int32_t vllm_set_grammar(vllm_model *m, const char *gbnf) {
@@ -636,6 +640,8 @@ int32_t vllm_generate(vllm_model *m, const char *prompt, vllm_sampling s,
                       vllm_token_cb cb, void *user) {
   if (!m || !prompt) return -1;
   m->stop.store(false);
+  m->last_truncated = false;
+  m->last_prompt = 0;
 
   const int32_t plen = (int32_t)strlen(prompt);
   const int32_t n_prompt =
@@ -647,6 +653,7 @@ int32_t vllm_generate(vllm_model *m, const char *prompt, vllm_sampling s,
     return -2;
   }
   const int32_t n_ctx = (int32_t)llama_n_ctx(m->ctx);
+  m->last_prompt = n_prompt;
   if (n_prompt >= n_ctx) return -3;
   int32_t n_predict = s.n_predict > 0 ? s.n_predict : 512;
   if (n_prompt + n_predict > n_ctx) n_predict = n_ctx - n_prompt;
@@ -787,6 +794,7 @@ int32_t vllm_generate(vllm_model *m, const char *prompt, vllm_sampling s,
   llama_batch_ext_free(batch);
   llama_sampler_free(smpl);
   if (gram) llama_sampler_free(gram);
+  m->last_truncated = result == 0 && !m->stop.load() && generated >= n_predict;
   m->stop.store(false);
   return result < 0 ? result : generated;
 }

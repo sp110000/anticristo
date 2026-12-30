@@ -9,6 +9,7 @@
 
 import 'dart:typed_data';
 
+import 'cambios.dart';
 import 'code_agent.dart';
 import 'filtro_fuentes.dart';
 import 'js_local.dart';
@@ -39,6 +40,7 @@ class MemoryRepo implements LocalRepo {
     for (final e in _base.entries) {
       files.add(e.key, e.value);
     }
+    files.origen = original;
   }
 
   factory MemoryRepo.zip(Uint8List bytes, {required String nombre}) {
@@ -90,7 +92,8 @@ class MemoryRepo implements LocalRepo {
   @override
   bool editable(String name) =>
       files.created.contains(name) ||
-      (_base.containsKey(name) && !Proteccion.vedadoAlAgente(name));
+      (_base.containsKey(name) &&
+          (files.autorizados.contains(name) || !Proteccion.vedadoAlAgente(name)));
   @override
   bool editableAMano(String name) =>
       files.names.contains(name) && !Proteccion.esGenerado(name);
@@ -129,6 +132,9 @@ class MemoryRepo implements LocalRepo {
   @override
   Future<void> save({bool sinPruebas = false}) async =>
       throw UnsupportedError('Exporta los cambios');
+  @override
+  Future<List<String>> sincronizar() async => const [];
+
   /// Dónde guarda la app la memoria de este proyecto, que no tiene carpeta.
   Future<String?> Function()? memoriaLee;
   Future<void> Function(String?)? memoriaEscribe;
@@ -154,7 +160,10 @@ extension Exportar on LocalRepo {
 
   /// Parche con los cambios de la copia, aplicable con `git apply`.
   String parche([Iterable<String>? rutas]) => Parche.unificado({
-        for (final n in (rutas ?? files.modified).toList()..sort())
-          n: (files.created.contains(n) ? null : original(n), files.contents(n)),
+        for (final c in cambios)
+          if (rutas == null || rutas.contains(c.ruta)) c.ruta: (c.antes, c.despues),
       });
+
+  /// Todo lo que cambia respecto al proyecto, borrados incluidos.
+  List<Cambio> get cambios => files.cambios(original);
 }

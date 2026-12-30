@@ -72,6 +72,24 @@ class AccionModelo {
     return false;
   }
 
+  /// Falta el final: un bloque ``` abierto o una acción sin su código.
+  static bool incompleta(String texto) {
+    final t = sinPensar(texto);
+    if (RegExp(r'^```', multiLine: true).allMatches(t).length.isOdd) return true;
+    final a = leerTodas(t).lastOrNull;
+    return a != null && _sinCodigo(a);
+  }
+
+  static bool _sinCodigo(Map<String, dynamic> a) =>
+      a['tool'] == 'write' && a['content'] is! String ||
+      a['tool'] == 'replace' && (a['old'] is! String || a['new'] is! String);
+
+  /// Las acciones que llegaron enteras y el archivo de la que se cortó.
+  static (List<Map<String, dynamic>>, String?) enteras(List<Map<String, dynamic>> l) =>
+      l.isNotEmpty && _sinCodigo(l.last)
+          ? (l.sublist(0, l.length - 1), '${l.last['file'] ?? ''}')
+          : (l, null);
+
   /// Primera acción de [texto], o `null` si no hay ningún objeto JSON válido.
   static Map<String, dynamic>? leer(String texto) =>
       leerTodas(texto, max: 1).firstOrNull;

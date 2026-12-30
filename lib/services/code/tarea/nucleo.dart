@@ -62,7 +62,11 @@ Reglas:
 
 abstract class _Nucleo {
   final LocalRepo repo;
-  final ContextPolicy policy;
+  final ContextPolicy _ventana;
+  final Medidor medidor;
+
+  /// La ventana del modelo con lo que se ha aprendido de él en esta tarea.
+  ContextPolicy get policy => medidor.ajustar(_ventana);
   final Generar _modelo;
 
   /// `null`: este motor no admite gramáticas y se lee lo que escriba.
@@ -81,10 +85,10 @@ abstract class _Nucleo {
   final Future<String> Function(String consulta)? documentos;
   String _docs = '';
 
-  _Nucleo(this.repo, this.policy, this._modelo, this.log, bool Function() stopped,
+  _Nucleo(this.repo, this._ventana, this._modelo, this.log, bool Function() stopped,
       {Vigilante? vigilante, this.conMemoria = false, ProjectIndex? indice, this.encode, this.externas = const [], this.permiso,
-      this.documentos, this.guiado, this.alDelegar})
-      : indice = indice ?? ProjectIndex(), _parar = stopped, vigilante = vigilante ?? Vigilante();
+      this.documentos, this.guiado, this.alDelegar, Medidor? medidor})
+      : medidor = medidor ?? Medidor(), indice = indice ?? ProjectIndex(), _parar = stopped, vigilante = vigilante ?? Vigilante();
 
   /// Límites, puntos de control y vueltas en círculo.
   final Vigilante vigilante;
@@ -249,10 +253,13 @@ abstract class _Nucleo {
   Map<String, String> _alEmpezar = const {};
 
   /// Lo que ha cambiado en esta tarea.
-  Iterable<String> get _cambiados =>
-      _files.modified.where((n) => _alEmpezar[n] != _files.contents(n));
+  Iterable<String> get _cambiados => _files.modified
+      .where((n) => _alEmpezar[n] != _files.contents(n))
+      .followedBy(_files.deleted.where((n) => !_borradosAntes.contains(n)));
+  Set<String> _borradosAntes = const {};
 
-  Iterable<String> get _pruebasNuevas => _cambiados.where(Proteccion.esPrueba);
+  Iterable<String> get _pruebasNuevas =>
+      _cambiados.where((n) => Proteccion.esPrueba(n) && _files.names.contains(n));
 
   String _ejemploPrueba() {
     final previa = _files.names
@@ -356,7 +363,9 @@ abstract class _Nucleo {
         else if (!_files.created.contains(n))
           n: repo.original(n)
         else if (_alEmpezar[n] case final t?)
-          n: t
+          n: t,
+      for (final n in _files.deleted)
+        if (!Proteccion.esPrueba(n)) n: repo.original(n),
     };
     final r = await repo.probarCon(antes);
     _pruebasComprobadas = firma;
@@ -376,17 +385,39 @@ abstract class _Nucleo {
           .hasMatch(_objetivo) &&
       _files.names.any((n) => !_doc.hasMatch(n));
 
+  /// Archivos protegidos que el agente quiso cambiar y no pudo.
+  final _pedidos = <String>{};
+
+  /// De lo autorizado, lo que de verdad ha cambiado. Con las pruebas o su
+  /// configuración tocadas, que pasen ya no demuestra nada.
+  List<String> get _protegidosCambiados =>
+      [
+        for (final n in [..._files.modified, ..._files.deleted])
+          if (_files.autorizados.contains(n) || _files.porRevisar.contains(n)) n
+      ];
+
   // ─────────────────────────── Flujo de la tarea ───────────────────────────
   //
   // Un modelo de 2–4B se pierde en un bucle libre de decenas de pasos (medido
   // con Qwen2.5-Coder 3B: 40 pasos repitiendo list/search). Aquí el orden lo
   // marca el código y el modelo solo escribe el contenido de cada paso.
 
-  late final _sistema = _herramientasMcp.isEmpty || permiso == null
-      ? _base
-      : '$_base\nHerramientas externas. Úsalas solo si la tarea las necesita, con '
+  /// Las acciones que un encargo no necesita no se nombran: a un modelo pequeño
+  /// cada opción de más lo despista.
+  String get _sistema {
+    final base = [
+      _base,
+      if (Permisos.borra(_objetivo)) 'Borrar un archivo: {"tool":"delete","file":"ruta"}\n',
+      if (Permisos.mueve(_objetivo))
+        'Mover o renombrar un archivo: {"tool":"move","file":"ruta actual","to":"ruta nueva"}\n'
+            'Al moverlo, los import que lo nombran se corrigen solos.\n',
+    ].join();
+    return _herramientasMcp.isEmpty || permiso == null
+      ? base
+      : '$base\nHerramientas externas. Úsalas solo si la tarea las necesita, con '
           '{"tool":"mcp","name":"servidor/herramienta","arguments":{…}}:\n'
           '${ProjectTeam.clip(_herramientasMcp.values.map((h) => h.$1.ficha).join('\n'), 1200)}\n';
+  }
 
   late final Map<String, (HerramientaMcp, SesionMcp)> _herramientasMcp = {
     for (final s in externas)
@@ -411,8 +442,8 @@ abstract class _Nucleo {
 
   // Conservar el objetivo y el cierre del paso, incluso si la conversación,
   // el listado de archivos y los documentos compiten por una ventana corta.
-  String _entrada(String paso, {String? sistema, bool enfocada = false}) {
-    final presupuesto = policy.remaining(sistema ?? _sistema, '');
+  String _entrada(String paso, {String? sistema, bool enfocada = false, int? maxTokens}) {
+    final presupuesto = policy.paraEscribir(maxTokens ?? policy.salida).remaining(sistema ?? _sistema, '');
     final tarea = 'Tarea: $_objetivo\n\n';
     final disponible = presupuesto - tarea.length - 2;
     if (disponible < 100) {
@@ -449,7 +480,7 @@ abstract class _Nucleo {
 
   Future<String> _pedir(String paso,
       {int? maxTokens, double? temperatura, String? gramatica}) async {
-    return _generar(_sistema, _entrada(paso), gramatica,
+    return _generar(_sistema, _entrada(paso, maxTokens: maxTokens), gramatica,
         maxTokens: maxTokens, temperatura: temperatura);
   }
 
@@ -460,6 +491,7 @@ abstract class _Nucleo {
   Future<String> _generar(String sistema, String entrada, String? gramatica,
       {int? maxTokens, double? temperatura}) async {
     vigilante.empieza(_papel);
+    medidor.empieza();
     alDelegar?.call(_papel, vigilante.gasto[_papel]!);
     final r = await (gramatica == null || guiado == null
         ? _modelo(sistema, entrada, maxTokens: maxTokens, temperatura: temperatura)

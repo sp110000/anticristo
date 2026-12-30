@@ -23,7 +23,7 @@
 extern "C" {
 #endif
 
-#define VLLM_ABI_VERSION 7
+#define VLLM_ABI_VERSION 8
 
 typedef struct vllm_model vllm_model;
 
@@ -94,6 +94,11 @@ VLLM_API int32_t vllm_set_grammar(vllm_model *m, const char *gbnf);
 // (diagnóstico). La caché se conserva entre peticiones: solo se evalúa lo que
 // difiere del prompt anterior (prompt de sistema e historial ya están).
 VLLM_API int32_t vllm_last_reused(vllm_model *m);
+
+// ABI 8. Tokens del prompt de la última vllm_generate, y si terminó por falta de
+// sitio (n_predict o la ventana) y no porque el modelo acabara.
+VLLM_API int32_t vllm_last_prompt(vllm_model *m);
+VLLM_API int32_t vllm_last_truncated(vllm_model *m);
 
 // Borrador por copia (ABI 4): cuando lo último generado ya apareció en el
 // prompt, se proponen los tokens que seguían y el modelo los comprueba en un

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'cambios.dart';
 import 'parche.dart';
 import 'repository.dart';
 import 'zip_proyecto.dart';
@@ -71,7 +72,7 @@ class GitLocal implements GitSession {
       if (viejos.isNotEmpty)
         await _run(['diff', '--no-ext-diff', '--no-textconv', 'HEAD', '--', ...viejos]),
       if (nuevos.isNotEmpty)
-        Parche.unificado({for (final n in nuevos) n: (null, File('$root/$n').readAsStringSync())}),
+        Parche.unificado({for (final n in nuevos) if (File('$root/$n').existsSync()) n: (null, File('$root/$n').readAsStringSync())}),
     ].join('\n');
   }
 
@@ -89,7 +90,7 @@ class GitLocal implements GitSession {
   }
 
   @override
-  Future<String> commit(Map<String, String> expected, {required String mensaje}) async {
+  Future<String> commit(Foto expected, {required String mensaje}) async {
     if (!clean || expected.isEmpty || await _run(['rev-parse', 'HEAD']) != head ||
         (await _run(['diff', '--cached', '--name-only'])).isNotEmpty) {
       throw StateError('Se requiere un índice limpio y el HEAD original.');
@@ -98,16 +99,24 @@ class GitLocal implements GitSession {
     if (texto.isEmpty) throw const FormatException('Escribe el mensaje del commit');
     for (final entry in expected.entries) {
       final file = File('$root/${entry.key}');
+      if (entry.value == null && !entry.key.split('/').contains('..')) {
+        if (file.existsSync()) throw StateError('Cambio externo en ${entry.key}');
+        continue;
+      }
       if (entry.key.split('/').contains('..') ||
           file.resolveSymbolicLinksSync() != file.path ||
           ZipProyecto.decodificar(file.readAsBytesSync()) != entry.value) {
         throw StateError('Cambio externo en ${entry.key}');
       }
     }
+    // Borrar algo que Git no seguía no deja nada que confirmar.
     final nuevos = await _nuevos(expected.keys);
+    final rutas = [for (final n in expected.keys) if (expected[n] != null || !nuevos.contains(n)) n];
+    nuevos.removeWhere((n) => expected[n] == null);
+    if (rutas.isEmpty) throw StateError('No hay cambios que confirmar.');
     if (nuevos.isNotEmpty) await _run(['add', '--', ...nuevos], write: true);
     try {
-      await _run(['commit', '--only', '--message=$texto', '--', ...expected.keys], write: true);
+      await _run(['commit', '--only', '--message=$texto', '--', ...rutas], write: true);
     } catch (_) {
       if (nuevos.isNotEmpty) await _run(['reset', '-q', '--', ...nuevos], write: true);
       rethrow;

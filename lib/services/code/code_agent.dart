@@ -2,8 +2,10 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'accion_modelo.dart';
+import 'cambios.dart';
 import 'context_policy.dart';
 import 'filtro_fuentes.dart';
+import 'mudanza.dart';
 import 'source_map.dart';
 
 typedef Review = Future<bool> Function(String file, String before, String after);
@@ -17,6 +19,19 @@ class CodeWorkspace {
 
   /// Ficheros nacidos en esta copia: aún no existen en el proyecto original.
   final Set<String> created = {};
+
+  /// Archivos del proyecto quitados de esta copia, con su contenido original.
+  final Map<String, String> _borrados = {};
+  Iterable<String> get deleted => _borrados.keys;
+
+  /// ¿Hay algo que revisar o guardar?
+  bool get conCambios => modified.isNotEmpty || _borrados.isNotEmpty;
+
+  /// Archivos protegidos que la persona ha autorizado a cambiar en esta tarea.
+  final Set<String> autorizados = {};
+
+  /// Pruebas o configuración que cambió el agente y la persona aún no ha guardado.
+  final Set<String> porRevisar = {};
 
   /// Lo que la persona está editando mientras trabaja el agente. Es suyo: el
   /// agente no lo escribe, no lo deshace y no lo borra.
@@ -141,12 +156,111 @@ class CodeWorkspace {
     if (!FiltroFuentes.rutaValida(name) || FiltroFuentes.esSecreto(name)) {
       throw const FormatException('Nombre de archivo no permitido.');
     }
+    final original = _borrados[name];
     add(name, text);
-    created.add(name);
+    if (original == null) {
+      created.add(name);
+    } else {
+      // Volver a escribir uno borrado es modificarlo.
+      _borrados.remove(name);
+      if (text == original) return;
+    }
     modified.add(name);
   }
 
-  /// Quita un fichero creado en la copia. Los del proyecto no se borran.
+  /// Quita [name] de la copia. El proyecto no se toca hasta guardar.
+  void delete(String name, String original) {
+    if (created.contains(name)) return discard(name);
+    if (_files.remove(name) == null) throw ArgumentError(name);
+    modified.remove(name);
+    _borrados[name] = original;
+  }
+
+  /// Los cambios de la copia respecto al proyecto, por ruta.
+  List<Cambio> cambios(String Function(String) original) => [
+        for (final n in modified)
+          Cambio(n, created.contains(n) ? null : original(n), _files[n]),
+        for (final e in _borrados.entries) Cambio(e.key, e.value, null),
+      ]..sort((a, b) => a.ruta.compareTo(b.ruta));
+
+  Foto foto() => {
+        for (final n in modified) n: _files[n],
+        for (final n in _borrados.keys) n: null,
+      };
+
+  /// Deja la copia como en [f]. Lo que la persona está editando no se toca.
+  void volver(Foto f, String Function(String) original) {
+    for (final n in [...modified, ..._borrados.keys]) {
+      if (f.containsKey(n) || dePersona.contains(n)) continue;
+      if (created.contains(n)) {
+        discard(n);
+      } else if (_borrados.containsKey(n)) {
+        create(n, _borrados[n]!);
+      } else {
+        updateCopy(n, original(n), original(n));
+      }
+    }
+    f.forEach((n, t) {
+      if (dePersona.contains(n)) return;
+      if (t == null) {
+        if (_files.containsKey(n)) delete(n, original(n));
+      } else if (_files.containsKey(n)) {
+        updateCopy(n, t, original(n));
+      } else {
+        create(n, t);
+      }
+    });
+  }
+
+  /// [name] ya está en el proyecto tal como está en la copia.
+  void guardado(String name) {
+    modified.remove(name);
+    created.remove(name);
+    porRevisar.remove(name);
+    _borrados.remove(name);
+  }
+
+  /// El original ha cambiado fuera y la copia no lo había tocado. `null`: ya no
+  /// existe.
+  void refrescar(String name, String? texto) =>
+      texto == null ? _files.remove(name) : _files[name] = texto;
+
+  Future<String> _delete(Map<String, dynamic> call, Review review) async {
+    final name = call['file'];
+    if (name is! String || !_files.containsKey(name)) return 'Archivo no disponible';
+    final antes = contents(name);
+    if (!await review(name, antes, '')) return 'Cambio rechazado';
+    if (_files[name] != antes) return 'El archivo cambió';
+    delete(name, _original(name));
+    return 'Cambio aplicado: borrado $name';
+  }
+
+  Future<String> _move(Map<String, dynamic> call, Review review) async {
+    final de = call['file'], a = call['to'];
+    if (de is! String || !_files.containsKey(de)) return 'Archivo no disponible';
+    if (a is! String || !FiltroFuentes.rutaValida(a) || FiltroFuentes.esSecreto(a)) {
+      return 'Nombre de archivo no permitido';
+    }
+    if (_files.containsKey(a)) return 'Ya existe $a';
+    final antes = {..._files};
+    final nuevos = Mudanza.aplicar(antes, de, a)
+      ..removeWhere((n, _) => n != a && RegExp(r'\.(g|freezed)\.dart$').hasMatch(n));
+    if (!await review(de, antes[de]!, '')) return 'Cambio rechazado';
+    if (antes.length != _files.length || antes.entries.any((e) => _files[e.key] != e.value)) {
+      return 'El archivo cambió';
+    }
+    delete(de, _original(de));
+    create(a, nuevos.remove(a)!);
+    nuevos.forEach((n, t) => updateCopy(n, t, _original(n)));
+    return 'Cambio aplicado: $de ahora es $a'
+        '${nuevos.isEmpty ? '' : '. Imports corregidos en ${nuevos.keys.join(', ')}'}';
+  }
+
+  /// Contenido en el proyecto. Lo pone quien abre el proyecto.
+  String Function(String) _original = (_) => '';
+  set origen(String Function(String) f) => _original = f;
+
+  /// Quita un fichero creado en la copia.
   void discard(String name) {
     if (!created.remove(name)) {
       throw StateError('Solo se quitan archivos creados en esta copia.');
@@ -206,6 +320,8 @@ class CodeWorkspace {
     final tool = call['tool'];
     if (tool == 'batch') return _batch(call['edits'], review);
     if (tool == 'write') return _write(call, review);
+    if (tool == 'delete') return _delete(call, review);
+    if (tool == 'move') return _move(call, review);
     if (tool == 'map' && call['file'] is String) {
       return graph.describe(call['file'] as String);
     }

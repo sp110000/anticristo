@@ -36,7 +36,7 @@ $_comun''';
   /// Acciones de una ronda. Solo existen los archivos que existen: con pocos,
   /// sus rutas van en la gramática. [bloque]: también vale el código suelto.
   static String acciones(Iterable<String> editables, Iterable<String> todos,
-      {bool bloque = false}) {
+      {bool bloque = false, bool borra = false, bool mueve = false}) {
     String rutas(Iterable<String> n) => n.isEmpty || n.length > 60
         ? r'[^"\\\n]+'
         : n.map((r) => _texto(r)).join(' | ');
@@ -44,13 +44,15 @@ $_comun''';
 root ::= pienso? causa? ${bloque ? '(bloque | acciones)' : 'acciones'}
 causa ::= "Causa: " [^\\n]+ "\\n"+
 acciones ::= accion (accion (accion (accion (accion accion?)?)?)?)?
-accion ::= (escribe | cambia | mira | busca | acaba) "\\n"*
+accion ::= (escribe | cambia | mira | busca |${borra ? ' borra |' : ''}${mueve ? ' mueve |' : ''} acaba) "\\n"*
 escribe ::= "{\\"tool\\":\\"write\\",\\"file\\":\\"" nueva "\\"}\\n" bloque
 cambia ::= "{\\"tool\\":\\"replace\\",\\"file\\":\\"" editable "\\"}\\n" bloque bloque
 mira ::= "{\\"tool\\":\\"read\\",\\"file\\":\\"" cualquiera "\\",\\"line\\":" [0-9]+ "}\\n"
 busca ::= "{\\"tool\\":\\"" ("search" | "refs") "\\",\\"query\\":\\"" [^"\\\\\\n]+ "\\"}\\n"
 acaba ::= "{\\"final\\":\\"" [^"\\\\\\n]+ "\\"}\\n"
-nueva ::= [a-zA-Z0-9_./-]+
+${borra ? 'borra ::= "{\\"tool\\":\\"delete\\",\\"file\\":\\"" editable "\\"}\\n"\n' : ''}'''
+'''${mueve ? 'mueve ::= "{\\"tool\\":\\"move\\",\\"file\\":\\"" editable "\\",\\"to\\":\\"" nueva "\\"}\\n"\n' : ''}'''
+'''nueva ::= [a-zA-Z0-9_./-]+
 editable ::= ${rutas(editables)}
 cualquiera ::= ${rutas(todos)}
 $_comun''';

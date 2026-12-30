@@ -9,7 +9,9 @@
 import 'package:flutter/material.dart';
 
 import '../../app_colors.dart';
+import '../../services/code/cambios.dart';
 import '../../services/code/estudio.dart';
+import '../../services/code/memory_repo.dart';
 import '../../services/code/parche.dart';
 
 class PanelCambios extends StatelessWidget {
@@ -29,8 +31,7 @@ class PanelCambios extends StatelessWidget {
     final e = estudio;
     final repo = e.repo;
     if (repo == null) return const SizedBox();
-    final f = repo.files;
-    final rutas = f.modified.toList()..sort();
+    final rutas = repo.cambios;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(
         child: ListView(padding: const EdgeInsets.all(12), children: [
@@ -44,7 +45,7 @@ class PanelCambios extends StatelessWidget {
                   style: TextStyle(color: AppColors.textMuted)),
             ),
           if (rutas.isNotEmpty) ...[
-            Text(rutas.length == 1 ? '1 archivo modificado' : '${rutas.length} archivos modificados',
+            Text(rutas.length == 1 ? '1 archivo cambiado' : '${rutas.length} archivos cambiados',
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             _estado(e),
@@ -123,11 +124,11 @@ class PanelCambios extends StatelessWidget {
         ]),
       );
 
-  Widget _archivo(String n) {
-    final e = estudio, f = e.files!;
-    final nuevo = f.created.contains(n);
-    final despues = f.contents(n);
-    final fs = Parche.fragmentos(e.repo!.original(n), despues);
+  Widget _archivo(Cambio c) {
+    final e = estudio, n = c.ruta;
+    final nuevo = c.tipo == TipoCambio.nuevo, borrado = c.tipo == TipoCambio.borrado;
+    final despues = c.despues ?? '';
+    final fs = borrado ? const <Fragmento>[] : Parche.fragmentos(c.antes ?? '', despues);
     final mas = fs.fold(0, (s, x) => s + x.anadidas.length);
     final menos = fs.fold(0, (s, x) => s + x.quitadas.length);
     return Container(
@@ -141,20 +142,20 @@ class PanelCambios extends StatelessWidget {
           color: AppColors.surface,
           padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
           child: Row(children: [
-            Icon(nuevo ? Icons.note_add_outlined : Icons.insert_drive_file_outlined, size: 18, color: AppColors.teal),
+            Icon(borrado ? Icons.delete_outline : nuevo ? Icons.note_add_outlined : Icons.insert_drive_file_outlined, size: 18, color: AppColors.teal),
             const SizedBox(width: 8),
             Expanded(
               child: InkWell(
-                onTap: () => abrir(n),
+                onTap: borrado ? null : () => abrir(n),
                 child: Text(n,
                     overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
               ),
             ),
-            Text(nuevo ? 'nuevo · +$mas' : '+$mas −$menos',
+            Text(borrado ? 'se borrará al guardar' : nuevo ? 'nuevo · +$mas' : '+$mas −$menos',
                 style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
             IconButton(
-                tooltip: nuevo ? 'Quitar archivo nuevo' : 'Descartar cambios del archivo',
+                tooltip: borrado ? 'Recuperar el archivo' : nuevo ? 'Quitar archivo nuevo' : 'Descartar cambios del archivo',
                 visualDensity: VisualDensity.compact,
                 onPressed: e.bloqueado ? null : () => e.restaurar(n),
                 icon: const Icon(Icons.undo, size: 18)),

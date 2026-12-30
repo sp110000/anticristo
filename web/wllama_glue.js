@@ -537,6 +537,9 @@ async function loadNow(locator, nCtx, nThreads) {
     : true;
 }
 
+/// La última respuesta se acabó por falta de sitio.
+let cortada = false;
+
 /// Genera a partir de [prompt] invocando `onToken(texto)` por cada fragmento.
 /// Resuelve al texto completo. Cancelable con [stop].
 async function complete(
@@ -555,6 +558,7 @@ async function complete(
   const control = new AbortController();
   currentAbort = control;
   let full = '';
+  cortada = false;
   try {
     await wllama.createCompletion({
       prompt,
@@ -574,6 +578,7 @@ async function complete(
       abortSignal: control.signal,
       onData: (chunk) => {
         if (control.signal.aborted) return;
+        if (chunk?.choices?.[0]?.finish_reason === 'length') cortada = true;
         const text = chunk?.choices?.[0]?.text ?? '';
         if (!text) return;
         full += text;
@@ -1031,5 +1036,6 @@ globalThis.vierordt = {
   complete,
   stop,
   chatTemplate,
+  cortada: () => cortada,
   unload,
 };

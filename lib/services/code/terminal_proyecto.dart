@@ -52,12 +52,12 @@ help               ver esta ayuda''';
       case 'status':
         return [
           '${f.names.length} archivos · ${repo.suite}',
-          if (f.modified.isEmpty) 'Sin cambios',
-          for (final n in f.modified) '${f.created.contains(n) ? "Nuevo" : "Modificado"} · $n',
+          if (!f.conCambios) 'Sin cambios',
+          for (final c in repo.cambios) '${c.tipo.nombre[0].toUpperCase()}${c.tipo.nombre.substring(1)} · ${c.ruta}',
         ].join('\n');
       case 'diff':
-        if (arg.isNotEmpty && !f.names.contains(arg)) return 'Archivo no disponible';
-        if (arg.isNotEmpty && !f.modified.contains(arg)) return 'Sin cambios';
+        if (arg.isNotEmpty && !f.names.contains(arg) && !f.deleted.contains(arg)) return 'Archivo no disponible';
+        if (arg.isNotEmpty && !f.modified.contains(arg) && !f.deleted.contains(arg)) return 'Sin cambios';
         final parche = repo.parche(arg.isEmpty ? null : [arg]);
         return parche.isEmpty ? 'Sin cambios' : parche;
       case 'git':
@@ -69,7 +69,7 @@ help               ver esta ayuda''';
       case 'check':
       case 'build':
         if (arg.isNotEmpty) break;
-        if (verbo == 'check' && f.modified.isEmpty) return 'Sin cambios que analizar';
+        if (verbo == 'check' && !f.conCambios) return 'Sin cambios que analizar';
         final resultado = verbo == 'check' ? await repo.comprobar() : await repo.compilar();
         if (resultado == null) {
           return verbo == 'check' ? 'Sin diagnóstico concluyente para estos cambios.'

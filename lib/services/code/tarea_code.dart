@@ -10,6 +10,7 @@
 import 'dart:math' as math;
 
 import 'accion_modelo.dart';
+import 'cambios.dart';
 import 'aclaraciones.dart';
 import 'app_datos.dart';
 import 'arreglo_compilador.dart';
@@ -22,7 +23,9 @@ import 'gramatica_code.dart';
 import 'injerto.dart';
 import 'obra.dart';
 import 'parche.dart';
+import 'permisos.dart';
 import 'mcp.dart';
+import 'medidor.dart';
 import 'memory_repo.dart';
 import 'plantillas.dart';
 import 'project_team.dart';
@@ -111,8 +114,11 @@ class ResultadoTarea {
 
   /// Qué demuestra el resultado y qué no, en frases para la persona.
   final List<String> evidencia;
+
+  /// Archivos protegidos que quiso cambiar: la persona puede permitirlo.
+  final List<String> pedidos;
   const ResultadoTarea(this.verificado, this.respuesta,
-      {this.duda = false, this.plan = '', this.evidencia = const []});
+      {this.duda = false, this.plan = '', this.evidencia = const [], this.pedidos = const []});
 }
 
 /// Una de las cosas que pide el encargo y la prueba que la demuestra.
@@ -147,7 +153,7 @@ class TareaCode extends _Nucleo
     with _Edicion, _Contraste, _Seguridad, _ProyectoNuevo, _Consulta {
   TareaCode(super.repo, super.policy, super.modelo, super.log, super.stopped,
       {super.vigilante, super.conMemoria, super.indice, super.encode, super.externas,
-      super.permiso, super.documentos, super.guiado, super.alDelegar});
+      super.permiso, super.documentos, super.guiado, super.alDelegar, super.medidor});
 
   /// ¿Es un encargo de la revisión que se puede arreglar sin modelo?
   static bool sinModelo(LocalRepo repo, String objetivo) {
@@ -162,6 +168,18 @@ class TareaCode extends _Nucleo
   /// [conversacion]: lo hablado antes, para entender «hazlo también en…».
   Future<ResultadoTarea> ejecutar(String objetivo, ModoCode modo,
       {String memoria = '', String conversacion = '', bool continua = false}) async {
+    try {
+      return await _empezar(objetivo, modo,
+          memoria: memoria, conversacion: conversacion, continua: continua);
+    } finally {
+      // Un permiso vale para este encargo y no para el siguiente.
+      _files.porRevisar.addAll(_protegidosCambiados);
+      _files.autorizados.clear();
+    }
+  }
+
+  Future<ResultadoTarea> _empezar(String objetivo, ModoCode modo,
+      {String memoria = '', String conversacion = '', bool continua = false}) async {
     if (conMemoria) {
       _memoria = MemoriaProyecto.leer(await repo.leerMemoria());
       if (modo == ModoCode.programar) _memoria.preferenciasDe(objetivo);
@@ -170,13 +188,21 @@ class TareaCode extends _Nucleo
     // la lista describe una sola cosa.
     final partes = modo == ModoCode.programar && !continua && !MemoryRepo.sinEmpezar(_files) && repo.puedeProbar
         ? Partes.de(objetivo) : const <String>[];
-    final ResultadoTarea r;
+    if (modo == ModoCode.programar) {
+      final permitidos = Permisos.deEncargo(objetivo, _files.names);
+      if (permitidos.isNotEmpty) {
+        _files.autorizados.addAll(permitidos);
+        log('Permiso · el encargo pide cambiar ${permitidos.join(', ')}');
+      }
+    }
+    ResultadoTarea r;
     if (partes.isEmpty) {
       r = await _limitado(() => _ejecutar(objetivo, modo,
           memoria: memoria, conversacion: conversacion, continua: continua));
     } else {
       r = await _porPartes(partes, memoria);
     }
+    if (modo == ModoCode.programar) r = _conPermisos(r);
     if (modo == ModoCode.programar && vigilante.gasto.isNotEmpty) {
       log('Equipo · ${vigilante.resumen}');
     }
@@ -184,18 +210,54 @@ class TareaCode extends _Nucleo
     return r;
   }
 
+  static const _instala = {
+    'package.json': 'npm install',
+    'pubspec.yaml': 'flutter pub get',
+    'composer.json': 'composer install',
+    'Gemfile': 'bundle install',
+    'go.mod': 'go mod download',
+    'Cargo.toml': 'cargo fetch',
+    'pyproject.toml': 'pip install -e .',
+  };
+
+  /// Quien cambia el examen no puede ponerse la nota: con pruebas o configuración
+  /// cambiadas, como mucho queda pendiente de que lo mire la persona.
+  ResultadoTarea _conPermisos(ResultadoTarea r) {
+    final tocados = _protegidosCambiados;
+    final pedidos = [for (final n in _pedidos) if (!_files.autorizados.contains(n)) n];
+    if (tocados.isEmpty && pedidos.isEmpty) return r;
+    final ordenes = {for (final n in tocados) if (_instala[n.split('/').last] case final o?) o};
+    return ResultadoTarea(r.verificado && tocados.isEmpty, r.respuesta,
+        duda: r.duda || r.verificado && tocados.isNotEmpty,
+        plan: r.plan,
+        pedidos: r.verificado ? const [] : pedidos,
+        evidencia: [
+          if (tocados.isNotEmpty)
+            'Ha cambiado ${tocados.join(', ')}, como pedías: revísalo, porque de eso depende que las pruebas pasen.',
+          if (ordenes.isNotEmpty)
+            'Si el cambio añade paquetes, instálalos tú con conexión: ${ordenes.join(' · ')}',
+          ...r.evidencia,
+          if (pedidos.isNotEmpty && !r.verificado)
+            'Quiso cambiar ${pedidos.join(', ')} y está protegido. Si es lo que quieres, permítelo y repite.',
+        ]);
+  }
+
   /// Si se acaba lo que podía gastar, se vuelve al mejor punto en vez de dejar
   /// el proyecto como estuviera.
   Future<ResultadoTarea> _limitado(Future<ResultadoTarea> Function() tarea) async {
+    final inicio = _copia();
     final r = await tarea();
     if (vigilante.motivo == null || _parar()) return r;
     final m = vigilante.mejor;
     if (m != null) _restaurar(m.archivos);
+    // El punto de partida también pasa las pruebas, pero no es trabajo hecho.
+    final hecho = !mismaFoto(_copia(), inicio);
     return ResultadoTarea(false, 'He parado: ${vigilante.motivo}. ${switch (m?.nivel) {
+      _ when !hecho => 'No he llegado a cambiar nada.',
       2 => 'Te dejo la última versión que pasa las pruebas.',
       1 => 'Te dejo la última versión que compila.',
       _ => 'Ninguna versión llegó a compilar.'
-    }}', duda: m?.nivel == 2, plan: r.plan,
+    }}', duda: hecho && m?.nivel == 2, plan: r.plan,
         evidencia: ['El encargo no está terminado ni comprobado.', ...r.evidencia]);
   }
 
@@ -205,12 +267,12 @@ class TareaCode extends _Nucleo
     log('Planificador · ${partes.length} partes\n${partes.map((x) => '· ${x.split('\n').first}').join('\n')}');
     final hechas = <String>[], fuera = <String>[], evidencia = <String>[];
     var todas = true, duda = false;
+    vigilante.reparte(partes.length);
     for (final (i, parte) in partes.indexed) {
-      if (stopped()) break;
+      if (_parar() || i > 0 && !vigilante.otraParte()) break;
       final nombre = parte.split('\n').first;
       log('Planificador · parte ${i + 1} de ${partes.length}: $nombre');
       final antes = _copia();
-      vigilante.puntos.clear();
       _obra = null;
       final r = await _limitado(() => _ejecutar(parte, ModoCode.programar, memoria: memoria));
       if (_parar()) return r;
@@ -228,7 +290,10 @@ class TareaCode extends _Nucleo
       }
     }
     for (final x in partes.skip(hechas.length + fuera.length)) {
-      fuera.add(x.split('\n').first);
+      final n = x.split('\n').first;
+      fuera.add(n);
+      evidencia.add('$n\n  Sin intentar: el encargo ha gastado todo su tiempo.');
+      if (conMemoria) _memoria.pendiente(n);
     }
     return ResultadoTarea(todas && fuera.isEmpty, fuera.isEmpty
         ? 'Hechas las ${hechas.length} partes.'
@@ -241,7 +306,7 @@ class TareaCode extends _Nucleo
     if (r.verificado) {
       _memoria.hecho('$corto · ${_files.modified.take(6).join(', ')}');
       if (r.plan.isNotEmpty) _memoria.decide(r.plan.split('\n').take(3).join(' '));
-    } else if (r.duda || _files.modified.isNotEmpty) {
+    } else if (r.duda || _files.conCambios) {
       _memoria.pendiente(corto);
     }
     try {
@@ -259,6 +324,7 @@ class TareaCode extends _Nucleo
     _alEmpezar = continua
         ? const {}
         : {for (final n in _files.created) n: _files.contents(n)};
+    _borradosAntes = continua ? const {} : {..._files.deleted};
     if (modo == ModoCode.programar) {
       final p = Plantilla.para(_objetivo);
       if (MemoryRepo.sinEmpezar(_files) && Obra.pideFlutter.hasMatch(_objetivo) &&
@@ -389,7 +455,7 @@ class TareaCode extends _Nucleo
     var respuesta = _curado ? 'Arreglo aplicado sin modelo.' : '';
     var notas = '';
     var ok = false;
-    Map<String, String>? mejor;
+    Foto? mejor;
     final inicio = _copia();
 
     // 1. El cambio. Si rompe pruebas que pasaban, se vuelve al código anterior
@@ -447,7 +513,7 @@ class TareaCode extends _Nucleo
       }
       // Dos rondas sin acertar con el formato: se pide solo el código del
       // archivo más probable, si es corto.
-      if (_estancado >= 2) {
+      if (_estancado >= 2 && _cortadas == 0) {
         directo = _orden
             .where((n) =>
                 _files.names.contains(n) &&
@@ -507,7 +573,7 @@ class TareaCode extends _Nucleo
     var revisado = obra != null, avisado = _curado;
     var arreglos = 0, cierres = 0;
     var dudas = <({String caso, String salida})>[];
-    Map<String, String>? antesDeDudar;
+    Foto? antesDeDudar;
     TestResult? ultimo = ensayo;
     var probado = parcheEnsayado;
     for (var intento = 1; intento <= 8 && !stopped(); intento++) {
@@ -664,7 +730,7 @@ class TareaCode extends _Nucleo
         }
         notas = '';
         ultimo = null;
-        if (_files.modified.isEmpty) {
+        if (!_files.conCambios) {
           _estancado = 1;
         } else if (_pidePruebas && _pruebasNuevas.isEmpty) {
           final ruta = rutaPrueba();
@@ -717,7 +783,7 @@ class TareaCode extends _Nucleo
     }
     // Lo que se devuelve puede no ser la versión que se contrastó.
     if (ok && _suiteCasos.isNotEmpty) dudas = await _contrastar();
-    final abierto = _fallos.isEmpty || _files.modified.isEmpty ? null : await _sigueAbierto();
+    final abierto = _fallos.isEmpty || !_files.conCambios ? null : await _sigueAbierto();
     if (stopped()) return ResultadoTarea(false, 'Cancelado', plan: plan);
 
     var duda = false;

@@ -70,8 +70,8 @@ class Parche {
   }
 
   /// Parche unificado de los ficheros de [cambios] (ruta → antes, después).
-  /// `antes == null` significa fichero nuevo.
-  static String unificado(Map<String, (String?, String)> cambios) {
+  /// `antes == null` significa fichero nuevo; `despues == null`, borrado.
+  static String unificado(Map<String, (String?, String?)> cambios) {
     final b = StringBuffer();
     for (final e in cambios.entries) {
       final (antes, despues) = e.value;
@@ -83,17 +83,18 @@ class Parche {
 
   static const _sinSalto = '\x00';
 
-  static String _fichero(String ruta, String? antes, String despues) {
+  static String _fichero(String ruta, String? antes, String? despues) {
     final b = StringBuffer('diff --git a/$ruta b/$ruta\n');
     if (antes == null) b.write('new file mode 100644\n');
-    if (antes == null && despues.isEmpty) return b.toString();
+    if (despues == null) b.write('deleted file mode 100644\n');
+    if ((antes ?? '').isEmpty && (despues ?? '').isEmpty) return b.toString();
     b
       ..write('--- ${antes == null ? '/dev/null' : 'a/$ruta'}\n')
-      ..write('+++ b/$ruta\n');
+      ..write('+++ ${despues == null ? '/dev/null' : 'b/$ruta'}\n');
     // Una última línea sin salto final es distinta de la misma con él: se marca
     // para que el diff la trate así y el aviso salga donde toca.
     String marcar(String t) => t.isEmpty || t.endsWith('\n') ? t : '$t$_sinSalto';
-    final ma = marcar(antes ?? ''), md = marcar(despues);
+    final ma = marcar(antes ?? ''), md = marcar(despues ?? '');
     final a = lineas(ma);
     final trozos = fragmentos(ma, md);
     const margen = 3;

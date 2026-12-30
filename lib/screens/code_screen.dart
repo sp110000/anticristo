@@ -260,12 +260,12 @@ class _CodeScreenState extends State<CodeScreen> {
   // ─────────────────────────── Guardar y exportar ──────────────────────────
 
   Future<void> _guardar() async {
-    final n = e.files!.modified.toList()..sort();
+    final n = e.repo!.cambios;
     final verificado = e.verificado;
     final ok = await _preguntar(
         verificado ? 'Guardar en el proyecto' : e.duda ? 'Guardar sin comprobar todo' : 'Guardar sin verificar',
         '${verificado ? 'Las pruebas pasan.' : e.duda ? 'Las pruebas pasan, pero no está demostrado que cumpla todo el encargo. Revísalo antes de guardar.' : 'Estos cambios no están verificados con pruebas.'}\n\n'
-        'Se escribirá en ${e.raiz}:\n${n.map((x) => '· $x${e.files!.created.contains(x) ? ' (nuevo)' : ''}').join('\n')}',
+        'Se escribirá en ${e.raiz}:\n${n.map((x) => '· ${x.etiqueta}').join('\n')}',
         verificado || e.duda ? 'Guardar' : 'Guardar sin verificar');
     if (ok == true) {
       final bien = await e.guardar(sinVerificar: !verificado);
@@ -608,7 +608,7 @@ class _CodeScreenState extends State<CodeScreen> {
   }
 
   Widget _pestanas(List<_Panel> que, _Panel actual) {
-    final n = e.files?.modified.length ?? 0;
+    final n = e.repo?.cambios.length ?? 0;
     return Container(
       decoration: BoxDecoration(
           border: Border(bottom: BorderSide(color: AppColors.line))),
@@ -658,7 +658,7 @@ class _CodeScreenState extends State<CodeScreen> {
   Widget _vista() => PanelVista(estudio: e, alPedir: _arreglar);
 
   Widget _centro() {
-    final n = e.files!.modified.length + e.conflictos.length;
+    final n = e.repo!.cambios.length + e.conflictos.length;
     return Column(children: [
       Container(
         decoration: BoxDecoration(

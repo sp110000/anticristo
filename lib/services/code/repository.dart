@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'cambios.dart';
 import 'code_agent.dart';
 import 'lenguajes.dart';
 import 'repository_stub.dart'
@@ -73,6 +74,10 @@ abstract class LocalRepo {
   /// llama lo pida expresamente con [sinPruebas].
   Future<void> save({bool sinPruebas = false});
   void cancel();
+
+  /// Trae a la copia lo que ha cambiado en el disco desde que se abrió, salvo
+  /// lo que la copia ya había tocado. Devuelve esas rutas.
+  Future<List<String>> sincronizar();
 }
 
 abstract class GitSession {
@@ -80,7 +85,7 @@ abstract class GitSession {
   Future<String> status();
   Future<String> inspect(String command);
   Future<String> diff(List<String> paths);
-  Future<String> commit(Map<String, String> expected, {required String mensaje});
+  Future<String> commit(Foto expected, {required String mensaje});
   Future<String> rama();
 
   /// Crea una rama en el commit actual y pasa a ella.

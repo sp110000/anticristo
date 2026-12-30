@@ -117,6 +117,9 @@ extension type VierordtGlue._(JSObject _) implements JSObject {
   /// Plantilla de chat Jinja del GGUF cargado, o `null` si no la trae.
   external String? chatTemplate();
 
+  /// La última respuesta se cortó por falta de sitio.
+  external bool cortada();
+
   /// Descarga el modelo de memoria (el fichero sigue en OPFS).
   external JSPromise<JSAny?> unload();
 

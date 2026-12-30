@@ -104,6 +104,12 @@ class LlamaModel {
   /// `vllm_generate`; 0 si terminó con error).
   int lastGeneratedTokens = 0;
 
+  /// Tokens que ocupaba el prompt de la última generación.
+  int lastPromptTokens = 0;
+
+  /// La última generación acabó por falta de sitio (`nPredict` o la ventana).
+  bool lastTruncated = false;
+
   /// Tokens propuestos copiando del contexto y cuántos aceptó el modelo en la
   /// última generación. Los aceptados salen casi gratis.
   int lastDraftedTokens = 0;
@@ -162,6 +168,8 @@ class LlamaModel {
           lastReusedTokens = m[2] as int;
           lastDraftedTokens = m[3] as int;
           lastAcceptedTokens = m[4] as int;
+          lastPromptTokens = m[5] as int;
+          lastTruncated = m[6] as bool;
           port.close();
           final code = m[1] as int;
           lastGeneratedTokens = code < 0 ? 0 : code;
@@ -312,6 +320,8 @@ void _worker(SendPort ready) {
           b.lastReused(model),
           b.lastDrafted(model),
           b.lastAccepted(model),
+          b.lastPrompt(model),
+          b.lastTruncated(model) != 0,
         ]);
       case 'free':
         if (model != nullptr) b.free(model);
