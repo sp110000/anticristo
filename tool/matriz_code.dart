@@ -107,3 +107,20 @@ Iterable<CasoCode> matrizCode() sync* {
     }
   }
 }
+
+List<CasoCode> seleccionarCasos(String seleccion, {String? lote}) {
+  final ids = seleccion.split(',').map((x) => x.trim()).toSet();
+  final todos = matrizCode().toList();
+  final desconocidos = ids.difference({'all', ...familias.keys, ...todos.map((c) => c.id)});
+  if (desconocidos.isNotEmpty) throw ArgumentError('Selección desconocida: $desconocidos');
+  final casos = todos.where((c) => ids.contains('all') || ids.contains(c.id) ||
+      ids.contains(c.id.split('-').first)).toList();
+  if (lote == null) return casos;
+  final formato = RegExp(r'^(\d+)/(\d+)$').firstMatch(lote);
+  if (formato == null) throw ArgumentError('Usa CODE_SHARD=1/10');
+  final numero = int.parse(formato[1]!), total = int.parse(formato[2]!);
+  if (numero < 1 || numero > total || total > casos.length) {
+    throw ArgumentError('Lote fuera del banco');
+  }
+  return [for (var i = numero - 1; i < casos.length; i += total) casos[i]];
+}

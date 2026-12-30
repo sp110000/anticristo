@@ -10,6 +10,20 @@ void main() {
     expect(casos.map((c) => c.objetivo).toSet(), hasLength(300));
   });
 
+  test('lotes disjuntos, completos y sin selecciones parciales accidentales', () {
+    final ids = <String>{};
+    for (var i = 1; i <= 10; i++) {
+      final lote = seleccionarCasos('all', lote: '$i/10');
+      expect(lote, hasLength(30));
+      for (final c in lote) {
+        expect(ids.add(c.id), isTrue);
+      }
+    }
+    expect(ids, casos.map((c) => c.id).toSet());
+    expect(() => seleccionarCasos('web,fallo-0'), throwsArgumentError);
+    expect(() => seleccionarCasos('web', lote: '0/10'), throwsArgumentError);
+  });
+
   for (final grupo in familias.keys) {
     test('contratos de copia y juez independiente · $grupo', () async {
       for (final caso in casos.where((c) => c.id.startsWith('$grupo-'))) {

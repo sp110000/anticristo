@@ -1,9 +1,10 @@
-const { chromium } = require('playwright');
+const { chromium, firefox } = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {execFileSync} = require('node:child_process');
-(async()=>{
- const browser=await chromium.launch();
+async function comprobar(motor) {
+ console.log('Code ·', motor.name());
+ const browser=await motor.launch();
  try {
    const page=await browser.newPage({viewport:{width:390,height:840}});
    page.on('pageerror',e=>console.error(e));
@@ -111,4 +112,5 @@ with zipfile.ZipFile(sys.argv[1],'w',allowZip64=True) as z:
    }
    console.log('QuickJS, ZIP y git apply correctos');
  }finally{await browser.close();}
-})().catch(e=>{console.error(e);process.exitCode=1});
+}
+(async()=>{ for (const motor of [chromium, firefox]) await comprobar(motor); })().catch(e=>{console.error(e);process.exitCode=1});

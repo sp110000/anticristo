@@ -21,11 +21,9 @@ Future<void> main(List<String> args) async {
       .transform(const LineSplitter()));
   try {
     Future<void> medir(String seleccion, {bool estricto = false}) async {
-      final ids = seleccion.split(',').toSet();
-      final casos = matrizCode().where((c) => ids.contains('all') ||
-          ids.contains(c.id) || ids.contains(c.id.split('-').first)).toList();
-      if (casos.isEmpty) throw ArgumentError('Selección vacía de CODE_MATRIX');
+      final casos = seleccionarCasos(seleccion, lote: Platform.environment['CODE_SHARD']);
       var aprobados = 0;
+      var errores = 0;
       for (final caso in casos) {
         final reloj = Stopwatch()..start();
         final copia = MemoryRepo(Map.of(caso.archivos));
@@ -49,6 +47,7 @@ Future<void> main(List<String> args) async {
               .ejecutar(caso.objetivo, caso.dato == null ? ModoCode.programar : ModoCode.preguntar);
           correcto = caso.acepta(copia.files, r.respuesta);
         } catch (e) {
+          errores++;
           stderr.writeln('${caso.id} · $e');
         }
         if (correcto) aprobados++;
@@ -61,11 +60,11 @@ Future<void> main(List<String> args) async {
         })}');
       }
       stdout.writeln('CODE_MATRIX_TOTAL $aprobados/${casos.length}');
-      if (estricto && aprobados != casos.length) exitCode = 1;
+      if (errores != 0 || (estricto && aprobados != casos.length)) exitCode = 1;
     }
     final seleccion = Platform.environment['CODE_MATRIX'];
     if (seleccion != null) {
-      await medir(seleccion, estricto: true);
+      await medir(seleccion, estricto: Platform.environment['CODE_REPORT_ONLY'] != '1');
       return;
     }
     const name = 'lib/services/code/context_policy.dart';
