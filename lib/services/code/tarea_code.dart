@@ -870,13 +870,15 @@ class TareaCode extends _Nucleo
       _restaurar(mejor);
       ok = (await _probar()).passed;
     }
-    // Aunque no pase, mejor entregar código que se puede ejecutar que uno a medias.
+    // Aunque no pase, mejor entregar lo que más se acerca que lo último que se probó.
     final carga = _queCarga;
     if (!ok && carga != null && hayPruebas && _cambiados.isNotEmpty &&
         !mismaFoto(carga, _copia()) && !stopped()) {
       final t = await _probar();
-      if (!t.passed && _noCarga.hasMatch(t.output)) {
-        log('La última versión no se puede ejecutar: se deja la anterior, que sí.');
+      final roto = _noCarga.hasMatch(t.output);
+      if (!t.passed && (roto || _queCarga == carga && _Edicion._cuantosFallan(t.output) > _queCargaFalla)) {
+        log(roto ? 'La última versión no se puede ejecutar: se deja la anterior, que sí.'
+            : 'Se deja la versión que menos pruebas falla.');
         _restaurar(carga);
         ultimo = await _probar();
       }
@@ -935,7 +937,7 @@ class TareaCode extends _Nucleo
       }
       if (_fallos.isNotEmpty) evidencia.add(abierto ?? _cierre);
       if (_soloSeguridad && _fallos.isEmpty) evidencia.add(_sinDemostrar);
-      final ejemplos = _cumplidos.where((c) => c.delEncargo).length;
+      final ejemplos = {for (final c in _cumplidos) if (c.delEncargo) c.llama}.length;
       if (abierto != null) {
         ok = false;
       } else if (obra != null) {
@@ -947,14 +949,19 @@ class TareaCode extends _Nucleo
               : 'La app no compila:\n${ProjectTeam.clip(_compilada!.output, 600)}');
           if (!_compilada!.passed) duda = ok = false;
         }
-        ok = ok && ejemplos > 0 && _incumplidos.isEmpty;
+        // Con uno solo no se sabe si cumple la regla o solo ese caso: medido con
+        // Gemma, «"aaab" da "a3b1"» salía bien y las eñes mal.
+        ok = ok && ejemplos > 1 && _incumplidos.isEmpty;
         if (ok) duda = false;
         if (_incumplidos.isNotEmpty) {
           evidencia.add('No cumple este caso, sacado del encargo. Mira quién tiene razón:\n'
               '${_incumplidos.first.texto}');
         }
-        evidencia.add(ejemplos > 0
+        evidencia.add(ejemplos > 1
             ? 'Cumple los $ejemplos ejemplos que da tu encargo.'
+            : ejemplos == 1
+            ? 'Cumple el ejemplo que da tu encargo. Con uno solo no se da por verificado: '
+                'añade otro distinto, con algo raro (vacío, tildes, repetidos).'
             : 'Nadie ajeno al modelo lo ha comprobado. Añade al encargo un ejemplo, como '
                 '«f(2) devuelve 4», y se usará como prueba.');
       } else if (_soloSeguridad) {

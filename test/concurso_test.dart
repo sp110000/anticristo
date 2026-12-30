@@ -89,4 +89,49 @@ void main() {
     expect(t2.concursos, 0, reason: 'el motor no pudo: ronda normal');
     expect(pedidas, isNotEmpty);
   }, skip: skip);
+
+  // Medido con Gemma (js-descuento): iba por un fallo, las cuatro respuestas devolvían
+  // el código original y se perdía lo ya corregido.
+  group('el código que hay también compite', () {
+    MemoryRepo dos() => MemoryRepo({
+          'src/m.js': 'exports.a = () => 0;\nexports.b = () => 0;\n',
+          'test/m.test.js': "const test = require('node:test');\nconst t = require('node:assert');\n"
+              "const m = require('../src/m');\n"
+              "test('a', () => t.equal(m.a(), 1));\ntest('b', () => t.equal(m.b(), 2));\n",
+        });
+    String m(String a, String b) => write('src/m.js', 'exports.a = () => $a;\nexports.b = () => $b;');
+
+    Future<(String, List<String>, int)> corre(List<List<String>> tandas) async {
+      final r = dos(), registro = <String>[];
+      var n = 0;
+      final t = TareaCode(r, const ContextPolicy(8192),
+          (s, x, {maxTokens, temperatura}) async =>
+              x.contains('sin código, un plan') ? '1. Corregir a y b.' : m('1', '0'),
+          registro.add, () => false,
+          varios: (s, x, temperaturas, {gramatica, maxTokens}) async => [
+                for (final p in tandas[n++ % tandas.length]) (texto: p, cortada: false)
+              ])
+        ..aFondo = false;
+      await t.ejecutar('Las pruebas fallan. Corrige el código', ModoCode.programar);
+      return (r.files.contents('src/m.js'), registro, n);
+    }
+
+    test('si todas lo empeoran, se queda', () async {
+      final (codigo, registro, _) = await corre([[m('0', '9'), m('0', '8'), m('0', '0')]]);
+      expect(codigo, contains('exports.a = () => 1'), reason: registro.join('\n'));
+      expect(registro.join('\n'), contains('ninguna mejora lo que hay'));
+    }, skip: skip);
+
+    test('y si una lo mejora, gana', () async {
+      final (codigo, _, tandas) = await corre([[m('0', '9'), m('1', '2')]]);
+      expect(codigo, allOf(contains('a = () => 1'), contains('b = () => 2')));
+      expect(tandas, 1);
+    }, skip: skip);
+
+    test('cuatro respuestas iguales: la siguiente es una sola', () async {
+      final (_, registro, tandas) = await corre([[m('1', '7'), m('1', '7')]]);
+      final pruebas = registro.where((l) => l.startsWith('Ejecutando')).length;
+      expect(tandas, lessThan(pruebas), reason: registro.join('\n'));
+    }, skip: skip);
+  });
 }

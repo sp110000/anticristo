@@ -206,7 +206,7 @@ void main() {
       expect(Edicion.aplicar('a();\nb();\na();\n', 'a();', 'c();').motivo,
           allOf(contains('2 veces'), contains('1: a();'), contains('3: a();')));
       expect(Edicion.aplicar('// esto ya está hecho aquí\n', 'viejo de antes', '// esto ya está hecho aquí').motivo,
-          contains('parece hecho'));
+          allOf(contains('no ha cambiado nada'), contains('es otra')));
       expect(Edicion.aplicar(t, 'no tiene nada que ver con ello', 'z').motivo, isNot(contains('parecido')));
     });
 

@@ -401,7 +401,7 @@ mixin _Edicion on _Nucleo {
     final c = r.passed ? await _comprobar() : null;
     final fin = c == null || c.passed ? r : c;
     final ahora = _copia();
-    if (_cambiados.isNotEmpty && !_noCarga.hasMatch(fin.output)) _queCarga = ahora;
+    if (_cambiados.isNotEmpty && !_noCarga.hasMatch(fin.output)) _apuntar(ahora, _cuantosFallan(fin.output));
     if (fin.passed) {
       vigilante.guarda('pasa las pruebas', ahora, 2);
       _aprender(ahora);
@@ -417,8 +417,24 @@ mixin _Edicion on _Nucleo {
 
   (String, Foto)? _fallaba;
 
-  /// Lo último cambiado que se pudo ejecutar, aunque no pasara.
+  /// De lo cambiado que se pudo ejecutar, lo que menos falla. Si empatan, lo último.
   Foto? _queCarga;
+  int _queCargaFalla = 0;
+
+  /// Con otras pruebas la cuenta no se puede comparar: vale lo último.
+  void _apuntar(Foto f, int fallos) {
+    Set<String> pruebas(Foto x) => {for (final n in x.keys) if (Proteccion.esPrueba(n)) n};
+    final m = _queCarga;
+    if (m != null && fallos > _queCargaFalla) {
+      final a = pruebas(m), b = pruebas(f);
+      if (a.length == b.length && a.containsAll(b)) return;
+    }
+    _queCarga = f;
+    _queCargaFalla = fallos;
+  }
+
+  static int _cuantosFallan(String salida) =>
+      RegExp(r'^\s*(?:not ok|FAIL|--- FAIL|ERROR)\b|\[E\]', multiLine: true).allMatches(salida).length;
 
   /// Antes fallaba, se cambió esto y ahora pasa todo: se recuerda el arreglo.
   void _aprender(Foto ahora) {

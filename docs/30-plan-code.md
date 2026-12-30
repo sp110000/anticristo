@@ -5,9 +5,9 @@ día y el orden para resolverlos.
 
 **Estado (30/12/2026, sin publicar).** Hecho y con pruebas: F1–F7, D1, D2, C1–C5, T1–T5, V1–V3,
 M3 (sin el proyecto Flutter con paquetes) y M4. V4 no se ha intentado. T6 está escrito y **sin
-probar** en Windows ni macOS. P2 necesita equipos reales. M1, M2 y P1 están **en curso** en `banco.yml` (1.24.5, esta versión y
-OpenCode 1.19.6, con tres modelos): hasta que esté la tabla en `docs/23`, no se sabe si el agente
-resuelve más que antes ni más que OpenCode.
+probar** en Windows ni macOS. P2 necesita equipos reales. M1 y M2 están en `docs/23`: con tres modelos
+pequeños, OpenCode resuelve 30 de 129 y Code 87 (82 con la edición nueva, que se ha corregido y se
+vuelve a medir: P1).
 T7 hecho: Codex 0.180.0 completa un encargo contra `/v1/responses`, con respuestas fijas en vez de un
 modelo. Además, las órdenes claras de archivos se cumplen sin modelo.
 

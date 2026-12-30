@@ -390,6 +390,7 @@ Future<void> run(List<String> original) async {
     // Pasan las pruebas, pero esa forma de trabajar no comprueba el encargo.
     var pasan = false;
     TareaCode? agente;
+    var adelantado = false; // el parche de --patch ya se escribió a mitad
     if (action == 'task' || action == 'plan') {
       if (action == 'task') sesion.interrumpida = goal;
       void registro(String t) {
@@ -399,7 +400,13 @@ Future<void> run(List<String> original) async {
 
       agente = TareaCode(repo, policy, generate, registro, stopped,
           conMemoria: conMemoria, medidor: motor.medidor, guiado: motor.guiado, varios: motor.varios)
-        ..aFondo = !rapido;
+        ..aFondo = !rapido
+        // Desde que pasa las pruebas hay algo que revisar, aunque se corte luego.
+        ..alPasar = () {
+          if (parche == null) return;
+          File(parche).writeAsStringSync(repo.parche());
+          adelantado = true;
+        };
       tarea = await agente.ejecutar(
           goal, action == 'plan' ? ModoCode.planificar : ModoCode.programar, continua: continuar);
       report(tarea.respuesta);
@@ -429,8 +436,12 @@ Future<void> run(List<String> original) async {
       report(result);
       pasan = agent.verified;
     }
-    if (parche != null && files.conCambios) {
-      File(parche).writeAsStringSync(repo.parche());
+    if (parche != null) {
+      if (files.conCambios) {
+        File(parche).writeAsStringSync(repo.parche());
+      } else if (adelantado) {
+        File(parche).deleteSync();
+      }
     }
     if (medidas != null) {
       File(medidas).writeAsStringSync(jsonEncode({

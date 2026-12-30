@@ -103,10 +103,43 @@ De 65 a 81 de 129: 18 ganados y 2 perdidos (`js-iniciales` con Qwen2.5 y `js-ran
 Gemma). En los 16 encargos de proyectos nuevos y de otros lenguajes (`nuevo-*`, `otro-*`) no hay
 mejora: 27 de 48 antes y ahora. Lo ganado viene de los demás.
 
-⚠️ **OpenCode sacó 29 de 129 en esa pasada, y esa cifra no vale.** Dentro de la jaula sin
-internet le faltaba `ripgrep`, que él descarga, y en 22 encargos no pudo buscar. Además le servía
-el modelo nuestra API, que entonces no usaba el formato de herramientas de cada modelo (ya sí, `docs/24-api-local.md`): en 16 la llamada llegó
-como texto. El comparador ya exige `rg` y usa el `llama-server` oficial. Se repite.
+### Comparación con OpenCode, 30-12-2026
+
+Los mismos 43 encargos, modelos, tiempo y juez, en la CI (`52772609304`). OpenCode 1.19.6 va con su
+configuración normal, el `llama-server` oficial y `ripgrep`. «Antes» es `4d18235` y «edición nueva»
+añade la edición tolerante, el concurso de propuestas y los ejemplos del encargo (hasta `b3361b7`).
+
+| Modelo | OpenCode | Antes | Edición nueva |
+|---|---|---|---|
+| Gemma 4 E2B | 12 (92 s) | 31 (159 s) | 29 (161 s), 1 falso «verificado» |
+| Qwen2.5 Coder 3B | 0 (32 s) | 21 (167 s) | 20 (162 s) |
+| Qwen3.5 4B | 18 (748 s) | 35 (223 s) | 33 (233 s) |
+| **Total, de 129** | **30** | **87** | **82** |
+
+Entre paréntesis, la mediana de tiempo por encargo.
+
+Qué dice y qué no:
+
+- Con estos tres modelos pequeños, en CPU y sin internet, Code resuelve más del doble que OpenCode. **No dice
+  nada de modelos grandes**, para los que está pensado OpenCode.
+- El 0 de Qwen2.5 Coder no es un fallo del montaje: ese modelo escribe las llamadas a herramientas como
+  texto normal, también con el servidor oficial, y OpenCode no las ejecuta. En los 43 no hubo ninguna acción.
+- Los encargos son nuestros y se han usado para mejorar Code, así que juegan a su favor. Falta
+  una comparación con encargos ajenos (`tool/banco_real.py`).
+- `4d18235` sacó 81 en la pasada anterior y 87 en esta: con el mismo código cambian 14 encargos.
+  Una diferencia de 5 no demuestra nada.
+
+**La edición nueva no cumplía la regla** (no resolver menos y ningún falso más), y los registros
+dicen por qué:
+
+| Causa | Arreglo |
+|---|---|
+| El concurso se quedaba con la mejor propuesta aunque fuera peor que el código que ya había (`js-descuento`, Gemma) | Ese código también compite |
+| 33 de 61 tandas de cuatro respuestas daban una sola o ninguna distinta: tiempo tirado, y los agotados pasaron de 3 a 10 | Tras una así, el paso siguiente es una sola respuesta |
+| «Ese cambio parece hecho»: el modelo daba por arreglado un archivo que seguía mal | Dice que no ha cambiado nada y que la línea es otra |
+| Con un solo ejemplo del encargo, un proyecto nuevo salía «verificado» (`otro-rs`, Gemma: bien «aaab», mal las eñes) | Hacen falta dos distintos |
+| Si se cortaba tras pasar las pruebas, el parche se perdía (`js-precio`, Qwen3.5) | `--patch` se escribe en cuanto pasan |
+| Al agotar los intentos entregaba lo último, no lo mejor | Entrega lo que menos pruebas falla |
 
 Contenedor Linux de 4 vCPU y 15 GB, sin GPU y sin red. Encargos de
 `tool/banco_code.py`, juzgados con pruebas reservadas que el modelo no ve. Una

@@ -39,7 +39,7 @@ abstract final class Edicion {
 
   static ResultadoEdicion aplicar(String fuente, String viejo, String nuevo) {
     if (viejo.trim().isEmpty) return const ResultadoEdicion.fallo('Falta el texto que hay que cambiar.');
-    if (viejo == nuevo) return const ResultadoEdicion.fallo('El texto nuevo es igual que el viejo.');
+    if (viejo == nuevo) return const ResultadoEdicion.fallo('El texto nuevo es igual que el viejo: no cambia nada. En el segundo va la línea ya corregida.');
     final v = fuente.replaceAll('\r\n', '\n');
     final busca = viejo.replaceAll('\r\n', '\n');
     var pone = nuevo.replaceAll('\r\n', '\n');
@@ -158,7 +158,10 @@ abstract final class Edicion {
 
   static String _pista(String v, String busca, String pone) {
     if (pone.trim().length >= 20 && llano(v).contains(llano(pone))) {
-      return 'El texto nuevo ya está en el archivo: ese cambio parece hecho.';
+      // «Parece hecho» era lo que se decía antes, y un modelo pequeño daba por
+      // arreglado un archivo que seguía mal.
+      return 'El archivo ya tiene tu texto nuevo y no tiene el viejo, así que no ha cambiado nada. '
+          'Si algo sigue fallando, la línea que hay que cambiar es otra.';
     }
     const no = 'Ese texto no está en el archivo.';
     String clave(String l) => llano(l).replaceAll(RegExp(r'\s+'), ' ').trim();

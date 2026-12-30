@@ -8,6 +8,10 @@
 // motor las genera en el mismo lote, por bastante menos que una detrás de otra), se
 // aplica cada una desde el mismo punto y gana la que las pruebas y los ejemplos de la
 // persona dan por mejor. El modelo nunca juzga.
+//
+// El código que ya había también compite: si ninguna lo mejora, se queda. Y si todas
+// las respuestas son la misma, el modelo no tiene más ideas para esa pregunta: pedir
+// otra tanda igual solo gasta tiempo, y el paso siguiente vuelve a ser una respuesta.
 part of '../tarea_code.dart';
 
 /// Hasta dónde llega una propuesta, de peor a mejor.
@@ -27,8 +31,10 @@ class _Propuesta {
   TestResult? resultado;
   _Propuesta(this.archivos, this.ronda, {required this.tocaPruebas});
 
-  bool mejorQue(_Propuesta o) =>
-      nota != o.nota ? nota.index > o.nota.index : fallos < o.fallos;
+  bool mejorQue(_Propuesta o) => _mejor((nota, fallos), (o.nota, o.fallos));
+
+  static bool _mejor((_Nota, int) a, (_Nota, int) b) =>
+      a.$1 != b.$1 ? a.$1.index > b.$1.index : a.$2 < b.$2;
 }
 
 mixin _Concurso on _Contraste {
@@ -36,13 +42,18 @@ mixin _Concurso on _Contraste {
   static const _cuantas = 4;
   int _concursos = 0;
 
+  /// La última tanda dio propuestas distintas.
+  bool _variado = true;
+
   /// Un paso que ya ha salido mal una vez. Compite si el motor sabe generar varias y
   /// hay con qué juzgarlas; si no, es una [_ronda] normal. La primera del concurso es la
   /// misma respuesta que daría esa ronda. Deja aplicada la mejor.
   Future<({int cambios, String notas, String? fin})> _otroIntento(String paso,
       {required String falloInicial, String? destino, bool solo = false, double? temperatura}) async {
     final pedir = varios;
-    if (pedir == null || !repo.puedeProbar || !repo.canTest) {
+    final toca = _variado;
+    _variado = true;
+    if (pedir == null || !toca || !repo.puedeProbar || !repo.canTest) {
       return _ronda(paso, destino: destino, solo: solo, temperatura: temperatura);
     }
     final primera = _temperatura(temperatura) ?? 0;
@@ -59,6 +70,7 @@ mixin _Concurso on _Contraste {
     }
 
     final partida = _copia();
+    final antes = _notaDe(partida, falloInicial);
     final propuestas = <String, _Propuesta>{};
     ({int cambios, String notas, String? fin})? sinCambios;
     final (estancado, cortadas) = (_estancado, _cortadas);
@@ -68,7 +80,7 @@ mixin _Concurso on _Contraste {
       final r = await _enSilencio(() => _aplicar(s.texto, cortada: s.cortada, destino: destino, solo: solo));
       if (stopped()) break;
       final nuevo = _copia();
-      if (r.cambios == 0 || mismaFoto(nuevo, partida) || _soloDocs) {
+      if (r.cambios == 0 || !_files.conCambios || mismaFoto(nuevo, partida) || _soloDocs) {
         sinCambios ??= r.cambios == 0 ? r : null;
       } else {
         propuestas.update(repo.parche(), (p) => p..votos += 1,
@@ -80,6 +92,7 @@ mixin _Concurso on _Contraste {
     _estancado = estancado;
     _cortadas = cortadas;
     if (stopped()) return (cambios: 0, notas: '', fin: null);
+    _variado = propuestas.length > 1;
     if (propuestas.isEmpty) {
       _estancado++;
       log('Ninguna de las ${salidas.length} propuestas cambia el código.');
@@ -101,9 +114,20 @@ mixin _Concurso on _Contraste {
       if (p == mejor || p.mejorQue(mejor)) mejor = p;
       if (mejor.nota == _Nota.cumple) break;
     }
+    _concursos++;
+    if (antes != null && _Propuesta._mejor(antes, (mejor.nota, mejor.fallos))) {
+      _files.volver(partida, repo.original);
+      _estancado++;
+      log('Concurso · ${salidas.length} propuestas, ${orden.length} distintas: ninguna mejora lo que hay.');
+      return (
+        cambios: 0,
+        notas: 'Tu último cambio no se ha guardado: dejaba el código peor. Daba este resultado:\n'
+            '${ProjectTeam.clip(mejor.resultado?.output ?? '', 500)}',
+        fin: null
+      );
+    }
     _files.volver(mejor.archivos, repo.original);
     if (mejor.resultado case final t?) _sabido = (repo.parche(), t);
-    _concursos++;
     _estancado = 0;
     log('Concurso · ${salidas.length} propuestas, ${orden.length} distintas: ${switch (mejor.nota) {
       _Nota.cumple => 'una pasa las pruebas',
@@ -121,11 +145,28 @@ mixin _Concurso on _Contraste {
       p.nota = e == null || e.pasa ? _Nota.cumple : _Nota.sinEjemplo;
       return;
     }
-    p.nota = _noCarga.hasMatch(t.output)
-        ? _Nota.noCarga
-        : _rompeOriginales(t.output, falloInicial) ? _Nota.rompe : _Nota.falla;
-    p.fallos = RegExp(r'^\s*(?:not ok|FAIL|--- FAIL|ERROR)\b|\[E\]', multiLine: true).allMatches(t.output).length;
+    final (nota, fallos) = _puntuar(t.output, falloInicial);
+    p
+      ..nota = nota
+      ..fallos = fallos;
   }
+
+  /// Lo que vale el código del que se parte, o `null` si es el original: lo que lo
+  /// empeore se deshace en el bucle, que le explica al modelo qué ha roto.
+  (_Nota, int)? _notaDe(Foto partida, String falloInicial) {
+    if (!_files.conCambios) return null;
+    return switch (_fallaba) {
+      (final salida, final f) when mismaFoto(f, partida) => _puntuar(salida, falloInicial),
+      _ => null,
+    };
+  }
+
+  (_Nota, int) _puntuar(String salida, String falloInicial) => (
+        _noCarga.hasMatch(salida)
+            ? _Nota.noCarga
+            : _rompeOriginales(salida, falloInicial) ? _Nota.rompe : _Nota.falla,
+        _Edicion._cuantosFallan(salida)
+      );
 
   Future<T> _enSilencio<T>(Future<T> Function() f) async {
     _callado = true;

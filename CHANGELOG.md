@@ -15,10 +15,12 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - El cambio se enseña en cuanto pasan las pruebas. Modos Rápido y A fondo. Los ejemplos de la persona se ejecutan y resuelven la duda.
 - Varias sesiones por proyecto. Cerrar no pierde los cambios sin guardar.
 - Los límites de respuestas y tiempo son de cada parte, y una respuesta cortada se pide otra vez con más sitio.
-- Si nada pasa las pruebas, entrega la última versión que se puede ejecutar.
+- Si nada pasa las pruebas, entrega la versión que menos falla.
 - Una orden mal escrita por el modelo ya no se guarda como si fuera el código de una prueba, y tras razonar no puede quedarse escribiendo líneas en blanco.
 - El ejemplo que trae un encargo («3725 da '1:02:05'») guía la corrección desde el primer intento y sirve de prueba si el modelo no sabe escribirla. Si el texto describe el fallo («da 2 y debe dar 20»), cuenta lo que debe dar.
-- Cuando un cambio falla, el modelo da hasta cuatro propuestas a la vez y se queda la que pasa las pruebas y cumple tu ejemplo. En Linux, Windows y macOS; cuestan bastante menos que pedirlas de una en una.
+- Cuando un cambio falla, el modelo da hasta cuatro propuestas a la vez y se queda la que pasa las pruebas y cumple tu ejemplo. En Linux, Windows y macOS; cuestan bastante menos que pedirlas de una en una. Si ninguna mejora lo que había, no cambia nada.
+- Un proyecto nuevo solo sale «verificado» si cumple al menos dos ejemplos tuyos distintos.
+- `task --patch` guarda el parche en cuanto pasan las pruebas, aunque luego se corte.
 - Commits con el nombre de la persona y en `git worktree`.
 - Si has cambiado el mismo archivo por otro lado, guardar une los dos cambios. Antes se negaba. Si coinciden en la misma línea, lo dice y no toca nada. Lo mismo al recuperar una sesión.
 - Los archivos de Windows conservan sus finales de línea al editarlos.
@@ -35,7 +37,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ### API local
 - `POST /v1/responses`, la que usa Codex, y `usage` en las respuestas.
-- Cada modelo recibe las herramientas en su propio formato y sus llamadas salen siempre bien formadas.. `response_format` ahora obliga de verdad la forma de la respuesta. No en iOS.
+- Cada modelo recibe las herramientas en su propio formato y sus llamadas salen siempre bien formadas. `response_format` ahora obliga de verdad la forma de la respuesta. No en iOS.
 - Un archivo con marcas del modelo dentro ya no puede hacerse pasar por instrucciones en estas peticiones.
 - Las llamadas a herramientas que un modelo escribe sin su marca (Qwen 2.5 Coder) llegan como llamadas y no como texto.
 
