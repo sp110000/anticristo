@@ -14,6 +14,7 @@ Versión 1.24.5 y lo que figura en «Sin publicar» del `CHANGELOG.md`; estado d
 |---|---|
 | Flujo del agente (plan, edición, pruebas, repaso) | `lib/services/code/tarea_code.dart` |
 | Partes del agente: estado, edición, archivos, contraste, seguridad, proyecto nuevo, consulta | `lib/services/code/tarea/` |
+| Varias propuestas a la vez cuando la primera falla, y quién gana | `tarea/concurso.dart` (motor: `packages/vierordt_llm/src/candidatos.cpp`) |
 | Cambios de la copia: crear, modificar, borrar, mover | `cambios.dart`, `mudanza.dart`, `orden_archivo.dart` |
 | Qué archivos protegidos deja tocar el encargo | `permisos.dart` |
 | Límites de respuestas y tiempo de cada parte | `medidor.dart`, `context_policy.dart` |

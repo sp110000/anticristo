@@ -36,6 +36,8 @@ class _Guion implements MotorConsola {
   @override
   GenerarGuiado? get guiado => null;
   @override
+  GenerarVarios? get varios => null;
+  @override
   Future<String> generar(String s, String x, {int? maxTokens, double? temperatura}) async {
     peticiones.add('$s\n$x');
     return responde('$s\n$x');

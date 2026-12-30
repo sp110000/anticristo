@@ -106,28 +106,55 @@ mixin _Edicion on _Nucleo {
   /// código, sin JSON, se toma como contenido de ese archivo.
   Future<({int cambios, String notas, String? fin})> _ronda(String paso,
       {String? destino, bool solo = false, double? temperatura, int? maxTokens}) async {
-    // Lo que no cupo la última vez necesita más sitio.
-    final sitio = _cortadas == 0
-        ? maxTokens
-        : math.min((maxTokens ?? policy.salida) * 2, policy.tokens ~/ 2);
-    // Si repite la misma respuesta, el siguiente intento explora un poco más.
     final salida = await _pedir(paso,
-        maxTokens: sitio,
-        // Una herramienta externa admite cualquier argumento: ahí va libre.
-        gramatica: solo ? GramaticaCode.codigo : _herramientasMcp.isNotEmpty ? null : GramaticaCode.acciones(
-            _files.names.where(_puede), _files.names, bloque: destino != null,
-            borra: Permisos.borra(_objetivo), mueve: Permisos.mueve(_objetivo)),
-        temperatura: math.max(_repetidas, _estancado) == 0
-            ? temperatura
-            : math.min(0.8, 0.2 + math.max(_repetidas, _estancado) * .2));
+        maxTokens: _sitio(maxTokens),
+        gramatica: _gramatica(destino, solo),
+        temperatura: _temperatura(temperatura));
     if (stopped()) return (cambios: 0, notas: '', fin: null);
     _repetidas = salida.trim() == _anterior ? _repetidas + 1 : 0;
     _anterior = salida.trim();
+    return _aplicar(salida, cortada: medidor.cortada, destino: destino, solo: solo);
+  }
+
+  /// Lo que no cupo la última vez necesita más sitio.
+  int? _sitio(int? maxTokens) => _cortadas == 0
+      ? maxTokens
+      : math.min((maxTokens ?? policy.salida) * 2, policy.tokens ~/ 2);
+
+  /// Si repite la misma respuesta, el siguiente intento explora un poco más.
+  double? _temperatura(double? pedida) => math.max(_repetidas, _estancado) == 0
+      ? pedida
+      : math.min(0.8, 0.2 + math.max(_repetidas, _estancado) * .2);
+
+  /// Una herramienta externa admite cualquier argumento: ahí va libre.
+  String? _gramatica(String? destino, bool solo) => solo
+      ? GramaticaCode.codigo
+      : _herramientasMcp.isNotEmpty ? null : GramaticaCode.acciones(
+          _files.names.where(_puede), _files.names, bloque: destino != null,
+          borra: Permisos.borra(_objetivo), mueve: Permisos.mueve(_objetivo));
+
+  /// La misma pregunta que haría [_ronda], con varias respuestas a la vez.
+  Future<List<Respuesta>> _pedirVarias(String paso, List<double> temperaturas,
+      {String? destino, bool solo = false}) async {
+    final sitio = _sitio(null);
+    final sistema = _sistema, entrada = _entrada(paso, maxTokens: sitio);
+    vigilante.empieza(_papel);
+    medidor.empieza();
+    alDelegar?.call(_papel, vigilante.gasto[_papel]!);
+    final r = await varios!(sistema, entrada, temperaturas,
+        gramatica: _gramatica(destino, solo), maxTokens: sitio);
+    if (r.isNotEmpty) vigilante.responde(r.first.texto);
+    return r;
+  }
+
+  /// Aplica a la copia de trabajo las acciones que trae [salida].
+  Future<({int cambios, String notas, String? fin})> _aplicar(String salida,
+      {required bool cortada, String? destino, bool solo = false}) async {
     var acciones = AccionModelo.leerTodas(salida);
     var suelto = destino == null ? null : AccionModelo.bloque(salida);
     if (suelto != null && AccionModelo.esOrden(suelto)) suelto = null;
     String? cortado;
-    if (medidor.cortada && AccionModelo.incompleta(salida)) {
+    if (cortada && AccionModelo.incompleta(salida)) {
       _cortadas++;
       (acciones, cortado) = AccionModelo.enteras(acciones);
       cortado ??= destino ?? '';
@@ -362,7 +389,11 @@ mixin _Edicion on _Nucleo {
 
   Future<TestResult> _probar() async {
     if (_files.conCambios) log('Ejecutando las pruebas…');
-    final r = await repo.test();
+    final r = switch (_sabido) {
+      (final parche, final t) when parche == repo.parche() => t,
+      _ => await repo.test(),
+    };
+    _sabido = null;
     log('${r.passed ? 'PRUEBAS OK' : 'PRUEBAS FALLIDAS'}'
         '${_cambiados.isEmpty ? ' · antes de cambiar nada' : ''}\n${r.output}');
     if (stopped()) return r;
@@ -380,6 +411,9 @@ mixin _Edicion on _Nucleo {
     }
     return fin;
   }
+
+  /// Resultado que acaba de dar el concurso con exactamente este parche.
+  (String, TestResult)? _sabido;
 
   (String, Foto)? _fallaba;
 

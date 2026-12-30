@@ -275,6 +275,7 @@ Ctrl+C para el encargo en curso.''';
           conMemoria: conMemoria,
           medidor: m.medidor,
           guiado: m.guiado,
+          varios: m.varios,
           indice: _indice,
           externas: externas,
           permiso: (h, a) => _si('¿Permitir ${h.id} con $a?'),

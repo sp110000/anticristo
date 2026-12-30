@@ -3,8 +3,8 @@
 //
 // vierordt_llm.cpp — implementación de la interfaz estable sobre llama.cpp.
 //
-// ÚNICO fichero que toca la API C de llama.cpp. Al subir el submódulo
-// `src/llama.cpp`, adapta aquí lo que cambie (ver README del paquete).
+// Con `candidatos.cpp` y `reparto.cpp`, lo único que toca la API C de llama.cpp. Al subir
+// `src/llama.cpp`, adapta ahí lo que cambie (ver README del paquete).
 
 #include "vierordt_llm.h"
 
@@ -35,39 +35,7 @@
 #endif
 #include "ggml-backend.h"
 
-struct vllm_model {
-  llama_model *model = nullptr;
-  llama_context *ctx = nullptr;
-  const llama_vocab *vocab = nullptr;
-  std::string chat_template;
-  bool has_template = false;
-  int32_t n_batch = 512;
-  std::atomic<bool> stop{false};
-  // Tokens que hay AHORA en la caché KV (secuencia 0), en orden de posición.
-  // Permite reutilizar el prefijo común entre peticiones: el prompt de sistema
-  // y los turnos previos no se vuelven a evaluar.
-  std::vector<llama_token> kv_tokens;
-  int32_t last_reused = 0;
-  int32_t last_prompt = 0;
-  bool last_truncated = false;
-  // Arquitecturas con estado recurrente (Qwen3.5, Mamba, Jamba…): su memoria no
-  // se puede recortar a voluntad. Se guardan copias del estado durante el
-  // prefill y se vuelve a la más cercana, en vez de releer el prompt entero.
-  struct punto {
-    int32_t n;  // tokens evaluados cuando se guardó
-    std::vector<uint8_t> datos;
-    bool fijo;  // donde divergió la última petición: el más útil
-  };
-  bool recurrente = false;
-  std::vector<punto> puntos;  // ordenados por n
-  // Borrador por copia (prompt lookup): tokens propuestos por paso, 0 = no.
-  int32_t max_borrador = 0;
-  std::string gramatica;  // GBNF, vacía = sin restricción
-  int32_t last_aceptados = 0;
-  int32_t last_propuestos = 0;
-  reparto sitio;
-  std::string donde;
-};
+#include "motor.h"
 
 static constexpr int32_t kBorrador = 12;
 // Cada token de marcha atrás cuesta una copia del estado (62 MB en Qwen3.5 4B).
@@ -231,7 +199,7 @@ static void quiet_log(enum ggml_log_level level, const char *text, void *) {
   if (todo || level == GGML_LOG_LEVEL_ERROR) fputs(text, stderr);
 }
 
-static bool abort_cb(void *data) {
+bool abort_cb(void *data) {
   return static_cast<vllm_model *>(data)->stop.load();
 }
 
@@ -262,7 +230,6 @@ static void init_backends() {
 
 }
 
-extern "C" {
 
 int32_t vllm_abi_version(void) { return VLLM_ABI_VERSION; }
 
@@ -381,6 +348,7 @@ vllm_model *vllm_load(const char *path, vllm_params p, char *err,
   // Marcha atrás de unos pocos tokens en estados recurrentes. llama.cpp la
   // pone a 0 si la arquitectura no la admite: entonces no hay borrador.
   if (m->recurrente) cp.n_rs_seq = kBorradorRecurrente;
+  m->cp = cp;
   m->ctx = llama_init_from_model(model, cp);
   if (!m->ctx) {
     set_err(err, err_len, "no se pudo crear el contexto (¿memoria insuficiente?)");
@@ -558,17 +526,18 @@ static int32_t prefill(vllm_model *m, llama_batch_ext *batch,
 // o en la respuesta), propone los que les siguieron. Al reescribir código, casi
 // todo es copia del archivo. Es solo una propuesta: cada token se comprueba
 // con el modelo, que decide igual que sin borrador (salvo redondeo por lotes).
-static void proponer(const std::vector<llama_token> &h, int32_t max,
-                     std::vector<llama_token> &out) {
+void proponer(const std::vector<llama_token> &h, const std::vector<llama_token> &donde,
+              int32_t max, std::vector<llama_token> &out) {
   out.clear();
-  const int32_t n = (int32_t)h.size();
+  const int32_t n = (int32_t)donde.size(), nh = (int32_t)h.size();
   if (max <= 0) return;
   for (int32_t g : {5, 3}) {
-    if (n <= g) continue;
+    if (nh <= g || n <= g) continue;
+    // Lo que acaba en el último token no tiene nada detrás que copiar.
     for (int32_t i = n - g - 1; i >= 0; --i) {
-      if (!std::equal(h.end() - g, h.end(), h.begin() + i)) continue;
+      if (!std::equal(h.end() - g, h.end(), donde.begin() + i)) continue;
       const int32_t a = i + g, b = std::min(n, a + max);
-      out.assign(h.begin() + a, h.begin() + b);
+      out.assign(donde.begin() + a, donde.begin() + b);
       return;
     }
   }
@@ -601,11 +570,10 @@ int32_t vllm_set_grammar(vllm_model *m, const char *gbnf) {
 // Elige con la cadena y solo si la gramática rechaza lo elegido la aplica a todo
 // el vocabulario: comprobar 150 000 tokens en cada paso frenaría la generación.
 // Sin salida posible devuelve LLAMA_TOKEN_NULL.
-static llama_token elegir(vllm_model *m, llama_sampler *cadena,
-                          llama_sampler *gramatica,
-                          std::vector<llama_token_data> &cand, int32_t idx) {
-  if (!gramatica) return llama_sampler_sample(cadena, m->ctx, idx);
-  const float *logits = llama_get_logits_ith(m->ctx, idx);
+llama_token elegir(vllm_model *m, llama_context *ctx, llama_sampler *cadena, llama_sampler *gramatica,
+                   std::vector<llama_token_data> &cand, int32_t idx) {
+  if (!gramatica) return llama_sampler_sample(cadena, ctx, idx);
+  const float *logits = llama_get_logits_ith(ctx, idx);
   const int32_t n = llama_vocab_n_tokens(m->vocab);
   for (int vuelta = 0; vuelta < 2; ++vuelta) {
     cand.resize((size_t)n);
@@ -635,6 +603,83 @@ static llama_token elegir(vllm_model *m, llama_sampler *cadena,
   return LLAMA_TOKEN_NULL;
 }
 
+std::vector<llama_token> tokenizar(vllm_model *m, const char *prompt) {
+  const int32_t plen = (int32_t)strlen(prompt);
+  const int32_t n = -llama_tokenize(m->vocab, prompt, plen, nullptr, 0, true, true);
+  if (n <= 0) return {};
+  std::vector<llama_token> toks((size_t)n);
+  if (llama_tokenize(m->vocab, prompt, plen, toks.data(), n, true, true) < 0) return {};
+  return toks;
+}
+
+// Cada petición trae el historial completo, pero casi todo ya está en la caché KV
+// de la anterior: solo se evalúa lo nuevo. Se deja al menos 1 token por evaluar
+// para obtener logits.
+int32_t leer_prompt(vllm_model *m, llama_batch_ext *batch, const std::vector<llama_token> &toks) {
+  int32_t n = 0;
+  const size_t lim = std::min(m->kv_tokens.size(), toks.size() - 1);
+  while ((size_t)n < lim && m->kv_tokens[(size_t)n] == toks[(size_t)n]) ++n;
+  const int32_t corte = n;
+  n = retroceder(m, n);
+  m->last_reused = n;
+  const int32_t rc = prefill(m, batch, toks, n, corte);
+  // Tras un fallo o aborto la caché queda en estado incierto: no reutilizar.
+  if (rc != 0) olvidar(m);
+  return rc;
+}
+
+llama_sampler *cadena_de(vllm_model *m, const vllm_sampling &s) {
+  llama_sampler *c = llama_sampler_chain_init(llama_sampler_chain_default_params());
+  if (s.repeat_penalty > 0.f && s.repeat_penalty != 1.f) {
+    llama_sampler_chain_add(
+        c, llama_sampler_init_penalties(llama_vocab_n_tokens(m->vocab), s.repeat_last_n,
+                                        s.repeat_penalty, 0.f, 0.f));
+  }
+  if (s.temperature <= 0.f) {
+    llama_sampler_chain_add(c, llama_sampler_init_greedy());
+    return c;
+  }
+  if (s.top_k > 0) llama_sampler_chain_add(c, llama_sampler_init_top_k(s.top_k));
+  if (s.top_p > 0.f && s.top_p < 1.f) llama_sampler_chain_add(c, llama_sampler_init_top_p(s.top_p, 1));
+  if (s.min_p > 0.f) llama_sampler_chain_add(c, llama_sampler_init_min_p(s.min_p, 1));
+  llama_sampler_chain_add(c, llama_sampler_init_temp(s.temperature));
+  llama_sampler_chain_add(c, llama_sampler_init_dist(s.seed));
+  return c;
+}
+
+llama_sampler *gramatica_de(vllm_model *m) {
+  return m->gramatica.empty() ? nullptr
+                              : llama_sampler_init_grammar(m->vocab, m->gramatica.c_str(), "root");
+}
+
+emisor::emisor(vllm_model *m, const char *const *p, int32_t n) : m(m) {
+  for (int32_t i = 0; i < n; ++i) {
+    if (p[i] && *p[i]) paradas.emplace_back(p[i]);
+  }
+}
+
+bool emisor::anadir(llama_token id, std::string &out) {
+  out.clear();
+  if (id == LLAMA_TOKEN_NULL || llama_vocab_is_eog(m->vocab, id)) return false;
+  char buf[512];
+  const int32_t n = llama_token_to_piece(m->vocab, id, buf, sizeof(buf), 0, false);
+  if (n > 0) pendiente.append(buf, (size_t)n);
+  ++generados;
+  bool fin = false;
+  for (const auto &p : paradas) {
+    const size_t en = pendiente.find(p);
+    if (en != std::string::npos) {
+      pendiente.resize(en);
+      fin = true;
+    }
+  }
+  const size_t cuanto =
+      fin ? pendiente.size() : utf8_complete_len(pendiente, safe_emit_len(pendiente, paradas));
+  out = pendiente.substr(0, cuanto);
+  pendiente.erase(0, cuanto);
+  return !fin;
+}
+
 int32_t vllm_generate(vllm_model *m, const char *prompt, vllm_sampling s,
                       const char *const *stops_c, int32_t n_stops,
                       vllm_token_cb cb, void *user) {
@@ -643,112 +688,44 @@ int32_t vllm_generate(vllm_model *m, const char *prompt, vllm_sampling s,
   m->last_truncated = false;
   m->last_prompt = 0;
 
-  const int32_t plen = (int32_t)strlen(prompt);
-  const int32_t n_prompt =
-      -llama_tokenize(m->vocab, prompt, plen, nullptr, 0, true, true);
-  if (n_prompt <= 0) return -2;
-  std::vector<llama_token> toks((size_t)n_prompt);
-  if (llama_tokenize(m->vocab, prompt, plen, toks.data(), n_prompt, true,
-                     true) < 0) {
-    return -2;
-  }
+  const std::vector<llama_token> toks = tokenizar(m, prompt);
+  if (toks.empty()) return -2;
+  const int32_t n_prompt = (int32_t)toks.size();
   const int32_t n_ctx = (int32_t)llama_n_ctx(m->ctx);
   m->last_prompt = n_prompt;
   if (n_prompt >= n_ctx) return -3;
   int32_t n_predict = s.n_predict > 0 ? s.n_predict : 512;
   if (n_prompt + n_predict > n_ctx) n_predict = n_ctx - n_prompt;
-
-  // Reutilización del prefijo: cada petición trae el historial completo, pero
-  // casi todo ya está en la caché KV de la petición anterior. Solo se evalúa lo
-  // nuevo. Se deja al menos 1 token por evaluar para obtener logits.
-  int32_t n_reuse = 0;
-  {
-    const size_t lim = std::min(m->kv_tokens.size(), (size_t)n_prompt - 1);
-    while ((size_t)n_reuse < lim && m->kv_tokens[(size_t)n_reuse] == toks[(size_t)n_reuse]) {
-      ++n_reuse;
-    }
-  }
-  const int32_t corte = n_reuse;
-  n_reuse = retroceder(m, n_reuse);
-  m->last_reused = n_reuse;
   m->last_aceptados = 0;
   m->last_propuestos = 0;
 
-  std::vector<std::string> stops;
-  for (int32_t i = 0; i < n_stops; ++i) {
-    if (stops_c[i] && *stops_c[i]) stops.emplace_back(stops_c[i]);
-  }
-
-  auto sp = llama_sampler_chain_default_params();
-  llama_sampler *smpl = llama_sampler_chain_init(sp);
-  if (s.repeat_penalty > 0.f && s.repeat_penalty != 1.f) {
-    llama_sampler_chain_add(
-        smpl, llama_sampler_init_penalties(llama_vocab_n_tokens(m->vocab),
-                                           s.repeat_last_n, s.repeat_penalty,
-                                           0.f, 0.f));
-  }
-  if (s.temperature <= 0.f) {
-    llama_sampler_chain_add(smpl, llama_sampler_init_greedy());
-  } else {
-    if (s.top_k > 0) llama_sampler_chain_add(smpl, llama_sampler_init_top_k(s.top_k));
-    if (s.top_p > 0.f && s.top_p < 1.f)
-      llama_sampler_chain_add(smpl, llama_sampler_init_top_p(s.top_p, 1));
-    if (s.min_p > 0.f) llama_sampler_chain_add(smpl, llama_sampler_init_min_p(s.min_p, 1));
-    llama_sampler_chain_add(smpl, llama_sampler_init_temp(s.temperature));
-    llama_sampler_chain_add(smpl, llama_sampler_init_dist(s.seed));
-  }
-
-  llama_sampler *gram =
-      m->gramatica.empty()
-          ? nullptr
-          : llama_sampler_init_grammar(m->vocab, m->gramatica.c_str(), "root");
+  llama_sampler *smpl = cadena_de(m, s);
+  llama_sampler *gram = gramatica_de(m);
   std::vector<llama_token_data> cand;
-
   llama_batch_ext *batch = llama_batch_ext_init(m->ctx);
   int32_t result = 0;
-  int32_t generated = 0;
-  std::string pending;  // texto aún no emitido (posible inicio de parada)
+  emisor sale(m, stops_c, n_stops);
 
-  if (prefill(m, batch, toks, n_reuse, corte) != 0) {
-    // Tras un fallo o aborto la caché queda en estado incierto: no reutilizar.
-    olvidar(m);
+  if (leer_prompt(m, batch, toks) != 0) {
     result = m->stop.load() ? 0 : -4;
   } else {
-    char buf[512];
+    std::string trozo;
     // Emite un token. Devuelve false cuando hay que terminar.
     auto emitir = [&](llama_token id) {
-      if (id == LLAMA_TOKEN_NULL || llama_vocab_is_eog(m->vocab, id)) return false;
-      const int32_t n = llama_token_to_piece(m->vocab, id, buf, sizeof(buf), 0, false);
-      if (n > 0) pending.append(buf, (size_t)n);
-      ++generated;
-
-      bool hit = false;
-      for (const auto &st : stops) {
-        const size_t at = pending.find(st);
-        if (at != std::string::npos) {
-          pending.resize(at);
-          hit = true;
-        }
-      }
-      size_t emit = hit ? pending.size() : safe_emit_len(pending, stops);
-      if (!hit) emit = utf8_complete_len(pending, emit);
-      if (emit > 0 && cb) {
-        const std::string out = pending.substr(0, emit);
-        pending.erase(0, emit);
-        if (cb(out.c_str(), user) != 0) m->stop.store(true);
-      }
-      return !hit && !m->stop.load() && generated < n_predict;
+      const bool mas = sale.anadir(id, trozo);
+      if (!trozo.empty() && cb && cb(trozo.c_str(), user) != 0) m->stop.store(true);
+      return mas && !m->stop.load() && sale.generados < n_predict;
     };
 
     std::vector<llama_token> borrador, lote;
     int32_t largo = std::min(4, m->max_borrador);  // se adapta a los aciertos
-    llama_token id = elegir(m, smpl, gram, cand, -1);
+    llama_token id = elegir(m, m->ctx, smpl, gram, cand, -1);
     bool sigue = !m->stop.load() && emitir(id);
     while (sigue) {
       const int32_t pos = (int32_t)m->kv_tokens.size();
       m->kv_tokens.push_back(id);
-      proponer(m->kv_tokens,
-               std::min({largo, n_predict - generated - 1, n_ctx - pos - 2}),
+      proponer(m->kv_tokens, m->kv_tokens,
+               std::min({largo, n_predict - sale.generados - 1, n_ctx - pos - 2}),
                borrador);
       lote.assign(1, id);
       lote.insert(lote.end(), borrador.begin(), borrador.end());
@@ -759,7 +736,7 @@ int32_t vllm_generate(vllm_model *m, const char *prompt, vllm_sampling s,
       }
       size_t ok = 0;
       while (true) {
-        id = elegir(m, smpl, gram, cand, (int32_t)ok);
+        id = elegir(m, m->ctx, smpl, gram, cand, (int32_t)ok);
         const bool acierto = ok < borrador.size() && id == borrador[ok];
         sigue = emitir(id);
         if (!acierto) break;
@@ -786,17 +763,16 @@ int32_t vllm_generate(vllm_model *m, const char *prompt, vllm_sampling s,
         }
       }
     }
-    if (result == 0 && !pending.empty() && cb && !m->stop.load()) {
-      cb(pending.c_str(), user);
-    }
+    const std::string resto = sale.resto();
+    if (result == 0 && !resto.empty() && cb && !m->stop.load()) cb(resto.c_str(), user);
   }
 
   llama_batch_ext_free(batch);
   llama_sampler_free(smpl);
   if (gram) llama_sampler_free(gram);
-  m->last_truncated = result == 0 && !m->stop.load() && generated >= n_predict;
+  m->last_truncated = result == 0 && !m->stop.load() && sale.generados >= n_predict;
   m->stop.store(false);
-  return result < 0 ? result : generated;
+  return result < 0 ? result : sale.generados;
 }
 
 void vllm_stop(vllm_model *m) {
@@ -1090,5 +1066,3 @@ int32_t vllm_vision_read(vllm_vision *v, const uint8_t *data, int32_t len,
 void vllm_vision_stop(vllm_vision *v) {
   if (v) v->stop.store(true);
 }
-
-}  // extern "C"

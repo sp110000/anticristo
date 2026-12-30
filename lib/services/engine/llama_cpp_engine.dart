@@ -6,6 +6,7 @@
 // Motor llama.cpp **actual** (Android, Linux, Windows) a través del paquete
 // `vierordt_llm` (interfaz C estable + FFI + isolate de trabajo). Sustituye a
 // `fllama` 0.0.1 (llama.cpp antiguo, sin `gemma3`), que queda solo para iOS.
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:logging/logging.dart';
@@ -91,9 +92,24 @@ class LlamaCppEngine implements InferenceEngine {
     if (model == null) throw StateError('Contexto $contextId no cargado.');
     if (model.isGenerating) throw Exception('Context is busy');
     final sampling = samplingFor(options);
+    final paradas = [...allStopSequences, ...?options?.stop];
+    final varias = options?.varias;
+    if (varias != null && _variasALaVez) {
+      try {
+        final r = await model.generateMany(prompt, [
+          for (final (i, t) in varias.temperaturas.indexed)
+            samplingFor(options, temperatura: t, semilla: i)
+        ], stops: paradas, alTrozo: (i, t) => onToken?.call(i == 0 ? t : ''));
+        varias.respuestas = [for (final c in r) (texto: c.texto, cortada: c.cortada)];
+        _contar(model, options);
+        return r.firstOrNull?.texto ?? '';
+      } on LlamaException catch (e) {
+        _log.warning('[GEN] sin varias respuestas a la vez ($e): se genera una');
+      }
+    }
     final buf = StringBuffer();
     await for (final piece in model.generate(prompt,
-        sampling: sampling, stops: [...allStopSequences, ...?options?.stop])) {
+        sampling: sampling, stops: paradas)) {
       _stats
         ..events += 1
         ..tokensDelivered += 1;
@@ -102,6 +118,14 @@ class LlamaCppEngine implements InferenceEngine {
     }
     _log.info('[GEN] llama.cpp: ${model.lastReusedTokens} tokens del prompt '
         'reutilizados de la caché KV');
+    _contar(model, options);
+    return buf.toString();
+  }
+
+  /// Compiten a costa de memoria. En un móvil está sin probar: ahí, de una en una.
+  static final _variasALaVez = !Platform.isAndroid;
+
+  static void _contar(LlamaModel model, GenerationOptions? options) {
     final usage = options?.usage;
     if (usage != null) {
       usage
@@ -109,22 +133,22 @@ class LlamaCppEngine implements InferenceEngine {
         ..promptTokens = model.lastPromptTokens
         ..truncated = model.lastTruncated;
     }
-    return buf.toString();
   }
 
   /// Muestreo efectivo: los valores por defecto de Intelligence ([_sampling])
   /// con lo que pida [options] encima. Público para tests y diagnóstico.
-  static LlamaSampling samplingFor(GenerationOptions? options) {
+  static LlamaSampling samplingFor(GenerationOptions? options,
+      {double? temperatura, int semilla = 0}) {
     if (options == null) return _sampling;
     return LlamaSampling(
       nPredict: options.maxTokens ?? _sampling.nPredict,
-      temperature: options.temperature ?? _sampling.temperature,
+      temperature: temperatura ?? options.temperature ?? _sampling.temperature,
       topK: _sampling.topK,
       topP: options.topP ?? _sampling.topP,
       minP: _sampling.minP,
       repeatPenalty: options.repeatPenalty ?? _sampling.repeatPenalty,
       repeatLastN: _sampling.repeatLastN,
-      seed: options.seed ?? _sampling.seed,
+      seed: (options.seed ?? _sampling.seed) + semilla,
       gramatica: options.gramatica ?? '',
     );
   }

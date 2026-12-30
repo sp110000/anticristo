@@ -8,7 +8,7 @@ import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 
-const int expectedAbiVersion = 8;
+const int expectedAbiVersion = 9;
 
 final class VllmParams extends Struct {
   @Int32()
@@ -41,6 +41,8 @@ final class VllmSampling extends Struct {
 }
 
 typedef TokenCbNative = Int32 Function(Pointer<Utf8> piece, Pointer<Void> user);
+typedef CandidateCbNative = Int32 Function(
+    Int32 i, Pointer<Utf8> piece, Pointer<Void> user);
 
 class VllmBindings {
   VllmBindings(DynamicLibrary lib)
@@ -81,6 +83,28 @@ class VllmBindings {
                 int,
                 Pointer<NativeFunction<TokenCbNative>>,
                 Pointer<Void>)>('vllm_generate'),
+        generateMany = lib.lookupFunction<
+            Int32 Function(
+                Pointer<Void>,
+                Pointer<Utf8>,
+                Pointer<VllmSampling>,
+                Int32,
+                Pointer<Pointer<Utf8>>,
+                Int32,
+                Pointer<NativeFunction<CandidateCbNative>>,
+                Pointer<Void>),
+            int Function(
+                Pointer<Void>,
+                Pointer<Utf8>,
+                Pointer<VllmSampling>,
+                int,
+                Pointer<Pointer<Utf8>>,
+                int,
+                Pointer<NativeFunction<CandidateCbNative>>,
+                Pointer<Void>)>('vllm_generate_many'),
+        candidateState = lib.lookupFunction<
+            Int32 Function(Pointer<Void>, Int32),
+            int Function(Pointer<Void>, int)>('vllm_candidate_state'),
         setGrammar = lib.lookupFunction<
             Int32 Function(Pointer<Void>, Pointer<Utf8>),
             int Function(Pointer<Void>, Pointer<Utf8>)>('vllm_set_grammar'),
@@ -148,6 +172,16 @@ class VllmBindings {
       int,
       Pointer<NativeFunction<TokenCbNative>>,
       Pointer<Void>) generate;
+  final int Function(
+      Pointer<Void>,
+      Pointer<Utf8>,
+      Pointer<VllmSampling>,
+      int,
+      Pointer<Pointer<Utf8>>,
+      int,
+      Pointer<NativeFunction<CandidateCbNative>>,
+      Pointer<Void>) generateMany;
+  final int Function(Pointer<Void>, int) candidateState;
   final int Function(Pointer<Void>, Pointer<Utf8>) setGrammar;
   final int Function(Pointer<Void>) lastReused;
   final int Function(Pointer<Void>) lastPrompt;

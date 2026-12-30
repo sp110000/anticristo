@@ -157,7 +157,7 @@ endif()
 # Lo escribe scripts/actualizar_llama.sh.
 file(STRINGS "llama.cpp/VERSION_ANTICRISTO" VLLM_LLAMA_TAG LIMIT_COUNT 1)
 
-add_library(vierordt_llm SHARED "vierordt_llm.cpp" "reparto.cpp"
+add_library(vierordt_llm SHARED "vierordt_llm.cpp" "candidatos.cpp" "reparto.cpp"
   llama.cpp/common/fit.cpp llama.cpp/common/log.cpp llama.cpp/common/json.cpp)
 target_include_directories(vierordt_llm PRIVATE llama.cpp/common llama.cpp/vendor)
 target_link_libraries(vierordt_llm PRIVATE llama mtmd)

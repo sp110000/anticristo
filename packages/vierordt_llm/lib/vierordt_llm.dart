@@ -46,6 +46,15 @@ class LlamaSampling {
   });
 }
 
+/// Una de las respuestas de [LlamaModel.generateMany].
+class LlamaCandidate {
+  final String texto;
+
+  /// Acabó por falta de sitio, no porque el modelo terminara.
+  final bool cortada;
+  const LlamaCandidate(this.texto, {this.cortada = false});
+}
+
 class LlamaException implements Exception {
   final String message;
   LlamaException(this.message);
@@ -165,36 +174,68 @@ class LlamaModel {
         case 'done':
           _busy = false;
           parado.complete();
-          lastReusedTokens = m[2] as int;
-          lastDraftedTokens = m[3] as int;
-          lastAcceptedTokens = m[4] as int;
-          lastPromptTokens = m[5] as int;
-          lastTruncated = m[6] as bool;
+          _anotar(m);
           port.close();
           final code = m[1] as int;
-          lastGeneratedTokens = code < 0 ? 0 : code;
           if (code < 0 && !out.isClosed) {
             out.addError(LlamaException(_describe(code)));
           }
           out.close();
       }
     });
-    _commands.send([
-      'gen',
-      port.sendPort,
-      prompt,
-      sampling.nPredict,
-      sampling.temperature,
-      sampling.topK,
-      sampling.topP,
-      sampling.minP,
-      sampling.repeatPenalty,
-      sampling.repeatLastN,
-      sampling.seed,
-      stops,
-      sampling.gramatica,
-    ]);
+    _commands.send(['gen', port.sendPort, prompt, sampling, stops]);
     return out.stream;
+  }
+
+  /// Varias respuestas a [prompt] a la vez, una por muestreo: el prompt se lee una
+  /// sola vez y todas avanzan en el mismo paso, así que cuestan bastante menos que
+  /// una detrás de otra. El tope de tokens y la gramática son los del primero. Si
+  /// no caben todas en la ventana, vuelven menos. Con [stop], las que hubiera
+  /// terminadas. Gasta memoria solo mientras dura.
+  /// [alTrozo] recibe lo que va escribiendo cada una.
+  Future<List<LlamaCandidate>> generateMany(
+      String prompt, List<LlamaSampling> samplings,
+      {List<String> stops = const [],
+      void Function(int i, String trozo)? alTrozo}) async {
+    if (_disposed) throw StateError('Modelo liberado.');
+    if (_busy) throw StateError('El modelo ya está generando.');
+    if (samplings.isEmpty) return const [];
+    _busy = true;
+    final port = ReceivePort();
+    _commands.send(['many', port.sendPort, prompt, samplings, stops]);
+    try {
+      final textos = [for (final _ in samplings) StringBuffer()];
+      await for (final msg in port) {
+        final m = msg as List;
+        if (m[0] == 'tok') {
+          textos[m[1] as int].write(m[2]);
+          alTrozo?.call(m[1] as int, m[2] as String);
+          continue;
+        }
+        _anotar(m);
+        final code = m[1] as int;
+        if (code < 0) throw LlamaException(_describe(code));
+        return [
+          for (final (i, estado) in (m[7] as List<int>).indexed)
+            if (estado == 0 || estado == 1)
+              LlamaCandidate(textos[i].toString(), cortada: estado == 1)
+        ];
+      }
+      return const [];
+    } finally {
+      _busy = false;
+      port.close();
+    }
+  }
+
+  void _anotar(List m) {
+    final code = m[1] as int;
+    lastGeneratedTokens = code < 0 ? 0 : code;
+    lastReusedTokens = m[2] as int;
+    lastDraftedTokens = m[3] as int;
+    lastAcceptedTokens = m[4] as int;
+    lastPromptTokens = m[5] as int;
+    lastTruncated = m[6] as bool;
   }
 
   /// Detiene la generación en curso (también durante el prefill).
@@ -224,6 +265,7 @@ class LlamaModel {
         -3 => 'el prompt no cabe en el contexto del modelo',
         -4 => 'fallo al evaluar el modelo',
         -5 => 'la gramática no es válida',
+        -6 => 'no hay memoria para varias respuestas a la vez',
         _ => 'error del motor ($code)',
       };
 }
@@ -234,6 +276,55 @@ SendPort? _genPort;
 
 int _onToken(Pointer<Utf8> piece, Pointer<Void> user) {
   _genPort?.send(['tok', piece.toDartString()]);
+  return 0;
+}
+
+void _muestreo(VllmSampling s, LlamaSampling p) => s
+  ..nPredict = p.nPredict
+  ..temperature = p.temperature
+  ..topK = p.topK
+  ..topP = p.topP
+  ..minP = p.minP
+  ..repeatPenalty = p.repeatPenalty
+  ..repeatLastN = p.repeatLastN
+  ..seed = p.seed;
+
+/// Prepara lo común a las dos formas de generar y devuelve el mensaje de fin.
+List _generar(VllmBindings b, Pointer<Void> model, String texto,
+    List<LlamaSampling> muestreos, List<String> paradas,
+    int Function(Pointer<Utf8>, Pointer<VllmSampling>, Pointer<Pointer<Utf8>>) motor) {
+  final prompt = texto.toNativeUtf8();
+  final gramatica = muestreos.first.gramatica.toNativeUtf8();
+  final s = calloc<VllmSampling>(muestreos.length);
+  for (var i = 0; i < muestreos.length; i++) {
+    _muestreo((s + i).ref, muestreos[i]);
+  }
+  final arr = calloc<Pointer<Utf8>>(paradas.isEmpty ? 1 : paradas.length);
+  for (var i = 0; i < paradas.length; i++) {
+    arr[i] = paradas[i].toNativeUtf8();
+  }
+  final code = b.setGrammar(model, gramatica) != 0 ? -5 : motor(prompt, s, arr);
+  for (var i = 0; i < paradas.length; i++) {
+    calloc.free(arr[i]);
+  }
+  calloc
+    ..free(arr)
+    ..free(s)
+    ..free(gramatica)
+    ..free(prompt);
+  return [
+    'done',
+    code,
+    b.lastReused(model),
+    b.lastDrafted(model),
+    b.lastAccepted(model),
+    b.lastPrompt(model),
+    b.lastTruncated(model) != 0,
+  ];
+}
+
+int _onCandidate(int i, Pointer<Utf8> piece, Pointer<Void> user) {
+  _genPort?.send(['tok', i, piece.toDartString()]);
   return 0;
 }
 
@@ -281,47 +372,39 @@ void _worker(SendPort ready) {
       case 'gen':
         final reply = m[1] as SendPort;
         _genPort = reply;
-        final prompt = (m[2] as String).toNativeUtf8();
-        final s = calloc<VllmSampling>();
-        s.ref
-          ..nPredict = m[3] as int
-          ..temperature = m[4] as double
-          ..topK = m[5] as int
-          ..topP = m[6] as double
-          ..minP = m[7] as double
-          ..repeatPenalty = m[8] as double
-          ..repeatLastN = m[9] as int
-          ..seed = m[10] as int;
-        final stops = (m[11] as List).cast<String>();
-        final arr = calloc<Pointer<Utf8>>(stops.isEmpty ? 1 : stops.length);
-        for (var i = 0; i < stops.length; i++) {
-          arr[i] = stops[i].toNativeUtf8();
-        }
         final cb = NativeCallable<TokenCbNative>.isolateLocal(_onToken,
             exceptionalReturn: 1);
-        final gramatica = (m[12] as String).toNativeUtf8();
-        final code = b.setGrammar(model, gramatica) != 0
-            ? -5
-            : b.generate(model, prompt, s.ref, arr, stops.length,
-                cb.nativeFunction, nullptr);
-        calloc.free(gramatica);
+        final paradas = (m[4] as List).cast<String>();
+        final fin = _generar(
+            b,
+            model,
+            m[2] as String,
+            [m[3] as LlamaSampling],
+            paradas,
+            (prompt, s, arr) => b.generate(model, prompt, s.ref, arr,
+                paradas.length, cb.nativeFunction, nullptr));
         cb.close();
-        for (var i = 0; i < stops.length; i++) {
-          calloc.free(arr[i]);
-        }
-        calloc
-          ..free(arr)
-          ..free(s)
-          ..free(prompt);
+        _genPort = null;
+        reply.send(fin);
+      case 'many':
+        final cb = NativeCallable<CandidateCbNative>.isolateLocal(_onCandidate,
+            exceptionalReturn: 1);
+        final muestreos = (m[3] as List).cast<LlamaSampling>();
+        final paradas = (m[4] as List).cast<String>();
+        final reply = _genPort = m[1] as SendPort;
+        final fin = _generar(
+            b,
+            model,
+            m[2] as String,
+            muestreos,
+            paradas,
+            (prompt, s, arr) => b.generateMany(model, prompt, s,
+                muestreos.length, arr, paradas.length, cb.nativeFunction, nullptr));
+        cb.close();
         _genPort = null;
         reply.send([
-          'done',
-          code,
-          b.lastReused(model),
-          b.lastDrafted(model),
-          b.lastAccepted(model),
-          b.lastPrompt(model),
-          b.lastTruncated(model) != 0,
+          ...fin,
+          [for (var i = 0; i < muestreos.length; i++) b.candidateState(model, i)]
         ]);
       case 'free':
         if (model != nullptr) b.free(model);

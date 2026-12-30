@@ -27,6 +27,7 @@ abstract class MotorConsola {
   Medidor get medidor;
   Future<String> generar(String system, String input, {int? maxTokens, double? temperatura});
   GenerarGuiado? get guiado;
+  GenerarVarios? get varios;
   void parar();
   Future<void> cerrar();
 }
@@ -92,11 +93,57 @@ class MotorLocal implements MotorConsola {
   Future<String> generar(String system, String input, {int? maxTokens, double? temperatura}) =>
       _generar(system, input, maxTokens: maxTokens, temperatura: temperatura);
 
+  @override
+  GenerarVarios? get varios => _entorno['ANTICRISTO_CANDIDATOS'] == '1' ? null : _varios;
+
+  Future<List<Respuesta>> _varios(String system, String input, List<double> temperaturas,
+      {String? gramatica, int? maxTokens}) async {
+    _parado = false;
+    final prompt = _prompt(system, input);
+    final reloj = Stopwatch()..start();
+    final List<LlamaCandidate> r;
+    try {
+      r = await modelo.generateMany(prompt, [
+        for (final (i, t) in temperaturas.indexed)
+          LlamaSampling(
+              temperature: t,
+              nPredict: maxTokens ?? policy.salida,
+              repeatPenalty: penaliza,
+              seed: 0xC0FFEE + i,
+              gramatica: _entorno['ANTICRISTO_SIN_GRAMATICA'] != null ? '' : gramatica ?? ''),
+      ], stops: allStopSequences);
+    } on LlamaException {
+      return const []; // no cabe en memoria: se sigue de una en una
+    }
+    medidor.anota(letras: prompt.length, tokens: modelo.lastPromptTokens);
+    _contar(prompt, r.map((c) => c.texto).join('\n#### OTRA\n'), 0, reloj.elapsedMilliseconds);
+    if (_parado) throw StateError('Cancelado');
+    return [for (final c in r) (texto: c.texto, cortada: c.cortada)];
+  }
+
+  String _prompt(String system, String input) => const PromptBuilder()
+      .build(systemPrompt: system, history: const [], userMessage: input, template: plantilla);
+
+  void _contar(String prompt, String salida, int prefill, int total) {
+    cuenta
+      ..llamadas += 1
+      ..letras += prompt.length
+      ..tokens += modelo.lastGeneratedTokens
+      ..reusados += modelo.lastReusedTokens
+      ..copiados += modelo.lastAcceptedTokens
+      ..prefillMs += prefill
+      ..genMs += total - prefill;
+    if (_entorno['ANTICRISTO_TRACE'] case final traza?) {
+      File(traza).writeAsStringSync(
+          '##### ENTRADA ${cuenta.llamadas}\n$prompt\n##### SALIDA ${cuenta.llamadas}\n$salida\n',
+          mode: FileMode.append);
+    }
+  }
+
   Future<String> _generar(String system, String input,
       {int? maxTokens, double? temperatura, String gramatica = ''}) async {
     _parado = false;
-    final prompt = const PromptBuilder()
-        .build(systemPrompt: system, history: const [], userMessage: input, template: plantilla);
+    final prompt = _prompt(system, input);
     final reloj = Stopwatch()..start();
     final salida = StringBuffer();
     int? primero;
@@ -113,19 +160,7 @@ class MotorLocal implements MotorConsola {
       if (++piezas % 16 == 0 && AccionModelo.basta(salida.toString())) break;
     }
     medidor.anota(letras: prompt.length, tokens: modelo.lastPromptTokens, cortada: modelo.lastTruncated);
-    cuenta
-      ..llamadas += 1
-      ..letras += prompt.length
-      ..tokens += modelo.lastGeneratedTokens
-      ..reusados += modelo.lastReusedTokens
-      ..copiados += modelo.lastAcceptedTokens
-      ..prefillMs += primero ?? reloj.elapsedMilliseconds
-      ..genMs += reloj.elapsedMilliseconds - (primero ?? reloj.elapsedMilliseconds);
-    if (_entorno['ANTICRISTO_TRACE'] case final traza?) {
-      File(traza).writeAsStringSync(
-          '##### ENTRADA ${cuenta.llamadas}\n$prompt\n##### SALIDA ${cuenta.llamadas}\n$salida\n',
-          mode: FileMode.append);
-    }
+    _contar(prompt, salida.toString(), primero ?? reloj.elapsedMilliseconds, reloj.elapsedMilliseconds);
     if (_parado) throw StateError('Cancelado');
     return salida.toString();
   }

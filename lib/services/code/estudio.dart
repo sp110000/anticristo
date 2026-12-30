@@ -868,7 +868,7 @@ class Estudio extends ChangeNotifier {
   Medidor _medidor = Medidor();
 
   Future<String> _generar(String sistema, String entrada,
-      {int? maxTokens, double? temperatura, String? gramatica}) async {
+      {int? maxTokens, double? temperatura, String? gramatica, VariasRespuestas? varias}) async {
     const id = ModelId.general;
     final ctx = await modelos.getContext(id);
     if (detenido) return '';
@@ -890,6 +890,7 @@ class Estudio extends ChangeNotifier {
             temperature: temperatura ?? modelos.ajustes.temperatura ?? 0,
             repeatPenalty: 1.0,
             gramatica: gramatica,
+            varias: varias,
             usage: uso)));
     _tokens = stream;
     final out = StringBuffer();
@@ -908,8 +909,9 @@ class Estudio extends ChangeNotifier {
         final trozo = stream.current;
         out.write(trozo);
         if (out.length > 24000) throw StateError('Salida demasiado larga');
-        if (trozo.contains('}') && AccionModelo.finalCompleto(out.toString())) break;
-        if (piezas % 16 == 0 && AccionModelo.basta(out.toString())) break;
+        // Cortar pararía también a las demás.
+        if (varias == null && trozo.contains('}') && AccionModelo.finalCompleto(out.toString())) break;
+        if (varias == null && piezas % 16 == 0 && AccionModelo.basta(out.toString())) break;
         if (piezas == 1 || ahora - pintado >= 350) {
           pintado = ahora;
           parcial = out.toString();
@@ -936,6 +938,15 @@ class Estudio extends ChangeNotifier {
   Future<String> _guiado(String s, String x, String g,
           {int? maxTokens, double? temperatura}) =>
       _generar(s, x, maxTokens: maxTokens, temperatura: temperatura, gramatica: g);
+
+  Future<List<Respuesta>> _varios(String s, String x, List<double> temperaturas,
+      {String? gramatica, int? maxTokens}) async {
+    final v = VariasRespuestas(temperaturas);
+    final una = await _generar(s, x,
+        maxTokens: maxTokens, temperatura: temperaturas.first, gramatica: gramatica, varias: v);
+    if (detenido) return const [];
+    return v.respuestas.isNotEmpty ? v.respuestas : [(texto: una, cortada: _medidor.cortada)];
+  }
 
   void detener() {
     detenido = true;
@@ -1036,7 +1047,7 @@ class Estudio extends ChangeNotifier {
                   };
                   avisar(false);
                 },
-                medidor: _medidor, guiado: _guiado, indice: _indice, conMemoria: usarMemoria, encode: codificar, externas: externas,
+                medidor: _medidor, guiado: _guiado, varios: _varios, indice: _indice, conMemoria: usarMemoria, encode: codificar, externas: externas,
                 documentos: usarDocumentos ? buscarEnDocumentos : null,
                 permiso: pedirPermiso == null ? null : (h, a) => pedirPermiso!(h, a))
           ..aFondo = aFondo

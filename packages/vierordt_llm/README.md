@@ -5,7 +5,7 @@ Plugin FFI de Flutter que expone **llama.cpp** (copia oficial, sin cambios, en
 
 ```
 Dart (lib/vierordt_llm.dart)  ──FFI──▶  vierordt_llm.h  (interfaz C ESTABLE, 8 funciones)
-   isolate de trabajo                     vierordt_llm.cpp (ÚNICO fichero que toca llama.cpp)
+   isolate de trabajo                     vierordt_llm.cpp, candidatos.cpp, reparto.cpp (lo único que toca llama.cpp)
                                                  │
                                                  ▼
                                     llama.cpp (copia en el repositorio)
@@ -13,7 +13,7 @@ Dart (lib/vierordt_llm.dart)  ──FFI──▶  vierordt_llm.h  (interfaz C ES
 
 **Por qué así:** la API C de llama.cpp cambia a menudo (en b12851 `llama_decode`
 pasó a `llama_process` y los lotes a `llama_batch_ext`). Dart solo conoce
-`vierordt_llm.h`; al actualizar llama.cpp, solo se adapta `vierordt_llm.cpp`.
+`vierordt_llm.h`; al actualizar llama.cpp, solo se adaptan esos tres.
 
 - Generación en un **isolate** propio: la UI nunca se bloquea.
 - `stop()` es inmediato también durante el prefill (callback de aborto).
@@ -35,7 +35,7 @@ pasó a `llama_process` y los lotes a `llama_batch_ext`). Dart solo conoce
 
 ```bash
 bash scripts/actualizar_llama.sh     # o con una versión: actualizar_llama.sh bNNNNN
-flutter build linux --release        # si falla, adapta SOLO src/vierordt_llm.cpp
+flutter build linux --release        # si falla, adapta SOLO los .cpp de src/
 VIERORDT_LLM_LIB=$PWD/build/linux/x64/release/bundle/lib/libvierordt_llm.so \
 VIERORDT_TEST_MODEL=/ruta/qwen2.5-0.5b-instruct-q4_k_m.gguf \
   flutter test packages/vierordt_llm/test/llama_e2e_test.dart test/llama_cpp_engine_test.dart
@@ -56,6 +56,18 @@ github.com/ggml-org desapareciera, el motor se sigue compilando con lo que hay a
   prompt: hasta 256 MB de RAM (128 en Android).
 - Restaurar trocea el prompt de otra forma y el redondeo puede cambiar un token
   casi empatado: el texto no siempre es idéntico al de una lectura desde cero.
+
+## Varias respuestas a la vez (ABI 9)
+
+`vllm_generate_many` (`src/candidatos.cpp`) da varias respuestas al mismo prompt en un solo
+lote: el prompt se lee una vez y cada paso recorre los pesos una vez para todas. Usa un
+contexto propio que comparte los pesos y solo existe mientras dura, así que no cambia la
+memoria ni la salida de `vllm_generate`. Entre todas no ocupan más tokens que la ventana.
+
+Medido en 4 núcleos (`test/candidatos_e2e_test.dart`): cuatro respuestas cuestan 1,8 veces
+lo que una con Qwen2.5 Coder 3B y 2 con el 1.5B, lectura del prompt incluida. Con estado
+recurrente (Qwen3.5 0.8B) funciona y la primera sale igual que sola. Sin probar en GPU,
+Android ni macOS.
 
 ## Leer imágenes (ABI 5)
 

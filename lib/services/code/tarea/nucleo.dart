@@ -71,7 +71,17 @@ abstract class _Nucleo {
 
   /// `null`: este motor no admite gramáticas y se lee lo que escriba.
   final GenerarGuiado? guiado;
-  final void Function(String) log;
+
+  /// `null`: este motor no sabe generar varias respuestas a la vez.
+  final GenerarVarios? varios;
+  final void Function(String) _registro;
+
+  /// Las propuestas que compiten se prueban sin llenar el registro.
+  bool _callado = false;
+  void log(String t) {
+    if (!_callado) _registro(t);
+  }
+
   final bool Function() _parar;
   final ProjectIndex indice;
   final Encoder? encode;
@@ -85,10 +95,10 @@ abstract class _Nucleo {
   final Future<String> Function(String consulta)? documentos;
   String _docs = '';
 
-  _Nucleo(this.repo, this._ventana, this._modelo, this.log, bool Function() stopped,
+  _Nucleo(this.repo, this._ventana, this._modelo, void Function(String) log, bool Function() stopped,
       {Vigilante? vigilante, this.conMemoria = false, ProjectIndex? indice, this.encode, this.externas = const [], this.permiso,
-      this.documentos, this.guiado, this.alDelegar, Medidor? medidor})
-      : medidor = medidor ?? Medidor(), indice = indice ?? ProjectIndex(), _parar = stopped, vigilante = vigilante ?? Vigilante();
+      this.documentos, this.guiado, this.varios, this.alDelegar, Medidor? medidor})
+      : _registro = log, medidor = medidor ?? Medidor(), indice = indice ?? ProjectIndex(), _parar = stopped, vigilante = vigilante ?? Vigilante();
 
   /// Límites, puntos de control y vueltas en círculo.
   final Vigilante vigilante;

@@ -23,7 +23,7 @@
 extern "C" {
 #endif
 
-#define VLLM_ABI_VERSION 8
+#define VLLM_ABI_VERSION 9
 
 typedef struct vllm_model vllm_model;
 
@@ -99,6 +99,28 @@ VLLM_API int32_t vllm_last_reused(vllm_model *m);
 // sitio (n_predict o la ventana) y no porque el modelo acabara.
 VLLM_API int32_t vllm_last_prompt(vllm_model *m);
 VLLM_API int32_t vllm_last_truncated(vllm_model *m);
+
+// ── Varios candidatos a la vez (ABI 9) ─────────────────────────────────────
+// Respuestas distintas al mismo prompt, que se lee una sola vez, avanzando todas en
+// el mismo lote: comparten el paso por los pesos, que en CPU es lo que tarda. Se
+// copian borradores unas a otras. Usan un contexto propio que solo existe mientras
+// dura la llamada: quien no las pide no gasta memoria en ellas.
+//
+// Recibe los fragmentos del candidato `i`. Devolver != 0 para ese y solo ese.
+typedef int32_t (*vllm_candidate_cb)(int32_t i, const char *piece, void *user);
+
+// `s` tiene `n` muestreos, uno por candidato (como mucho 8); el tope de tokens es el
+// del primero. Juntos no ocupan más celdas que la ventana del modelo: si no caben
+// todos se hacen menos, empezando por el primero. Devuelve los tokens generados entre
+// todos, o < 0 como vllm_generate; -6: no hay memoria para el contexto.
+VLLM_API int32_t vllm_generate_many(vllm_model *m, const char *prompt,
+                                    const vllm_sampling *s, int32_t n,
+                                    const char *const *stops, int32_t n_stops,
+                                    vllm_candidate_cb cb, void *user);
+
+// Cómo acabó el candidato `i` de la última: 0 entero, 1 cortado por falta de sitio,
+// 2 parado, -1 no se hizo.
+VLLM_API int32_t vllm_candidate_state(vllm_model *m, int32_t i);
 
 // Borrador por copia (ABI 4): cuando lo último generado ya apareció en el
 // prompt, se proponen los tokens que seguían y el modelo los comprueba en un

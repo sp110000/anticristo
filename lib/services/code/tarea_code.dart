@@ -45,6 +45,7 @@ part 'tarea/nucleo.dart';
 part 'tarea/edicion.dart';
 part 'tarea/archivos.dart';
 part 'tarea/contraste.dart';
+part 'tarea/concurso.dart';
 part 'tarea/seguridad.dart';
 part 'tarea/proyecto.dart';
 part 'tarea/consulta.dart';
@@ -104,6 +105,14 @@ typedef Generar = Future<String> Function(String system, String input,
 /// Igual, pero el motor obliga a cumplir una gramática GBNF.
 typedef GenerarGuiado = Future<String> Function(String system, String input, String gramatica,
     {int? maxTokens, double? temperatura});
+
+typedef Respuesta = ({String texto, bool cortada});
+
+/// Varias respuestas a la vez, una por temperatura y en su orden. Pueden volver menos
+/// si no caben en la ventana. Vacía: no se ha podido.
+typedef GenerarVarios = Future<List<Respuesta>> Function(
+    String system, String input, List<double> temperaturas,
+    {String? gramatica, int? maxTokens});
 
 class ResultadoTarea {
   /// Pasan todas las pruebas y cada cosa del encargo tiene una que la demuestra.
@@ -185,10 +194,13 @@ String _reciente(String historial, int max) =>
     historial.length <= max ? historial : historial.substring(historial.length - max);
 
 class TareaCode extends _Nucleo
-    with _Edicion, _Archivos, _Contraste, _Seguridad, _ProyectoNuevo, _Consulta {
+    with _Edicion, _Archivos, _Contraste, _Concurso, _Seguridad, _ProyectoNuevo, _Consulta {
   TareaCode(super.repo, super.policy, super.modelo, super.log, super.stopped,
       {super.vigilante, super.conMemoria, super.indice, super.encode, super.externas,
-      super.permiso, super.documentos, super.guiado, super.alDelegar, super.medidor});
+      super.permiso, super.documentos, super.guiado, super.varios, super.alDelegar, super.medidor});
+
+  /// Veces que han competido varias propuestas.
+  int get concursos => _concursos;
 
   /// ¿Es un encargo de la revisión que se puede arreglar sin modelo?
   static bool sinModelo(LocalRepo repo, String objetivo) {
@@ -519,16 +531,19 @@ class TareaCode extends _Nucleo
     TestResult? ensayo;
     var parcheEnsayado = '';
     String? directo;
+    // La primera vez, una respuesta. Si rompió algo, compiten varias.
+    Future<({int cambios, String notas, String? fin})> proponer(String paso) => rotos == 0
+        ? _ronda(paso, destino: directo, solo: directo != null)
+        : _otroIntento(paso, falloInicial: fallo, destino: directo, solo: directo != null,
+            temperatura: math.min(.8, .2 + rotos * .2));
     for (var i = 0; i < 7 && !_curado && obra == null && !stopped(); i++) {
-      final r = await _ronda('Plan:\n$plan\n$demostrado'
+      final r = await proponer('Plan:\n$plan\n$demostrado'
           '${fallo.isEmpty ? '' : '\nLas pruebas fallan ahora:\n${ProjectTeam.clip(fallo, 1400)}\n'}'
           '${notas.isEmpty ? '' : '\nResultados:\n$notas\n'}'
           '\nPaso actual: ${directo == null ? rotos == 0 ? 'para archivos existentes prioriza replace con líneas exactas y únicas. Usa write para archivos nuevos o completos. Nunca copies el registro ni los diagnósticos en el código.' : 'NO repitas el código deshecho. Escribe primero «Causa: …» y razona con un dato '
                   'de la prueba qué valor hay a cada lado. Después, el código corregido con write.' : 'responde SOLO con un bloque ``` que contenga $directo '
               'completo y ya cambiado, de la primera a la última línea. Sin JSON.'}'
-          '${_pidePruebas && prueba ? ' Las pruebas se escriben en el paso siguiente.' : ''}',
-          destino: directo, solo: directo != null,
-          temperatura: rotos == 0 ? null : math.min(.8, .2 + rotos * .2));
+          '${_pidePruebas && prueba ? ' Las pruebas se escriben en el paso siguiente.' : ''}');
       if (r.cambios > 0 && _soloDocs) {
         log('Solo ha cambiado documentación. Se deshace.');
         _restaurar(inicio);
@@ -786,11 +801,11 @@ class TareaCode extends _Nucleo
         _restaurar(inicio);
         var cambios = 0;
         for (var i = 0; i < 3 && cambios == 0 && !stopped(); i++) {
-          final n = await _ronda('Las pruebas dan este resultado con el código original '
+          final n = await _otroIntento('Las pruebas dan este resultado con el código original '
             'o con un intento anterior que no sirvió:\n${ProjectTeam.clip(r.output, 1200)}\n\n'
             '${segun == null ? '' : 'El encargo pide «${segun.$1}» y aquel intento daba «${segun.$2}».\n'}'
             'Paso actual: aplica el cambio completo que pide la tarea, en todos los archivos '
-            'que haga falta, con write y el archivo completo.', temperatura: .5 + i * .15);
+            'que haga falta, con write y el archivo completo.', falloInicial: fallo, temperatura: .5 + i * .15);
           cambios = n.cambios;
         }
         notas = '';
@@ -817,8 +832,11 @@ class TareaCode extends _Nucleo
                   'write o replace.'} Las pruebas originales no se pueden cambiar.'
                   '${segun != null ? ' El encargo dice que el resultado es «${segun.$1}» y tu código da «${segun.$2}»: el error está en el código.' : _soloFallanNuevas(r.output) ? ' Las originales pasan: comprueba también a mano si el valor '
                       'esperado de tu prueba nueva es correcto; si no lo es, corrígelo en ella.' : ''}';
-      final c = await _ronda('${notas.isEmpty ? '' : 'Resultados:\n$notas\n'}$paso',
-          destino: ok && malEjemplo == null ? (_pruebasNuevas.firstOrNull ?? rutaPrueba()) : null);
+      final pregunta = '${notas.isEmpty ? '' : 'Resultados:\n$notas\n'}$paso';
+      // Una prueba nueva no se puede elegir ejecutándola: ganaría la que no comprueba nada.
+      final c = ok && malEjemplo == null
+          ? await _ronda(pregunta, destino: _pruebasNuevas.firstOrNull ?? rutaPrueba())
+          : await _otroIntento(pregunta, falloInicial: fallo);
       notas = c.cambios > 0 ? '' : ProjectTeam.clip(c.notas, 1600);
     }
     // Sin pruebas que ejecutar, al menos que compile.

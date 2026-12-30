@@ -53,6 +53,9 @@ class GenerationOptions {
   /// wllama; fllama (iOS) la ignora.
   final String? gramatica;
 
+  /// Pide varias respuestas a la vez. Un motor que no sabe hacerlas lo ignora y da una.
+  final VariasRespuestas? varias;
+
   const GenerationOptions({
     this.maxTokens,
     this.temperature,
@@ -62,7 +65,17 @@ class GenerationOptions {
     this.stop = const [],
     this.usage,
     this.gramatica,
+    this.varias,
   });
+}
+
+/// Varias respuestas al mismo prompt, una por temperatura. Es también la SALIDA: el
+/// motor que las genera rellena [respuestas] en ese orden. Mientras, `onToken` recibe la
+/// primera, y un trozo vacío cada vez que avanza otra.
+class VariasRespuestas {
+  final List<double> temperaturas;
+  List<({String texto, bool cortada})> respuestas = const [];
+  VariasRespuestas(this.temperaturas);
 }
 
 /// Resultado contable de una generación (lo rellena el motor).
@@ -279,7 +292,11 @@ class GenerationCoordinator {
           options: options,
           onToken: (tok) {
             // Streaming token a token: emite cada token en cuanto llega.
-            if (streamClosed || gen.cancelled || tok.isEmpty) return;
+            if (streamClosed || gen.cancelled) return;
+            if (tok.isEmpty) {
+              armWatchdog(); // avanza otra de las respuestas
+              return;
+            }
             final isFirst = rate.tokens == 0;
             rate.onToken(gtrace.elapsedMs);
             if (isFirst) {

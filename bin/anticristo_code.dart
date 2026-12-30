@@ -398,7 +398,7 @@ Future<void> run(List<String> original) async {
       }
 
       agente = TareaCode(repo, policy, generate, registro, stopped,
-          conMemoria: conMemoria, medidor: motor.medidor, guiado: motor.guiado)
+          conMemoria: conMemoria, medidor: motor.medidor, guiado: motor.guiado, varios: motor.varios)
         ..aFondo = !rapido;
       tarea = await agente.ejecutar(
           goal, action == 'plan' ? ModoCode.planificar : ModoCode.programar, continua: continuar);
@@ -440,6 +440,7 @@ Future<void> run(List<String> original) async {
         'duda': tarea?.duda ?? pasan,
         'sinProbar': agente?.sinProbar,
         'cancelado': cancelled,
+        'concursos': agente?.concursos,
         'segundos': reloj.elapsedMilliseconds / 1000,
         'cargaMs': motor.cargaMs,
         'llamadas': motor.cuenta.llamadas,
