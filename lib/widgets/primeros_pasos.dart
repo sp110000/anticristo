@@ -20,10 +20,14 @@ class PrimerosPasos extends StatelessWidget {
     required this.alProgramar,
     required this.alPreguntar,
     required this.alInvestigar,
+    this.alDibujar,
     this.entrada,
     this.web = kIsWeb,
   });
   final VoidCallback alProgramar, alPreguntar, alInvestigar;
+
+  /// `null` donde no se pueden crear imágenes: la opción no aparece.
+  final VoidCallback? alDibujar;
   final bool web;
   final TextEditingController? entrada;
 
@@ -76,6 +80,8 @@ class PrimerosPasos extends StatelessWidget {
                   'Abre o crea un proyecto y edítalo con la IA', alProgramar),
               _opcion(Icons.folder_outlined, 'Investigar',
                   'En tus documentos o en internet', alInvestigar),
+              if (alDibujar case final f?)
+                _opcion(Icons.image_outlined, 'Dibujar', 'Crea una imagen o retoca una foto', f),
             ]),
             const SizedBox(height: 30),
             const PrepararIA(),

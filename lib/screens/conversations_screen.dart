@@ -11,6 +11,7 @@ import '../widgets/logo_intelligence.dart';
 import '../app_state.dart';
 
 import '../models/conversation.dart';
+import 'imagenes_screen.dart';
 
 class ConversationsScreen extends StatefulWidget {
   final void Function(String, {bool buscar}) onOpenChat;
@@ -77,6 +78,9 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
           ? PrimerosPasos(
               alProgramar: widget.alProgramar,
               entrada: _entrada,
+              alDibujar: creadorImagenes == null
+                  ? null
+                  : () => abrirImagenes(context, encargo: _entrada.text.trim()),
               alPreguntar: () => _newChat(context, enviar: true),
               alInvestigar: () => _investigar(context))
           : Align(alignment: Alignment.topCenter, child: ConstrainedBox(

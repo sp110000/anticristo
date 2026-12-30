@@ -13,7 +13,7 @@ void main() {
     ('tableta', 820.0, 1180.0, 1.0),
     ('escritorio', 1920.0, 1080.0, 1.0),
   ]) {
-    testWidgets('los tres caminos funcionan en $nombre', (t) async {
+    testWidgets('los cuatro caminos funcionan en $nombre', (t) async {
       t.view.devicePixelRatio = 1;
       t.view.physicalSize = Size(ancho, alto);
       t.platformDispatcher.textScaleFactorTestValue = letra;
@@ -27,6 +27,7 @@ void main() {
                   web: true,
                   alProgramar: () => pulsados.add('p'),
                   alPreguntar: () => pulsados.add('q'),
+                  alDibujar: () => pulsados.add('d'),
                   alInvestigar: () => pulsados.add('i')))));
       await t.pumpAndSettle();
       final acceso = find.byKey(const ValueKey('primer-mensaje'));
@@ -40,11 +41,11 @@ void main() {
       await t.testTextInput.receiveAction(TextInputAction.send);
       await t.pump();
       expect(pulsados.removeLast(), 'q');
-      for (final x in ['Programar', 'Preguntar', 'Investigar']) {
+      for (final x in ['Programar', 'Preguntar', 'Investigar', 'Dibujar']) {
         await t.ensureVisible(find.text(x));
         await t.tap(find.text(x));
       }
-      expect(pulsados, ['p', 'q', 'i']);
+      expect(pulsados, ['p', 'q', 'i', 'd']);
       expect(find.text('Descargar IA (468 MB)'), findsOneWidget);
       expect(find.text('Descargar para Android'), findsOneWidget);
       expect(t.takeException(), isNull);

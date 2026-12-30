@@ -21,7 +21,6 @@ import '../services/enlace/enlace.dart';
 import 'enlace_section.dart';
 import '../services/internet/busqueda_internet.dart';
 import '../services/gpu/gpu_settings.dart';
-import '../services/imagenes/creador_imagenes.dart';
 import 'imagenes_screen.dart';
 import '../services/tema_app.dart';
 import '../services/server/local_api_server.dart';
@@ -29,9 +28,6 @@ import '../services/diagnostico/diagnostico_navegador.dart';
 import 'aviso_legal_screen.dart';
 import 'memoria_screen.dart';
 import 'diagnostico_navegador_screen.dart';
-
-/// `null` donde esta instalación no trae el motor de imágenes.
-final _creador = crearCreadorImagenes();
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -64,7 +60,7 @@ class SettingsScreen extends StatelessWidget {
             _fila(context, Icons.smart_toy_outlined, 'Mis modelos', const MisModelosScreen()),
             _fila(context, Icons.tune, 'Ajustes del motor', const MisModelosScreen(soloMotor: true)),
             _fila(context, Icons.download_outlined, 'Catálogo de modelos', const ModelManagementScreen()),
-            if (_creador case final c?) _fila(context, Icons.image_outlined, 'Imágenes', ImagenesScreen(creador: c)),
+            if (creadorImagenes case final c?) _fila(context, Icons.image_outlined, 'Imágenes', ImagenesScreen(creador: c)),
             if (GpuSettings.instance.supported)
               _detalle(context, Icons.memory, 'Aceleración por GPU', const _GpuSection()),
             if (LocalApiServer.instance.supported)

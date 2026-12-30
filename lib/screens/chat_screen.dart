@@ -14,6 +14,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../services/code/estudio.dart';
 import 'code_screen.dart';
+import 'imagenes_screen.dart';
 import 'mis_modelos_screen.dart';
 import '../app_colors.dart';
 import '../app_state.dart';
@@ -389,6 +390,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   tooltip: 'Opciones del chat',
                   onSelected: (item) {
                     if (item == 'exportar') _showExportSheet();
+                    if (item == 'imagen') abrirImagenes(context);
                     if (item == 'code') {
                       Navigator.of(context).push(MaterialPageRoute<void>(
                       builder: (_) => CodeScreen(estudio: Estudio.app)));
@@ -402,6 +404,9 @@ class _ChatScreenState extends State<ChatScreen> {
                     PopupMenuItem(value: 'modelos', enabled: !state.isLoadingModel, child: const Text('Mis modelos')),
                     PopupMenuItem(value: 'code', enabled: !state.isLoading && !state.isLoadingModel,
                       child: const Text('Intelligence Code')),
+                    if (creadorImagenes != null)
+                      PopupMenuItem(value: 'imagen', enabled: !state.isLoading && !state.isLoadingModel,
+                        child: const Text('Crear una imagen')),
                     PopupMenuItem(value: 'exportar', enabled: state.activeMessages.isNotEmpty,
                       child: const Text('Exportar conversación')),
                   ],

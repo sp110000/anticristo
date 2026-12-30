@@ -28,7 +28,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Casos de prueba para JavaScript que exporta con `exports.f =`, `module.exports = f` o `export default`.
 
 ### Imágenes
-- Crea imágenes a partir de un texto y retoca fotos, en el propio equipo (Ajustes → Imágenes). Con FLUX.2 klein 4B, que se descarga aparte (5,1 GB). Sin tarjeta gráfica tarda minutos. Windows y Linux.
+- Crea imágenes a partir de un texto y retoca fotos, en el propio equipo («Dibujar» al empezar, el menú del chat o Ajustes → Imágenes). Con FLUX.2 klein 4B, que se descarga aparte (5,1 GB). Sin tarjeta gráfica tarda minutos. Windows y Linux.
 
 ### API local
 - `POST /v1/responses`, la que usa Codex, y `usage` en las respuestas.

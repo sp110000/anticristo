@@ -14,14 +14,28 @@ import 'package:flutter/services.dart';
 
 import '../app_colors.dart';
 import '../services/ruta_local.dart';
+import '../services/imagenes/creador_imagenes.dart';
 import '../services/imagenes/modelo_imagen.dart';
 import '../services/imagenes/pixeles.dart';
 import '../widgets/movimiento.dart';
 import '../widgets/pedir_texto.dart';
 
+/// El de este equipo; `null` donde la app no trae el motor.
+final CreadorImagenes? creadorImagenes = crearCreadorImagenes();
+
+void abrirImagenes(BuildContext context, {String encargo = ''}) {
+  final c = creadorImagenes;
+  if (c == null) return;
+  Navigator.of(context)
+      .push(MaterialPageRoute<void>(builder: (_) => ImagenesScreen(creador: c, encargo: encargo)));
+}
+
 class ImagenesScreen extends StatefulWidget {
   final CreadorImagenes creador;
-  const ImagenesScreen({super.key, required this.creador});
+
+  /// Con qué texto empieza.
+  final String encargo;
+  const ImagenesScreen({super.key, required this.creador, this.encargo = ''});
 
   @override
   State<ImagenesScreen> createState() => _ImagenesScreenState();
@@ -30,7 +44,7 @@ class ImagenesScreen extends StatefulWidget {
 enum _Fase { mirando, sinModelo, bajando, lista, creando }
 
 class _ImagenesScreenState extends State<ImagenesScreen> {
-  final _encargo = TextEditingController();
+  late final _encargo = TextEditingController(text: widget.encargo);
   var _fase = _Fase.mirando;
   var _tamano = TamanoImagen.cuadrada;
   double? _parte;
