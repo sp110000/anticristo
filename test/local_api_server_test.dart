@@ -275,6 +275,14 @@ void main() {
         expect([for (final x in m['messages'] as List) (x as Map)['role']], ['system', 'user', 'user']);
         expect(((m['messages'] as List).first as Map)['content'], 'A\n\nB');
         expect(m['tool_choice'], 'required');
+        expect(m.containsKey('enable_thinking'), isFalse);
+      });
+
+      test('razona si el programa lo pide', () {
+        expect(peticion({
+          'messages': [persona], 'tools': [leer],
+          'chat_template_kwargs': {'enable_thinking': true},
+        })['enable_thinking'], isTrue);
       });
 
       test('el esquema JSON llega como esquema, salvo con herramientas', () {

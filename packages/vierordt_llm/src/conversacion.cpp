@@ -81,6 +81,17 @@ bool pensando(const common_chat_session &c) {
   return true;
 }
 
+// Sin razonamiento pedido: la marca que lo abre, para vetarla. Gemma 4 razona igualmente,
+// y sin tarjeta gráfica son minutos.
+llama_token veto(vllm_model *m, const common_chat_session &c, bool razonar) {
+  if (razonar || pensando(c) || c.thinking_start_tag().empty()) return LLAMA_TOKEN_NULL;
+  const auto t = common_tokenize(m->vocab, c.thinking_start_tag(), false, true);
+  // Con varios tokens el primero suele servir para más cosas (los canales de gpt-oss). En
+  // Gemma 4 «<|channel>» solo abre razonamientos.
+  const bool solo = t.size() == 1 || (!t.empty() && common_token_to_piece(m->vocab, t[0], true) == "<|channel>");
+  return solo ? t[0] : LLAMA_TOKEN_NULL;
+}
+
 // Para obligar a llamar: la marca con la que este formato abre una llamada, o nada.
 std::vector<llama_token> apertura(vllm_model *m, const common_chat_session &c, const common_params_sampling &p) {
   if (pensando(c)) return {};
@@ -233,7 +244,7 @@ int32_t vllm_chat(vllm_model *m, const char *peticion, vllm_sampling s, const ch
       recibir(t);
     }
     generados = 0;
-    const int32_t r = generar(m, toks, s, gram, generados, recibir);
+    const int32_t r = generar(m, toks, s, gram, generados, recibir, veto(m, charla, in.enable_thinking));
     if (gram) llama_sampler_free(gram);
     gram = nullptr;
     if (r < 0) return r;

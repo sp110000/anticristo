@@ -167,6 +167,7 @@ class ApiOpenAi {
       if (h.isNotEmpty) 'tools': [for (final f in h) {'type': 'function', 'function': f}],
       if (h.isNotEmpty && eleccion != null) 'tool_choice': eleccion,
       if (cuerpo['parallel_tool_calls'] is bool) 'parallel_tool_calls': cuerpo['parallel_tool_calls'],
+      if ((cuerpo['chat_template_kwargs'] as Map?)?['enable_thinking'] case final bool b) 'enable_thinking': b,
       // Con herramientas la gramática es la de las llamadas.
       if (h.isEmpty && json != null) 'json_schema': json,
     }));

@@ -628,8 +628,12 @@ int32_t leer_prompt(vllm_model *m, llama_batch_ext *batch, const std::vector<lla
   return rc;
 }
 
-llama_sampler *cadena_de(vllm_model *m, const vllm_sampling &s) {
+llama_sampler *cadena_de(vllm_model *m, const vllm_sampling &s, llama_token vetado) {
   llama_sampler *c = llama_sampler_chain_init(llama_sampler_chain_default_params());
+  if (vetado != LLAMA_TOKEN_NULL) {
+    const llama_logit_bias no = {vetado, -INFINITY};
+    llama_sampler_chain_add(c, llama_sampler_init_logit_bias(llama_vocab_n_tokens(m->vocab), 1, &no));
+  }
   if (s.repeat_penalty > 0.f && s.repeat_penalty != 1.f) {
     llama_sampler_chain_add(
         c, llama_sampler_init_penalties(llama_vocab_n_tokens(m->vocab), s.repeat_last_n,
@@ -681,7 +685,8 @@ bool emisor::anadir(llama_token id, std::string &out) {
 }
 
 int32_t generar(vllm_model *m, const std::vector<llama_token> &toks, const vllm_sampling &s,
-                llama_sampler *gram, int32_t &generados, const std::function<bool(llama_token)> &recibir) {
+                llama_sampler *gram, int32_t &generados, const std::function<bool(llama_token)> &recibir,
+                llama_token vetado) {
   m->stop.store(false);
   m->last_truncated = false;
   m->last_prompt = 0;
@@ -695,7 +700,7 @@ int32_t generar(vllm_model *m, const std::vector<llama_token> &toks, const vllm_
   m->last_aceptados = 0;
   m->last_propuestos = 0;
 
-  llama_sampler *smpl = cadena_de(m, s);
+  llama_sampler *smpl = cadena_de(m, s, vetado);
   std::vector<llama_token_data> cand;
   llama_batch_ext *batch = llama_batch_ext_init(m->ctx);
   int32_t result = 0;

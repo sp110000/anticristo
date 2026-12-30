@@ -44,10 +44,14 @@ pasa la petición al motor sin traducir (`vllm_chat`, `src/conversacion.cpp`), y
 Si la plantilla del modelo no admite herramientas, y siempre en iOS, se usa el formato de
 Hermes, igual para todos. El registro lo dice: «sin formato propio de herramientas».
 
-Probado con Qwen3.5 0.8B y Qwen2.5 Coder 1.5B
-(`packages/vierordt_llm/test/conversacion_e2e_test.dart`) y con OpenCode 1.19.6: Qwen3.5 0.8B
-encadena órdenes y lecturas con sus rutas bien puestas. Eso mide la conexión: un modelo tan
-pequeño no termina el encargo.
+El modelo no razona antes de contestar salvo que se pida con
+`"chat_template_kwargs": {"enable_thinking": true}`: sin tarjeta gráfica son minutos.
+
+Probado con Qwen3.5 0.8B, Qwen2.5 Coder 1.5B y Gemma 4 E2B
+(`packages/vierordt_llm/test/conversacion_e2e_test.dart`). Y dentro de OpenCode 1.19.6 con
+Qwen3.5 0.8B, el mismo encargo y 100 segundos: antes no llegó a usar ninguna herramienta;
+ahora once, entre órdenes, lecturas y una edición. Eso mide la conexión: un modelo tan pequeño
+no termina el encargo.
 
 ## Codex
 
