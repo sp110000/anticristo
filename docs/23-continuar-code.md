@@ -141,6 +141,24 @@ dicen por qué:
 | Si se cortaba tras pasar las pruebas, el parche se perdía (`js-precio`, Qwen3.5) | `--patch` se escribe en cuanto pasan |
 | Al agotar los intentos entregaba lo último, no lo mejor | Entrega lo que menos pruebas falla |
 
+**Con esos arreglos** (`1135f08`, CI `52817407099`), otra vez contra `4d18235` y en las mismas máquinas:
+
+| Modelo | Antes | Corregida | Falsos «verificado» | Mediana |
+|---|---|---|---|---|
+| Gemma 4 E2B | 30 | 28 | 0 → 0 | 170 → 171 s |
+| Qwen2.5 Coder 3B | 20 | 24 | 0 → 0 | 202 → 201 s |
+| Qwen3.5 4B | 33 | 34 | 0 → 0 | 262 → 271 s |
+| **Total, de 129** | **83** | **86** | **0 → 0** | |
+
+Cumple la regla y se queda: ni menos resueltos ni más falsos, y un 15 % más de tiempo en total (tope,
+25 %). **No demuestra que resuelva más**: 3 de diferencia es menos que lo que varía el mismo código.
+Seis ganados y tres perdidos (`js-rangos` con Qwen3.5; `js-descuento` y `js-contactos` con Gemma).
+
+- Dos de los 86 se cortaron a los 900 s con el parche ya guardado (`py-factura` y `rust-pila`, Qwen2.5).
+  Sin el guardado temprano serían 84.
+- Llegan al límite 10 encargos, frente a 3. Y 15 de 61 tandas de cuatro respuestas no cambian
+  nada: con Qwen2.5 el concurso sigue gastando demasiado. Es lo siguiente que mejorar.
+
 Contenedor Linux de 4 vCPU y 15 GB, sin GPU y sin red. Encargos de
 `tool/banco_code.py`, juzgados con pruebas reservadas que el modelo no ve. Una
 pasada por tarea: una diferencia de una o dos tareas no es concluyente.

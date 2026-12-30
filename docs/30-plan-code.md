@@ -6,8 +6,8 @@ día y el orden para resolverlos.
 **Estado (30/12/2026, sin publicar).** Hecho y con pruebas: F1–F7, D1, D2, C1–C5, T1–T5, V1–V3,
 M3 (sin el proyecto Flutter con paquetes) y M4. V4 no se ha intentado. T6 está escrito y **sin
 probar** en Windows ni macOS. P2 necesita equipos reales. M1 y M2 están en `docs/23`: con tres modelos
-pequeños, OpenCode resuelve 30 de 129 y Code 87 (82 con la edición nueva, que se ha corregido y se
-vuelve a medir: P1).
+pequeños, OpenCode resuelve 30 de 129 y Code 87. P1: la edición nueva bajó a 82, se corrigió y en la
+repetición da 86 frente a 83, sin falsos «verificado»: cumple la regla, sin demostrar una mejora.
 T7 hecho: Codex 0.180.0 completa un encargo contra `/v1/responses`, con respuestas fijas en vez de un
 modelo. Además, las órdenes claras de archivos se cumplen sin modelo.
 
