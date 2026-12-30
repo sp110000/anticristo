@@ -116,7 +116,11 @@ abstract final class LspProyecto {
         final code = error is Map ? error['code'] : null;
         // ContentModified o ServerCancelled durante la indexación inicial.
         // La copia permanece inmutable y no se vuelve a enviar didOpen.
-        if (id >= 2 && id < 5 && (code == -32801 || code == -32802)) {
+        // Dart también devuelve FileNotAnalyzed antes de incorporar el
+        // archivo al índice. Espera acumulada máxima de 2,48 s en ese caso.
+        final transitorio = id < 5 && (code == -32801 || code == -32802);
+        final indexando = id < 7 && code == -32007;
+        if (id >= 2 && (transitorio || indexando)) {
           await Future<void>.delayed(Duration(milliseconds: 80 << (id - 2)));
           if (cancelado()) throw StateError('Cancelado');
           preguntar();

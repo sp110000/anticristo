@@ -66,6 +66,16 @@ void main() {
       expect(enviados.last['id'], 3);
     });
 
+    test('Dart aún no ha indexado el archivo abierto (FileNotAnalyzed)', () async {
+      final r = await consultar([
+        {'id': 2, 'error': {'code': -32007}},
+        {'id': 3, 'result': []},
+      ]);
+      expect(r, isEmpty);
+      expect(enviados.last['id'], 3);
+      expect(enviados.last['method'], 'textDocument/references');
+    });
+
     test('limita los reintentos y conserva el error de protocolo', () async {
       await expectLater(consultar([
         for (var i = 2; i <= 5; i++) {'id': i, 'error': {'code': -32802}},
