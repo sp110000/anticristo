@@ -90,6 +90,7 @@ def evalua(cli, opencode, url, ventana, t, fila, limite, registro):
     with tempfile.TemporaryDirectory(prefix='banco') as d:
         raiz, copia, casa = Path(d) / 'p', Path(d) / 'q', Path(d) / 'casa'
         for donde in (raiz, copia):
+            donde.mkdir()
             for f, s in t['archivos'].items():
                 (donde / f).parent.mkdir(parents=True, exist_ok=True)
                 (donde / f).write_text(s)
@@ -99,7 +100,7 @@ def evalua(cli, opencode, url, ventana, t, fila, limite, registro):
         subprocess.run([*GIT, 'init', '-q'], cwd=copia, check=True)
         (copia / '.git/info/exclude').write_text('__pycache__/\n.pytest_cache/\nopencode.json\n.opencode/\n')
         subprocess.run([*GIT, 'add', '-A'], cwd=copia, check=True)
-        subprocess.run([*GIT, 'commit', '-qm', 'inicio'], cwd=copia, check=True)
+        subprocess.run([*GIT, 'commit', '--allow-empty', '-qm', 'inicio'], cwd=copia, check=True)
         (copia / 'opencode.json').write_text(json.dumps({
             'autoupdate': False, 'share': 'disabled',
             'permission': {'edit': 'allow', 'bash': 'allow', 'webfetch': 'deny'},
