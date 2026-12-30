@@ -1,7 +1,12 @@
 # 30 · Plan: Intelligence Code frente a Codex y OpenCode
 
 Escrito el 30/12/2026 sobre la versión 1.24.5. Reúne todos los problemas de la revisión de ese
-día y el orden para resolverlos. **Nada de esto está hecho todavía**: marca cada fila al cerrarla.
+día y el orden para resolverlos.
+
+**Estado (30/12/2026, sin publicar).** Hecho y con pruebas: F1–F7, D1, D2, C1–C5, T1–T5, V1–V3,
+M3 (sin el proyecto Flutter con paquetes) y M4. V4 no se ha intentado. T6 está escrito y **sin
+probar** en Windows ni macOS. P2 necesita equipos reales. M1, M2 y P1 están en la tabla de `docs/23`.
+Además: `/v1/responses` para Codex y las órdenes de archivos sin modelo.
 
 **Meta.** Con el mismo modelo local, resolver al menos tantos encargos como OpenCode, sin más
 falsos «verificado» que hoy, y poder hacer las tareas normales de un proyecto: cambiar una

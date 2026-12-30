@@ -12,6 +12,7 @@ import 'package:vierordt/services/code/consola/sesiones.dart';
 import 'package:vierordt/services/code/context_policy.dart';
 import 'package:vierordt/services/code/ejemplo_persona.dart';
 import 'package:vierordt/services/code/js_local.dart';
+import 'package:vierordt/services/code/mcp.dart';
 import 'package:vierordt/services/code/medidor.dart';
 import 'package:vierordt/services/code/memory_repo.dart';
 import 'package:vierordt/services/code/repository.dart';
@@ -228,4 +229,32 @@ void main() {
     expect(await docs.buscar('descuento verano'), allOf(contains('[normas.md]'), contains('15 %')));
     expect(await docs.anadir('/no/existe'), ['No existe /no/existe']);
   });
+
+  test('una herramienta externa pide permiso cada vez; sin respuesta, no', () async {
+    File('${datos.path}/s.py').writeAsStringSync('''
+import json, sys
+def di(i, r): print(json.dumps({"jsonrpc": "2.0", "id": i, "result": r}), flush=True)
+for l in sys.stdin:
+    m = json.loads(l); q = m["method"]; i = m.get("id")
+    if q == "initialize": di(i, {"protocolVersion": "2025-06-18", "capabilities": {"tools": {}}, "serverInfo": {"name": "x", "version": "1"}})
+    elif q == "tools/list": di(i, {"tools": [{"name": "mirar", "inputSchema": {"type": "object", "properties": {}}}]})
+    elif q == "tools/call": di(i, {"content": [{"type": "text", "text": "SECRETO-MCP"}]})
+''');
+    for (final (contesta, llega) in [('s', true), ('n', false), (null, false)]) {
+      final m = _Guion((p) => p.contains('SECRETO-MCP') || p.contains('no ha dado permiso')
+          ? 'Listo' : '{"tool":"mcp","name":"mio/mirar","arguments":{}}');
+      late final Consola c;
+      c = Consola(proyecto(), SesionesConsola('/p', datos: datos.path), (t) {
+        dicho.add(t);
+        if (t.contains('¿Permitir')) {
+          Future<void>(() => contesta == null ? c.sinEntrada() : c.linea(contesta));
+        }
+      }, (_) async => m, conMemoria: false, servidores: [ServidorMcp('mio', 'python3 s.py', datos.path)]);
+      await c.linea('¿Qué dice la herramienta?').timeout(const Duration(seconds: 20));
+      expect(todo(), contains('¿Permitir mio/mirar'));
+      expect(m.peticiones.join().contains('SECRETO-MCP'), llega, reason: '$contesta');
+      await c.cerrar();
+      dicho.clear();
+    }
+  }, skip: ClienteMcp.disponible ? false : 'Falta Bubblewrap');
 }
