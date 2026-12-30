@@ -88,6 +88,26 @@ equivocarse igual en el código y en la prueba.
 
 ## Medidas
 
+### Cambios del plan (`docs/30`), 30-12-2026
+
+43 encargos con cada modelo, en la CI (`52743312157`), 900 s como máximo. «Antes» es la
+1.24.5 y «ahora» es `4d18235`.
+
+| Modelo | Antes | Ahora | Falsos «verificado» | Mediana |
+|---|---|---|---|---|
+| Gemma 4 E2B | 23 | 26 | 0 | 168 → 180 s |
+| Qwen2.5 Coder 3B | 13 | 20 | 0 | 195 → 186 s |
+| Qwen3.5 4B | 29 | 35 | 0 | 262 → 254 s |
+
+De 65 a 81 de 129: 18 ganados y 2 perdidos (`js-iniciales` con Qwen2.5 y `js-rangos` con
+Gemma). En los 16 encargos de proyectos nuevos y de otros lenguajes (`nuevo-*`, `otro-*`) no hay
+mejora: 27 de 48 antes y ahora. Lo ganado viene de los demás.
+
+⚠️ **OpenCode sacó 29 de 129 en esa pasada, y esa cifra no vale.** Dentro de la jaula sin
+internet le faltaba `ripgrep`, que él descarga, y en 22 encargos no pudo buscar. Además le servía
+el modelo nuestra API, que no usa el formato de herramientas de cada modelo: en 16 la llamada llegó
+como texto. El comparador ya exige `rg` y usa el `llama-server` oficial. Se repite.
+
 Contenedor Linux de 4 vCPU y 15 GB, sin GPU y sin red. Encargos de
 `tool/banco_code.py`, juzgados con pruebas reservadas que el modelo no ve. Una
 pasada por tarea: una diferencia de una o dos tareas no es concluyente.

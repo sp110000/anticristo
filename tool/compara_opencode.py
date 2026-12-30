@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """El mismo encargo, el mismo modelo y el mismo juez, con OpenCode en lugar de Code.
 
-Arranca `anticristo-code serve` con el modelo y le conecta OpenCode, encerrado en
-Bubblewrap: sin internet, y del equipo solo ve el proyecto y su propia carpeta.
+Le conecta OpenCode a un servidor con el modelo, encerrado en Bubblewrap: sin internet, y del
+equipo solo ve el proyecto y su propia carpeta. El servidor es el `llama-server` oficial de
+llama.cpp (`--servidor`), que da a cada modelo su formato de herramientas; sin él, el nuestro.
+
+Necesita `rg` (ripgrep): OpenCode lo descarga si falta, y sin internet se queda sin buscar.
+La primera comparación corrió sin él y con nuestro servidor, y por eso no vale.
 
   unshare -rn python3 tool/compara_opencode.py anticristo-code \\
       node_modules/opencode-linux-x64/bin/opencode medidas.json modelo.gguf --reales
@@ -20,6 +24,7 @@ import struct
 import subprocess
 import tempfile
 import time
+import urllib.request
 from pathlib import Path
 
 import banco_code
@@ -76,6 +81,8 @@ def comprueba_jaula(opencode):
         if rc:
             raise SystemExit(f'OpenCode no arranca en la jaula ({rc}): {sal}{err}')
         print('OpenCode', sal.strip(), flush=True)
+        if dentro('rg', '--version')[0]:
+            raise SystemExit('Falta ripgrep: OpenCode no podría buscar en el proyecto.')
         for x in LENGUAJES:
             o = [x, 'version' if x == 'go' else '--version']
             if shutil.which(x) and banco_code.corre(d, o, 60)[0] == 0:
@@ -134,6 +141,7 @@ if __name__ == '__main__':
     p.add_argument('--tareas')
     p.add_argument('--segundos', type=int, default=1200)
     p.add_argument('--ventana', type=int, default=16384)
+    p.add_argument('--servidor', help='llama-server oficial; si no, el de Intelligence')
     p.add_argument('--url', help='servidor ya abierto; si no, lo arranca')
     a = p.parse_args()
     cli = str(Path(a.cli).resolve())
@@ -144,7 +152,24 @@ if __name__ == '__main__':
     if not a.url:
         banco_code.comprueba_modelo(cli, str(Path(a.modelo).resolve()))
     servidor = None
-    if not a.url:
+    if not a.url and a.servidor:
+        registro = open(a.salida.with_name(f'{a.salida.stem}-servidor.log'), 'w')
+        servidor = subprocess.Popen(
+            [a.servidor, '-m', a.modelo, '--host', '127.0.0.1', '--port', '8917', '-c', str(a.ventana),
+             '-np', '1', '--jinja', '--api-key', CLAVE], stdout=registro, stderr=registro,
+            # Con sus librerías: LD_LIBRARY_PATH apunta a las nuestras.
+            env={**os.environ, 'LD_LIBRARY_PATH': str(Path(a.servidor).resolve().parent)})
+        for _ in range(600):
+            try:
+                with urllib.request.urlopen('http://127.0.0.1:8917/health', timeout=2):
+                    break
+            except OSError:
+                if servidor.poll() is not None:
+                    raise SystemExit('llama-server no arranca; mira su registro.')
+                time.sleep(1)
+        else:
+            raise SystemExit('llama-server no contesta.')
+    elif not a.url:
         servidor = subprocess.Popen([cli, 'serve', a.modelo, '8917'], stderr=subprocess.PIPE, text=True,
                                     env={**os.environ, 'ANTICRISTO_TOKEN': CLAVE, 'ANTICRISTO_CTX': str(a.ventana)})
         for linea in servidor.stderr:

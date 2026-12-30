@@ -76,6 +76,10 @@ jobs:
           if [ -n "$oc" ]; then
             (cd "$(mktemp -d)" && npm init -y > /dev/null && npm i --ignore-scripts --no-audit --no-fund "opencode-linux-x64@$oc" > /dev/null \
               && cp node_modules/opencode-linux-x64/bin/opencode "$GITHUB_WORKSPACE/banco/opencode")
+            # El servidor oficial, de la misma versión que llevamos dentro.
+            curl -fsSL --retry 5 -o /tmp/ls.tgz https://github.com/ggml-org/llama.cpp/releases/download/b13602/llama-b13602-bin-ubuntu-x64.tar.gz
+            echo "d3a15bdda8b56d7559283a5cd88b2a63cc97e70a06c80ccbba32e5eeba58f4d4  /tmp/ls.tgz" | sha256sum -c -
+            mkdir -p banco/llama && tar -xzf /tmp/ls.tgz -C banco/llama --strip-components 1
           fi
       - id: reparto
         run: |
@@ -120,7 +124,7 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap > /dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap ripgrep > /dev/null
       - name: Modelo
         run: |
           curl -fsSL --retry 5 -o "$NOMBRE.gguf" "$URL"
@@ -137,11 +141,11 @@ jobs:
           fallo=0
           for v in $VERSIONES; do
             mkdir -p "res/$v"
-            chmod +x banco/ahora "banco/$v"
+            chmod +x banco/ahora "banco/$v"; [ "$v" != opencode ] || chmod +x banco/llama/llama-server
             # A OpenCode le sirve el modelo, y le juzga, esta versión.
             lib="$PWD/banco/lib-ahora"; [ "$v" != antes ] || lib="$PWD/banco/lib-antes"
             if [ "$v" = opencode ]; then
-              orden=(python3 banco/compara_opencode.py "$PWD/banco/ahora" "$PWD/banco/opencode" "res/$v/p$PARTE.json" "$NOMBRE.gguf")
+              orden=(python3 banco/compara_opencode.py "$PWD/banco/ahora" "$PWD/banco/opencode" "res/$v/p$PARTE.json" "$NOMBRE.gguf" --servidor "$PWD/banco/llama/llama-server")
             else
               orden=(python3 banco/banco_code.py "banco/$v" "res/$v/p$PARTE.json" "$NOMBRE.gguf")
             fi
