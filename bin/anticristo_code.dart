@@ -17,6 +17,7 @@ import 'package:vierordt/services/code/code_agent.dart';
 import 'package:vierordt/services/code/consola/ajustes_consola.dart';
 import 'package:vierordt/services/code/consola/consola.dart';
 import 'package:vierordt/services/code/consola/motor_local.dart';
+import 'package:vierordt/services/code/consola/ordenes.dart';
 import 'package:vierordt/services/code/consola/sesiones.dart';
 import 'package:vierordt/services/code/guardado.dart';
 import 'package:vierordt/services/code/project_team.dart';
@@ -248,7 +249,7 @@ Future<void> run(List<String> original) async {
   final args = [...original];
   // Sin orden, o con un modelo en su sitio: conversación.
   final sueltas = args.where((a) => !a.startsWith('--')).toList();
-  if (sueltas.isEmpty || sueltas.length == 1 && (sueltas.first.endsWith('.gguf') || Directory(sueltas.first).existsSync())) {
+  if (abreConversacion(args)) {
     const conocidas = {'--gpu', '--rapido', '--sin-memoria'};
     if (args.any((a) => a.startsWith('--') && !conocidas.contains(a))) throw ArgumentError(usage);
     llamaConfigure(allowGpu: args.contains('--gpu'));
@@ -268,8 +269,7 @@ Future<void> run(List<String> original) async {
   llamaConfigure(allowGpu: gpu);
   final continuar = args.first == 'resume';
   final action = continuar ? 'task' : args.first;
-  const arity = {'probe':2,'parallel':3,'test':1,'compilar':1,'memoria':1,'seguridad':1,'map':2,'search':2,'git':2,'ask':3,'repair':3,'team':3,'task':3,'plan':3,'serve':2};
-  if (args.length < (continuar ? 2 : arity[action] ?? 999)) {
+  if (args.length < (ordenesSueltas[args.first] ?? 999)) {
     throw ArgumentError(usage);
   }
   if (action == 'probe') {

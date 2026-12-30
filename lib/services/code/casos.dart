@@ -95,7 +95,19 @@ ${GramaticaCode.pienso}''';
   static List<Caso> delEncargo(String encargo) {
     const literal = r'''("[^"\n]*"|'[^'\n]*'|-?\d+(?:[.]\d+)?|true|false|True|False|null|None|nil|\[[^\]\n]*\])''';
     final re = RegExp(r'`?\b([A-Za-z_][\w.]*\((?:[^()\n]|\([^()\n]*\))*\))`?\s*(?:=+>?|->|→|devuelve|da|vale|es|returns?)\s*`?' + literal);
+    // «iniciales(nombre) …: 'ana ruiz' da 'AR'»: con una sola función de un
+    // argumento en todo el encargo, no hay duda de a quién se llama.
+    final firmas = {
+      for (final m in RegExp(r'(?<![\w.$])([A-Za-z_]\w*)\(([^()\n]*)\)').allMatches(encargo)) (m[1]!, m[2]!.trim())
+    };
+    final unica = firmas.length == 1 && RegExp(r'^[A-Za-z_]\w*(?:\s*:\s*\w+)?$').hasMatch(firmas.single.$2)
+        ? firmas.single.$1 : null;
+    const texto = r'''("[^"\n]*"|'[^'\n]*')''';
     return [
+      if (unica != null)
+        for (final m in RegExp('(?<![\\w(,=])$texto\\s*(?:=>|->|→|devuelve|da)\\s*$literal(?!\\s*(?:,\\s*)?(?:si|cuando|if|when|para|o)\\b)')
+            .allMatches(encargo))
+          Caso('ejemplo del encargo', const [], '$unica(${m[1]!})', m[2]!, delEncargo: true),
       for (final m in re.allMatches(encargo))
         // «f(a, b) devuelve 1 si …» es la firma, no un ejemplo.
         if (!RegExp(r'^\s*`?\s*(si|cuando|if|when|para)\b').hasMatch(encargo.substring(m.end)))

@@ -101,6 +101,7 @@ if __name__ == '__main__':
     a = p.parse_args()
     cli = str(Path(a.cli).resolve())
     nombres = (a.tareas or ','.join(banco_real.ENCARGOS if a.reales else banco_code.TAREAS)).split(',')
+    banco_code.comprueba_juez(cli)
     enciende_lo()
     servidor = None
     if not a.url:

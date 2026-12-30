@@ -373,7 +373,20 @@ def agranda(nombre, archivos, n):
     return {**{f: s for f, s in nuevos.items() if f not in archivos}, **archivos}
 
 
+def comprueba_juez(cli):
+    """Un juez que siempre dice que sí no mide nada: tiene que suspender una prueba rota."""
+    with tempfile.TemporaryDirectory(prefix='juez') as d:
+        (Path(d) / 'test').mkdir()
+        for esperado, valor in ((0, 1), (1, 2)):
+            (Path(d) / 'test/a.test.js').write_text(T + f"test('a', () => assert.equal(1, {valor}));\n")
+            rc, sal, err = corre(d, [cli, 'test'], 60)
+            if (rc != 0) != bool(esperado):
+                raise SystemExit(f'El juez no funciona: «{cli} test» da {rc} con una prueba '
+                                 f'{"rota" if esperado else "buena"}.\n{sal}{err}')
+
+
 def pasada(cli, salida, modelos, tareas, segundos):
+    comprueba_juez(str(Path(cli).resolve()))
     filas = []
     salida.parent.mkdir(parents=True, exist_ok=True)
     for m in modelos:

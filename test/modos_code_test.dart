@@ -3,6 +3,7 @@
 import 'dart:io';
 
 import 'package:test/test.dart';
+import 'package:vierordt/services/code/casos.dart';
 import 'package:vierordt/services/code/code_agent.dart';
 import 'package:vierordt/services/code/context_policy.dart';
 import 'package:vierordt/services/code/ejemplo_persona.dart';
@@ -108,6 +109,17 @@ void main() {
       expect((x.verificado, x.duda), (false, duda));
       expect(x.evidencia.join(), contains(dice));
       expect(r.files.created, isEmpty);
+    }
+  });
+
+  test('ejemplos del encargo sin escribir la llamada', () {
+    List<String> l(String t) => [for (final c in Casos.delEncargo(t)) '${c.llama}=${c.da}'];
+    expect(l("Añade una función iniciales(nombre) sin separadores: 'ana maría ruiz' da 'AMR'. Ignora los espacios."),
+        ["iniciales('ana maría ruiz')='AMR'"]);
+    expect(l("largo(texto: string) cuenta letras: 'sol' devuelve 3 y 'a b' da 2"), ["largo('sol')=3", "largo('a b')=2"]);
+    expect(l("romano(n) pasa a números romanos: romano(4) da 'IV'"), ["romano(4)='IV'"]);
+    for (final t in ["f(a) y g(b): 'x' da 'y'", "une(a, b): 'x' da 'y'", "etiqueta(x): 'vip' da 'V' si paga", "'x' da 'y'"]) {
+      expect(l(t), isEmpty, reason: t);
     }
   });
 

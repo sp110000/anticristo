@@ -8,6 +8,7 @@ import 'package:test/test.dart';
 import 'package:vierordt/services/code/consola/consola.dart';
 import 'package:vierordt/services/code/consola/documentos_locales.dart';
 import 'package:vierordt/services/code/consola/motor_local.dart';
+import 'package:vierordt/services/code/consola/ordenes.dart';
 import 'package:vierordt/services/code/consola/sesiones.dart';
 import 'package:vierordt/services/code/context_policy.dart';
 import 'package:vierordt/services/code/ejemplo_persona.dart';
@@ -257,4 +258,15 @@ for l in sys.stdin:
       dicho.clear();
     }
   }, skip: ClienteMcp.disponible ? false : 'Falta Bubblewrap');
+
+  test('una orden gana a una carpeta con su nombre', () {
+    // El propio repositorio tiene carpetas `test` y `lib`.
+    expect(Directory('test').existsSync() && Directory('lib').existsSync(), isTrue);
+    for (final (args, abre) in [
+      (['test'], false), (<String>[], true), (['--gpu'], true), (['lib'], true), (['m.gguf', '--rapido'], true),
+      (['task', 'm.gguf', 'x'], false), (['nada-de-esto'], false),
+    ]) {
+      expect(abreConversacion(args), abre, reason: '$args');
+    }
+  });
 }
