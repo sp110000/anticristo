@@ -95,10 +95,15 @@ class SdkWorkspace {
     dart, '$sdk/bin/cache/flutter_tools.snapshot', '--no-version-check', 'build', 'web',
     debug ? '--debug' : '--release', '--no-pub', '--no-web-resources-cdn'];
 
-  Future<void> prepare(Directory tmp, {bool completa = false}) async {
+  /// Añade a [tmp] lo que hace falta y no está en el índice. Nunca pisa ni
+  /// resucita un archivo de [indexados]: el que falta en la copia es porque se ha
+  /// borrado, y el que está puede ser distinto del disco.
+  Future<void> prepare(Directory tmp,
+      {bool completa = false, Set<String> indexados = const {}, bool cambiaPubspec = false}) async {
     var bytes = 0;
     var count = 0;
     Future<void> copy(String name) async {
+      if (indexados.contains(name)) return;
       final file = File('$root/$name');
       if (!file.existsSync()) return;
       if (file.resolveSymbolicLinksSync() != file.path ||
@@ -112,7 +117,7 @@ class SdkWorkspace {
 
     for (final name in ['pubspec.yaml', 'pubspec.lock', 'dart_test.yaml', 'catalog/models.json',
       'tool/gramaticas_code.dart', 'tool/e2e_web/gramaticas.json',
-      '.dart_tool/package_config.json', '.dart_tool/package_graph.json',
+      if (!cambiaPubspec) ...['.dart_tool/package_config.json', '.dart_tool/package_graph.json'],
       '.dart_tool/version', '.flutter-plugins-dependencies']) {
       await copy(name);
     }
@@ -135,10 +140,8 @@ class SdkWorkspace {
         if (entity is! File) continue;
         final name = p.relative(entity.path, from: root);
         if (p.split(name).any((s) => s.startsWith('.') || s == 'build')) continue;
-        if (folder == 'lib' || folder == 'test') {
-          if (name.endsWith('.dart') && !name.endsWith('.g.dart')) continue;
-        } else if (folder == 'web' || folder == 'bin') {
-          // Todo: iconos, manifiesto y scripts de la página.
+        if (folder == 'lib' || folder == 'test' || folder == 'web' || folder == 'bin') {
+          // Todo: datos de las pruebas, iconos y scripts de la página.
         } else if (folder != 'assets' && !name.endsWith('.dart') &&
             !name.endsWith('pubspec.yaml')) {
           continue;

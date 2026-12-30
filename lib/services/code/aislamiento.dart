@@ -74,6 +74,7 @@ exit $codigo
   static List<String> argumentos(String dir, List<String> comando,
           {required List<String> limites,
           bool escribir = false,
+          String carpeta = '',
           List<String> extra = const []}) =>
       [
         ...limites.map(_posible), '--', '/bin/sh', '-c', _vigilado, 'sh',
@@ -86,7 +87,7 @@ exit $codigo
         '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp',
         escribir ? '--bind' : '--ro-bind', dir, '/work',
         ...extra,
-        '--chdir', '/work', '--', ...comando,
+        '--chdir', carpeta.isEmpty ? '/work' : '/work/$carpeta', '--', ...comando,
       ];
 
   /// Solo `localhost`: muchos servidores lo piden por su nombre. No se enseña

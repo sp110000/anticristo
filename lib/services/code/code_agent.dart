@@ -316,6 +316,62 @@ class CodeWorkspace {
     _files[name] = text;
   }
 
+  /// Cuánto texto devuelve una lectura. Depende de la ventana del modelo.
+  int letrasLectura = 1400;
+
+  /// Texto literal, con `*` como comodín dentro de la línea. Sin mayúsculas en la
+  /// búsqueda, no se distinguen. Enseña unos cuantos y dice cuántos hay.
+  String _buscar(dynamic query, dynamic carpeta) {
+    if (query is! String || query.trim().isEmpty || query.length > 200) return 'Falta query';
+    final trozos = query.trim().split(RegExp(r'\*+')).where((t) => t.isNotEmpty).toList();
+    if (trozos.isEmpty || trozos.length > 5) return 'Falta query';
+    // Solo trozos literales en orden: una expresión del modelo podría no acabar nunca.
+    int busca(String l, List<String> partes) {
+      var desde = 0, inicio = -1;
+      for (final t in partes) {
+        final i = l.indexOf(t, desde);
+        if (i < 0) return -1;
+        if (inicio < 0) inicio = i;
+        desde = i + t.length;
+      }
+      return inicio;
+    }
+
+    Map<String, List<String>> mirar(bool exacta) {
+      final partes = exacta ? trozos : [for (final t in trozos) t.toLowerCase()];
+      final out = <String, List<String>>{};
+      _files.forEach((ruta, texto) {
+        if (carpeta is String && !ruta.startsWith(carpeta)) return;
+        final t = exacta ? texto : texto.toLowerCase();
+        if (partes.any((x) => !t.contains(x))) return;
+        var n = 0;
+        for (final l in const LineSplitter().convert(texto)) {
+          n++;
+          final i = busca(exacta ? l : l.toLowerCase(), partes);
+          if (i < 0) continue;
+          (out[ruta] ??= []).add('$ruta:$n: '
+              '${l.substring(math.max(0, math.min(i, l.length) - 50), math.min(l.length, i + 150)).trim()}');
+        }
+      });
+      return out;
+    }
+
+    var hay = mirar(query != query.toLowerCase());
+    if (hay.isEmpty && query != query.toLowerCase()) hay = mirar(false);
+    if (hay.isEmpty) return 'Sin coincidencias';
+    // Primero el código, y pocos de cada archivo para que se vean todos.
+    final rutas = hay.keys.toList()
+      ..sort((a, b) => _codigo.hasMatch(a) == _codigo.hasMatch(b) ? 0 : _codigo.hasMatch(a) ? -1 : 1);
+    final porArchivo = math.max(2, 16 ~/ rutas.length);
+    final lineas = [for (final r in rutas) ...hay[r]!.take(porArchivo)].take(16).toList();
+    final total = hay.values.fold(0, (s, l) => s + l.length);
+    if (total == lineas.length) return lineas.join('\n');
+    final vistas = lineas.map((l) => l.substring(0, l.indexOf(':'))).toSet();
+    final resto = rutas.where((r) => !vistas.contains(r)).toList();
+    return '${lineas.join('\n')}\n… ${lineas.length} de $total en ${rutas.length} archivos'
+        '${resto.isEmpty ? '' : '; también en ${resto.take(6).join(', ')}'}. Busca algo más concreto para verlos.';
+  }
+
   Future<String> execute(Map<String, dynamic> call, Review review) async {
     final tool = call['tool'];
     if (tool == 'batch') return _batch(call['edits'], review);
@@ -338,22 +394,7 @@ class CodeWorkspace {
       ].join('\n');
     }
     if (tool == 'list') return jsonEncode(names.toList());
-    if (tool == 'search') {
-      final query = call['query'];
-      if (query is! String || query.isEmpty) return 'Falta query';
-      final hits = <String>[];
-      for (final entry in _files.entries) {
-        var number = 0;
-        for (final line in const LineSplitter().convert(entry.value)) {
-          number++;
-          final index = line.indexOf(query);
-          if (index < 0) continue;
-          hits.add('${entry.key}:$number: ${line.substring(math.max(0, index - 50), math.min(line.length, index + 150))}');
-          if (hits.length >= 12) return hits.join('\n');
-        }
-      }
-      return hits.isEmpty ? 'Sin coincidencias' : hits.join('\n');
-    }
+    if (tool == 'search') return _buscar(call['query'], call['path']);
     if (tool != 'read' && tool != 'replace') return 'Herramienta desconocida';
     final file = call['file'];
     if (file is! String || !_files.containsKey(file)) return 'Archivo no disponible';
@@ -361,12 +402,20 @@ class CodeWorkspace {
     if (tool == 'read') {
       final start = call['line'] ?? 1;
       if (start is! int || start < 1) return 'Línea inválida';
+      final fin = call['end'];
+      if (fin != null && (fin is! int || fin < start)) return 'Línea inválida';
       final lines = const LineSplitter().convert(text);
       if (start > lines.length) return 'Fin del archivo';
-      return [
-        for (var i = start - 1; i < math.min(lines.length, start + 38); i++)
-          '${i + 1}: ${lines[i]}'
-      ].join('\n');
+      final hasta = fin is int ? math.min(fin, lines.length) : lines.length;
+      final b = StringBuffer();
+      var i = start - 1;
+      for (; i < hasta; i++) {
+        final l = '${i + 1}: ${lines[i]}\n';
+        if (i >= start && b.length + l.length > letrasLectura - 60) break;
+        b.write(l);
+      }
+      if (i < lines.length) b.write('… sigue en la línea ${i + 1} de ${lines.length}');
+      return b.toString().trimRight();
     }
     final old = call['old'];
     final next = call['new'];

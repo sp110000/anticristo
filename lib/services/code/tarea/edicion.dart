@@ -200,7 +200,7 @@ mixin _Edicion on _Nucleo {
               ? 'Consulta · $tool $que'
               : 'Sin aplicar · $tool $que · ${_motivo.isEmpty ? r : _motivo}');
       if (!aplicado) {
-        final corto = ProjectTeam.clip(r, 1400);
+        final corto = ProjectTeam.clip(r, _files.letrasLectura);
         if (tool == 'write' && _motivo.isEmpty) {
           notas.add('No se pudo escribir $que. $corto');
           continue;

@@ -440,6 +440,19 @@ abstract class _Nucleo {
 
   String _antecedentes = '';
 
+  /// Todos los archivos por orden, o, si no caben, primero los de las carpetas
+  /// en las que se trabaja.
+  String _listado() {
+    final l = _files.names.toList()..sort();
+    if (l.join(', ').length <= 600) return l.join(', ');
+    String carpeta(String n) => n.contains('/') ? n.substring(0, n.lastIndexOf('/')) : '';
+    final cerca = {for (final n in _orden.take(4)) carpeta(n)};
+    return [
+      ...l.where((n) => cerca.contains(carpeta(n))),
+      ...l.where((n) => !cerca.contains(carpeta(n))),
+    ].join(', ');
+  }
+
   // Conservar el objetivo y el cierre del paso, incluso si la conversación,
   // el listado de archivos y los documentos compiten por una ventana corta.
   String _entrada(String paso, {String? sistema, bool enfocada = false, int? maxTokens}) {
@@ -450,7 +463,7 @@ abstract class _Nucleo {
       throw const FormatException('No cabe la tarea. Acorta el encargo o amplía el contexto.');
     }
     final lista = enfocada ? '' : 'Archivos del proyecto (${_files.names.length}): '
-        '${ProjectTeam.clip((_files.names.toList()..sort()).join(', '), 600)}\n\n';
+        '${ProjectTeam.clip(_listado(), 600)}\n\n';
     final reglas = _instrucciones;
     final previo = '$_antecedentes$_docs$_conversacion';
     final reserva = math.min(paso.length, math.max(100, disponible ~/ 3));

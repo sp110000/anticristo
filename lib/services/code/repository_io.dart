@@ -253,6 +253,38 @@ class DiskRepo implements LocalRepo {
     return fallo.length > 3000 ? fallo.substring(0, 3000) : fallo;
   }
 
+  String? get _pubspecEnDisco {
+    final f = File(p.join(root, 'pubspec.yaml'));
+    return f.existsSync() ? f.readAsStringSync() : null;
+  }
+
+  /// Paquetes de dentro del proyecto (`packages/x`) con pruebas propias y algo
+  /// distinto del original: las de la raíz no los prueban.
+  List<String> _paquetes(Map<String, String> contenidos) => sdk == null ? const [] : [
+        for (final n in contenidos.keys)
+          if (n.endsWith('/pubspec.yaml'))
+            if (n.substring(0, n.length - 13) case final d
+                when contenidos.keys.any((x) => x.startsWith('$d/test/') && x.endsWith('_test.dart')) &&
+                    files.cambios(original).any((c) => c.ruta.startsWith('$d/'))) d
+      ];
+
+  /// Pruebas de [paquete] en su carpeta. Sin sus dependencias en la caché no se
+  /// pueden ejecutar, y se dice: no es que pasen ni que fallen.
+  Future<TestResult> _probarPaquete(Directory tmp, String paquete) async {
+    final s = sdk!;
+    if (!s.standalone) {
+      final r = await _lanzar(tmp.path, s.resolver, null, 6000, paquete);
+      if (r.codigo != 0) {
+        return (passed: true, output: 'Sin ejecutar las pruebas de $paquete: le faltan dependencias. '
+            'Con conexión, ejecuta en esa carpeta «${s.flutter ? 'flutter' : 'dart'} pub get».');
+      }
+    }
+    final flutter = SdkWorkspace.esFlutter(files.names.contains('$paquete/pubspec.yaml')
+        ? files.contents('$paquete/pubspec.yaml') : '');
+    final r = await _run(tmp.path, flutter ? s.command : [s.dart, 'test', '-r', 'expanded'], null, paquete);
+    return (passed: r.passed, output: '$paquete:\n${r.output}');
+  }
+
   static const _maxAuxiliares = 200 * 1024 * 1024;
   HerramientasProyecto? _herramientas;
   List<Herramienta> get _ejecutores =>
@@ -296,8 +328,6 @@ class DiskRepo implements LocalRepo {
   @override
   bool editable(String name) => files.created.contains(name) ||
       (_baseline.containsKey(name) && (files.autorizados.contains(name) || !Proteccion.vedadoAlAgente(name) &&
-      (sdk == null || ((name.startsWith('lib/') || name.startsWith('bin/')) &&
-          name.endsWith('.dart'))) &&
       !_nodeTest.hasMatch(name)));
 
   @override
@@ -323,7 +353,15 @@ class DiskRepo implements LocalRepo {
     // Primero el código que se puede probar: si el proyecto no cabe entero, lo
     // que se queda fuera es documentación o datos, nunca una fuente.
     bool codigo(String n) => !RegExp(r'\.(md|txt|csv|tsv|json|xml|svg|html?|ya?ml)$').hasMatch(n);
-    rutas.sort((a, b) => codigo(a) == codigo(b) ? a.compareTo(b) : codigo(a) ? -1 : 1);
+    int turno(String n) => sdk == null
+        ? codigo(n) ? 0 : 1
+        : RegExp(r'^(lib|test|bin)/.*\.dart$').hasMatch(n) ? 0
+        : !n.contains('/') ? 1
+        : n.endsWith('.dart') ? 2
+        : codigo(n) ? 3 : 4;
+    final turnos = {for (final n in rutas) n: turno(n)};
+    rutas.sort((a, b) => turnos[a] == turnos[b] ? a.compareTo(b) : turnos[a]! - turnos[b]!);
+    if (sdk != null) _sinAjenos(rutas);
     var omitidos = 0;
     var secretos = 0;
     for (final name in rutas) {
@@ -331,17 +369,14 @@ class DiskRepo implements LocalRepo {
       final size = await file.length();
       if (size > maxBytesArchivo || _bytes + size > maxBytesEscritorio ||
           files.names.length >= files.limit) {
-        if (sdk != null && codigo(name)) {
-          throw StateError('Proyecto demasiado grande: $name');
-        }
-        _auxiliares.add(name);
+        if (sdk == null) _auxiliares.add(name);
         omitidos++;
         continue;
       }
       final data = await file.readAsBytes();
       final text = ZipProyecto.decodificar(data);
       if (text == null) {
-        _auxiliares.add(name);
+        if (sdk == null) _auxiliares.add(name);
         // Una imagen sin extensión conocida no es una fuente que falte.
         if (!data.contains(0)) omitidos++;
         continue;
@@ -365,6 +400,22 @@ class DiskRepo implements LocalRepo {
     }
   }
 
+  /// Un paquete puede llevar dentro una biblioteca entera de C o de C++. No es lo
+  /// que se programa aquí, y llenaría el índice y la búsqueda.
+  void _sinAjenos(List<String> rutas) {
+    String grupo(String n) => n.split('/').take(3).join('/');
+    final cuenta = <String, int>{};
+    bool dudoso(String n) => !n.endsWith('.dart') && n.split('/').length > 3;
+    for (final n in rutas.where(dudoso)) {
+      cuenta[grupo(n)] = (cuenta[grupo(n)] ?? 0) + 1;
+    }
+    cuenta.removeWhere((_, n) => n < 200);
+    if (cuenta.isEmpty) return;
+    rutas.removeWhere((n) => dudoso(n) && cuenta.containsKey(grupo(n)));
+    avisos.add('No se ha indexado ${cuenta.keys.join(', ')}: parece código de terceros. '
+        'Para trabajar en él, abre esa carpeta.');
+  }
+
   Future<void> _recorrer(Directory dir, List<String> rutas) async {
     String relativa(String ruta) =>
         p.posix.joinAll(p.split(p.relative(ruta, from: root)));
@@ -380,10 +431,8 @@ class DiskRepo implements LocalRepo {
         throw StateError('Demasiados archivos. Abre una subcarpeta del repositorio.');
       }
       final name = relativa(entry.path);
-      if (sdk != null && dir.path == root &&
-          !{'lib', 'test', 'bin'}.contains(name)) {
-        continue;
-      }
+      // Código de otros que viaja con el proyecto: se compila, no se edita.
+      if (sdk != null && name == 'third_party') continue;
       if (entry is Directory) {
         // Lo que compila .NET: traería código generado y rutas del equipo.
         if (const {'bin', 'obj'}.contains(p.basename(name)) &&
@@ -391,8 +440,7 @@ class DiskRepo implements LocalRepo {
           continue;
         }
         if (_filtro.carpeta(name)) await _recorrer(entry, rutas);
-      } else if (entry is File && _filtro.fichero(name) &&
-          (sdk == null || name.endsWith('.dart'))) {
+      } else if (entry is File && _filtro.fichero(name)) {
         rutas.add(name);
       } else if (entry is File && sdk == null && _filtro.auxiliar(name)) {
         _auxiliares.add(name);
@@ -461,6 +509,12 @@ class DiskRepo implements LocalRepo {
           }
         }
         if (!result.passed) return (passed: false, output: logs.join('\n'));
+      }
+      for (final d in _paquetes(contenidos)) {
+        if (_cancelled) throw StateError('Cancelado');
+        final r = await _probarPaquete(tmp, d);
+        logs.add(r.output);
+        if (!r.passed) return (passed: false, output: logs.join('\n'));
       }
       if (conNode && _quickjs) {
         final result = await JsLocal.probar(contenidos);
@@ -533,7 +587,9 @@ class DiskRepo implements LocalRepo {
         await file.writeAsString(entry.value);
       }
       if (sdk != null) {
-        await sdk!.prepare(tmp, completa: completa);
+        await sdk!.prepare(tmp, completa: completa,
+            indexados: {..._baseline.keys, ...contenidos.keys, ..._conSecretos.keys},
+            cambiaPubspec: contenidos['pubspec.yaml'] != _pubspecEnDisco);
         await _resolver(tmp);
       }
       var auxiliares = 0;
@@ -617,9 +673,9 @@ class DiskRepo implements LocalRepo {
     }
   }
 
-  Future<TestResult> _run(String dir, List<String> command, [Herramienta? h]) async {
+  Future<TestResult> _run(String dir, List<String> command, [Herramienta? h, String carpeta = '']) async {
     final (codigo: code, salida: output, diagnostico: diagnostic) =
-        await _lanzar(dir, command, h);
+        await _lanzar(dir, command, h, 6000, carpeta);
     final count = RegExp(r'Ran (\d+) tests?').firstMatch(output);
     final skipped = RegExp(r'skipped=(\d+)').firstMatch(output);
     final ran = h != null ? h.exito.hasMatch(output)
@@ -634,7 +690,7 @@ class DiskRepo implements LocalRepo {
   }
 
   Future<({int codigo, String salida, String diagnostico})> _lanzar(String dir, List<String> command,
-      [Herramienta? h, int maximo = 6000]) async {
+      [Herramienta? h, int maximo = 6000, String carpeta = '']) async {
     if (AislamientoWindows.disponible) {
       final modulos = h == null ? null : _modulosWindows;
       if (modulos != null) {
@@ -665,7 +721,7 @@ class DiskRepo implements LocalRepo {
         limites: compila
             ? ['--cpu=400', '--nproc=768', '--fsize=536870912']
             : ['--cpu=25', '--nproc=256', '--fsize=8388608', '--as=2147483648'],
-        escribir: h != null || sdk != null,
+        escribir: h != null || sdk != null, carpeta: carpeta,
         extra: [
           if (sdk != null) ...sdk!.mounts(dir),
           if (h != null) ...[

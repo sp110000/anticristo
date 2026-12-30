@@ -320,6 +320,7 @@ class TareaCode extends _Nucleo
   Future<ResultadoTarea> _ejecutar(String objetivo, ModoCode modo,
       {String memoria = '', String conversacion = '', bool continua = false}) async {
     _fragmentos.clear();
+    _files.letrasLectura = math.max(1400, math.min(6000, policy.inputChars ~/ 8));
     _objetivo = objetivo.trim();
     _alEmpezar = continua
         ? const {}
@@ -505,7 +506,7 @@ class TareaCode extends _Nucleo
         _restaurar(inicio);
         continue;
       }
-      notas = ProjectTeam.clip('${r.notas}\n$notas', 2600);
+      notas = ProjectTeam.clip('${r.notas}\n$notas', math.max(2600, _files.letrasLectura));
       // Ni con el formato libre ni pidiendo solo el código: insistir gasta batería.
       if (_estancado >= 4) {
         log('El modelo no avanza: se deja de insistir.');

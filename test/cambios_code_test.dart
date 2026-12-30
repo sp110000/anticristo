@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:vierordt/services/code/accion_modelo.dart';
+import 'package:vierordt/services/code/aislamiento.dart';
 import 'package:vierordt/services/code/cambios.dart';
 import 'package:vierordt/services/code/code_agent.dart';
 import 'package:vierordt/services/code/context_policy.dart';
@@ -12,6 +13,7 @@ import 'package:vierordt/services/code/medidor.dart';
 import 'package:vierordt/services/code/memory_repo.dart';
 import 'package:vierordt/services/code/mudanza.dart';
 import 'package:vierordt/services/code/permisos.dart';
+import 'package:vierordt/services/code/project_team.dart';
 import 'package:vierordt/services/code/repository.dart';
 import 'package:vierordt/services/code/tarea_code.dart';
 import 'package:vierordt/services/code/vigilante.dart';
@@ -225,6 +227,39 @@ void main() {
     expect(p.paraEscribir(100).inputChars, p.inputChars);
   });
 
+  test('buscar no distingue mayúsculas, admite * y dice cuántos quedan', () async {
+    final w = CodeWorkspace(limit: 60)
+      ..add('src/a.js', 'function calcularTotal(x) {}\n')
+      ..add('docs/a.md', 'calcularTotal hace la cuenta\n');
+    for (var i = 0; i < 30; i++) {
+      w.add('src/m$i.js', 'const comun = $i;\n');
+    }
+    Future<String> b(String q, [String? path]) => w.execute({'tool': 'search', 'query': q, 'path': path}, si);
+    expect(await b('calculartotal'), startsWith('src/a.js:1: '));
+    expect(await b('CALCULARTOTAL'), contains('docs/a.md:1'));
+    expect(await b('function*(x)'), 'src/a.js:1: function calcularTotal(x) {}');
+    expect(await b('calculartotal', 'docs/'), startsWith('docs/a.md'));
+    expect(await b('comun'), contains('16 de 30 en 30 archivos'));
+    expect(await b('a.*b)+'), 'Sin coincidencias');
+    w.add('largo.txt', [for (var i = 1; i <= 500; i++) 'línea $i'].join('\n'));
+    expect(await w.execute({'tool': 'read', 'file': 'largo.txt', 'line': 100}, si),
+        allOf(startsWith('100: línea 100'), contains('sigue en la línea'), contains('de 500')));
+    expect(await w.execute({'tool': 'read', 'file': 'largo.txt', 'line': 2, 'end': 3}, si), startsWith('2: línea 2\n3: línea 3\n…'));
+  });
+
+  test('encuentra el archivo por palabras raras, con acentos y sin ellos', () async {
+    final w = CodeWorkspace(limit: 40)
+      ..add('lib/busqueda.dart', 'class Buscador { void ordenar(List datos) {} }')
+      ..add('lib/raro.dart', 'void f() { final hipotenusa = 1; }');
+    for (var i = 0; i < 20; i++) {
+      w.add('lib/m$i.dart', 'class Modelo$i { List datos = []; void guardar() {} }');
+    }
+    final ix = ProjectIndex();
+    Future<String> primero(String q) async => (await ix.rank(w, q, stopped: () => false)).first;
+    expect(await primero('Arregla las búsquedas en los datos'), 'lib/busqueda.dart');
+    expect(await primero('Los datos de la hipotenusa'), 'lib/raro.dart');
+  });
+
   group('en disco', () {
     late Directory d;
     setUp(() {
@@ -262,5 +297,33 @@ void main() {
       expect(r.files.modified, hasLength(2));
       expect(d.listSync(recursive: true).where((f) => f.path.contains('.anticristo-')), isEmpty);
     });
+    test('un proyecto Dart se ve entero y se prueba lo que hay en la copia', () async {
+      d.deleteSync(recursive: true);
+      void pon(String n, String t) => File('${d.path}/$n')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(t);
+      pon('pubspec.yaml', 'name: raiz\n');
+      pon('CLAUDE.md', 'Habla en verso.\n');
+      pon('packages/x/pubspec.yaml', 'name: x\n');
+      pon('packages/x/lib/x.dart', 'const n = 1;\n');
+      pon('packages/x/lib/sobra.dart', 'const s = 1;\n');
+      pon('packages/x/dato.bin', '\x00');
+      pon('docs/uso.md', 'uso\n');
+      pon('test/run.dart', "import 'dart:io';\nimport '../packages/x/lib/x.dart';\nvoid main() {\n"
+          "  if (n != 2) throw 'n es \$n';\n  if (File('packages/x/lib/sobra.dart').existsSync()) throw 'sobra';\n"
+          "  if (!File('pubspec.yaml').readAsStringSync().contains('version')) throw 'pubspec';\n  print('TESTS_OK');\n}\n");
+      final r = await LocalRepo.open(d.path);
+      expect(r.files.names, containsAll(['CLAUDE.md', 'docs/uso.md', 'packages/x/lib/x.dart', 'pubspec.yaml']));
+      expect(r.editable('packages/x/lib/x.dart'), isTrue);
+      expect(r.editable('pubspec.yaml'), isFalse);
+      r.files.updateCopy('packages/x/lib/x.dart', 'const n = 2;\n', 'const n = 1;\n');
+      expect((await r.test()).output, contains('sobra'));
+      r.files.delete('packages/x/lib/sobra.dart', r.original('packages/x/lib/sobra.dart'));
+      expect((await r.test()).output, contains('pubspec'));
+      r.files.updateCopy('pubspec.yaml', 'name: raiz\nversion: 1.0.0\n', r.original('pubspec.yaml'));
+      final t = await r.test();
+      expect(t.passed, isTrue, reason: t.output);
+      expect(File('${d.path}/packages/x/lib/x.dart').readAsStringSync(), contains('1'));
+    }, skip: Aislamiento.disponible ? false : 'Falta Bubblewrap');
   }, skip: LocalRepo.supported ? false : 'Escritorio');
 }
