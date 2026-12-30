@@ -599,7 +599,7 @@ class TareaCode extends _Nucleo
         notas = r.notas;
         // Una prueba cortada a medias o mal escrita se tira y se repite: un
         // modelo pequeño no sabe repararla y se queda atascado.
-        if (i < 3 && _pruebasNuevas.isNotEmpty && !stopped()) {
+        if ((i < 3 || _ejemplos.isNotEmpty) && _pruebasNuevas.isNotEmpty && !stopped()) {
           final t = await _probar();
           final roto = !t.passed && _noCarga.hasMatch(t.output) &&
               _files.created.any((n) => Proteccion.esPrueba(n) && t.output.contains(n.split('/').last));
@@ -611,6 +611,7 @@ class TareaCode extends _Nucleo
           }
         }
       }
+      if (obra == null) await _pruebaDeEjemplo();
     }
 
     // 3. Probar, interpretar el fallo y corregir.
@@ -644,7 +645,9 @@ class TareaCode extends _Nucleo
       // Sus casos ya han pasado por el concurso y el árbitro: repetirlo con
       // mutantes gasta minutos y sigue siendo el mismo modelo quien opina.
       if (ok && obra != null && _cumplidos.isNotEmpty) break;
-      final falta = ok ? await pendiente() : null;
+      final malEjemplo = ok && obra == null && !_soloSeguridad ? await _ejemploIncumplido() : null;
+      if (ok && obra == null && malEjemplo == null) await _pruebaDeEjemplo();
+      final falta = ok ? malEjemplo ?? await pendiente() : null;
       if (ok && falta == null) {
         mejor = _copia();
         _adelantar();
@@ -798,6 +801,7 @@ class TareaCode extends _Nucleo
           final ruta = rutaPrueba();
           await _ronda('Paso actual: escribe SOLO el archivo de pruebas nuevo $ruta, '
               'completo, con 2 o 3 pruebas cortas.', destino: ruta, solo: true);
+          await _pruebaDeEjemplo();
         }
         continue;
       }
@@ -814,7 +818,7 @@ class TareaCode extends _Nucleo
                   '${segun != null ? ' El encargo dice que el resultado es «${segun.$1}» y tu código da «${segun.$2}»: el error está en el código.' : _soloFallanNuevas(r.output) ? ' Las originales pasan: comprueba también a mano si el valor '
                       'esperado de tu prueba nueva es correcto; si no lo es, corrígelo en ella.' : ''}';
       final c = await _ronda('${notas.isEmpty ? '' : 'Resultados:\n$notas\n'}$paso',
-          destino: ok ? (_pruebasNuevas.firstOrNull ?? rutaPrueba()) : null);
+          destino: ok && malEjemplo == null ? (_pruebasNuevas.firstOrNull ?? rutaPrueba()) : null);
       notas = c.cambios > 0 ? '' : ProjectTeam.clip(c.notas, 1600);
     }
     // Sin pruebas que ejecutar, al menos que compile.

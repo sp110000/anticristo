@@ -255,7 +255,7 @@ void main() {
   Future<List<Caso>> _pedirCasos(Obra o) async {
     final firmas = _codigoNuevo(o).entries
         .map((e) => '=== ${e.key}\n${Casos.firmas(o.extension, e.value)}').join('\n');
-    final out = Casos.delEncargo(_objetivo);
+    final out = [for (final c in Casos.delEncargo(_objetivo)) if (!c.supuesto) c];
     for (var i = 0; i < 2 && !stopped(); i++) {
       out.addAll(Casos.leer(await _generar(
           _como(Papel.verificador, 'Eres quien comprueba un programa en ${o.nombre} que no has escrito. Respondes solo con casos.'),

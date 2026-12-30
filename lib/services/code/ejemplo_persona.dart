@@ -64,6 +64,23 @@ abstract final class EjemploPersona {
     };
   }
 
+  /// Los de [casos] cuya función recibe de verdad un solo argumento, si se había
+  /// supuesto. Un ejemplo mal entendido daría por malo un código bueno.
+  static List<Caso> seguros(CodeWorkspace files, List<Caso> casos) => [
+        for (final c in casos)
+          if (!c.supuesto || _unArgumento(_codigo(files, [c]).values, c.llama.split('(').first)) c
+      ];
+
+  static bool _unArgumento(Iterable<String> codigo, String nombre) {
+    final n = RegExp.escape(nombre);
+    final firmas = [
+      for (final t in codigo)
+        ...RegExp('(?:\\b(?:function|def|fn|func|fun)\\s+$n|\\b$n\\s*=\\s*(?:async\\s*)?(?:function\\s*)?)'
+                '\\s*\\(([^()]*)\\)').allMatches(t).map((m) => m[1]!.trim())
+    ];
+    return firmas.length == 1 && firmas.single.isNotEmpty && !firmas.single.contains(',');
+  }
+
   /// Prueba [texto] y lo deja en el proyecto como una prueba más.
   static Future<ResultadoEjemplo> probar(LocalRepo repo, String texto) async {
     final casos = leer(texto);

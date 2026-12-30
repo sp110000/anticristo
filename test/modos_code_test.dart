@@ -118,6 +118,16 @@ void main() {
         ["iniciales('ana maría ruiz')='AMR'"]);
     expect(l("largo(texto: string) cuenta letras: 'sol' devuelve 3 y 'a b' da 2"), ["largo('sol')=3", "largo('a b')=2"]);
     expect(l("romano(n) pasa a números romanos: romano(4) da 'IV'"), ["romano(4)='IV'"]);
+    // Lo que describe el fallo no es lo que se quiere.
+    expect(l("parte(1.5) da '1.5 B' y debería dar '1 B'; lo demás sale bien"), ["parte(1.5)='1 B'"]);
+    expect(l('corta(20.0, 0) da "2" y debe dar "20". Solo eso'), ['corta(20.0, 0)="20"']);
+    for (final t in ["micros('a') da 501901 en vez de 501902", 'f(2) da 3, que es un error', 'Ahora f(2) da 3',
+        'f(2) da 3 y no 4', 'f(2) da 3 pero debería redondear']) {
+      expect(l(t), isEmpty, reason: t);
+    }
+    expect(l("resumir() agrupa en rangos: [1, 2, 3, 5] da '1-3,5'. Pueden llegar repetidos"), ["resumir([1, 2, 3, 5])='1-3,5'"]);
+    expect(l("formatear() usa dos cifras: 3725 da '1:02:05'."), ["formatear(3725)='1:02:05'"]);
+    expect(l("formatear() aplica descuento a partir de 100 da 'x'"), isEmpty);
     for (final t in ["f(a) y g(b): 'x' da 'y'", "une(a, b): 'x' da 'y'", "etiqueta(x): 'vip' da 'V' si paga", "'x' da 'y'"]) {
       expect(l(t), isEmpty, reason: t);
     }
@@ -214,5 +224,28 @@ void main() {
     expect(veces, greaterThan(1));
     expect(registro.join('\n'), isNot(contains('SyntaxError')));
     expect(r.files.created.map(r.files.contents).join(), contains("mayus(7), '7'"), reason: x.respuesta);
+  });
+
+  test('el ejemplo del encargo corrige desde el principio y hace de prueba', () async {
+    final r = proyecto();
+    final entradas = <String>[];
+    final x = await tarea(r, (n, entrada) {
+      entradas.add(entrada);
+      if (entrada.contains('escribe SOLO el archivo de pruebas')) return '```js\n["tool"\n```';
+      return write('src/texto.js', entrada.contains("inicial('ana') tiene que dar 'A'") || entrada.contains("got \"ana\"")
+          ? "exports.mayus = (s) => s.toUpperCase();\nexports.inicial = (s) => s[0].toUpperCase();"
+          : 'exports.mayus = (s) => s.toUpperCase();\nexports.inicial = (s) => s;');
+    }).ejecutar("Añade inicial(texto), exportada: 'ana' da 'A'. Escribe pruebas", ModoCode.programar);
+    expect(r.files.contents('src/texto.js'), contains('s[0]'), reason: registro.join('\n'));
+    expect(r.files.created.map(r.files.contents).join(), contains("inicial('ana')"), reason: registro.join('\n'));
+    expect(x.duda || x.verificado, isTrue, reason: '${x.evidencia}');
+  });
+
+  test('sin saber cuántos argumentos son, el ejemplo no se usa', () {
+    final r = proyecto();
+    final c = Casos.delEncargo("mayus() pone mayúsculas: 'a' da 'A'");
+    expect(EjemploPersona.seguros(r.files, c), hasLength(1));
+    r.files.updateCopy('src/texto.js', 'exports.mayus = (s, idioma) => s;', r.original('src/texto.js'));
+    expect(EjemploPersona.seguros(r.files, c), isEmpty);
   });
 }

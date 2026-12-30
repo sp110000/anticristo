@@ -94,13 +94,15 @@ mixin _Contraste on _Archivos {
   }
 
   (String, ResultadoEjemplo?)? _ejemplosCorridos;
+  List<Caso> get _ejemplos => EjemploPersona.seguros(_files, Casos.delEncargo(_objetivo));
+
   String get _ejemplosTexto =>
-      Casos.delEncargo(_objetivo).map((c) => '${c.llama} tiene que dar ${c.da}').join('\n');
+      _ejemplos.map((c) => '${c.llama} tiene que dar ${c.da}').join('\n');
 
   /// Los ejemplos del encargo con el código de ahora; `null` si no hay o no se pueden
   /// ejecutar. No usa el modelo.
   Future<ResultadoEjemplo?> _correrEjemplos() async {
-    final casos = Casos.delEncargo(_objetivo);
+    final casos = _ejemplos;
     if (casos.isEmpty || !_files.conCambios) return null;
     final firma = repo.parche();
     if (_ejemplosCorridos case (final f, final r) when f == firma) return r;
@@ -108,6 +110,27 @@ mixin _Contraste on _Archivos {
     final sirve = r.ejecutado && (r.pasa || !Contraste.malEscrito(r.detalle));
     _ejemplosCorridos = (firma, sirve ? r : null);
     return sirve ? r : null;
+  }
+
+  /// El ejemplo de la persona guía la corrección desde el principio: no hace falta
+  /// que el modelo escriba bien una prueba para saber que el código está mal.
+  Future<String?> _ejemploIncumplido() async {
+    if (_cambiados.isEmpty) return null;
+    final r = await _correrEjemplos();
+    if (r == null || r.pasa) return null;
+    log('Encargo · no se cumple el ejemplo que da');
+    return 'el código no hace lo que dice el encargo: $_ejemplosTexto\n'
+        'Al ejecutarlo:\n${ProjectTeam.clip(r.detalle, 500)}\nEl error está en el código.';
+  }
+
+  /// El modelo no ha sabido escribir la prueba que se pide: la escribe el ejemplo.
+  Future<void> _pruebaDeEjemplo() async {
+    if (!_pidePruebas || _pruebasNuevas.isNotEmpty || stopped()) return;
+    final r = await _correrEjemplos();
+    if (r == null || r.ruta.isEmpty) return;
+    _files.create(r.ruta, r.prueba);
+    _files.dePersona.add(r.ruta);
+    log('Archivo · creado ${r.ruta} con el ejemplo de tu encargo.');
   }
 
   /// «iniciales('ana ruiz') da 'AR'» lo dice la persona: se ejecuta tal cual, sin

@@ -18,7 +18,11 @@ class Caso {
 
   /// Lo exige una regla del encargo que se comprueba sin saber el resultado.
   final bool regla;
-  const Caso(this.titulo, this.usa, this.llama, this.da, {this.delEncargo = false, this.regla = false});
+
+  /// El encargo no dice los argumentos de la función: se ha supuesto que es uno.
+  final bool supuesto;
+  const Caso(this.titulo, this.usa, this.llama, this.da, {this.delEncargo = false, this.regla = false,
+      this.supuesto = false});
 
   bool get esError => da == 'ERROR';
 
@@ -100,19 +104,56 @@ ${GramaticaCode.pienso}''';
     final firmas = {
       for (final m in RegExp(r'(?<![\w.$])([A-Za-z_]\w*)\(([^()\n]*)\)').allMatches(encargo)) (m[1]!, m[2]!.trim())
     };
-    final unica = firmas.length == 1 && RegExp(r'^[A-Za-z_]\w*(?:\s*:\s*\w+)?$').hasMatch(firmas.single.$2)
+    final unica = firmas.length == 1 && RegExp(r'^(?:[A-Za-z_$]\w*(?:\s*:\s*[&\w<>\[\]]+)?)?$').hasMatch(firmas.single.$2)
         ? firmas.single.$1 : null;
     const texto = r'''("[^"\n]*"|'[^'\n]*')''';
-    return [
-      if (unica != null)
-        for (final m in RegExp('(?<![\\w(,=])$texto\\s*(?:=>|->|→|devuelve|da)\\s*$literal(?!\\s*(?:,\\s*)?(?:si|cuando|if|when|para|o)\\b)')
-            .allMatches(encargo))
-          Caso('ejemplo del encargo', const [], '$unica(${m[1]!})', m[2]!, delEncargo: true),
-      for (final m in re.allMatches(encargo))
-        // «f(a, b) devuelve 1 si …» es la firma, no un ejemplo.
-        if (!RegExp(r'^\s*`?\s*(si|cuando|if|when|para)\b').hasMatch(encargo.substring(m.end)))
-          Caso('ejemplo del encargo', const [], m[1]!, m[2]!, delEncargo: true)
-    ];
+    final out = <Caso>[];
+    void anade(Match m, String llama, {bool supuesto = false}) {
+      final da = _quiere(encargo, m, literal);
+      if (da != null) out.add(Caso('ejemplo del encargo', const [], llama, da, delEncargo: true, supuesto: supuesto));
+    }
+
+    if (unica != null) {
+      final sin = firmas.single.$2.isEmpty;
+      for (final m in [
+        ...RegExp('(?<![\\w(,=])$texto\\s*(?:=>|->|→|devuelve|da)\\s*$literal').allMatches(encargo),
+        // Un número o una lista, solo tras puntuación: «… dos cifras: 3725 da '1:02:05'».
+        ...RegExp('(?:^|[:;.(«])\\s*(-?\\d+(?:[.]\\d+)?|\\[[^\\]\\n]*\\])\\s*(?:=>|->|→|devuelve|da)\\s*'
+                '($texto|\\[[^\\]\\n]*\\])', multiLine: true)
+            .allMatches(encargo),
+      ]) {
+        anade(m, '$unica(${m[1]!})', supuesto: sin);
+      }
+    }
+    for (final m in re.allMatches(encargo)) {
+      anade(m, m[1]!);
+    }
+    return out;
+  }
+
+  /// Lo que el encargo quiere en el ejemplo [m], o `null` si no se sabe. «f(1) da 2 y
+  /// debe dar 3» cuenta el fallo: lo que vale es 3. Y «f(a) da 1 si …» es la firma.
+  static String? _quiere(String encargo, Match m, String literal) {
+    final sigue = encargo.substring(m.end).replaceFirst(RegExp(r'^\s*`'), '');
+    if (RegExp(r'^\s*,?\s*(?:si|cuando|if|when|para|o|or)\b', caseSensitive: false).hasMatch(sigue)) return null;
+    final corrige = RegExp('^\\s*[,;]?\\s*(?:(?:y|e|pero|cuando|and|but)\\s+)?'
+            '(?:deb(?:e|er[ií]a|[ií]a)(?:\\s+de)?|tiene que|tendr[ií]a que|ha de|should|must)\\s+'
+            '(?:dar|devolver|ser|valer|salir|return|be|give)\\s*`?$literal', caseSensitive: false)
+        .firstMatch(sigue);
+    if (corrige != null) return corrige[1];
+    String frase(String t, {bool fin = false}) {
+      final partes = t.split(RegExp(r'\n|[.;](?=\s|$)'));
+      return fin ? partes.last : partes.first;
+    }
+
+    final queja = RegExp(r'\b(?:en vez de|en lugar de|instead of|rather than|deb[eií]\w*|deber[ií]a\w*|tendr[ií]a|should|'
+        r'y no|not|mal|error|fallo|bug|incorrect\w*|wrong|equivocad\w*)\b', caseSensitive: false);
+    final hoy = RegExp(r'\b(?:ahora|hoy|actualmente|todav[ií]a|a[uú]n|sigue|currently|now|still)\b', caseSensitive: false);
+    if (queja.hasMatch(frase(sigue)) || hoy.hasMatch(frase(sigue)) ||
+        hoy.hasMatch(frase(encargo.substring(0, m.start), fin: true))) {
+      return null;
+    }
+    return m[2];
   }
 
   static const _cifras = {'un': 1, 'uno': 1, 'dos': 2, 'tres': 3, 'cuatro': 4};
