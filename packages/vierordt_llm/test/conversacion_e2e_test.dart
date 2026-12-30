@@ -4,6 +4,7 @@
 // Herramientas en el formato propio del modelo, con un modelo real:
 //   VIERORDT_LLM_LIB=…/libvierordt_llm.so VIERORDT_TEST_MODEL=…/modelo.gguf \
 //     flutter test test/conversacion_e2e_test.dart
+// ignore_for_file: avoid_print
 import 'dart:convert';
 import 'dart:io';
 
