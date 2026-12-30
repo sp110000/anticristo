@@ -14,7 +14,7 @@
 //     que no sea local (protección frente a «DNS rebinding»);
 //   - no envía nada fuera: responde con el modelo local.
 //
-// Endpoints: GET /v1/models · POST /v1/chat/completions (con y sin `stream`),
+// Endpoints: GET /v1/models · POST /v1/chat/completions y /v1/responses (con y sin `stream`),
 // con `tools`, temperature, top_p, seed, stop y max_tokens. Las herramientas las
 // ejecuta el programa conectado, nunca este servidor.
 
@@ -27,6 +27,8 @@ import 'package:logging/logging.dart';
 import '../chat_template.dart';
 import '../generation_coordinator.dart';
 import 'api_openai.dart';
+import 'api_respuestas.dart';
+import 'formatos_api.dart';
 
 /// Con qué responder ahora mismo, o por qué no se puede.
 typedef Motor = ({
@@ -107,7 +109,19 @@ class ServidorOpenAi {
       final cuerpo = jsonDecode(await utf8.decodeStream(req)) as Map<String, dynamic>;
       final mensajes = ApiOpenAi.turnos(cuerpo);
       if (mensajes.isEmpty) return _error(res, 400, 'Faltan mensajes.');
-      return _enTurno(res, cuerpo, (m) => formatChat(m.plantilla, mensajes));
+      return _enTurno(res, cuerpo, (m) => formatChat(m.plantilla, mensajes),
+          FormatoChat(conUso: (cuerpo['stream_options'] as Map?)?['include_usage'] == true));
+    }
+    if (req.method == 'POST' && ruta == '/v1/responses') {
+      final ApiRespuestas peticion;
+      try {
+        peticion = ApiRespuestas.leer(jsonDecode(await utf8.decodeStream(req)) as Map<String, dynamic>);
+      } on FormatException catch (e) {
+        return _error(res, 400, e.message);
+      }
+      final mensajes = ApiOpenAi.turnos(peticion.chat);
+      if (mensajes.isEmpty) return _error(res, 400, 'Faltan mensajes.');
+      return _enTurno(res, peticion.chat, (m) => formatChat(m.plantilla, mensajes), FormatoRespuestas(peticion));
     }
     if (ficha != null && req.method == 'POST' && ruta == '/v1/completions') {
       final cuerpo = jsonDecode(await utf8.decodeStream(req)) as Map<String, dynamic>;
@@ -117,7 +131,7 @@ class ServidorOpenAi {
       if (cuerpo['model'] != ficha['modelo']) {
         return _error(res, 409, 'El PC ha cambiado de modelo. Vuelve a conectarte.');
       }
-      return _enTurno(res, cuerpo, (_) => prompt, crudo: true);
+      return _enTurno(res, cuerpo, (_) => prompt, FormatoChat(crudo: true));
     }
     return _error(res, 404, 'Ruta no encontrada: ${req.method} ${req.uri.path}');
   }
@@ -127,39 +141,26 @@ class ServidorOpenAi {
   Future<void> _turno = Future.value();
 
   Future<void> _enTurno(HttpResponse res, Map<String, dynamic> cuerpo,
-      String Function(Motor) prompt, {bool crudo = false}) async {
+      String Function(Motor) prompt, FormatoApi formato) async {
     final anterior = _turno;
     final fin = Completer<void>();
     _turno = fin.future;
     try {
       await anterior;
-      await _responder(res, cuerpo, prompt, crudo);
+      await _responder(res, cuerpo, prompt, formato);
     } finally {
       fin.complete();
     }
   }
 
   Future<void> _responder(HttpResponse res, Map<String, dynamic> cuerpo,
-      String Function(Motor) prompt, bool crudo) async {
+      String Function(Motor) prompt, FormatoApi formato) async {
     final m = await motor();
     if (m.aviso != null) return _error(res, 503, m.aviso!);
     final uso = GenerationUsage();
     final stream = m.generar(prompt(m), ApiOpenAi.opciones(cuerpo, uso));
 
     final lector = LectorLlamadas(ApiOpenAi.herramientas(cuerpo));
-    final id = 'chatcmpl-${DateTime.now().microsecondsSinceEpoch}';
-    final creado = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    List<Map<String, dynamic>> llamadas() => [
-          for (final (i, l) in lector.llamadas.indexed)
-            {
-              'index': i,
-              'id': 'call_${id.substring(9)}_$i',
-              'type': 'function',
-              'function': {'name': l.nombre, 'arguments': l.argumentos},
-            }
-        ];
-    String motivo() => lector.llamadas.isNotEmpty ? 'tool_calls'
-        : uso.truncated ? 'length' : 'stop';
 
     if (cuerpo['stream'] == true) {
       res.statusCode = 200;
@@ -182,39 +183,31 @@ class ServidorOpenAi {
           .whenComplete(() => _enMarcha.remove(red)));
       // `flush` no vuelve nunca si la conexión muere mientras espera.
       Future<void> vaciar() => Future.any([red.flush(), roto.future]);
-      void enviar(Map<String, dynamic> delta, {String? fin}) {
-        red.write('data: ${jsonEncode({
-              'id': id,
-              'object': crudo ? 'text_completion' : 'chat.completion.chunk',
-              'created': creado,
-              'model': 'vierordt',
-              'choices': [
-                {'index': 0, if (crudo) 'text': delta['content'] ?? '' else 'delta': delta,
-                  'finish_reason': fin},
-              ],
-              if (crudo && fin != null) 'usage': {'completion_tokens': uso.completionTokens},
-            })}\n\n');
-      }
+      void enviar(List<String> trozos) => trozos.forEach(red.write);
 
-      if (!crudo) enviar({'role': 'assistant'});
+      enviar(formato.empezar());
+      // Leer un prompt largo puede tardar minutos: un comentario cada tanto dice
+      // que esto sigue vivo, y no cuenta como parte de la respuesta.
+      final latido = Timer.periodic(const Duration(seconds: 10),
+          (_) => roto.isCompleted ? null : red.write(': sigo\n\n'));
       try {
         await for (final trozo in stream) {
           final t = lector.leer(trozo);
-          if (t.isNotEmpty) enviar({'content': t});
+          if (t.isNotEmpty) enviar(formato.texto(t));
           await vaciar();
           if (roto.isCompleted) break;
         }
         if (roto.isCompleted) return red.destroy();
         final resto = lector.terminar();
-        if (resto.isNotEmpty) enviar({'content': resto});
-        if (lector.llamadas.isNotEmpty) enviar({'tool_calls': llamadas()});
-        enviar({}, fin: motivo());
-        red.write('data: [DONE]\n\n');
+        if (resto.isNotEmpty) enviar(formato.texto(resto));
+        enviar(formato.acabar(lector, uso));
       } on IOException {
         return red.destroy();
       } catch (e) {
         // Las cabeceras ya se han enviado: el error va dentro del flujo.
-        red.write('data: ${jsonEncode({'error': {'message': '$e', 'type': 'vierordt_error'}})}\n\n');
+        enviar(formato.error('$e'));
+      } finally {
+        latido.cancel();
       }
       await vaciar();
       await Future.any([red.close(), roto.future]);
@@ -226,25 +219,7 @@ class ServidorOpenAi {
       b.write(lector.leer(trozo));
     }
     b.write(lector.terminar());
-    final conLlamadas = lector.llamadas.isNotEmpty;
-    return _json(res, 200, {
-      'id': id,
-      'object': crudo ? 'text_completion' : 'chat.completion',
-      'created': creado,
-      'model': 'vierordt',
-      'choices': [
-        {
-          'index': 0,
-          if (crudo) 'text': '$b' else 'message': {
-            'role': 'assistant',
-            'content': conLlamadas && b.toString().trim().isEmpty ? null : b.toString(),
-            if (conLlamadas)
-              'tool_calls': [for (final l in llamadas()) l..remove('index')],
-          },
-          'finish_reason': motivo(),
-        },
-      ],
-    });
+    return _json(res, 200, formato.completa('$b', lector, uso));
   }
 
   Future<void> _json(HttpResponse res, int code, Object cuerpo) async {

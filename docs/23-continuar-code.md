@@ -12,6 +12,14 @@ Versión 1.14.0. [Auditoría y resultados por tarea](https://github.com/sp110000
 | Qué | Archivo |
 |---|---|
 | Flujo del agente (plan, edición, pruebas, repaso) | `lib/services/code/tarea_code.dart` |
+| Partes del agente: estado, edición, archivos, contraste, seguridad, proyecto nuevo, consulta | `lib/services/code/tarea/` |
+| Cambios de la copia: crear, modificar, borrar, mover | `cambios.dart`, `mudanza.dart`, `orden_archivo.dart` |
+| Qué archivos protegidos deja tocar el encargo | `permisos.dart` |
+| Límites de respuestas y tiempo de cada parte | `medidor.dart`, `context_policy.dart` |
+| Buscar los archivos de un encargo | `indice_proyecto.dart` (medir con `tool/mide_busqueda.dart`) |
+| Ejemplo de la persona convertido en prueba | `ejemplo_persona.dart` |
+| Conversación en la terminal | `lib/services/code/consola/`, `bin/anticristo_code.dart` |
+| Guardar en el proyecto, común a app y terminal | `guardado.dart`, `copia_guardada.dart` |
 | Pruebas de contraste escritas desde el encargo | `lib/services/code/contraste.dart` |
 | Cambios mecánicos para saber qué comprueba cada prueba | `lib/services/code/mutantes.dart` |
 | Leer acciones del modelo y cortar bucles | `lib/services/code/accion_modelo.dart` |
@@ -62,6 +70,8 @@ Pasan las pruebas del proyecto y, además (`TareaCode._contrastarCodigo` y
    falte esa exigencia. Si el encargo da un valor de ejemplo, la prueba lo usa.
 2. Dos exigencias no pueden apoyarse en los mismos datos, ni en pruebas que ningún
    cambio del programa distinga.
+   Un ejemplo de la persona («f(x) da y») se ejecuta sin preguntar al modelo
+   (`_ejemplosDelEncargo`): si no se cumple, no hay duda, está mal.
 3. El código introduce cambios pequeños en el programa (`>=` por `>`, una llamada
    menos…). Si las pruebas no notan uno, hace falta un dato que lo separe y que el
    modelo, sin ver el resultado, calcule el mismo valor.

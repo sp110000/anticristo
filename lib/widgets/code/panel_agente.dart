@@ -155,6 +155,15 @@ class _PanelAgenteState extends State<PanelAgente> {
                       icon: const Icon(Icons.difference_outlined, size: 18),
                       label: Text('Revisar ${e.repo!.cambios.length} archivo(s)')),
                 ),
+              if (e.ocupado && e.comprobando) _adelanto(),
+              if (!e.ocupado && e.faltan.isNotEmpty && e.hayCambios)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                      onPressed: _ejemplo,
+                      icon: const Icon(Icons.fact_check_outlined, size: 18),
+                      label: const Text('Comprobarlo con un ejemplo mío')),
+                ),
               if (!e.ocupado && e.pedidos.isNotEmpty)
                 Align(
                   alignment: Alignment.centerLeft,
@@ -238,6 +247,11 @@ class _PanelAgenteState extends State<PanelAgente> {
               ButtonSegment(value: ModoCode.programar, label: Text('Programar')),
             ], selected: {e.modo}, onSelectionChanged: (s) => cambiar(() => e.modo = s.first)),
             const SizedBox(height: 12),
+            SwitchListTile(contentPadding: EdgeInsets.zero,
+              secondary: Icon(Icons.verified_outlined, color: AppColors.textMuted, size: 21),
+              title: const Text('Comprobar a fondo'),
+              subtitle: const Text('Además de las pruebas del proyecto, comprueba que hace lo que pides. Tarda más; sin esto nunca dirá «verificado».'),
+              value: e.aFondo, onChanged: (v) => cambiar(() => e.aFondo = v)),
             SwitchListTile(contentPadding: EdgeInsets.zero,
               secondary: Icon(Icons.visibility_outlined, color: AppColors.textMuted, size: 21),
               title: const Text('Enseñar cada archivo que cambia'),
@@ -438,6 +452,75 @@ class _PanelAgenteState extends State<PanelAgente> {
             color: AppColors.textMuted)),
       ]),
     );
+  }
+
+  /// El cambio ya se puede mirar aunque falte comprobarlo.
+  Widget _adelanto() => Entrada(
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+              border: Border.all(color: AppColors.lineStrong),
+              borderRadius: BorderRadius.circular(8)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Las pruebas pasan. Sigo comprobando que haga lo que pides.',
+                style: TextStyle(fontSize: 13)),
+            Wrap(spacing: 8, children: [
+              TextButton(
+                  onPressed: widget.alVerCambios,
+                  child: Text('Revisar ${e.repo!.cambios.length} archivo(s)')),
+              TextButton(onPressed: e.bastaDeComprobar, child: const Text('Quedármelo así')),
+            ]),
+          ]),
+        ),
+      );
+
+  Future<void> _ejemplo() async {
+    var cual = e.faltan.first;
+    final c = TextEditingController();
+    final texto = await showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, pintar) => AlertDialog(
+          title: const Text('¿Qué tendría que dar?'),
+          content: SizedBox(
+            width: 480,
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Una llamada y su resultado. Lo convierto en una prueba, sin preguntar al modelo.'),
+                const SizedBox(height: 12),
+                if (e.faltan.length > 1)
+                  RadioGroup<String>(
+                    groupValue: cual,
+                    onChanged: (v) => pintar(() => cual = v ?? cual),
+                    child: Column(children: [
+                      for (final f in e.faltan)
+                        RadioListTile<String>(contentPadding: EdgeInsets.zero, value: f, title: Text(f)),
+                    ]),
+                  )
+                else
+                  Text('Para: $cual', style: TextStyle(color: AppColors.textMuted)),
+                TextField(
+                    controller: c,
+                    autofocus: true,
+                    autocorrect: false,
+                    minLines: 1,
+                    maxLines: 4,
+                    style: const TextStyle(fontFamily: 'JetBrainsMono'),
+                    decoration: const InputDecoration(hintText: "total(3) da 12")),
+              ]),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Probar')),
+          ],
+        ),
+      ),
+    );
+    if (texto == null || texto.isEmpty || !mounted) return;
+    await e.darEjemplo(cual, texto);
+    if (mounted && e.borrador.isNotEmpty && widget.tarea.text.isEmpty) widget.tarea.text = e.borrador;
   }
 
   Widget _continuar() => Container(

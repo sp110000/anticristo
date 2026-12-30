@@ -25,6 +25,8 @@ import 'obra.dart';
 import 'parche.dart';
 import 'permisos.dart';
 import 'mcp.dart';
+import 'ejemplo_persona.dart';
+import 'orden_archivo.dart';
 import 'medidor.dart';
 import 'memory_repo.dart';
 import 'plantillas.dart';
@@ -41,6 +43,7 @@ import '../seguridad/hallazgo.dart';
 
 part 'tarea/nucleo.dart';
 part 'tarea/edicion.dart';
+part 'tarea/archivos.dart';
 part 'tarea/contraste.dart';
 part 'tarea/seguridad.dart';
 part 'tarea/proyecto.dart';
@@ -117,8 +120,37 @@ class ResultadoTarea {
 
   /// Archivos protegidos que quiso cambiar: la persona puede permitirlo.
   final List<String> pedidos;
+
+  /// Si la duda es solo esto, se resuelve con un ejemplo de la persona.
+  final List<String> faltan;
   const ResultadoTarea(this.verificado, this.respuesta,
-      {this.duda = false, this.plan = '', this.evidencia = const [], this.pedidos = const []});
+      {this.duda = false, this.plan = '', this.evidencia = const [], this.pedidos = const [], this.faltan = const []});
+
+  /// El mismo resultado después de probar un ejemplo para [falta].
+  ResultadoTarea conEjemplo(String falta, String ejemplo, ResultadoEjemplo e) {
+    final demuestra = e.ejecutado && e.pasa && e.antesFallaba;
+    final quedan = [for (final f in faltan) if (f != falta || !demuestra) f];
+    final cerrado = demuestra && duda && quedan.isEmpty;
+    return ResultadoTarea(cerrado || verificado, respuesta,
+        duda: duda && !cerrado && (!e.ejecutado || e.pasa),
+        plan: plan,
+        pedidos: pedidos,
+        faltan: quedan,
+        evidencia: [
+          for (final x in evidencia)
+            if (!x.startsWith(_sinComprobar)) x,
+          if (quedan.isNotEmpty) '$_sinComprobar\n${quedan.map((t) => '· «$t»').join('\n')}',
+          !e.ejecutado
+              ? 'No se ha podido probar tu ejemplo. ${e.detalle}'
+              : !e.pasa
+                  ? 'Tu ejemplo NO se cumple: $ejemplo\n${ProjectTeam.clip(e.detalle, 500)}'
+                  : e.antesFallaba
+                      ? 'Tu ejemplo se cumple, y antes del cambio no: $ejemplo'
+                      : 'Tu ejemplo se cumple, pero también antes del cambio: no demuestra nada nuevo. Prueba con otro dato.',
+        ]);
+  }
+
+  static const _sinComprobar = 'Sin comprobar, míralo tú:';
 }
 
 /// Una de las cosas que pide el encargo y la prueba que la demuestra.
@@ -130,6 +162,9 @@ class _Exigencia {
   /// El caso falla cuando se estropea esta exigencia.
   bool distingue = false;
   bool probada = false;
+
+  /// Su caso es un ejemplo del encargo, no una opinión del modelo.
+  bool deLaPersona = false;
 
   /// Casos suyos en los que el modelo no se pone de acuerdo sobre el resultado.
   final Set<String> discutidos = {};
@@ -150,7 +185,7 @@ String _reciente(String historial, int max) =>
     historial.length <= max ? historial : historial.substring(historial.length - max);
 
 class TareaCode extends _Nucleo
-    with _Edicion, _Contraste, _Seguridad, _ProyectoNuevo, _Consulta {
+    with _Edicion, _Archivos, _Contraste, _Seguridad, _ProyectoNuevo, _Consulta {
   TareaCode(super.repo, super.policy, super.modelo, super.log, super.stopped,
       {super.vigilante, super.conMemoria, super.indice, super.encode, super.externas,
       super.permiso, super.documentos, super.guiado, super.alDelegar, super.medidor});
@@ -180,6 +215,7 @@ class TareaCode extends _Nucleo
 
   Future<ResultadoTarea> _empezar(String objetivo, ModoCode modo,
       {String memoria = '', String conversacion = '', bool continua = false}) async {
+    _basta = false;
     if (conMemoria) {
       _memoria = MemoriaProyecto.leer(await repo.leerMemoria());
       if (modo == ModoCode.programar) _memoria.preferenciasDe(objetivo);
@@ -230,6 +266,8 @@ class TareaCode extends _Nucleo
     return ResultadoTarea(r.verificado && tocados.isEmpty, r.respuesta,
         duda: r.duda || r.verificado && tocados.isNotEmpty,
         plan: r.plan,
+        // Con el examen cambiado, un ejemplo no lo resuelve todo.
+        faltan: tocados.isEmpty ? r.faltan : const [],
         pedidos: r.verificado ? const [] : pedidos,
         evidencia: [
           if (tocados.isNotEmpty)
@@ -301,6 +339,13 @@ class TareaCode extends _Nucleo
         duda: hechas.isNotEmpty && !(todas && fuera.isEmpty), evidencia: evidencia);
   }
 
+  void _adelantar() {
+    if (_adelantado != null || !aFondo) return;
+    _adelantado = _copia();
+    log('Cambio listo · las pruebas pasan y ya puedes revisarlo. Sigo comprobando el encargo.');
+    alPasar?.call();
+  }
+
   Future<void> _recordar(String objetivo, ResultadoTarea r) async {
     final corto = objetivo.split('\n').first;
     if (r.verificado) {
@@ -349,10 +394,12 @@ class TareaCode extends _Nucleo
         : 'Conversación anterior, solo como contexto:\n'
             '${_reciente(conversacion, math.min(modo == ModoCode.programar ? 700 : 1800, policy.inputChars ~/ 8))}\n\n';
     _exigencias = null;
+    _ordenes.clear();
     _rutaCasos = _suiteCasos = '';
     _calculados.clear();
     _contrastado = null;
     _limite = null;
+    _adelantado = null;
     _comprobando.reset();
     _reloj
       ..reset()
@@ -426,6 +473,11 @@ class TareaCode extends _Nucleo
     }
     await _demostrarFallos();
     if (stopped()) return const ResultadoTarea(false, 'Cancelado');
+    if (_obra == null && !_soloSeguridad) {
+      final pide = Contraste.requisitos(_objetivo);
+      await _cumplirOrdenes(pide);
+      if (await _soloOrdenes(pide, pasaban: fallo.isEmpty) case final r?) return r;
+    }
     final demostrado = _fallos.isEmpty
         ? ''
         : 'Prueba del fallo: ${_fallos.map((d) => d.explicacion).join('\n')}\n';
@@ -570,8 +622,9 @@ class TareaCode extends _Nucleo
     final mirados = <String>{};
     var reiniciado = false;
     var trasMejor = 0, soloNuevas = 0;
+    String? falloAnterior;
     var reescritas = false;
-    var revisado = obra != null, avisado = _curado;
+    var revisado = obra != null || !aFondo, avisado = _curado;
     var arreglos = 0, cierres = 0;
     var dudas = <({String caso, String salida})>[];
     Foto? antesDeDudar;
@@ -593,6 +646,8 @@ class TareaCode extends _Nucleo
       final falta = ok ? await pendiente() : null;
       if (ok && falta == null) {
         mejor = _copia();
+        _adelantar();
+        if (_basta) break;
         final sinDato = _datosPerdidos();
         if (sinDato.isNotEmpty && !avisado) {
           avisado = true;
@@ -695,7 +750,11 @@ class TareaCode extends _Nucleo
       if (mejor != null && ++trasMejor > 2) break;
       // El proyecto pasa y solo falla lo que ha escrito el modelo, dos veces: lo
       // más probable es que su valor esperado sea imposible. Escribe otras.
-      if (!ok && _soloFallanNuevas(r.output) && ++soloNuevas == 2 && mejor == null) {
+      final segun = ok ? null : _segunElEncargo(r.output);
+      // El mismo fallo después de corregir: viendo su código lo volverá a escribir.
+      final repite = !ok && falloAnterior == r.output;
+      falloAnterior = ok ? null : r.output;
+      if (!ok && segun == null && _soloFallanNuevas(r.output) && ++soloNuevas == 2 && mejor == null) {
         for (final n in _pruebasDelAgente) {
           _files.discard(n);
           log('Archivo · descartado $n: sus valores esperados no cuadran con el código.');
@@ -717,7 +776,7 @@ class TareaCode extends _Nucleo
       final otro = ok || _estancado == 0
           ? null
           : _sinTocar(r.output).where(mirados.add).firstOrNull;
-      if (!ok && otro == null && _estancado >= 2 && !reiniciado) {
+      if (!ok && otro == null && (_estancado >= 2 || repite) && !reiniciado) {
         reiniciado = true;
         log('Sin avances. Se vuelve al código original y se intenta de otra forma.');
         _restaurar(inicio);
@@ -725,6 +784,7 @@ class TareaCode extends _Nucleo
         for (var i = 0; i < 3 && cambios == 0 && !stopped(); i++) {
           final n = await _ronda('Las pruebas dan este resultado con el código original '
             'o con un intento anterior que no sirvió:\n${ProjectTeam.clip(r.output, 1200)}\n\n'
+            '${segun == null ? '' : 'El encargo pide «${segun.$1}» y aquel intento daba «${segun.$2}».\n'}'
             'Paso actual: aplica el cambio completo que pide la tarea, en todos los archivos '
             'que haga falta, con write y el archivo completo.', temperatura: .5 + i * .15);
           cambios = n.cambios;
@@ -750,7 +810,7 @@ class TareaCode extends _Nucleo
                   '«Causa: …» y corrige $otro con write.' : 'Paso actual: escribe primero una línea «Causa: …» comparando lo que hacía el '
                   'código antes con lo que hace ahora. Debajo, corrige solo el archivo que falla con '
                   'write o replace.'} Las pruebas originales no se pueden cambiar.'
-                  '${_soloFallanNuevas(r.output) ? ' Las originales pasan: comprueba también a mano si el valor '
+                  '${segun != null ? ' El encargo dice que el resultado es «${segun.$1}» y tu código da «${segun.$2}»: el error está en el código.' : _soloFallanNuevas(r.output) ? ' Las originales pasan: comprueba también a mano si el valor '
                       'esperado de tu prueba nueva es correcto; si no lo es, corrígelo en ella.' : ''}';
       final c = await _ronda('${notas.isEmpty ? '' : 'Resultados:\n$notas\n'}$paso',
           destino: ok ? (_pruebasNuevas.firstOrNull ?? rutaPrueba()) : null);
@@ -785,9 +845,11 @@ class TareaCode extends _Nucleo
     // Lo que se devuelve puede no ser la versión que se contrastó.
     if (ok && _suiteCasos.isNotEmpty) dudas = await _contrastar();
     final abierto = _fallos.isEmpty || !_files.conCambios ? null : await _sigueAbierto();
+    final ejemplo = obra != null || _soloSeguridad ? null : await _correrEjemplos();
     if (stopped()) return ResultadoTarea(false, 'Cancelado', plan: plan);
 
     var duda = false;
+    var faltan = const <String>[];
     final evidencia = <String>[];
     if (_cambiados.isEmpty) {
       evidencia.add('No se ha modificado ningún archivo.');
@@ -873,11 +935,27 @@ class TareaCode extends _Nucleo
           evidencia.add('Ninguna prueba del proyecto pasa por esa línea: comprueba tú que con '
               'datos normales sigue haciendo lo mismo.');
         }
+      } else if (ejemplo != null && !ejemplo.pasa) {
+        ok = false;
+        evidencia.add('NO cumple lo que dice tu encargo: $_ejemplosTexto\n'
+            '${ProjectTeam.clip(ejemplo.detalle, 500)}');
+      } else if (!aFondo || _basta) {
+        duda = ok;
+        ok = false;
+        final sin = sinProbar;
+        final todo = _exigencias == null ? Contraste.requisitos(_objetivo) : sin;
+        faltan = todo.isEmpty ? [_objetivo] : todo;
+        evidencia.add(aFondo
+            ? 'Has parado la comprobación del encargo.'
+            : 'Modo rápido: solo se han pasado las pruebas del proyecto.');
+        evidencia.add('${ResultadoTarea._sinComprobar}\n${faltan.map((t) => '· «$t»').join('\n')}');
       } else if (dudas.isNotEmpty) {
         duda = ok;
         ok = false;
         evidencia.add('Atención: un caso escrito a partir del encargo no se cumple. '
             'Comprueba quién tiene razón:\n${ProjectTeam.clip(dudas.first.caso, 500)}');
+      } else if ((_exigencias?.isEmpty ?? false) && _ordenes.isNotEmpty) {
+        evidencia.add('Hecho lo que pedías con los archivos: ${_ordenes.values.map((o) => o.texto).join('; ')}.');
       } else if ((_exigencias?.isEmpty ?? false) && fallo.isNotEmpty) {
         evidencia.add('El encargo era que pasaran las pruebas: antes fallaban y ahora pasan.');
       } else if (_suiteCasos.isEmpty) {
@@ -886,12 +964,13 @@ class TareaCode extends _Nucleo
         ok = false;
         evidencia.add('El encargo está sin comprobar: aquí Intelligence no sabe escribir '
             'pruebas propias. Revisa tú que hace todo lo que has pedido.');
+        faltan = [_objetivo];
       } else if (sinProbar.isNotEmpty || casosContraste == 0) {
         duda = ok;
         ok = false;
-        evidencia.add('Sin comprobar, míralo tú:\n'
-            '${sinProbar.map((t) => '· «$t»').join('\n')}');
-      } else {
+        faltan = sinProbar;
+        evidencia.add('${ResultadoTarea._sinComprobar}\n${faltan.map((t) => '· «$t»').join('\n')}');
+      } else if (!_exigencias!.every((e) => e.deLaPersona)) {
         evidencia.add('Cada cosa del encargo ($casosContraste) tiene una prueba propia que '
             'pasa, y que falla si se estropea esa parte a propósito.');
       }
@@ -915,6 +994,21 @@ class TareaCode extends _Nucleo
             'el modelo; comprueba si su valor esperado es correcto:\n$casos');
       }
     }
-    return ResultadoTarea(ok, respuesta, duda: duda, plan: plan, evidencia: evidencia);
+    if (ejemplo != null && ejemplo.pasa) {
+      evidencia.add(ejemplo.antesFallaba
+          ? 'El ejemplo de tu encargo se cumple, y antes del cambio no.'
+          : 'El ejemplo de tu encargo se cumple (también antes del cambio).');
+    }
+    // Rápido no comprueba el encargo por ningún camino.
+    if (ok && !aFondo) {
+      duda = true;
+      ok = false;
+    }
+    if (_adelantado case final a? when !mismaFoto(a, _copia())) {
+      final otra = _copia();
+      final rutas = {...a.keys, ...otra.keys}.where((n) => a[n] != otra[n] || a.containsKey(n) != otra.containsKey(n));
+      evidencia.add('Ha cambiado después de enseñártelo, por la comprobación: ${rutas.join(', ')}.');
+    }
+    return ResultadoTarea(ok, respuesta, duda: duda, plan: plan, evidencia: evidencia, faltan: faltan);
   }
 }

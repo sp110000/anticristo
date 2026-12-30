@@ -146,7 +146,9 @@ class DiskRepo implements LocalRepo {
   final List<String> avisos = [];
   @override
   GitLocal? git;
-  DiskRepo(this.root);
+  DiskRepo(this.root) {
+    files.origen = original;
+  }
   @override
   String get nombre => p.basename(root);
 

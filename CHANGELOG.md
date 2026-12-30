@@ -5,6 +5,25 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### Code
+- `intelligence-code` sin argumentos abre una conversación con el modelo cargado: plan, diff, pruebas, deshacer, guardar, commit, documentos y sesiones.
+- El agente borra, mueve y renombra archivos, y corrige los imports. Las órdenes claras se cumplen sin modelo.
+- Puede cambiar una prueba o la configuración si el encargo la nombra o la persona lo permite. Nunca sale «verificado» solo por eso.
+- Ve el proyecto de Flutter entero (raíz, web, docs y paquetes) y busca mejor: el archivo correcto sale entre los 8 primeros en el 93 % de 82 encargos reales (antes 76 %).
+- El cambio se enseña en cuanto pasan las pruebas. Modos Rápido y A fondo. Los ejemplos de la persona se ejecutan y resuelven la duda.
+- Varias sesiones por proyecto. Cerrar no pierde los cambios sin guardar.
+- Los límites de respuestas y tiempo son de cada parte, y una respuesta cortada se pide otra vez con más sitio.
+- Commits con el nombre de la persona y en `git worktree`.
+- Casos de prueba para JavaScript que exporta con `exports.f =`, `module.exports = f` o `export default`.
+
+### API local
+- `POST /v1/responses`, la que usa Codex, y `usage` en las respuestas.
+
+### Cambia
+- `intelligence-code task` sale con 3 (antes 2) cuando las pruebas pasan y falta comprobar algo.
+
 ## [1.24.5] - 2026-12-29
 
 - Code rechaza propuestas que copian diagnósticos de herramientas. La revisión de reemplazos recibe ambos archivos completos y los lotes siguen siendo atómicos.

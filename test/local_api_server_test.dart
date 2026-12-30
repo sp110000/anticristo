@@ -231,6 +231,104 @@ void main() {
       expect(maximo, 1);
     });
 
+    group('/v1/responses (Codex)', () {
+      const parche = {'type': 'custom', 'name': 'apply_patch', 'description': 'Parche'};
+      final leerR = {'type': 'function', ...leer['function'] as Map};
+      Future<(int, Map<String, dynamic>)> pide(Map<String, dynamic> c) => pedir('POST', '/v1/responses',
+          cabeceras: {'authorization': 'Bearer ${api.token}'}, cuerpo: c);
+      Future<List<Map>> eventos(Map<String, dynamic> c) async {
+        final cliente = HttpClient();
+        final req = await cliente.postUrl(Uri.parse('http://127.0.0.1:$puerto/v1/responses'));
+        req.headers.set('authorization', 'Bearer ${api.token}');
+        req.write(jsonEncode({...c, 'stream': true}));
+        final t = await utf8.decodeStream(await req.close());
+        cliente.close();
+        return [
+          for (final l in t.split('\n'))
+            if (l.startsWith('data: ')) jsonDecode(l.substring(6)) as Map
+        ];
+      }
+
+      test('una vuelta entera con herramientas', () async {
+        trozos = ['ok'];
+        final (code, j) = await pide({
+          'instructions': 'Eres breve.',
+          'input': [
+            {'type': 'message', 'role': 'developer', 'content': [{'type': 'input_text', 'text': 'Permisos.'}]},
+            {'type': 'message', 'role': 'user', 'content': [{'type': 'input_text', 'text': 'lee a.txt'}]},
+            {'type': 'reasoning', 'encrypted_content': 'zzz'},
+            {'type': 'message', 'role': 'assistant', 'content': [{'type': 'output_text', 'text': 'Voy.'}]},
+            {'type': 'function_call', 'name': 'leer', 'arguments': '{"ruta":"a.txt"}', 'call_id': 'c1'},
+            {'type': 'function_call_output', 'call_id': 'c1', 'output': 'hola'},
+            {'type': 'custom_tool_call', 'name': 'apply_patch', 'input': '*** Begin', 'call_id': 'c2'},
+            {'type': 'custom_tool_call_output', 'call_id': 'c2', 'output': [{'type': 'input_text', 'text': 'hecho'}]},
+          ],
+          'tools': [leerR, parche, {'type': 'web_search'}],
+          'max_output_tokens': 40,
+        });
+        expect(code, 200, reason: '$j');
+        expect(j['status'], 'completed');
+        expect(j['output'].single['content'].single['text'], 'ok');
+        expect(j['usage'], contains('total_tokens'));
+        expect(opciones!.maxTokens, 40);
+        for (final t in ['Eres breve.', 'Permisos.', '"name":"leer"', '"name":"apply_patch"', 'Voy.\n<tool_call>',
+            '<tool_response>\nhola\n</tool_response>', '{"input":"*** Begin"}', 'hecho']) {
+          expect(prompt, contains(t));
+        }
+        expect(prompt, isNot(contains('zzz')));
+        expect(prompt, isNot(contains('web_search')));
+      });
+
+      test('en flujo, texto y dos clases de llamada', () async {
+        trozos = ['Vo', 'y.', '<tool_call>{"name":"leer","arguments":{"ruta":"z"}}</tool_call>',
+          '<tool_call>{"name":"apply_patch","arguments":{"input":"*** X"}}</tool_call>'];
+        final e = await eventos({'input': 'x', 'tools': [leerR, parche]});
+        expect([for (final x in e) x['sequence_number']], [for (var i = 0; i < e.length; i++) i]);
+        expect(e.first['type'], 'response.created');
+        expect(e.where((x) => x['type'] == 'response.output_text.delta').map((x) => x['delta']).join(), 'Voy.');
+        final hechos = [for (final x in e) if (x['type'] == 'response.output_item.done') x['item'] as Map];
+        expect(hechos.map((x) => x['type']), ['message', 'function_call', 'custom_tool_call']);
+        expect(jsonDecode(hechos[1]['arguments']), {'ruta': 'z'});
+        expect(hechos[2]['input'], '*** X');
+        expect(e.last['type'], 'response.completed');
+        expect(e.last['response']['output'], hechos);
+      });
+
+      test('las agrupadas vuelven con su espacio', () async {
+        trozos = ['<tool_call>{"name":"mcp.leer","arguments":{"ruta":"z"}}</tool_call>'];
+        final (_, j) = await pide({'input': 'x', 'tools': [
+          {'type': 'namespace', 'name': 'mcp', 'tools': [leerR]}
+        ]});
+        expect((j['output'].single['name'], j['output'].single['namespace']), ('leer', 'mcp'));
+      });
+
+      test('sin memoria: previous_response_id se rechaza y se explica', () async {
+        final (code, j) = await pide({'input': 'x', 'previous_response_id': 'resp_1'});
+        expect(code, 400);
+        expect(j['error']['message'], contains('no guarda'));
+        expect((await pide({'input': const []})).$1, 400);
+      });
+
+      test('un fallo a mitad se cuenta como response.failed', () async {
+        api.generador = (p, o) async* {
+          yield 'a';
+          throw StateError('sin memoria');
+        };
+        final e = await eventos({'input': 'x'});
+        expect(e.last['type'], 'response.failed');
+        expect(e.last['response']['error']['message'], contains('sin memoria'));
+      });
+    });
+
+    test('en flujo, las medidas van al final si se piden', () async {
+      trozos = ['a'];
+      final t = await flujo({'messages': [{'role': 'user', 'content': 'x'}],
+        'stream_options': {'include_usage': true}});
+      final l = [for (final x in t.split('\n')) if (x.startsWith('data: {')) jsonDecode(x.substring(6)) as Map];
+      expect(l.last['choices'], isEmpty);
+      expect(l.last['usage'], contains('completion_tokens'));
+    });
+
     // Varias veces: la conexión puede morir en cualquier punto de la escritura.
     for (var vez = 0; vez < 12; vez++) {
     test('si el programa se va, se deja de generar ($vez)', () async {

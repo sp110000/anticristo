@@ -101,6 +101,18 @@ abstract class _Nucleo {
   MemoriaProyecto _memoria = MemoriaProyecto();
   Papel _papel = Papel.programador;
 
+  /// Rápido (`false`): solo las pruebas del proyecto, y nunca «verificado».
+  bool aFondo = true;
+
+  /// Las pruebas pasan y el cambio ya se puede revisar; lo que sigue es comprobar
+  /// que hace lo que pide el encargo.
+  void Function()? alPasar;
+  Foto? _adelantado;
+  bool _basta = false;
+
+  /// La persona no quiere esperar más: se queda con el cambio como está.
+  void bastaDeComprobar() => _basta = true;
+
   /// Lo pide la persona o se ha gastado lo que podía gastar.
   bool stopped() => _parar() || vigilante.agotado;
 

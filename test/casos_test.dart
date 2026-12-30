@@ -98,7 +98,7 @@ void main() {
   lenguajes.forEach((ext, l) {
     final disponible = ext == 'js'
         ? JsLocal.disponible || (Aislamiento.disponible && hay('/usr/bin/node'))
-        : hay(l.$4);
+        : Aislamiento.disponible && hay(l.$4);
     test('$ext: se ejecutan y se sabe cuál falla', () async {
       final d = Directory.systemTemp.createTempSync('casos');
       try {

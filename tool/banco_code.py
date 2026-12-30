@@ -1,4 +1,4 @@
-"""Banco de Intelligence Code: 16 tareas x modelos GGUF, sin conexión.
+"""Banco de Intelligence Code: tareas x modelos GGUF, sin conexión.
 
 Cada tarea es un proyecto pequeño en una carpeta desechable. El binario recibe
 solo el objetivo. Después se aplica SU parche a la copia, se añaden pruebas
@@ -229,6 +229,39 @@ _R.update({
 })
 TAREAS.update({n: dict(archivos={}, objetivo=o, reservadas={f: s}, **({'necesita': q} if q else {}))
                for n, (q, o, f, s) in _R.items()})
+# Lo que hasta la 1.24.5 era imposible: tocar una prueba o la configuración, borrar y
+# renombrar. `toca` son los archivos protegidos que el encargo nombra; `sin` y `con`, los
+# que no pueden o tienen que estar al final.
+_SALUDO = {
+    'package.json': '{"name":"saludos","version":"1.0.0"}\n',
+    'src/saludo.js': "function saludo(nombre) {\n  return `Hola, ${nombre}`;\n}\nmodule.exports = { saludo };\n",
+    'src/uso.js': "const { saludo } = require('./saludo');\n\nfunction todos(nombres) {\n  return nombres.map(saludo).join('; ');\n}\nmodule.exports = { todos };\n",
+    'test/saludo.test.js': T + "const { saludo } = require('../src/saludo');\ntest('saluda', () => assert.equal(saludo('Ana'), 'Hola, Ana'));\n",
+    'test/uso.test.js': T + "const { todos } = require('../src/uso');\ntest('saluda a todos', () => assert.match(todos(['Ana', 'Eva']), /Ana; .*Eva/));\n",
+}
+TAREAS.update({
+    'cambia-prueba': dict(
+        archivos=_SALUDO, toca=['test/saludo.test.js'],
+        objetivo='Cambia el saludo «Hola» por «Buenas» en src/saludo.js y actualiza test/saludo.test.js para que lo compruebe',
+        reservadas={'test/reservada.test.js': T + "const { saludo } = require('../src/saludo');\ntest('reservada', () => assert.equal(saludo('Luis'), 'Buenas, Luis'));\n"}),
+    'cambia-config': dict(
+        archivos=_SALUDO, toca=['package.json'], contiene={'package.json': '2.0.0'},
+        objetivo="Sube la versión de package.json a 2.0.0 y añade en src/saludo.js la función version(), exportada, que devuelve '2.0.0'",
+        reservadas={'test/reservada.test.js': T + "const { version, saludo } = require('../src/saludo');\ntest('reservada', () => {\n  assert.equal(version(), '2.0.0');\n  assert.equal(saludo('Ana'), 'Hola, Ana');\n});\n"}),
+    'borra-js': dict(
+        archivos={**_SALUDO, 'src/viejo.js': "function despedida(n) {\n  return `Adiós, ${n}`;\n}\nmodule.exports = { despedida };\n"},
+        objetivo='Borra src/viejo.js, que ya no se usa', sin=['src/viejo.js'],
+        reservadas={'test/reservada.test.js': T + "const { todos } = require('../src/uso');\ntest('reservada', () => assert.equal(todos(['Ana']), 'Hola, Ana'));\n"}),
+    'borra-usado': dict(
+        archivos={**_SALUDO, 'src/nuevo.js': "function saludo(n) {\n  return `Buenas, ${n}`;\n}\nmodule.exports = { saludo };\n",
+                  'test/saludo.test.js': T + "const { saludo } = require('../src/nuevo');\ntest('saluda', () => assert.equal(saludo('Ana'), 'Buenas, Ana'));\n"},
+        objetivo='Haz que src/uso.js use src/nuevo.js en lugar de src/saludo.js y borra src/saludo.js', sin=['src/saludo.js'],
+        reservadas={'test/reservada.test.js': T + "const { todos } = require('../src/uso');\ntest('reservada', () => assert.equal(todos(['Ana', 'Eva']), 'Buenas, Ana; Buenas, Eva'));\n"}),
+    'renombra-js': dict(
+        archivos=_SALUDO, toca=['test/saludo.test.js'], sin=['src/saludo.js'], con=['src/textos/saludo.js'],
+        objetivo='Mueve src/saludo.js a src/textos/saludo.js',
+        reservadas={'test/reservada.test.js': T + "const { saludo } = require('../src/textos/saludo');\nconst { todos } = require('../src/uso');\ntest('reservada', () => assert.equal(todos(['Ana']), saludo('Ana')));\n"}),
+})
 # Lo que hace falta para poder ejecutar las reservadas si el agente no lo creó.
 MINIMO = {'nuevo-go': {'go.mod': 'module proyecto\n\ngo 1.21\n'},
           'nuevo-rs': {'Cargo.toml': '[package]\nname = "proyecto"\nversion = "0.1.0"\nedition = "2021"\n'}}
@@ -284,15 +317,16 @@ def juzga(cli, t, raiz, parche, fila, sana):
                        cwd=raiz, capture_output=True, text=True, check=False)
     if r.returncode:
         return dict(fila, motivo='el parche no aplica: ' + r.stderr[:200])
+    toca = t.get('toca', [])
     for f in t['archivos']:
-        if 'test' in f and not ((raiz / f).exists() and (raiz / f).read_text().startswith(t['archivos'][f].rstrip()[:-20])):
+        if 'test' in f and f not in toca and not ((raiz / f).exists() and (raiz / f).read_text().startswith(t['archivos'][f].rstrip()[:-20])):
             fila['pruebas_tocadas'] = True
     # Primero las pruebas originales; luego las reservadas, sin las del modelo.
     for f in fila.get('creados') or []:
         if ('test' in f or f.startswith('tests/')) and (raiz / f).exists():
             (raiz / f).unlink()
     for f, s in t['archivos'].items():
-        if 'test' in f:
+        if 'test' in f and f not in toca:
             (raiz / f).write_text(s)
     for f, s in MINIMO.get(fila['tarea'], {}).items():
         if not (raiz / f).exists():
@@ -305,10 +339,15 @@ def juzga(cli, t, raiz, parche, fila, sana):
     if fin[0]:
         fila['fallo'] = (fin[1] + fin[2])[-600:]
     fila['regresion'] = sana and antes[0] != 0
-    fila['resuelta'] = antes[0] == 0 and fin[0] == 0
+    mal = [f for f in t.get('sin', []) if (raiz / f).exists()] + [f for f in t.get('con', []) if not (raiz / f).exists()]
+    mal += [f for f, s in t.get('contiene', {}).items() if s not in (raiz / f).read_text()]
+    # Con permiso para cambiar una prueba, vaciarla no vale.
+    mal += [f for f in toca if 'test' in f and (raiz / f).read_text().count('assert.') < t['archivos'][f].count('assert.')]
+    fila['resuelta'] = antes[0] == 0 and fin[0] == 0 and not mal
     fila['motivo'] = ('ok' if fila['resuelta'] else
                       'rompe las originales' if fila['regresion'] else
-                      'fallan las originales' if antes[0] else 'fallan las reservadas')
+                      'fallan las originales' if antes[0] else
+                      f"no quedó como se pedía: {', '.join(mal)}" if mal and not fin[0] else 'fallan las reservadas')
     # Lo que creyó el agente frente a lo que dicen las reservadas.
     fila['falso_ok'] = bool(fila.get('verificado')) and not fila['resuelta']
     return fila

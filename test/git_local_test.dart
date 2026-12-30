@@ -69,4 +69,33 @@ void main() {
       await expectLater(g.crearRama(malo), throwsA(anything), reason: malo);
     }
   });
+
+  test('un árbol de trabajo (git worktree) también confirma', () async {
+    final arbol = Directory('${dir.path}-arbol');
+    addTearDown(() => arbol.existsSync() ? arbol.deleteSync(recursive: true) : null);
+    await git(['worktree', 'add', '-b', 'otra', arbol.path]);
+    final g = (await GitLocal.detect(arbol.path))!;
+    expect(await g.rama(), 'otra');
+    File('${arbol.path}/a.txt').writeAsStringSync('desde el árbol\n');
+    await g.commit({'a.txt': 'desde el árbol\n'}, mensaje: 'en el árbol');
+    expect(await git(['log', '-1', '--format=%s', 'otra']), 'en el árbol');
+    expect(await git(['log', '-1', '--format=%s', 'main']), 'base');
+
+    // Un proyecto que apunta al Git de otro no llega a él.
+    final ajeno = Directory('${dir.path}-ajeno')..createSync();
+    addTearDown(() => ajeno.deleteSync(recursive: true));
+    for (final t in ['gitdir: ${dir.path}/.git', File('${arbol.path}/.git').readAsStringSync(), 'gitdir: /no/existe']) {
+      File('${ajeno.path}/.git').writeAsStringSync(t);
+      expect(await GitLocal.detect(ajeno.path), isNull, reason: t);
+    }
+  });
+
+  test('sin nombre ni correo, dice cómo ponerlos y no deja nada a medias', () async {
+    await git(['config', 'user.email', '']);
+    final g = (await GitLocal.detect(dir.path))!;
+    File('${dir.path}/n.txt').writeAsStringSync('n\n');
+    await expectLater(g.commit({'n.txt': 'n\n'}, mensaje: 'x'),
+        throwsA(isA<StateError>().having((e) => e.message, 'mensaje', contains('git config --global'))));
+    expect(await git(['status', '--porcelain']), '?? n.txt');
+  });
 }

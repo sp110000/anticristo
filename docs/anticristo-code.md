@@ -1,5 +1,58 @@
 # Intelligence Code
 
+## Sin publicar: lo que viene después de la 1.24.5
+
+### Conversación en la terminal
+
+```sh
+cd mi-proyecto
+intelligence-code modelo.gguf     # la próxima vez basta con: intelligence-code
+```
+
+El modelo se carga una vez. Escribe un encargo y después «hazlo también con…»; `/ayuda` enseña
+las órdenes.
+
+| Orden | Qué hace |
+|---|---|
+| `/plan <texto>` | Contesta sin cambiar nada |
+| `/diff`, `/probar`, `/comprobar`, `/ejemplo` | Ver el cambio, pasar las pruebas, comprobar el encargo, dar un ejemplo |
+| `/deshacer`, `/rehacer` | Cada encargo es un paso |
+| `/guardar`, `/commit`, `/rama` | Escriben en el proyecto, siempre después de confirmar |
+| `/permitir <archivo>` | Deja cambiar un archivo protegido (una prueba, `package.json`…) en ese encargo |
+| `/rapido`, `/afondo`, `/basta` | Ver «Rápido y a fondo» |
+| `/modelo`, `/documento`, `/sesiones`, `/nueva`, `/seguir` | Cambiar de modelo, consultar un documento, volver a otra sesión |
+
+Las órdenes sueltas (`task`, `plan`…) siguen igual para guiones. **Cambia el código de salida de
+`task`:** 0 verificado, 3 pasa las pruebas pero falta comprobar algo (antes 2), 2 no hay cambio que
+sirva, 1 error, 130 si lo paras.
+
+En Windows y macOS la conversación está escrita y **sin probar en un equipo**.
+
+### Rápido y a fondo
+
+**A fondo** (por defecto) enseña el cambio en cuanto pasan las pruebas y sigue comprobando que haga
+lo que pides. Si no quieres esperar, **Quedármelo así**. **Rápido** solo pasa las pruebas del
+proyecto y nunca dice «verificado». Se elige en Opciones del agente.
+
+### Da un ejemplo
+
+Con «`iniciales('ana ruiz')` da `'AR'`» en el encargo, Code ejecuta ese caso tal cual, sin que el
+modelo lo escriba. Si no se cumple, el cambio no se da por bueno. Si al terminar queda una duda,
+**Comprobarlo con un ejemplo mío** la resuelve y deja la prueba en el proyecto.
+
+### Borrar, mover y tocar pruebas
+
+- «Borra `src/viejo.js`» o «Mueve `a.js` a `lib/`» se hacen sin modelo: se corrigen los imports y se
+  pasan las pruebas. Si otro archivo usa lo que se borra, lo arregla el modelo antes.
+- Una prueba o un archivo de configuración solo cambia si lo nombras en el encargo o pulsas
+  **Permitir**. Con una prueba cambiada, el resultado nunca es «verificado»: se enseña para revisarla.
+
+### Sesiones y Git
+
+Cerrar un proyecto ya no pierde nada: **Sesiones** guarda la conversación y los cambios sin guardar.
+Se conservan 12; las que tienen cambios sin guardar no se borran solas. Los commits funcionan en
+árboles de trabajo (`git worktree`) y usan tu nombre y correo de Git. No se firman con GPG.
+
 ## Intelligence Code 1.9
 
 ### Ver la aplicación

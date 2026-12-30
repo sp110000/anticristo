@@ -143,7 +143,7 @@ void main() {
 
     test('borra lo que se pide, y no lo que otro archivo importa', () async {
       final r = proyecto(), log = <String>[];
-      final t = await tarea(r, 'Borra el archivo src/viejo.js', registro: log, (x) {
+      final t = await tarea(r, 'Borra los archivos que ya no hagan falta, como src/viejo.js', registro: log, (x) {
         if (x.contains('un plan de dos')) return 'plan';
         expect(x, contains('"tool":"delete"'));
         return '{"tool":"delete","file":"src/saludo.js"}\n{"tool":"delete","file":"src/viejo.js"}\n';

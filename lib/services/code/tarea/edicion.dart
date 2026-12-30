@@ -78,6 +78,13 @@ mixin _Edicion on _Nucleo {
     return _motivo.isEmpty;
   }
 
+  /// El encargo manda quitarlo y ya está hecho.
+  bool _yaQuitado(Object? ruta) => ruta is String && !_files.names.contains(ruta) &&
+      _files.deleted.contains(ruta) && _ordenes.values.any((o) => o.de == ruta);
+
+  /// Lo que el encargo manda hacer con archivos enteros, según la exigencia que lo pide.
+  final _ordenes = <String, OrdenArchivo>{};
+
   String _anterior = '';
   int _repetidas = 0;
 
@@ -185,6 +192,11 @@ mixin _Edicion on _Nucleo {
         a['content'] = ContratoCode.minimo(
             archivo, _files.contents(archivo), a['content'] as String, _objetivo);
       }
+      if (_yaQuitado(archivo) && (tool == 'write' || tool == 'replace' || tool == 'batch')) {
+        log('Rechazado · $archivo ya no existe, como pide el encargo.');
+        notas.add('$archivo ya está quitado, como pide la tarea: no lo vuelvas a crear.');
+        continue;
+      }
       _injertar(a);
       _conCabecera(a);
       final deArchivo = tool == 'delete' || tool == 'move';
@@ -261,6 +273,32 @@ mixin _Edicion on _Nucleo {
     return cita(_files.created.where(Proteccion.esPrueba)) &&
         !cita(_files.names.where((n) =>
             Proteccion.esPrueba(n) && !_files.created.contains(n)));
+  }
+
+  static final _esperado = RegExp(
+      r'expected (.+?), got (.+)|AssertionError: (.+?) != (.+)|Expected: (.+)\n\s*Actual: (.+)|esperado (.+?), obtenido (.+)');
+  static final _citado = RegExp(r'''(["'`])((?:(?!\1)[^\n])+)\1''');
+
+  /// Si el valor que espera la prueba lo da el propio encargo, manda el encargo:
+  /// quien se equivoca es el código, aunque la prueba la haya escrito el modelo.
+  (String, String)? _segunElEncargo(String salida) {
+    String limpia(String s) => s.trim().replaceAll(RegExp(r'''^["'`]+|["'`]+$'''), '');
+    final dichos = {
+      for (final m in _citado.allMatches(_objetivo)) m[2]!,
+      for (final c in Casos.delEncargo(_objetivo)) limpia(c.da),
+    };
+    if (dichos.isEmpty) return null;
+    for (final m in _esperado.allMatches(salida)) {
+      final (quiere, da) = m[1] != null
+          ? (m[1]!, m[2]!)
+          : m[3] != null
+              ? (m[4]!, m[3]!) // unittest: primero lo que da el código
+              : m[5] != null
+                  ? (m[5]!, m[6]!)
+                  : (m[7]!, m[8]!);
+      if (dichos.contains(limpia(quiere)) && !dichos.contains(limpia(da))) return (limpia(quiere), limpia(da));
+    }
+    return null;
   }
 
   List<String> get _pruebasDelAgente => [

@@ -200,8 +200,8 @@ class _CodeScreenState extends State<CodeScreen> {
     if (e.bloqueado) return;
     if (e.mensajes.isNotEmpty || _tarea.text.isNotEmpty || e.interrumpida != null) {
       final ok = await _preguntar(nueva ? '¿Nueva sesión de Code?' : '¿Cerrar sesión de Code?',
-        nueva ? 'Se borrarán la conversación y el borrador. Se conservan los archivos y cambios.'
-          : 'Se borrarán la conversación y el borrador y se cerrará el proyecto.',
+        nueva ? 'La conversación de ahora queda en Sesiones. Se conservan los archivos y cambios.'
+          : 'Se cerrará el proyecto. La conversación y los cambios sin guardar quedan en Sesiones.',
         nueva ? 'Empezar' : 'Cerrar sesión');
       if (!mounted || ok != true || e.bloqueado) return;
     }
@@ -217,6 +217,56 @@ class _CodeScreenState extends State<CodeScreen> {
     }
   }
 
+  Future<void> _sesiones() async {
+    final l = await e.sesiones();
+    if (!mounted) return;
+    final id = await showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, pintar) => AlertDialog(
+          title: const Text('Sesiones'),
+          content: SizedBox(
+            width: 480,
+            child: l.isEmpty
+                ? const Text('Aquí quedan los proyectos y conversaciones que cierres.')
+                : ListView(shrinkWrap: true, children: [
+                    for (final s in [...l])
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(s.titulo, maxLines: 2, overflow: TextOverflow.ellipsis),
+                        subtitle: Text('${s.nombre} · ${s.fecha.toString().substring(0, 16)}'
+                            '${s.pendientes == 0 ? '' : ' · ${s.pendientes} sin guardar'}'),
+                        onTap: () => Navigator.pop(ctx, s.id),
+                        trailing: IconButton(
+                            tooltip: 'Borrar la sesión',
+                            icon: const Icon(Icons.delete_outline, size: 20),
+                            onPressed: () async {
+                              if (s.pendientes > 0 &&
+                                  await _preguntar('¿Borrar la sesión?',
+                                          'Tiene ${s.pendientes} archivo(s) sin guardar y se perderán.', 'Borrar') !=
+                                      true) {
+                                return;
+                              }
+                              await e.borrarSesion(s.id);
+                              l.remove(s);
+                              if (ctx.mounted) pintar(() {});
+                            }),
+                      ),
+                  ]),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cerrar'))],
+        ),
+      ),
+    );
+    if (id == null || !mounted || e.bloqueado) return;
+    final bien = await e.abrirSesion(id);
+    if (!bien) return _decir('No se pudo abrir. La sesión sigue guardada.');
+    if (mounted) {
+      _tarea.text = e.borrador;
+      setState(() => _panel = _Panel.agente);
+    }
+  }
+
   Widget _botonSesion(bool nueva, bool amplio) {
     final texto = nueva ? 'Nueva sesión' : 'Cerrar sesión';
     final icono = Icon(nueva ? Icons.add_comment_outlined : Icons.close, size: 19);
@@ -227,11 +277,6 @@ class _CodeScreenState extends State<CodeScreen> {
   }
 
   Future<void> _cerrar() async {
-    if (e.hayCambios) {
-      final ok = await _preguntar('¿Cerrar el proyecto?',
-          'Se perderán los cambios que no hayas guardado o exportado.', 'Cerrar');
-      if (ok != true) return;
-    }
     if (!mounted || e.bloqueado) return;
     await e.cerrar();
     if (!mounted) return;
@@ -452,8 +497,10 @@ class _CodeScreenState extends State<CodeScreen> {
                     onPressed: _terminalCompleta),
                 ],
                 if (e.repo == null || ancho >= 700) const Spacer(),
-                _botonSesion(true, ancho >= 700),
-                _botonSesion(false, ancho >= 700),
+                IconButton(tooltip: 'Sesiones', onPressed: e.bloqueado ? null : _sesiones,
+                    icon: const Icon(Icons.history, size: 19)),
+                _botonSesion(true, ancho >= 840),
+                _botonSesion(false, ancho >= 840),
               ])),
           if (e.abriendo) const LinearProgressIndicator(minHeight: 2),
                 Expanded(

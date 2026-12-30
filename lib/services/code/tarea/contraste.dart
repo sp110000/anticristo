@@ -7,7 +7,7 @@
 // que falle sin ella.
 part of '../tarea_code.dart';
 
-mixin _Contraste on _Edicion {
+mixin _Contraste on _Archivos {
   /// Casos de contraste que se pudieron ejecutar.
   int get casosContraste => _exigencias?.where((e) => e.probada).length ?? 0;
 
@@ -22,8 +22,13 @@ mixin _Contraste on _Edicion {
 
   /// ¿Se pueden escribir y ejecutar casos con la forma de una suite existente?
   bool _prepararCasos() {
+    if (!aFondo || _basta) return false;
     if (_exigencias != null) return _suiteCasos.isNotEmpty;
-    _exigencias = [for (final t in Contraste.requisitos(_objetivo)) _Exigencia(t)];
+    _exigencias = [
+      for (final t in Contraste.requisitos(_objetivo))
+        if (!_ordenHecha(t)) _Exigencia(t)
+    ];
+    if (_exigencias!.isEmpty) return false;
     final suites = _files.names
         .where((n) =>
             Proteccion.esSuite(n) &&
@@ -54,7 +59,7 @@ mixin _Contraste on _Edicion {
     _comprobando.start();
     final fallan = await _contrastarCodigo();
     _comprobando.stop();
-    if (_sinTiempo) log('Encargo · se acaba el tiempo de comprobar: lo que falte queda señalado.');
+    if (_sinTiempo && !_basta) log('Encargo · se acaba el tiempo de comprobar: lo que falte queda señalado.');
     if (!stopped()) _contrastado = (firma, fallan);
     return fallan;
   }
@@ -63,7 +68,7 @@ mixin _Contraste on _Edicion {
   /// grande en un equipo lento. Lo que quede fuera se dice: nunca se da por bueno.
   final _reloj = Stopwatch(), _comprobando = Stopwatch();
   Duration? _limite;
-  bool get _sinTiempo => _limite != null && _comprobando.elapsed > _limite!;
+  bool get _sinTiempo => _basta || _limite != null && _comprobando.elapsed > _limite!;
   (String, List<({String caso, String salida})>)? _contrastado;
 
   Future<List<({String caso, String salida})>> _contrastarCodigo() async {
@@ -73,8 +78,10 @@ mixin _Contraste on _Edicion {
       for (final n in _files.names)
         if (!Proteccion.esSuite(n)) n: _files.contents(n)
     };
+    if (await _ejemplosDelEncargo() case final mal?) return [mal];
     for (final (i, e) in _exigencias!.indexed) {
       if (stopped()) break;
+      if (e.probada && e.deLaPersona) continue;
       log('Encargo · ${i + 1} de ${_exigencias!.length}: «${e.texto}»');
       final f = await _demostrar(e, base);
       if (f != null) fallan.add((caso: Contraste.cuerpo(e.caso!, _rutaCasos), salida: f));
@@ -84,6 +91,47 @@ mixin _Contraste on _Edicion {
     if (fallan.isEmpty) await _oirPegas(base);
     log('Encargo · demostrado $casosContraste de ${_exigencias!.length}');
     return fallan;
+  }
+
+  (String, ResultadoEjemplo?)? _ejemplosCorridos;
+  String get _ejemplosTexto =>
+      Casos.delEncargo(_objetivo).map((c) => '${c.llama} tiene que dar ${c.da}').join('\n');
+
+  /// Los ejemplos del encargo con el código de ahora; `null` si no hay o no se pueden
+  /// ejecutar. No usa el modelo.
+  Future<ResultadoEjemplo?> _correrEjemplos() async {
+    final casos = Casos.delEncargo(_objetivo);
+    if (casos.isEmpty || !_files.conCambios) return null;
+    final firma = repo.parche();
+    if (_ejemplosCorridos case (final f, final r) when f == firma) return r;
+    final r = await EjemploPersona.ejecutar(repo, casos);
+    final sirve = r.ejecutado && (r.pasa || !Contraste.malEscrito(r.detalle));
+    _ejemplosCorridos = (firma, sirve ? r : null);
+    return sirve ? r : null;
+  }
+
+  /// «iniciales('ana ruiz') da 'AR'» lo dice la persona: se ejecuta tal cual, sin
+  /// que el modelo lo escriba. Si no se cumple, el código está mal y no hay más que
+  /// hablar. Si se cumple, antes no, y el encargo pide una sola cosa, está demostrada.
+  Future<({String caso, String salida})?> _ejemplosDelEncargo() async {
+    for (final e in _exigencias!) {
+      if (e.deLaPersona) e.probada = false;
+    }
+    final r = await _correrEjemplos();
+    if (r == null) return null;
+    if (!r.pasa) {
+      log('Encargo · no se cumple el ejemplo que da');
+      return (caso: _ejemplosTexto, salida: r.detalle);
+    }
+    log('Encargo · se cumple el ejemplo que da');
+    if (r.antesFallaba && _exigencias!.length == 1) {
+      _exigencias!.single
+        ..caso = r.prueba
+        ..probada = true
+        ..distingue = true
+        ..deLaPersona = true;
+    }
+    return null;
   }
 
   Future<({bool passed, String output})> _probarCaso(

@@ -169,6 +169,38 @@ ${GramaticaCode.pienso}''';
     }.toList();
   }
 
+  /// Cómo se trae a la prueba lo que usan los [casos] de un archivo de JavaScript
+  /// o TypeScript: por su nombre o, si exporta una sola cosa, con el que le dan.
+  static List<String> _importaJs(String ext, String ruta, String codigo, List<Caso> casos) {
+    final usados = {
+      for (final c in casos)
+        for (final m in RegExp(r'(?<![.\w$])([A-Za-z_$][\w$]*)').allMatches('${c.usa.join('\n')}\n${c.llama}')) m[1]!
+    };
+    final desde = ext == 'ts' ? '../$ruta' : '../${ruta.replaceFirst(RegExp(r'\.js$'), '')}';
+    final sola = (ext == 'ts' ? RegExp(r'^\s*export\s+default\s+(.*)', multiLine: true)
+        : RegExp(r'^\s*module\.exports\s*=(?!\s*\{)\s*(.*)', multiLine: true)).firstMatch(codigo)?[1];
+    if (sola != null) {
+      final suyo = RegExp(r'^(?:async\s+)?(?:function\b\s*\*?|class\b)?\s*([A-Za-z_$][\w$]*)?').firstMatch(sola)?[1];
+      final archivo = ruta.split('/').last.split('.').first;
+      final alias = archivo.replaceAllMapped(RegExp(r'[-_](\w)'), (m) => m[1]!.toUpperCase());
+      for (final n in [suyo, alias]) {
+        if (n != null && usados.contains(n)) {
+          return [ext == 'ts' ? "import $n from '$desde';" : "const $n = require('$desde');"];
+        }
+      }
+    }
+    final otros = {
+      for (final m in RegExp(r'^\s*(?:module\.)?exports\.([A-Za-z_$][\w$]*)\s*=[^=]', multiLine: true).allMatches(codigo)) m[1]!,
+      if (RegExp(r'module\.exports\s*=\s*\{').firstMatch(codigo) case final m?)
+        for (final x in RegExp(r'(?:^|[{,\n])\s*(?:async\s+)?([A-Za-z_$][\w$]*)\s*(?=[:(,}\n])').allMatches(codigo.substring(m.end - 1))) x[1]!,
+    };
+    final l = {..._nombres(codigo, casos), ...otros.where(usados.contains)};
+    return [
+      if (l.isNotEmpty)
+        ext == 'ts' ? "import { ${l.join(', ')} } from '$desde';" : "const { ${l.join(', ')} } = require('$desde');"
+    ];
+  }
+
   static String _punto(String s) => RegExp(r'[;{}]\s*$').hasMatch(s) ? s : '$s;';
   static String _limpio(String s) => s.replaceAll(RegExp(r'''["'\\`$*/\n%]'''), '').replaceAll(RegExp(r'\bcaso\b', caseSensitive: false), '').trim();
 
@@ -196,10 +228,7 @@ ${GramaticaCode.pienso}''';
             '\n\nif __name__ == \'__main__\':\n    unittest.main()\n';
       case 'js' || 'ts':
         final imports = [
-          for (final e in codigo.entries)
-            if (_nombres(e.value, casos) case final l when l.isNotEmpty)
-              ext == 'ts' ? "import { ${l.join(', ')} } from '../${e.key}';"
-                  : "const { ${l.join(', ')} } = require('../${e.key.replaceFirst(RegExp(r'\.js$'), '')}');"
+          for (final e in codigo.entries) ..._importaJs(ext, e.key, e.value, casos)
         ].join('\n');
         final any = ext == 'ts' ? ': any' : '';
         return "${ext == 'ts' ? "import test from 'node:test';\nimport assert from 'node:assert/strict';" : "const test = require('node:test');\nconst assert = require('node:assert/strict');"}\n$imports\n\n"

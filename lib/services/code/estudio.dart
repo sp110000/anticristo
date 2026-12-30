@@ -25,7 +25,10 @@ import 'almacen_sesion.dart';
 import 'browser_project.dart';
 import 'cambios.dart';
 import 'code_agent.dart';
+import 'copia_guardada.dart';
+import 'ejemplo_persona.dart';
 import 'ficheros_proyecto.dart';
+import 'guardado.dart';
 import 'context_policy.dart';
 import 'ejecucion.dart';
 import 'lanzador.dart';
@@ -61,6 +64,22 @@ class MensajeCode {
 
 /// Estado de los archivos cambiados en un momento dado.
 typedef _Punto = ({String nombre, Foto cambios});
+
+/// Una sesión guardada: el proyecto, lo hablado y lo que no se guardó.
+class SesionGuardada {
+  final String id, nombre, titulo;
+  final DateTime fecha;
+  final int pendientes;
+  const SesionGuardada(this.id, this.nombre, this.titulo, this.fecha, this.pendientes);
+  Map<String, dynamic> toJson() => {
+        'id': id, 'nombre': nombre, 'titulo': titulo, //
+        'fecha': fecha.toIso8601String(), 'pendientes': pendientes,
+      };
+  static SesionGuardada? leer(dynamic j) => j is Map && j['id'] is String
+      ? SesionGuardada(j['id'], '${j['nombre']}', '${j['titulo']}',
+          DateTime.tryParse('${j['fecha']}') ?? DateTime(2026), j['pendientes'] is int ? j['pendientes'] : 0)
+      : null;
+}
 
 class Estudio extends ChangeNotifier {
   Estudio({this.almacen = const AlmacenSesion()});
@@ -135,6 +154,52 @@ class Estudio extends ChangeNotifier {
 
   /// Archivos protegidos que quiso cambiar el agente en el último encargo.
   List<String> pedidos = const [];
+
+  /// Comprobar que el cambio hace lo que pide el encargo, además de las pruebas.
+  bool aFondo = true;
+
+  /// Las pruebas ya pasan y se puede revisar; el agente sigue comprobando.
+  bool comprobando = false;
+  TareaCode? _tarea;
+  ResultadoTarea? _resultado;
+
+  /// Lo que falta por comprobar del último encargo y resuelve un ejemplo.
+  List<String> get faltan => _resultado?.faltan ?? const [];
+
+  /// No quiere esperar más: se queda con el cambio que ya pasa las pruebas.
+  void bastaDeComprobar() {
+    _tarea?.bastaDeComprobar();
+    comprobando = false;
+    actividadEquipo = 'Terminando…';
+    avisar(false);
+  }
+
+  /// Un ejemplo de la persona para [falta] se convierte en prueba.
+  Future<void> darEjemplo(String falta, String ejemplo) async {
+    final r = _resultado, p = repo;
+    if (bloqueado || r == null || p == null) return;
+    ocupado = true;
+    avisar(false);
+    try {
+      punto('Ejemplo: ${ProjectTeam.clip(ejemplo, 40)}');
+      final e = await EjemploPersona.probar(p, ejemplo);
+      if (_cerrado) return;
+      final n = _resultado = r.conEjemplo(falta, ejemplo, e);
+      verificado = n.verificado;
+      duda = n.duda;
+      evidencia = n.evidencia;
+      mensajes.add(MensajeCode(verificado ? TipoMensaje.agente : TipoMensaje.aviso, [
+        n.evidencia.last,
+        if (e.ejecutado) 'Se queda como prueba en ${e.ruta}.',
+      ].join('\n')));
+      if (e.ejecutado && !e.pasa) borrador = 'Corrige el código para que $ejemplo';
+    } catch (x) {
+      anotar(TipoMensaje.error, 'No se pudo probar el ejemplo: ${_texto(x)}');
+    } finally {
+      ocupado = false;
+      avisar();
+    }
+  }
 
   /// La persona lo permite para repetir ese encargo, y solo para él.
   Future<void> permitirYRepetir() async {
@@ -217,6 +282,7 @@ class Estudio extends ChangeNotifier {
     try {
       final r = await leer();
       if (r == null || _cerrado) return;
+      await _archivar();
       _poner(r, carpeta);
       for (final a in r.avisos) {
         mensajes.add(MensajeCode(TipoMensaje.aviso, a));
@@ -283,6 +349,9 @@ class Estudio extends ChangeNotifier {
     usarMemoria = usarDocumentos = false;
     memoria = '';
     detenido = false;
+    comprobando = false;
+    _tarea = null;
+    _resultado = null;
     pedidos = const [];
   }
 
@@ -315,6 +384,7 @@ class Estudio extends ChangeNotifier {
 
   void nuevaSesion() {
     if (bloqueado) return;
+    unawaited(_archivar(copia: true));
     mensajes.clear();
     interrumpida = null;
     borrador = parcial = '';
@@ -325,15 +395,98 @@ class Estudio extends ChangeNotifier {
     avisar();
   }
 
-  Future<void> cerrar() async {
+  /// Cierra el proyecto. La sesión queda en [sesiones] salvo que se descarte.
+  Future<void> cerrar({bool descartar = false}) async {
+    if (!descartar) await _archivar();
     repo?.cancel();
     _poner(null, null);
     _reloj?.cancel();
-    await almacen.escribir('sesion', null);
-    await almacen.escribir('base', null);
-    await almacen.escribir('recursos', null);
-    await almacen.escribir('revisables', null);
+    for (final k in _claves) {
+      await almacen.escribir(k, null);
+    }
     avisar(false);
+  }
+
+  // ─────────────────────────────── Sesiones ────────────────────────────────
+
+  static const _claves = ['sesion', 'base', 'recursos', 'revisables'];
+  static const _maxSesiones = 12;
+
+  /// Las que se pueden volver a abrir, la más reciente primero.
+  Future<List<SesionGuardada>> sesiones() async {
+    try {
+      return [
+        for (final s in jsonDecode(await almacen.leer('sesiones') ?? '[]') as List)
+          if (SesionGuardada.leer(s) case final x?) x
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  String get _titulo {
+    final t = mensajes.where((m) => m.tipo == TipoMensaje.persona).firstOrNull?.texto;
+    return t == null ? 'Edición a mano' : ProjectTeam.clip(t.split('\n').first, 80);
+  }
+
+  /// Aparta la sesión abierta para poder volver a ella. Con [copia], la abierta
+  /// sigue con sus cambios y aquí solo queda lo hablado. Lee antes de
+  /// esperar a nada: quien llama puede vaciar la conversación justo después.
+  Future<void> _archivar({bool copia = false}) async {
+    final r = repo;
+    if (r == null || mensajes.every((m) => m.tipo == TipoMensaje.aviso) && !hayCambios) return;
+    final s = SesionGuardada('${DateTime.now().microsecondsSinceEpoch}', r.nombre, _titulo,
+        DateTime.now(), copia ? 0 : r.cambios.length);
+    final texto = _sesionJson(r, soloHablado: copia);
+    if (!await almacen.escribir('sesion-${s.id}', texto)) return;
+    for (final k in _claves.skip(1)) {
+      if (await almacen.leer(k) case final t?) await almacen.escribir('$k-${s.id}', t);
+    }
+    final l = [s, ...await sesiones()];
+    // Las que tienen algo sin guardar no se borran solas.
+    final fuera = [for (final x in l.skip(_maxSesiones)) if (x.pendientes == 0) x];
+    for (final x in fuera) {
+      await _borrarArchivos(x.id);
+    }
+    await almacen.escribir('sesiones', jsonEncode([for (final x in l) if (!fuera.contains(x)) x]));
+  }
+
+  Future<void> _borrarArchivos(String id) async {
+    for (final k in _claves) {
+      await almacen.escribir('$k-$id', null);
+    }
+  }
+
+  Future<void> borrarSesion(String id) async {
+    await _borrarArchivos(id);
+    await almacen.escribir('sesiones', jsonEncode([for (final x in await sesiones()) if (x.id != id) x]));
+    avisar(false);
+  }
+
+  /// Cierra la abierta sin perderla y vuelve a [id].
+  Future<bool> abrirSesion(String id) async {
+    if (bloqueado) return false;
+    final texto = await almacen.leer('sesion-$id');
+    if (texto == null) return false;
+    abriendo = true;
+    avisar(false);
+    try {
+      await _archivar();
+      _reloj?.cancel();
+      repo?.cancel();
+      _poner(null, null);
+      await almacen.escribir('sesion', texto);
+      for (final k in _claves.skip(1)) {
+        await almacen.escribir(k, await almacen.leer('$k-$id'));
+      }
+      final bien = await recuperar();
+      // Con conflictos o si no se abre, la original se conserva.
+      if (bien && conflictos.isEmpty) await borrarSesion(id);
+      return bien;
+    } finally {
+      abriendo = false;
+      avisar();
+    }
   }
 
   void abrirArchivo(String n) {
@@ -398,6 +551,7 @@ class Estudio extends ChangeNotifier {
   /// Cualquier cambio en la copia invalida la verificación anterior.
   void _tocado() {
     verificado = duda = false;
+    _resultado = null;
     ultimaPrueba = null;
     evidencia = const [];
     _alCambiarVista();
@@ -656,17 +810,11 @@ class Estudio extends ChangeNotifier {
     try {
       final cambios = files!.foto();
       final comprobado = verificado;
-      // Si otro programa ha cambiado archivos, lo que se probó era otra cosa.
-      final ajenos = await repo!.sincronizar();
+      final ajenos = await guardarCopia(repo!, comprobado: !sinVerificar && comprobado);
       if (ajenos.isNotEmpty) {
         mensajes.add(MensajeCode(TipoMensaje.aviso,
             'Habían cambiado en el proyecto y ya están al día: ${ajenos.join(', ')}.'));
-        if (comprobado && !(await repo!.test()).passed) {
-          verificado = duda = false;
-          throw StateError('Con esos cambios las pruebas ya no pasan. Revísalo y vuelve a guardar.');
-        }
       }
-      await repo!.save(sinPruebas: sinVerificar);
       guardados.addAll(cambios);
       _deshacer.clear();
       _rehacer.clear();
@@ -680,6 +828,7 @@ class Estudio extends ChangeNotifier {
       }
       return true;
     } catch (e) {
+      verificado = duda = false;
       mensajes.add(MensajeCode(TipoMensaje.error, 'No se guardó. ${_texto(e)}'));
       return false;
     } finally {
@@ -844,6 +993,8 @@ class Estudio extends ChangeNotifier {
       ultimaPrueba = null;
       verificado = duda = false;
       evidencia = const [];
+      _resultado = null;
+      pedidos = const [];
     }
     _objetivo = objetivo;
     interrumpida = objetivo;
@@ -875,7 +1026,7 @@ class Estudio extends ChangeNotifier {
         actividadEquipo = null;
         externas = await _abrirExternas(proyecto);
         _medidor = Medidor();
-        equipo = await TareaCode(proyecto, ContextPolicy(modelos.contextSize),
+        final tarea = _tarea = TareaCode(proyecto, ContextPolicy(modelos.contextSize),
                 _generar, _registro, () => detenido || _cerrado,
                 alDelegar: (papel, n) {
                   actividadEquipo = switch (modoReal) {
@@ -888,8 +1039,12 @@ class Estudio extends ChangeNotifier {
                 medidor: _medidor, guiado: _guiado, indice: _indice, conMemoria: usarMemoria, encode: codificar, externas: externas,
                 documentos: usarDocumentos ? buscarEnDocumentos : null,
                 permiso: pedirPermiso == null ? null : (h, a) => pedirPermiso!(h, a))
-            .ejecutar(objetivo, modoReal,
-                conversacion: hablado, continua: reanudar);
+          ..aFondo = aFondo
+          ..alPasar = () {
+            comprobando = true;
+            avisar(false);
+          };
+        equipo = await tarea.ejecutar(objetivo, modoReal, conversacion: hablado, continua: reanudar);
       }
       final r = equipo ?? const ResultadoTarea(false, 'Cancelado');
       if (_cerrado) return;
@@ -930,6 +1085,7 @@ class Estudio extends ChangeNotifier {
         verificado = r.verificado;
         duda = r.duda;
         pedidos = r.pedidos;
+        _resultado = r;
         evidencia = r.evidencia;
         if ((verificado || duda) && _ediciones != edicionesAntes) {
           // La persona ha escrito mientras tanto: lo probado era otra cosa.
@@ -962,6 +1118,8 @@ class Estudio extends ChangeNotifier {
       }
     } finally {
       actividadEquipo = null;
+      comprobando = false;
+      _tarea = null;
       modelos.uso.liberar(UsuarioModelo.code);
       if (terminada) interrumpida = null;
       if (repo == null) interrumpida = null;
@@ -1219,21 +1377,13 @@ class Estudio extends ChangeNotifier {
     _reloj?.cancel();
     final r = repo;
     if (r == null) return;
-    final f = r.files;
-    await almacen.escribir(
-        'sesion',
-        jsonEncode({
-          'v': 2,
+    await almacen.escribir('sesion', _sesionJson(r));
+  }
+
+  String _sesionJson(LocalRepo r, {bool soloHablado = false}) => jsonEncode({
           'nombre': r.nombre,
           'raiz': raiz,
-          'cambios': {for (final n in f.modified) n: f.contents(n)},
-          'creados': f.created.toList(),
-          'borrados': f.deleted.toList(),
-          'porRevisar': f.porRevisar.toList(),
-          'antes': {
-            for (final n in f.modified.followedBy(f.deleted))
-              if (!f.created.contains(n)) n: r.original(n)
-          },
+          if (!soloHablado) ...CopiaGuardada.de(r),
           'conflictos': conflictos,
           'abiertos': abiertos,
           'activo': activo,
@@ -1250,8 +1400,8 @@ class Estudio extends ChangeNotifier {
           'verificado': verificado,
           'duda': duda,
           'evidencia': evidencia,
-        }));
-  }
+          'aFondo': aFondo,
+        });
 
   /// Recupera el trabajo de la última vez. Devuelve `true` si había algo.
   Future<bool> recuperar() async {
@@ -1279,25 +1429,9 @@ class Estudio extends ChangeNotifier {
       }
       if (repo != null || _cerrado) return false;
       _poner(r, carpeta);
-      final cambios = (j['cambios'] as Map).cast<String, String>();
-      final creados = {...(j['creados'] as List).cast<String>()};
-      final antes = (j['antes'] as Map).cast<String, String>();
-      conflictos.addAll((j['conflictos'] as Map? ?? {}).cast<String, String>());
-      cambios.forEach((n, t) {
-        final existe = r.files.names.contains(n);
-        if (creados.contains(n)) {
-          existe ? conflictos[n] = t : r.files.create(n, t);
-        } else if (existe && r.original(n) == antes[n]) {
-          r.files.updateCopy(n, t, r.original(n));
-        } else {
-          conflictos[n] = t;
-        }
-      });
-      for (final n in (j['borrados'] as List? ?? []).cast<String>()) {
-        // Si alguien lo ha cambiado después, no se borra.
-        if (r.files.names.contains(n) && r.original(n) == antes[n]) r.files.delete(n, antes[n]!);
-      }
-      r.files.porRevisar.addAll((j['porRevisar'] as List? ?? []).cast<String>());
+      conflictos
+        ..addAll((j['conflictos'] as Map? ?? {}).cast<String, String>())
+        ..addAll(CopiaGuardada.aplicar(r, j));
       abiertos.addAll((j['abiertos'] as List).cast<String>().where(r.files.names.contains));
       activo = abiertos.contains(j['activo']) ? j['activo'] as String : abiertos.firstOrNull;
       mensajes.addAll([
@@ -1317,6 +1451,7 @@ class Estudio extends ChangeNotifier {
             'Tu copia no se ha aplicado: decide en Cambios.'));
       }
       segundaOpinion = j['segundaOpinion'] == true;
+      aFondo = j['aFondo'] != false;
       if (j['usarMemoria'] == true) await cambiarMemoria(true);
       avisar();
       return true;

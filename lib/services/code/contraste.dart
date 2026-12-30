@@ -131,7 +131,7 @@ class Contraste {
   /// Lo que se le pide al agente, no al programa.
   static final _tramite = RegExp(
       r'\b(?:pruebas?|tests?|diff|ejecútal[ao]s)\b|^(?:corrige|arregla|revisa)\s+'
-      r'(?:el código|los errores|los fallos)$',
+      r'(?:el código|los errores|los fallos)$|^por ejemplo$|^(?:corrige|actualiza|arregla) (?:los|sus|todos los) (?:imports?|importaciones|referencias)$|^(?:que |porque )?ya no (?:se usa|hace falta|sirve|lo usa nadie)n?$',
       caseSensitive: false);
 
   /// Una sola prueba para una sola exigencia. [incompleto] es el programa al que

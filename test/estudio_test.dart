@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -104,6 +105,64 @@ void main() {
     expect(g.usarMemoria, isFalse);
     expect(g.memoria, isEmpty);
     g.dispose();
+  });
+
+  test('varias sesiones: cerrar no pierde nada y se vuelve a cada una', () async {
+    final m = _Memoria();
+    final e = Estudio(almacen: m);
+    await e.abrirArchivos({'a.js': 'uno'});
+    e.editar('a.js', 'uno cambiado');
+    e.mensajes.add(const MensajeCode(TipoMensaje.persona, 'Primer encargo'));
+    await e.abrirArchivos({'b.js': 'dos'});
+    e.mensajes.add(const MensajeCode(TipoMensaje.persona, 'Segundo encargo'));
+    e.editar('b.js', 'dos cambiado');
+    e.nuevaSesion();
+    expect(e.files!.contents('b.js'), 'dos cambiado');
+    await pumpEventQueue();
+    var l = await e.sesiones();
+    expect([for (final s in l) (s.titulo, s.pendientes)], [('Segundo encargo', 0), ('Primer encargo', 1)]);
+
+    expect(await e.abrirSesion(l.last.id), isTrue);
+    expect(e.files!.contents('a.js'), 'uno cambiado');
+    expect(e.repo!.original('a.js'), 'uno');
+    expect(e.mensajes.first.texto, 'Primer encargo');
+    l = await e.sesiones();
+    expect(l.first.pendientes, 1, reason: 'la que estaba abierta se aparta con sus cambios');
+
+    await e.cerrar();
+    expect(await e.abrirSesion((await e.sesiones()).first.id), isTrue);
+    expect(e.files!.contents('a.js'), 'uno cambiado');
+    for (final s in await e.sesiones()) {
+      await e.borrarSesion(s.id);
+    }
+    expect(m.d.keys.where((k) => RegExp(r'-\d{10}').hasMatch(k) && m.d[k] != null), isEmpty);
+    // Las limpias se podan; las que tienen cambios, nunca.
+    for (var i = 0; i < 16; i++) {
+      await e.abrirArchivos({'c.js': '$i'});
+      e.mensajes.add(MensajeCode(TipoMensaje.persona, 'n$i'));
+      if (i < 3) e.editar('c.js', 'x$i');
+    }
+    l = await e.sesiones();
+    expect(l.where((s) => s.pendientes > 0), hasLength(4));
+    expect(l.length, lessThanOrEqualTo(16));
+    e.dispose();
+  });
+
+  test('una sesión de la 1.24.5 se recupera', () async {
+    final m = _Memoria();
+    m.d['base'] = jsonEncode({'a.js': '1', 'b.js': '2'});
+    m.d['sesion'] = jsonEncode({
+      'nombre': 'Archivos', 'raiz': null, 'cambios': {'a.js': '1b', 'n.js': '3'}, 'creados': ['n.js'],
+      'antes': {'a.js': '1'}, 'conflictos': <String, String>{}, 'abiertos': ['a.js'], 'activo': 'a.js',
+      'mensajes': [{'t': 'persona', 'x': 'hola'}], 'consola': <String>[], 'modo': 'programar', 'borrador': 'b',
+      'interrumpida': null, 'verificado': false, 'duda': true, 'evidencia': ['e'],
+    });
+    final e = Estudio(almacen: m);
+    expect(await e.recuperar(), isTrue);
+    expect(e.files!.contents('a.js'), '1b');
+    expect(e.files!.created, {'n.js'});
+    expect((e.duda, e.aFondo, e.mensajes.single.texto), (true, true, 'hola'));
+    e.dispose();
   });
 
   test('editar, deshacer, rechazar un fragmento y recuperar la sesión', () async {
