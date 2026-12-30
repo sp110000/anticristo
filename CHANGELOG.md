@@ -27,6 +27,9 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Encuentra archivos por unas letras («tcode») y lee el `AGENTS.md` de la carpeta en la que trabaja.
 - Casos de prueba para JavaScript que exporta con `exports.f =`, `module.exports = f` o `export default`.
 
+### Imágenes
+- Crea imágenes a partir de un texto y retoca fotos, en el propio equipo (Ajustes → Imágenes). Con FLUX.2 klein 4B, que se descarga aparte (5,1 GB). Sin tarjeta gráfica tarda minutos. Windows y Linux.
+
 ### API local
 - `POST /v1/responses`, la que usa Codex, y `usage` en las respuestas.
 - Las llamadas a herramientas que un modelo escribe sin su marca (Qwen 2.5 Coder) llegan como llamadas y no como texto.
