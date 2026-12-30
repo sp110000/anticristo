@@ -31,6 +31,7 @@
 | 26 | [Usar el modelo de otro equipo](26-enlace-y-servidor.md) | Teléfono con PC y servidor propio: apagado, cómo probarlo y qué falta |
 | 27 | [Cuerpo](27-cuerpo.md) | Robots, autos, drones y planeadores: arquitectura, medidas y cómo encenderlo. Apagado |
 | 28 | [Seguridad](28-seguridad.md) | Revisión de seguridad: buscar, demostrar y arreglar fallos del código propio |
+| 30 | [Plan de Code](30-plan-code.md) | Intelligence Code frente a Codex y OpenCode: problemas, orden y cómo se cierra cada uno |
 
 Ver también [`../CLAUDE.md`](../CLAUDE.md) para la guía de comportamiento de Claude Code en este repositorio.
 

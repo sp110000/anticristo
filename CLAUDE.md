@@ -37,6 +37,7 @@ Guía para Claude Code al trabajar en el repositorio **Intelligence** (`sp110000
   - `docs/24-api-local.md` · API local compatible con OpenAI y `intelligence-code serve`
   - `docs/26-enlace-y-servidor.md` · usar el modelo de otro equipo (**apagado**): cómo probarlo y qué falta
   - `docs/28-seguridad.md` · revisión de seguridad: cómo se demuestra y se arregla un fallo
+  - `docs/30-plan-code.md` · **plan de Intelligence Code** frente a Codex y OpenCode: problemas, orden y cómo se cierra cada uno
   - `docs/17-plan-dropgguf.md` · **léelo primero**: análisis de acoplamiento, defectos verificados de la ruta web, diseño de interfaces y plan por fases de la transición a dropGGUF
 
 ## Pruebas
