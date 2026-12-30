@@ -52,6 +52,38 @@ void main() {
         "export const aforoMax = cupo + cupo;\n");
   });
 
+  test('combina importaciones directas y alias sin alterar nombres locales', () async {
+    const c = 'ui/otro.ts';
+    const linea = "  import { minimo as min, /* 🌱 */ aforo as limite } from '../datos/limites.ts';\r\n";
+    const resto = "const aforo = 5;\r\nexport const total = limite + min + aforo;\r\n";
+    final repo = MemoryRepo({
+      ..._base,
+      _a: 'export const minimo = 1;\n${_base[_a]}',
+      c: linea + resto,
+    });
+    await ejecutar(repo, 'Renombra aforo a cupo en @$_a, @$_b y @$c');
+    expect(repo.files.contents(c), linea.replaceFirst('aforo', 'cupo') + resto);
+    expect(repo.files.contents(_b), contains('cupo + cupo'));
+    expect(repo.files.contents(_a), contains('export const cupo = 30;'));
+  });
+
+  test('un alias idéntico conserva sus usos y respeta comentarios internos', () async {
+    const fuente = "import { /*aforo*/ aforo /*as*/ as aforo } from '../datos/limites.ts';\n"
+        "export const total = aforo + aforo;\n";
+    final repo = MemoryRepo({..._base, _b: fuente});
+    await ejecutar(repo);
+    expect(repo.files.contents(_b), fuente.replaceFirst(' aforo /', ' cupo /'));
+  });
+
+  test('rechaza alias ambiguos o incompletos sin generar un lote parcial', () {
+    for (final lista in ['aforo as', 'aforo as x, otro as x', 'aforo as x, aforo',
+                         'aforo as x,', 'aforo as x as y']) {
+      final repo = MemoryRepo({..._base, _b: "import { $lista } from '../datos/limites.ts';\n"});
+      expect(RenombrarModulo.pedido(_orden)!.calcular(repo.files), isNull, reason: lista);
+      expect(repo.files.modified, isEmpty);
+    }
+  });
+
   test('nombre en uso, referencia exterior, import errado o archivo en edición', () async {
     final casos = [
       MemoryRepo({..._base, _a: 'const cupo = 8;\n${_base[_a]}'}),

@@ -4,7 +4,7 @@ import 'package:path/path.dart' as path;
 import 'code_agent.dart';
 
 /// Refactorización local de módulos ES planos. Solo una declaración exportada
-/// y consumidores directos sin alias. Un árbol de ámbitos requiere otro motor.
+/// y consumidores directos con alias opcionales. Un árbol de ámbitos requiere otro motor.
 class RenombrarModulo {
   final String origen, destino;
   final List<String> rutas;
@@ -27,7 +27,7 @@ class RenombrarModulo {
     final m = _orden.firstMatch(texto.replaceAll(_ruta, '@'));
     if (m == null || rutas.length < 2 || rutas.toSet().length != rutas.length ||
         '@'.allMatches(texto).length != rutas.length || m[1] == m[2] ||
-        m[1] == 'from' || _reservadas.split(' ').contains(m[1])) {
+        m[1] == 'from' || m[1] == 'as' || _reservadas.split(' ').contains(m[1])) {
       return null;
     }
     return RenombrarModulo._(m[1]!, m[2]!, rutas);
@@ -55,13 +55,17 @@ class RenombrarModulo {
   }
 
   static final _declaracion = RegExp(r'^(export\s+)?const\s+([a-zA-Z_]\w*)\s*=([\w\s~+*%()-]+);$');
-  static final _import = RegExp(r'^import\s*\{\s*(\w+(?:\s*,\s*\w+)*)\s*\}\s*from\s*(~+);$');
+  static final _import = RegExp(r'^import\s*\{([\w\s,]+)\}\s*from\s*(~+);$');
+
+  static final _nombre = RegExp(r'^([a-zA-Z_]\w*)(?:\s+as\s+([a-zA-Z_]\w*))?$');
 
   /// No se aplican sustituciones hasta que todas las rutas estén resueltas.
   /// null indica sintaxis fuera de este subconjunto.
   Map<String, String>? calcular(CodeWorkspace copia) {
     final dibujos = <String, String>{};
     final imports = <String, String>{};
+    // Un alias explícito conserva su nombre local, incluso en "x as x".
+    final soloImportacion = <String, int>{};
     String? modulo;
     final palabra = RegExp('\\b$origen\\b');
     final ocupada = RegExp('\\b$destino\\b');
@@ -75,6 +79,8 @@ class RenombrarModulo {
       }
       var offset = 0;
       var vinculos = 0;
+      var origenLocal = false;
+      final locales = <String>{};
       for (final linea in codigo.split('\n')) {
         final t = linea.trim();
         final inicio = offset + linea.length - linea.trimLeft().length;
@@ -82,8 +88,11 @@ class RenombrarModulo {
         if (t.isEmpty) continue;
         final d = _declaracion.firstMatch(t);
         if (d != null) {
-          if (d[2] == origen) {
-            if (d[1] == null || modulo != null || palabra.hasMatch(d[3]!)) return null;
+          if (!locales.add(d[2]!)) return null;
+          if (d[2] == origen && d[1] == null) {
+            origenLocal = true;
+          } else if (d[2] == origen) {
+            if (modulo != null || palabra.hasMatch(d[3]!)) return null;
             modulo = ruta;
             vinculos++;
           }
@@ -91,8 +100,22 @@ class RenombrarModulo {
         }
         final i = _import.firstMatch(t);
         if (i == null) return null;
-        final nombres = i[1]!.split(',').map((s) => s.trim()).toList();
-        if (nombres.toSet().length != nombres.length) return null;
+        final nombres = <String>{};
+        final lista = i[1]!;
+        var cursor = inicio + t.indexOf('{') + 1;
+        for (final parte in lista.split(',')) {
+          final nombre = _nombre.firstMatch(parte.trim());
+          if (nombre == null) return null;
+          final externo = nombre[1]!;
+          final local = nombre[2] ?? externo;
+          if (!nombres.add(externo) || !locales.add(local)) return null;
+          if (externo == origen && nombre[2] != null) {
+            soloImportacion[ruta] = cursor + parte.indexOf(externo);
+          } else if (local == origen && externo != origen) {
+            return null;
+          }
+          cursor += parte.length + 1;
+        }
         if (nombres.contains(origen)) {
           final pos = inicio + t.indexOf('~');
           final ref = fuente.substring(pos + 1, pos + i[2]!.length - 1);
@@ -101,7 +124,7 @@ class RenombrarModulo {
           vinculos++;
         }
       }
-      if (vinculos != 1) return null;
+      if (vinculos != 1 || (origenLocal && !soloImportacion.containsKey(ruta))) return null;
       dibujos[ruta] = codigo;
     }
     if (modulo == null) return null;
@@ -122,6 +145,11 @@ class RenombrarModulo {
     final salida = <String, String>{};
     for (final e in dibujos.entries) {
       final texto = copia.contents(e.key);
+      final pos = soloImportacion[e.key];
+      if (pos != null) {
+        salida[e.key] = texto.replaceRange(pos, pos + origen.length, destino);
+        continue;
+      }
       var desde = 0;
       final b = StringBuffer();
       for (final m in palabra.allMatches(e.value)) {

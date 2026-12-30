@@ -46,7 +46,7 @@ La base de comparación de la PR es el commit 6f878b3. En el fallo inyectado de 
 
 En Programar escribe `Renombra aforo por cupo en @datos/limites.ts y @ui/control.ts`. Code puede resolverlo sin solicitar tokens. Admite de dos a doce módulos planos .js, .mjs o .ts con una constante exportada e importaciones directas por ruta relativa con extensión. Las declaraciones deben ocupar una línea y terminar en punto y coma. El agente conserva los comentarios y las cadenas. Las pruebas o la comprobación disponible se ejecutan sobre la copia. Una regresión descarta el lote conservando las ediciones manuales.
 
-La ruta rápida se limita a identificadores sencillos y módulos pequeños. No resuelve alias, ámbitos anidados, plantillas, importaciones dinámicas ni referencias fuera del proyecto abierto. Las colisiones y posibles referencias adicionales requieren revisión. Los encargos más complejos siguen el flujo del modelo. Las 40 variantes de renombrado del banco se usan como pruebas de regresión desde esta revisión, no como evaluación independiente.
+La ruta rápida se limita a identificadores sencillos y módulos pequeños. Admite importaciones con alias explícito. Al renombrar `aforo` a `cupo`, `import { aforo as limite }` pasa a `import { cupo as limite }`. El uso local de `limite` se conserva, incluso si hay otra constante local llamada `aforo`. No resuelve ámbitos anidados, plantillas, importaciones dinámicas ni referencias fuera del proyecto abierto. Las colisiones y posibles referencias adicionales requieren revisión. Los encargos más complejos siguen el flujo del modelo. Las 40 variantes de renombrado del banco se usan como pruebas de regresión desde esta revisión, no como evaluación independiente.
 
 ## Comparación del agente
 
