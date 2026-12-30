@@ -51,3 +51,11 @@ La ruta rápida se limita a identificadores sencillos y módulos pequeños. Admi
 ## Comparación del agente
 
 En una PR del mismo repositorio, el prefijo temporal `[real]` al subir un commit ejecuta la CLI de la base y la de la candidata sobre las mismas tareas con las mismas pruebas reservadas. El prefijo `[banco]` activa los 300 contratos por modelo. El éxito del flujo de medición indica que terminó la ejecución. Revisa los aciertos en los registros. Las variantes sintéticas comparan texto y pueden penalizar soluciones funcionalmente equivalentes.
+
+## Python y TypeScript en Linux
+
+En una carpeta local aislada con Bubblewrap, F12, el agente y la terminal pueden consultar la copia de trabajo sin guardar. En Debian y Ubuntu los paquetes del sistema son python3-jedi para Python y nodejs con node-typescript para TypeScript. La aplicación no instala dependencias ni necesita servicios externos.
+
+Usa `definition uso.py:3:15` sobre un identificador o `references src/precio.ts:1:17` sobre su declaración. Las coordenadas empiezan en uno y las columnas cuentan unidades UTF-16. Los resultados están limitados a 40 posiciones de archivos de la copia.
+
+Jedi busca módulos desde la raíz del proyecto. TypeScript admite .ts y .tsx con resolución Node y sin bibliotecas globales, complementos ni configuración de tsconfig. No se garantiza resolución de alias de rutas, paquetes externos ni importaciones dinámicas. Si faltan los analizadores se conserva el índice local y se puede usar `refs precio`.

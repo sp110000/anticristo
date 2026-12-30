@@ -638,18 +638,18 @@ class Estudio extends ChangeNotifier {
 
   /// F12 puede consultar el SDK sin enviar el proyecto ni la ruta al modelo.
   Future<UbicacionCode?> definicionExacta(UbicacionCode punto) async {
-    if (_cerrado || bloqueado || !punto.ruta.endsWith('.dart')) return null;
+    if (_cerrado || bloqueado || !Semantica.compatible(punto.ruta)) return null;
     if (repo case ProyectoSemantico motor when motor.admiteLsp) {
       ocupado = true;
       detenido = false;
-      herramientaActiva = 'Dart LSP';
+      herramientaActiva = Semantica.motor(punto.ruta);
       avisar(false);
       try {
         final lista = await motor.localizar(punto);
         if (lista.length == 1 && !detenido && !_cerrado) return lista.single;
       } catch (_) {
         if (!detenido && !_cerrado) {
-          consola.add('› Dart LSP · sin resultado. Se usará el índice local.');
+          consola.add('› ${Semantica.motor(punto.ruta)} · sin resultado. Se usará el índice local.');
         }
       } finally {
         ocupado = false;
