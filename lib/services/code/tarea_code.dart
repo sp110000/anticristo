@@ -40,6 +40,7 @@ import '../seguridad/auditor.dart';
 import '../seguridad/cura.dart';
 import '../seguridad/demostrador.dart';
 import '../seguridad/hallazgo.dart';
+import 'texto/difusa.dart';
 
 part 'tarea/nucleo.dart';
 part 'tarea/edicion.dart';
@@ -432,7 +433,11 @@ class TareaCode extends _Nucleo
     ];
     _delFallo = const [];
     final perdidas = Referencia.desconocidas(objetivo, _files.names);
-    if (perdidas.isNotEmpty) log('No encuentro ${perdidas.join(', ')} en el proyecto.');
+    for (final p in perdidas) {
+      final parecidas = Difusa.rutas(_files.names, p.substring(1), max: 3);
+      log('No encuentro $p en el proyecto.'
+          '${parecidas.isEmpty ? '' : ' ¿Es ${parecidas.join(' o ')}?'}');
+    }
     log('Buscando los archivos relacionados…');
     final enfocada = modo == ModoCode.preguntar && _refs.length == 1;
     if (enfocada) {

@@ -129,6 +129,7 @@ class PanelCambios extends StatelessWidget {
     final nuevo = c.tipo == TipoCambio.nuevo, borrado = c.tipo == TipoCambio.borrado;
     final despues = c.despues ?? '';
     final fs = borrado ? const <Fragmento>[] : Parche.fragmentos(c.antes ?? '', despues);
+    final movidos = Parche.movidos(c.antes ?? '', despues, fs);
     final mas = fs.fold(0, (s, x) => s + x.anadidas.length);
     final menos = fs.fold(0, (s, x) => s + x.quitadas.length);
     return Container(
@@ -162,12 +163,13 @@ class PanelCambios extends StatelessWidget {
           ]),
         ),
         for (var i = 0; i < fs.length; i++)
-          _fragmento(n, despues, fs[i], i, unico: nuevo),
+          _fragmento(n, despues, fs[i], i, unico: nuevo, movido: movidos[i]),
       ]),
     );
   }
 
-  Widget _fragmento(String n, String despues, Fragmento f, int i, {required bool unico}) {
+  Widget _fragmento(String n, String despues, Fragmento f, int i,
+      {required bool unico, String? movido}) {
     final l = Parche.lineas(despues);
     final desde = f.inicioDespues, hasta = desde + f.anadidas.length;
     final tope = f.anadidas.length > 400 ? 400 : f.anadidas.length;
@@ -179,7 +181,7 @@ class PanelCambios extends StatelessWidget {
             Expanded(
               child: InkWell(
                 onTap: () => abrir(n, desde + 1),
-                child: Text('Línea ${desde + 1}',
+                child: Text('Línea ${desde + 1}${movido == null ? '' : ' · $movido'}',
                     style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
               ),
             ),

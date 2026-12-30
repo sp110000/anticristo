@@ -3,8 +3,10 @@
 //
 // lib/services/code/line_diff.dart
 //
-// Diferencias línea a línea (LCS) entre dos textos, para mostrar al usuario
+// Diferencias línea a línea entre dos textos, para mostrar al usuario
 // qué cambiaría un fichero ANTES de aplicarlo. Lógica pura y probada.
+
+import 'texto/diferencias.dart';
 
 enum DiffOp { igual, quitada, anadida }
 
@@ -19,10 +21,6 @@ class DiffLine {
 }
 
 class LineDiff {
-  /// Límite de líneas×líneas para la tabla LCS (memoria). Por encima se
-  /// devuelve «todo quitado / todo añadido».
-  static const int maxCeldas = 4000000;
-
   static List<String> _lineas(String s, bool normalizar) {
     final l = (normalizar ? s.replaceAll('\r\n', '\n') : s).split('\n');
     if (l.isNotEmpty && l.last.isEmpty) l.removeLast();
@@ -34,59 +32,21 @@ class LineDiff {
   static List<DiffLine> calcular(String antes, String despues,
       {bool normalizar = true}) {
     final a = _lineas(antes, normalizar), b = _lineas(despues, normalizar);
-    // Prefijo y sufijo comunes fuera de la tabla (lo habitual en un cambio).
-    var ini = 0;
-    while (ini < a.length && ini < b.length && a[ini] == b[ini]) {
-      ini++;
-    }
-    var finA = a.length, finB = b.length;
-    while (finA > ini && finB > ini && a[finA - 1] == b[finB - 1]) {
-      finA--;
-      finB--;
-    }
-    final out = <DiffLine>[
-      for (var i = 0; i < ini; i++) DiffLine(DiffOp.igual, a[i])
-    ];
-    final n = finA - ini, m = finB - ini;
-    if (n * m > maxCeldas) {
-      out
-        ..addAll(
-            [for (var i = ini; i < finA; i++) DiffLine(DiffOp.quitada, a[i])])
-        ..addAll(
-            [for (var j = ini; j < finB; j++) DiffLine(DiffOp.anadida, b[j])]);
-    } else {
-      // Tabla LCS (longitud de la subsecuencia común desde i, j).
-      final t = List.generate(n + 1, (_) => List<int>.filled(m + 1, 0));
-      for (var i = n - 1; i >= 0; i--) {
-        for (var j = m - 1; j >= 0; j--) {
-          t[i][j] = a[ini + i] == b[ini + j]
-              ? t[i + 1][j + 1] + 1
-              : (t[i + 1][j] >= t[i][j + 1] ? t[i + 1][j] : t[i][j + 1]);
-        }
+    final out = <DiffLine>[];
+    var i = 0;
+    for (final t in Diferencias.calcular(a, b)) {
+      for (; i < t.a0; i++) {
+        out.add(DiffLine(DiffOp.igual, a[i]));
       }
-      var i = 0, j = 0;
-      while (i < n && j < m) {
-        if (a[ini + i] == b[ini + j]) {
-          out.add(DiffLine(DiffOp.igual, a[ini + i]));
-          i++;
-          j++;
-        } else if (t[i + 1][j] >= t[i][j + 1]) {
-          out.add(DiffLine(DiffOp.quitada, a[ini + i]));
-          i++;
-        } else {
-          out.add(DiffLine(DiffOp.anadida, b[ini + j]));
-          j++;
-        }
+      for (; i < t.a1; i++) {
+        out.add(DiffLine(DiffOp.quitada, a[i]));
       }
-      for (; i < n; i++) {
-        out.add(DiffLine(DiffOp.quitada, a[ini + i]));
-      }
-      for (; j < m; j++) {
-        out.add(DiffLine(DiffOp.anadida, b[ini + j]));
+      for (var j = t.b0; j < t.b1; j++) {
+        out.add(DiffLine(DiffOp.anadida, b[j]));
       }
     }
-    for (var k = finA; k < a.length; k++) {
-      out.add(DiffLine(DiffOp.igual, a[k]));
+    for (; i < a.length; i++) {
+      out.add(DiffLine(DiffOp.igual, a[i]));
     }
     return out;
   }

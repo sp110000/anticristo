@@ -495,7 +495,7 @@ Future<void> run(List<String> original) async {
     }
     if (answer != 'GUARDAR') return report('Sigue ahí: intelligence-code y /sesiones 1');
     try {
-      final ajenos = await guardarCopia(repo, comprobado: true);
+      final (:ajenos, escrito: _) = await guardarCopia(repo, comprobado: true, alTraer: () {});
       if (ajenos.isNotEmpty) report('Habían cambiado fuera y ya están al día: ${ajenos.join(', ')}');
     } catch (_) {
       report('No se ha guardado, pero no se pierde: intelligence-code y /sesiones 1');

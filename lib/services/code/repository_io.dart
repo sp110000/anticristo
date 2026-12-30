@@ -20,6 +20,7 @@ import 'sdk_workspace.dart';
 import 'git_local.dart';
 import 'memoria_proyecto.dart';
 import 'zip_proyecto.dart';
+import 'texto/fusion.dart';
 
 bool get supported => Platform.isLinux || Platform.isWindows || Platform.isMacOS;
 
@@ -861,10 +862,9 @@ class DiskRepo implements LocalRepo {
 
   @override
   Future<List<String>> sincronizar() async {
-    final suyos = {for (final c in files.cambios(original)) c.ruta};
-    final out = <String>[];
+    final suyos = {for (final c in files.cambios(original)) c.ruta: c.tipo};
+    final traer = <String, (String?, String?)>{}; // ruta → (disco, copia)
     for (final n in _baseline.keys.toList()) {
-      if (suyos.contains(n)) continue;
       final f = File(p.join(root, n));
       final hay = f.existsSync();
       if (hay && f.resolveSymbolicLinksSync() != f.path) throw StateError('Fuera del proyecto: $n');
@@ -873,10 +873,27 @@ class DiskRepo implements LocalRepo {
       if (t != null && FiltroFuentes.contieneSecreto(t)) {
         throw StateError('$n tiene ahora posibles credenciales. Vuelve a abrir el proyecto.');
       }
-      files.refrescar(n, t);
-      t == null ? _baseline.remove(n) : _baseline[n] = t;
-      out.add(n);
+      if (!suyos.containsKey(n)) {
+        traer[n] = (t, t);
+        continue;
+      }
+      if (t == null || suyos[n] == TipoCambio.borrado) {
+        throw StateError(t == null
+            ? '$n ya no está en el proyecto y aquí lo has cambiado.'
+            : '$n ha cambiado en el proyecto y aquí lo has borrado.');
+      }
+      final u = Fusion.unir(_baseline[n]!, files.contents(n), t);
+      if (u.choques.isNotEmpty) {
+        throw StateError('$n ha cambiado en el proyecto en lo mismo que aquí '
+            '(línea ${u.choques.map((c) => c.linea).join(', ')}).');
+      }
+      traer[n] = (t, u.texto);
     }
-    return out;
+    traer.forEach((n, v) {
+      final (disco, copia) = v;
+      disco == null ? _baseline.remove(n) : _baseline[n] = disco;
+      suyos.containsKey(n) ? files.updateCopy(n, copia!, disco!) : files.refrescar(n, disco);
+    });
+    return traer.keys.toList();
   }
 }

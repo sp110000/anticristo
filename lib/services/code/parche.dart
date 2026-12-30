@@ -7,6 +7,7 @@
 // parches unificados que `git apply` entiende, también con ficheros nuevos.
 
 import 'line_diff.dart';
+import 'texto/diferencias.dart';
 
 /// Grupo contiguo de líneas cambiadas, con su posición (base 0) en cada texto.
 class Fragmento {
@@ -52,6 +53,21 @@ class Parche {
     }
     cerrar();
     return out;
+  }
+
+  /// Fragmentos que solo cambian de sitio: qué decir de cada uno, por su número.
+  static Map<int, String> movidos(String antes, String despues, List<Fragmento> fs) {
+    final l = [
+      for (final f in fs)
+        Tramo(f.inicioAntes, f.inicioAntes + f.quitadas.length,
+            f.inicioDespues, f.inicioDespues + f.anadidas.length)
+    ];
+    return {
+      for (final m in Diferencias.movidos(lineas(antes), lineas(despues), l)) ...{
+        l.indexWhere((t) => t.pone == 0 && t.a0 == m.a0): 'movido a la línea ${m.b0 + 1}',
+        l.indexWhere((t) => t.quita == 0 && t.b0 == m.b0): 'movido desde la línea ${m.a0 + 1}',
+      }
+    };
   }
 
   /// [despues] con el fragmento número [indice] devuelto a como estaba.

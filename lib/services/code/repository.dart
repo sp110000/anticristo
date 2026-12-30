@@ -75,8 +75,9 @@ abstract class LocalRepo {
   Future<void> save({bool sinPruebas = false});
   void cancel();
 
-  /// Trae a la copia lo que ha cambiado en el disco desde que se abrió, salvo
-  /// lo que la copia ya había tocado. Devuelve esas rutas.
+  /// Trae a la copia lo que ha cambiado en el disco desde que se abrió. Lo que han
+  /// cambiado los dos se une; si es en las mismas líneas lanza [StateError] y no
+  /// toca nada. Devuelve esas rutas.
   Future<List<String>> sincronizar();
 }
 

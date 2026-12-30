@@ -387,10 +387,12 @@ Ctrl+C para el encargo en curso.''';
     if (fuera.isNotEmpty && !await _si('Se van a borrar de tu proyecto: ${fuera.map((c) => c.ruta).join(', ')}. ¿Seguir?')) {
       return decir('No se ha guardado nada.');
     }
-    final foto = repo.files.foto();
-    final ajenos = await guardarCopia(repo, comprobado: comprobado);
+    final (:ajenos, :escrito) = await guardarCopia(repo, comprobado: comprobado, alTraer: () {
+      _deshacer.clear();
+      _rehacer.clear();
+    });
     if (ajenos.isNotEmpty) decir('Habían cambiado fuera y ya están al día: ${ajenos.join(', ')}');
-    _guardados.addAll(foto);
+    _guardados.addAll(escrito);
     _deshacer.clear();
     _rehacer.clear();
     resultado = null;
@@ -450,7 +452,8 @@ Ctrl+C para el encargo en curso.''';
     _guardados.clear();
     resultado = null;
     sesion = s;
-    final conflictos = CopiaGuardada.aplicar(repo, s.copia);
+    final (:conflictos, :unidos) = CopiaGuardada.aplicar(repo, s.copia);
+    if (unidos.isNotEmpty) decir('Han cambiado también en el proyecto y se han unido: ${unidos.join(', ')}.');
     if (conflictos.isNotEmpty) {
       // Se sigue en otra: guardar encima perdería lo que no se ha recuperado.
       sesion = SesionConsola(sesiones.nueva().id,

@@ -20,6 +20,8 @@ const _componentes = <(String, String)>[
   ('tesseract.js-core', 'assets/licencias/tesseract.js-core.txt'),
   ('tessdata (eng, spa)', 'assets/licencias/tessdata.txt'),
   ('multilingual-e5-small', 'assets/licencias/multilingual-e5-small.txt'),
+  ('OpenCode (edición y parches)', 'assets/licencias/opencode.txt'),
+  ('Visual Studio Code (diferencias, fusión y búsqueda)', 'assets/licencias/vscode.txt'),
   ('Vulnerabilidades conocidas (OSV)', 'assets/licencias/osv.txt'),
   ('Instrument Sans', 'assets/fonts/OFL-InstrumentSans.txt'),
   ('Roboto', 'assets/fonts/LICENSE-Roboto.txt'),

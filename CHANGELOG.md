@@ -20,6 +20,11 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - El ejemplo que trae un encargo («3725 da '1:02:05'») guía la corrección desde el primer intento y sirve de prueba si el modelo no sabe escribirla. Si el texto describe el fallo («da 2 y debe dar 20»), cuenta lo que debe dar.
 - Cuando un cambio falla, el modelo da hasta cuatro propuestas a la vez y se queda la que pasa las pruebas y cumple tu ejemplo. En Linux, Windows y macOS; cuestan bastante menos que pedirlas de una en una.
 - Commits con el nombre de la persona y en `git worktree`.
+- Si has cambiado el mismo archivo por otro lado, guardar une los dos cambios. Antes se negaba. Si coinciden en la misma línea, lo dice y no toca nada. Lo mismo al recuperar una sesión.
+- Los archivos de Windows conservan sus finales de línea al editarlos.
+- Un reemplazo que no encuentra su sitio le enseña al modelo las líneas más parecidas. Entiende también los parches de Codex (`*** Begin Patch`), que escriben gpt-oss y otros.
+- Diferencias más legibles, también en archivos grandes, y avisa de los bloques que solo cambian de sitio.
+- Encuentra archivos por unas letras («tcode») y lee el `AGENTS.md` de la carpeta en la que trabaja.
 - Casos de prueba para JavaScript que exporta con `exports.f =`, `module.exports = f` o `export default`.
 
 ### API local

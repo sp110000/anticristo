@@ -202,7 +202,7 @@ mixin _Edicion on _Nucleo {
         continue;
       }
       if (!const {'write', 'replace', 'batch', 'read', 'search', 'refs', 'map', 'list',
-          'delete', 'move'}.contains(tool)) {
+          'delete', 'move', 'patch'}.contains(tool)) {
         notas.add('Herramienta no disponible: $tool');
         continue;
       }
@@ -223,7 +223,7 @@ mixin _Edicion on _Nucleo {
         a['content'] = ContratoCode.minimo(
             archivo, _files.contents(archivo), a['content'] as String, _objetivo);
       }
-      if (_yaQuitado(archivo) && (tool == 'write' || tool == 'replace' || tool == 'batch')) {
+      if (_yaQuitado(archivo) && (tool == 'write' || tool == 'replace' || tool == 'batch' || tool == 'patch')) {
         log('Rechazado · $archivo ya no existe, como pide el encargo.');
         notas.add('$archivo ya está quitado, como pide la tarea: no lo vuelvas a crear.');
         continue;
@@ -251,7 +251,7 @@ mixin _Edicion on _Nucleo {
         notas.add(_motivo.isNotEmpty
             ? 'No se aplicó $tool en $que: $_motivo.'
             : tool == 'replace'
-                ? 'No se aplicó replace en $que: el primer bloque debe copiar líneas '
+                ? 'No se aplicó replace en $que. $corto\nEl primer bloque debe copiar líneas '
                     'que existan tal cual y una sola vez, y el segundo ser distinto.'
                 : '$tool $que →\n$corto');
       }

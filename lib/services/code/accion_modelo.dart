@@ -13,6 +13,8 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'texto/parche_codex.dart';
+
 class AccionModelo {
   static final _pensamiento = RegExp(
       r'<think>[\s\S]*?</think>|<\|channel>[\s\S]*?<channel\|>');
@@ -72,9 +74,36 @@ class AccionModelo {
     return false;
   }
 
+  /// Las acciones de un parche de Codex. Uno que no se entiende sigue siendo una
+  /// acción: así el modelo se entera de qué línea está mal.
+  static List<Map<String, dynamic>> _deParche(String parche) {
+    try {
+      return [
+        for (final p in ParcheCodex.leer(parche))
+          ...switch (p) {
+            CreaArchivo(:final ruta, :final texto) => [
+                {'tool': 'write', 'file': ruta, 'content': texto}
+              ],
+            BorraArchivo(:final ruta) => [
+                {'tool': 'delete', 'file': ruta}
+              ],
+            CambiaArchivo(:final ruta, :final mueveA, :final trozos) => [
+                if (trozos.isNotEmpty) {'tool': 'patch', 'file': ruta, 'trozos': trozos},
+                if (mueveA != null) {'tool': 'move', 'file': ruta, 'to': mueveA},
+              ],
+          }
+      ];
+    } on FormatException catch (e) {
+      return [
+        {'tool': 'patch', 'error': e.message}
+      ];
+    }
+  }
+
   /// Falta el final: un bloque ``` abierto o una acción sin su código.
   static bool incompleta(String texto) {
     final t = sinPensar(texto);
+    if (t.lastIndexOf(ParcheCodex.inicio) > t.lastIndexOf(ParcheCodex.fin)) return true;
     if (RegExp(r'^```', multiLine: true).allMatches(t).length.isOdd) return true;
     final a = leerTodas(t).lastOrNull;
     return a != null && _sinCodigo(a);
@@ -97,9 +126,15 @@ class AccionModelo {
   /// Acciones de [texto] en orden, cada una validada por separado.
   static List<Map<String, dynamic>> leerTodas(String texto, {int max = 12}) {
     // Un modelo pequeño imita las notas («write ruta →») en vez del JSON.
-    final limpio = sinPensar(texto).replaceAllMapped(_imitada,
+    var limpio = sinPensar(texto).replaceAllMapped(_imitada,
         (m) => '{"tool":"write","file":"${m[1]}"}\n');
     final out = <Map<String, dynamic>>[];
+    // Fuera del texto antes de buscar JSON: el código de un parche tiene llaves.
+    for (final p in ParcheCodex.buscar(limpio).toList()) {
+      out.addAll(_deParche(p));
+      limpio = limpio.replaceFirst(p, '');
+    }
+    if (out.length >= max) return out.sublist(0, max);
     var ini = limpio.indexOf('{');
     while (ini >= 0 && out.length < max) {
       final fin = _cierre(limpio, ini);

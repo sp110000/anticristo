@@ -545,12 +545,24 @@ abstract class _Nucleo {
   /// Instrucciones que la persona deja en el proyecto para cualquier agente.
   static const archivosInstrucciones = ['AGENTS.md', 'CLAUDE.md', 'GEMINI.md'];
   String get _instrucciones {
-    final n = archivosInstrucciones.where(_files.names.contains).firstOrNull;
-    if (n == null) return '';
-    final t = _files.contents(n).trim();
-    if (t.isEmpty) return '';
-    return 'Instrucciones del proyecto ($n):\n'
-        '${ProjectTeam.clip(t, math.min(2400, policy.inputChars ~/ 8))}\n\n';
+    // De la raíz a la carpeta en la que se trabaja: la más cercana va la última y
+    // manda. En cada carpeta vale el primer nombre que exista.
+    final carpetas = {''};
+    for (final r in {..._refs.map((r) => r.ruta), ..._rutas.take(3), ..._files.modified}) {
+      for (var i = r.indexOf('/'); i >= 0; i = r.indexOf('/', i + 1)) {
+        carpetas.add(r.substring(0, i + 1));
+      }
+    }
+    final hay = [
+      for (final c in carpetas.toList()..sort((a, b) => a.length.compareTo(b.length)))
+        if (archivosInstrucciones.map((n) => '$c$n').where(_files.names.contains).firstOrNull case final n?)
+          if (_files.contents(n).trim() case final t when t.isNotEmpty) (n, t)
+    ];
+    if (hay.isEmpty) return '';
+    final tope = math.min(2400, policy.inputChars ~/ 8) ~/ hay.length;
+    return [
+      for (final (n, t) in hay) 'Instrucciones del proyecto ($n):\n${ProjectTeam.clip(t, tope)}\n\n'
+    ].join();
   }
 
   /// Archivos que definen lo que la tarea nombra (`minutos()`, `CarritoVista`).

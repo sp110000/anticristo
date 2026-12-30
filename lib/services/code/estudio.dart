@@ -808,9 +808,12 @@ class Estudio extends ChangeNotifier {
     ocupado = true;
     avisar(false);
     try {
-      final cambios = files!.foto();
       final comprobado = verificado;
-      final ajenos = await guardarCopia(repo!, comprobado: !sinVerificar && comprobado);
+      final (:ajenos, escrito: cambios) = await guardarCopia(repo!,
+          comprobado: !sinVerificar && comprobado, alTraer: () {
+        _deshacer.clear();
+        _rehacer.clear();
+      });
       if (ajenos.isNotEmpty) {
         mensajes.add(MensajeCode(TipoMensaje.aviso,
             'Habían cambiado en el proyecto y ya están al día: ${ajenos.join(', ')}.'));
@@ -1440,9 +1443,10 @@ class Estudio extends ChangeNotifier {
       }
       if (repo != null || _cerrado) return false;
       _poner(r, carpeta);
+      final puesta = CopiaGuardada.aplicar(r, j);
       conflictos
         ..addAll((j['conflictos'] as Map? ?? {}).cast<String, String>())
-        ..addAll(CopiaGuardada.aplicar(r, j));
+        ..addAll(puesta.conflictos);
       abiertos.addAll((j['abiertos'] as List).cast<String>().where(r.files.names.contains));
       activo = abiertos.contains(j['activo']) ? j['activo'] as String : abiertos.firstOrNull;
       mensajes.addAll([
@@ -1453,9 +1457,16 @@ class Estudio extends ChangeNotifier {
       modo = ModoCode.values.asNameMap()[j['modo']] ?? ModoCode.programar;
       borrador = '${j['borrador'] ?? ''}';
       interrumpida = j['interrumpida'] as String?;
-      verificado = j['verificado'] == true && conflictos.isEmpty;
-      duda = j['duda'] == true && conflictos.isEmpty;
+      // Lo que se comprobó era otra cosa si el proyecto ha cambiado.
+      final igual = conflictos.isEmpty && puesta.unidos.isEmpty;
+      verificado = j['verificado'] == true && igual;
+      duda = j['duda'] == true && igual;
       evidencia = verificado || duda ? (j['evidencia'] as List? ?? []).cast<String>() : const [];
+      if (puesta.unidos.isNotEmpty) {
+        mensajes.add(MensajeCode(TipoMensaje.aviso,
+            'Han cambiado también en el proyecto y se han unido con lo tuyo: ${puesta.unidos.join(', ')}. '
+            'Vuelve a probar antes de guardar.'));
+      }
       if (conflictos.isNotEmpty) {
         mensajes.add(MensajeCode(TipoMensaje.aviso,
             'Han cambiado en disco desde la última vez: ${conflictos.keys.join(', ')}. '

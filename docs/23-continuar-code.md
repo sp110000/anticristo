@@ -26,6 +26,7 @@ Versión 1.24.5 y lo que figura en «Sin publicar» del `CHANGELOG.md`; estado d
 | Cambios mecánicos para saber qué comprueba cada prueba | `lib/services/code/mutantes.dart` |
 | Leer acciones del modelo y cortar bucles | `lib/services/code/accion_modelo.dart` |
 | Colocar código parcial en su archivo | `lib/services/code/injerto.dart` |
+| Diferencias, unión a tres, edición tolerante, parches de Codex, búsqueda por letras | `lib/services/code/texto/` |
 | Qué pruebas se ejecutan y con qué orden | `lib/services/code/herramientas_proyecto.dart` |
 | Aislamiento en Linux | `lib/services/code/repository_io.dart` |
 | Aislamiento en Windows (AppContainer) | `lib/services/code/aislamiento_windows.dart` |
@@ -282,3 +283,30 @@ traza contiene el código del proyecto: no la compartas.
 5. TypeScript, C, C++, Java, Kotlin y C# se editan sin ejecutar pruebas, salvo
    que el proyecto use Jest, Vitest o Make. (La rama `claude/lenguajes` lo resuelve en
    Linux.)
+
+## Código adaptado de OpenCode y VS Code
+
+Los dos son MIT: el aviso está en cada archivo, en `NOTICE` y en Ajustes → Licencias
+de terceros. Revisado sobre OpenCode `7445d272` y VS Code `19d8695c`. Está
+portado a Dart y probado en `test/texto_code_test.dart`; la unión a tres se
+compara con `git merge-file` sobre archivos al azar.
+
+| Qué | De dónde | En Code |
+|---|---|---|
+| Edición tolerante y pistas al fallar | OpenCode, `tool/plugin/edit.ts` | `texto/edicion.dart` |
+| Parches `*** Begin Patch` | OpenCode, `util/src/patch.ts` | `texto/parche_codex.dart` |
+| Diferencias y bloques movidos | VS Code, `defaultLinesDiffComputer` | `texto/diferencias.dart` |
+| Unión a tres | VS Code, `mergeEditor/browser/model` | `texto/fusion.dart` |
+| Búsqueda por letras | VS Code, `base/common/fuzzyScorer.ts` | `texto/difusa.dart` |
+| `AGENTS.md` por carpeta (la idea) | OpenCode, `instruction-discovery.ts` | `tarea/nucleo.dart` |
+
+No se ha traído:
+
+- **Lo que pide otra llamada al modelo para arreglar una edición**
+  (`editFileHealing.tsx`): en local cuesta medio minuto; la pista gratis va en la
+  ronda siguiente.
+- **Formatear al guardar** (`formatter.ts`): cambia líneas que nadie pidió.
+- **Subagentes, MCP, permisos, instantáneas y compactación**: Code ya los
+  tiene, y los suyos dependen de Effect, de su base de datos y de modelos en la nube.
+- **La interfaz de VS Code** (Monaco, extensiones, LSP): es TypeScript sobre el
+  DOM. En Flutter habría que meter un navegador dentro de la app.

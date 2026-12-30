@@ -13,6 +13,7 @@ import '../../app_colors.dart';
 import '../../services/code/estudio.dart';
 import '../../services/code/repository.dart';
 import '../pedir_texto.dart';
+import '../../services/code/texto/difusa.dart';
 
 enum _Vista { archivos, mapa, git }
 
@@ -197,7 +198,7 @@ class _PanelProyectoState extends State<PanelProyecto> {
     final q = _filtro.text.trim().toLowerCase();
     final nombres = repo.files.names.toList()..sort();
     if (q.isNotEmpty) {
-      final rutas = nombres.where((n) => n.toLowerCase().contains(q));
+      final rutas = Difusa.rutas(nombres, q);
       final textos = <(String, int, String)>[];
       for (final n in nombres) {
         var i = 0;
@@ -209,7 +210,7 @@ class _PanelProyectoState extends State<PanelProyecto> {
         if (textos.length >= 80) break;
       }
       return ListView(children: [
-        for (final n in rutas.take(40)) _fila(n),
+        for (final n in rutas) _fila(n),
         for (final (n, i, l) in textos)
           InkWell(
             onTap: () => widget.abrir(n, i),

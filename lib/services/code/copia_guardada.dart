@@ -8,6 +8,7 @@
 // entretanto no se pisa nada.
 
 import 'repository.dart';
+import 'texto/fusion.dart';
 
 abstract final class CopiaGuardada {
   static Map<String, dynamic> de(LocalRepo r) {
@@ -26,9 +27,12 @@ abstract final class CopiaGuardada {
   }
 
   /// Vuelve a poner la copia en [r]. Devuelve lo que no se ha aplicado porque el
-  /// archivo ya no es el mismo: ruta → lo que tenía la copia.
-  static Map<String, String> aplicar(LocalRepo r, Map<String, dynamic> j) {
+  /// archivo ha cambiado en las mismas líneas (ruta → lo que tenía la copia) y lo
+  /// que sí se ha podido unir con los cambios del proyecto.
+  static ({Map<String, String> conflictos, List<String> unidos}) aplicar(
+      LocalRepo r, Map<String, dynamic> j) {
     final conflictos = <String, String>{};
+    final unidos = <String>[];
     final cambios = (j['cambios'] as Map? ?? {}).cast<String, String>();
     final creados = {...(j['creados'] as List? ?? []).cast<String>()};
     final antes = (j['antes'] as Map? ?? {}).cast<String, String>();
@@ -43,8 +47,16 @@ abstract final class CopiaGuardada {
         }
       } else if (existe && r.original(n) == antes[n]) {
         f.updateCopy(n, t, r.original(n));
-      } else if (!existe || f.contents(n) != t) {
+      } else if (!existe) {
         conflictos[n] = t;
+      } else if (f.contents(n) != t) {
+        final u = antes[n] == null ? null : Fusion.unir(antes[n]!, t, r.original(n));
+        if (u == null || u.choques.isNotEmpty) {
+          conflictos[n] = t;
+        } else {
+          f.updateCopy(n, u.texto, r.original(n));
+          unidos.add(n);
+        }
       }
     });
     for (final n in (j['borrados'] as List? ?? []).cast<String>()) {
@@ -52,6 +64,6 @@ abstract final class CopiaGuardada {
       if (f.names.contains(n) && r.original(n) == antes[n]) f.delete(n, antes[n]!);
     }
     f.porRevisar.addAll((j['porRevisar'] as List? ?? []).cast<String>());
-    return conflictos;
+    return (conflictos: conflictos, unidos: unidos);
   }
 }
