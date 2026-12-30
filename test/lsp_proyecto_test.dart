@@ -34,4 +34,61 @@ void main() {
     expect(await TerminalProyecto.consultar(r, 'references lib/a.dart:1:0'), contains('Uso:'));
     expect(await TerminalProyecto.consultar(r, 'refs a'), contains('lib/a.dart'));
   });
+
+  group('sesión del analizador', () {
+    late List<Map<String, Object?>> enviados;
+    setUp(() => enviados = []);
+    Future<List<UbicacionCode>> consultar(List<Map> respuestas) =>
+        LspProyecto.sesion(
+          mensajes: Stream.fromIterable([{'id': 1, 'result': {}}, ...respuestas]),
+          enviar: enviados.add,
+          archivos: f,
+          origen: (ruta: 'lib/á.dart', linea: 1, columna: 4),
+          referencias: true,
+          cancelado: () => false,
+        );
+
+    test('reintenta solo la consulta e ignora una respuesta atrasada', () async {
+      final r = await consultar([
+        {'id': 2, 'error': {'code': -32801}},
+        {'id': 2, 'result': []},
+        {'id': 3, 'result': [{
+          'uri': 'file:///work/lib/%C3%A1.dart',
+          'range': {'start': {'line': 0, 'character': 3}},
+        }]},
+      ]);
+      expect(r.single.columna, 4);
+      expect(enviados.map((m) => m['method']), [
+        'initialize', 'initialized', 'textDocument/didOpen',
+        'textDocument/references', 'textDocument/references',
+      ]);
+      expect(enviados.last['params'], enviados[3]['params']);
+      expect(enviados.last['id'], 3);
+    });
+
+    test('Dart aún no ha indexado el archivo abierto (FileNotAnalyzed)', () async {
+      final r = await consultar([
+        {'id': 2, 'error': {'code': -32007}},
+        {'id': 3, 'result': []},
+      ]);
+      expect(r, isEmpty);
+      expect(enviados.last['id'], 3);
+      expect(enviados.last['method'], 'textDocument/references');
+    });
+
+    test('limita los reintentos y conserva el error de protocolo', () async {
+      await expectLater(consultar([
+        for (var i = 2; i <= 5; i++) {'id': i, 'error': {'code': -32802}},
+      ]), throwsA(isA<StateError>().having((e) => e.message, 'mensaje', contains('-32802'))));
+      expect(enviados.last['id'], 5);
+    });
+
+    test('un error de parámetros no se reintenta ni expone texto del proyecto', () async {
+      await expectLater(consultar([
+        {'id': 2, 'error': {'code': -32602, 'message': 'privado'}},
+      ]), throwsA(isA<StateError>().having((e) => e.message, 'mensaje',
+          allOf(contains('-32602'), isNot(contains('privado'))))));
+      expect(enviados.last['id'], 2);
+    });
+  });
 }

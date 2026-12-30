@@ -66,45 +66,79 @@ abstract final class LspProyecto {
       proceso.stdin.add(cuerpo);
     }
 
-    Future<List<UbicacionCode>> sesion() async {
-      final uri = Uri.file('/work/${origen.ruta}').toString();
-      enviar({'id': 1, 'method': 'initialize', 'params': {
-        'processId': null, 'rootUri': 'file:///work', 'capabilities': <String, dynamic>{},
-      }});
-      await for (final m in mensajesLsp(proceso.stdout)) {
-        if (cancelado()) throw StateError('Cancelado');
-        if (m['method'] != null) {
-          if (m.containsKey('id')) {
-            enviar({'id': m['id'], 'error': {'code': -32601, 'message': 'No disponible'}});
-          }
-          continue;
-        }
-        if (m['error'] != null) throw StateError('El analizador no resolvió la consulta.');
-        if (m['id'] == 1) {
-          enviar({'method': 'initialized', 'params': {}});
-          enviar({'method': 'textDocument/didOpen', 'params': {'textDocument': {
-            'uri': uri, 'languageId': 'dart', 'version': 1, 'text': archivos[origen.ruta],
-          }}});
-          enviar({'id': 2, 'method': referencias ? 'textDocument/references' : 'textDocument/definition',
-            'params': {
-              'textDocument': {'uri': uri},
-              'position': {'line': origen.linea - 1, 'character': origen.columna - 1},
-              if (referencias) 'context': {'includeDeclaration': true},
-            }});
-        } else if (m['id'] == 2) {
-          return ubicaciones(m['result'], archivos);
-        }
-      }
-      throw StateError(cancelado() ? 'Cancelado' : 'El servidor de Dart terminó sin responder.');
-    }
-
+    var cerrado = false;
     try {
       if (cancelado()) throw StateError('Cancelado');
-      return await sesion().timeout(const Duration(seconds: 30));
+      return await sesion(
+        mensajes: mensajesLsp(proceso.stdout), enviar: enviar, archivos: archivos,
+        origen: origen, referencias: referencias, cancelado: () => cerrado || cancelado(),
+      ).timeout(const Duration(seconds: 30));
     } finally {
+      cerrado = true;
       activo(null);
       proceso.kill(ProcessSignal.sigkill);
       await proceso.exitCode.timeout(const Duration(seconds: 3), onTimeout: () => -1);
     }
+  }
+
+  static Future<List<UbicacionCode>> sesion({
+    required Stream<Map> mensajes,
+    required void Function(Map<String, Object?>) enviar,
+    required Map<String, String> archivos,
+    required UbicacionCode origen,
+    required bool referencias,
+    required bool Function() cancelado,
+  }) async {
+    final uri = Uri.file('/work/${origen.ruta}').toString();
+    enviar({'id': 1, 'method': 'initialize', 'params': {
+      'processId': null, 'rootUri': 'file:///work', 'capabilities': <String, dynamic>{},
+    }});
+    var id = 1;
+    void preguntar() {
+      enviar({'id': ++id, 'method': referencias ? 'textDocument/references' : 'textDocument/definition',
+        'params': {
+          'textDocument': {'uri': uri},
+          'position': {'line': origen.linea - 1, 'character': origen.columna - 1},
+          if (referencias) 'context': {'includeDeclaration': true},
+        }});
+    }
+    await for (final m in mensajes) {
+      if (cancelado()) throw StateError('Cancelado');
+      if (m['method'] != null) {
+        if (m.containsKey('id')) {
+          enviar({'id': m['id'], 'error': {'code': -32601, 'message': 'No disponible'}});
+        }
+        continue;
+      }
+      if (m['id'] != id) continue;
+      final error = m['error'];
+      if (error != null) {
+        final code = error is Map ? error['code'] : null;
+        // ContentModified o ServerCancelled durante la indexación inicial.
+        // La copia permanece inmutable y no se vuelve a enviar didOpen.
+        // Dart también devuelve FileNotAnalyzed antes de incorporar el
+        // archivo al índice. Espera acumulada máxima de 2,48 s en ese caso.
+        final transitorio = id < 5 && (code == -32801 || code == -32802);
+        final indexando = id < 7 && code == -32007;
+        if (id >= 2 && (transitorio || indexando)) {
+          await Future<void>.delayed(Duration(milliseconds: 80 << (id - 2)));
+          if (cancelado()) throw StateError('Cancelado');
+          preguntar();
+          continue;
+        }
+        final detalle = code is int ? ' (LSP $code, solicitud $id)' : '';
+        throw StateError('El analizador no resolvió la consulta$detalle.');
+      }
+      if (m['id'] == 1) {
+        enviar({'method': 'initialized', 'params': {}});
+        enviar({'method': 'textDocument/didOpen', 'params': {'textDocument': {
+          'uri': uri, 'languageId': 'dart', 'version': 1, 'text': archivos[origen.ruta],
+        }}});
+        preguntar();
+      } else {
+        return ubicaciones(m['result'], archivos);
+      }
+    }
+    throw StateError(cancelado() ? 'Cancelado' : 'El servidor de Dart terminó sin responder.');
   }
 }
