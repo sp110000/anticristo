@@ -46,6 +46,16 @@ class LlamaSampling {
   });
 }
 
+/// Una conversación en el formato propio del modelo: su plantilla escribe el prompt y sus
+/// llamadas a herramientas salen ya leídas. [peticion] es el JSON de `vllm_chat`.
+class LlamaChat {
+  final String peticion;
+
+  /// Paradas de quien pide; las del modelo las pone él.
+  final List<String> stops;
+  const LlamaChat(this.peticion, {this.stops = const []});
+}
+
 /// Una de las respuestas de [LlamaModel.generateMany].
 class LlamaCandidate {
   final String texto;
@@ -123,6 +133,13 @@ class LlamaModel {
   /// última generación. Los aceptados salen casi gratis.
   int lastDraftedTokens = 0;
   int lastAcceptedTokens = 0;
+
+  /// Lo que se entendió de la última [LlamaChat] (JSON de `vllm_chat_result`), o `null`
+  /// si no se pudo usar y la respuesta salió del prompt normal.
+  String? lastChat;
+
+  /// Por qué no se pudo usar la última [LlamaChat].
+  String? lastChatError;
   bool _disposed = false;
   VllmBindings? _stopBindings;
 
@@ -150,10 +167,12 @@ class LlamaModel {
   }
 
   /// Genera desde [prompt] (ya formateado). Emite fragmentos de texto. Cancelar
-  /// la suscripción detiene la generación.
+  /// la suscripción detiene la generación. Con [chat] se usa el formato propio del
+  /// modelo, y [prompt] solo si no lo admite (ver [lastChat]).
   Stream<String> generate(String prompt,
       {LlamaSampling sampling = const LlamaSampling(),
-      List<String> stops = const []}) {
+      List<String> stops = const [],
+      LlamaChat? chat}) {
     if (_disposed) throw StateError('Modelo liberado.');
     if (_busy) throw StateError('El modelo ya está generando.');
     _busy = true;
@@ -175,6 +194,8 @@ class LlamaModel {
           _busy = false;
           parado.complete();
           _anotar(m);
+          lastChat = m[7] as String?;
+          lastChatError = m[8] as String?;
           port.close();
           final code = m[1] as int;
           if (code < 0 && !out.isClosed) {
@@ -183,7 +204,7 @@ class LlamaModel {
           out.close();
       }
     });
-    _commands.send(['gen', port.sendPort, prompt, sampling, stops]);
+    _commands.send(['gen', port.sendPort, prompt, sampling, stops, chat]);
     return out.stream;
   }
 
@@ -374,18 +395,33 @@ void _worker(SendPort ready) {
         _genPort = reply;
         final cb = NativeCallable<TokenCbNative>.isolateLocal(_onToken,
             exceptionalReturn: 1);
-        final paradas = (m[4] as List).cast<String>();
-        final fin = _generar(
-            b,
-            model,
-            m[2] as String,
-            [m[3] as LlamaSampling],
-            paradas,
-            (prompt, s, arr) => b.generate(model, prompt, s.ref, arr,
-                paradas.length, cb.nativeFunction, nullptr));
+        final muestreo = [m[3] as LlamaSampling];
+        List pedir(String texto, List<String> paradas, {bool chat = false}) =>
+            _generar(
+                b,
+                model,
+                texto,
+                muestreo,
+                paradas,
+                (prompt, s, arr) => (chat ? b.chat : b.generate)(model, prompt,
+                    s.ref, arr, paradas.length, cb.nativeFunction, nullptr));
+        final chat = m[5] as LlamaChat?;
+        String? dicho, porque;
+        List? fin;
+        if (chat != null) {
+          fin = pedir(chat.peticion, chat.stops, chat: true);
+          final r = b.chatResult(model).toDartString();
+          if (fin[1] == -7) {
+            fin = null;
+            porque = r;
+          } else {
+            dicho = r;
+          }
+        }
+        fin ??= pedir(m[2] as String, (m[4] as List).cast<String>());
         cb.close();
         _genPort = null;
-        reply.send(fin);
+        reply.send([...fin, dicho, porque]);
       case 'many':
         final cb = NativeCallable<CandidateCbNative>.isolateLocal(_onCandidate,
             exceptionalReturn: 1);

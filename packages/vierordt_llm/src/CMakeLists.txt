@@ -171,9 +171,22 @@ endif()
 # Lo escribe scripts/actualizar_llama.sh.
 file(STRINGS "llama.cpp/VERSION_ANTICRISTO" VLLM_LLAMA_TAG LIMIT_COUNT 1)
 
+# Plantillas y formatos de herramientas de cada familia (conversacion.cpp).
+include(llama.cpp/common/parsers/sources.cmake)
+file(GLOB _charla CONFIGURE_DEPENDS llama.cpp/common/jinja/*.cpp)
+foreach(f chat chat-peg-parser chat-auto-parser-generator chat-auto-parser-helpers
+        chat-diff-analyzer chat-tts-norm peg-parser json-schema json-schema-to-grammar trie unicode)
+  list(APPEND _charla llama.cpp/common/${f}.cpp)
+endforeach()
 add_library(vierordt_llm SHARED "vierordt_llm.cpp" "candidatos.cpp" "reparto.cpp"
-  llama.cpp/common/fit.cpp llama.cpp/common/log.cpp llama.cpp/common/json.cpp)
+  "conversacion.cpp" "apoyo_common.cpp"
+  llama.cpp/common/fit.cpp llama.cpp/common/log.cpp llama.cpp/common/json.cpp
+  ${_charla} ${LLAMA_CHAT_PARSERS_SOURCES})
 target_include_directories(vierordt_llm PRIVATE llama.cpp/common llama.cpp/vendor)
+if(MSVC)
+  # chat.cpp lleva marcas Unicode de algunos modelos y muchas plantillas de C++.
+  target_compile_options(vierordt_llm PRIVATE /utf-8 /bigobj)
+endif()
 target_link_libraries(vierordt_llm PRIVATE llama mtmd)
 if (UNIX AND NOT APPLE)
   # `reparto.cpp` pone a mano lo que piden esos tres archivos de common: si una

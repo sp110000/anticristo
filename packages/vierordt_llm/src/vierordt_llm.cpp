@@ -680,15 +680,11 @@ bool emisor::anadir(llama_token id, std::string &out) {
   return !fin;
 }
 
-int32_t vllm_generate(vllm_model *m, const char *prompt, vllm_sampling s,
-                      const char *const *stops_c, int32_t n_stops,
-                      vllm_token_cb cb, void *user) {
-  if (!m || !prompt) return -1;
+int32_t generar(vllm_model *m, const std::vector<llama_token> &toks, const vllm_sampling &s,
+                llama_sampler *gram, int32_t &generados, const std::function<bool(llama_token)> &recibir) {
   m->stop.store(false);
   m->last_truncated = false;
   m->last_prompt = 0;
-
-  const std::vector<llama_token> toks = tokenizar(m, prompt);
   if (toks.empty()) return -2;
   const int32_t n_prompt = (int32_t)toks.size();
   const int32_t n_ctx = (int32_t)llama_n_ctx(m->ctx);
@@ -700,79 +696,97 @@ int32_t vllm_generate(vllm_model *m, const char *prompt, vllm_sampling s,
   m->last_propuestos = 0;
 
   llama_sampler *smpl = cadena_de(m, s);
-  llama_sampler *gram = gramatica_de(m);
   std::vector<llama_token_data> cand;
   llama_batch_ext *batch = llama_batch_ext_init(m->ctx);
   int32_t result = 0;
-  emisor sale(m, stops_c, n_stops);
 
-  if (leer_prompt(m, batch, toks) != 0) {
-    result = m->stop.load() ? 0 : -4;
-  } else {
-    std::string trozo;
-    // Emite un token. Devuelve false cuando hay que terminar.
-    auto emitir = [&](llama_token id) {
-      const bool mas = sale.anadir(id, trozo);
-      if (!trozo.empty() && cb && cb(trozo.c_str(), user) != 0) m->stop.store(true);
-      return mas && !m->stop.load() && sale.generados < n_predict;
-    };
+  // Una gramática puede lanzar al aceptar un token que no esperaba.
+  try {
+    if (leer_prompt(m, batch, toks) != 0) {
+      result = m->stop.load() ? 0 : -4;
+    } else {
+      // Entrega un token. Devuelve false cuando hay que terminar.
+      auto emitir = [&](llama_token id) {
+        return recibir(id) && !m->stop.load() && generados < n_predict;
+      };
 
-    std::vector<llama_token> borrador, lote;
-    int32_t largo = std::min(4, m->max_borrador);  // se adapta a los aciertos
-    llama_token id = elegir(m, m->ctx, smpl, gram, cand, -1);
-    bool sigue = !m->stop.load() && emitir(id);
-    while (sigue) {
-      const int32_t pos = (int32_t)m->kv_tokens.size();
-      m->kv_tokens.push_back(id);
-      proponer(m->kv_tokens, m->kv_tokens,
-               std::min({largo, n_predict - sale.generados - 1, n_ctx - pos - 2}),
-               borrador);
-      lote.assign(1, id);
-      lote.insert(lote.end(), borrador.begin(), borrador.end());
-      if (eval(m, batch, lote.data(), (int32_t)lote.size(), pos, true) != 0) {
-        olvidar(m);
-        if (!m->stop.load()) result = -4;
-        break;
-      }
-      size_t ok = 0;
-      while (true) {
-        id = elegir(m, m->ctx, smpl, gram, cand, (int32_t)ok);
-        const bool acierto = ok < borrador.size() && id == borrador[ok];
-        sigue = emitir(id);
-        if (!acierto) break;
+      std::vector<llama_token> borrador, lote;
+      int32_t largo = std::min(4, m->max_borrador);  // se adapta a los aciertos
+      llama_token id = elegir(m, m->ctx, smpl, gram, cand, -1);
+      bool sigue = !m->stop.load() && emitir(id);
+      while (sigue) {
+        const int32_t pos = (int32_t)m->kv_tokens.size();
         m->kv_tokens.push_back(id);
-        ++ok;
-        if (!sigue) break;
-      }
-      if (!borrador.empty()) {
-        m->last_propuestos += (int32_t)borrador.size();
-        m->last_aceptados += (int32_t)ok;
-        largo = ok == borrador.size() ? std::min(m->max_borrador, largo * 2)
-                : ok == 0             ? std::max(1, largo / 2)
-                                      : largo;
-      }
-      if (ok < borrador.size()) {
-        // Lo rechazado sale de la memoria del modelo.
-        const std::vector<llama_token> buenos = m->kv_tokens;
-        const int32_t queda = retroceder(m, (int32_t)buenos.size());
-        if (queda < (int32_t)buenos.size() && sigue &&
-            prefill(m, batch, buenos, queda, 0) != 0) {
+        proponer(m->kv_tokens, m->kv_tokens,
+                 std::min({largo, n_predict - generados - 1, n_ctx - pos - 2}),
+                 borrador);
+        lote.assign(1, id);
+        lote.insert(lote.end(), borrador.begin(), borrador.end());
+        if (eval(m, batch, lote.data(), (int32_t)lote.size(), pos, true) != 0) {
           olvidar(m);
           if (!m->stop.load()) result = -4;
           break;
         }
+        size_t ok = 0;
+        while (true) {
+          id = elegir(m, m->ctx, smpl, gram, cand, (int32_t)ok);
+          const bool acierto = ok < borrador.size() && id == borrador[ok];
+          sigue = emitir(id);
+          if (!acierto) break;
+          m->kv_tokens.push_back(id);
+          ++ok;
+          if (!sigue) break;
+        }
+        if (!borrador.empty()) {
+          m->last_propuestos += (int32_t)borrador.size();
+          m->last_aceptados += (int32_t)ok;
+          largo = ok == borrador.size() ? std::min(m->max_borrador, largo * 2)
+                  : ok == 0             ? std::max(1, largo / 2)
+                                        : largo;
+        }
+        if (ok < borrador.size()) {
+          // Lo rechazado sale de la memoria del modelo.
+          const std::vector<llama_token> buenos = m->kv_tokens;
+          const int32_t queda = retroceder(m, (int32_t)buenos.size());
+          if (queda < (int32_t)buenos.size() && sigue &&
+              prefill(m, batch, buenos, queda, 0) != 0) {
+            olvidar(m);
+            if (!m->stop.load()) result = -4;
+            break;
+          }
+        }
       }
     }
-    const std::string resto = sale.resto();
-    if (result == 0 && !resto.empty() && cb && !m->stop.load()) cb(resto.c_str(), user);
+  } catch (const std::exception &) {
+    olvidar(m);
+    result = -4;
   }
 
   llama_batch_ext_free(batch);
   llama_sampler_free(smpl);
-  if (gram) llama_sampler_free(gram);
-  m->last_truncated = result == 0 && !m->stop.load() && sale.generados >= n_predict;
+  m->last_truncated = result == 0 && !m->stop.load() && generados >= n_predict;
   m->stop.store(false);
-  return result < 0 ? result : sale.generados;
+  return result < 0 ? result : generados;
+}
+
+int32_t vllm_generate(vllm_model *m, const char *prompt, vllm_sampling s,
+                      const char *const *stops_c, int32_t n_stops,
+                      vllm_token_cb cb, void *user) {
+  if (!m || !prompt) return -1;
+  llama_sampler *gram = gramatica_de(m);
+  emisor sale(m, stops_c, n_stops);
+  std::string trozo;
+  bool corte = false;
+  const int32_t r = generar(m, tokenizar(m, prompt), s, gram, sale.generados, [&](llama_token id) {
+    const bool mas = sale.anadir(id, trozo);
+    if (!trozo.empty() && cb && cb(trozo.c_str(), user) != 0) m->stop.store(true);
+    corte = m->stop.load();
+    return mas;
+  });
+  if (gram) llama_sampler_free(gram);
+  const std::string resto = sale.resto();
+  if (r >= 0 && !resto.empty() && cb && !corte) cb(resto.c_str(), user);
+  return r;
 }
 
 void vllm_stop(vllm_model *m) {

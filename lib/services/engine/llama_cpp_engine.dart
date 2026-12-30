@@ -107,9 +107,12 @@ class LlamaCppEngine implements InferenceEngine {
         _log.warning('[GEN] sin varias respuestas a la vez ($e): se genera una');
       }
     }
+    final nativa = options?.nativa;
     final buf = StringBuffer();
     await for (final piece in model.generate(prompt,
-        sampling: sampling, stops: paradas)) {
+        sampling: sampling,
+        stops: paradas,
+        chat: nativa == null ? null : LlamaChat(nativa.peticion, stops: options!.stop))) {
       _stats
         ..events += 1
         ..tokensDelivered += 1;
@@ -118,6 +121,10 @@ class LlamaCppEngine implements InferenceEngine {
     }
     _log.info('[GEN] llama.cpp: ${model.lastReusedTokens} tokens del prompt '
         'reutilizados de la caché KV');
+    nativa?.anotar(model.lastChat);
+    if (nativa != null && model.lastChat == null) {
+      _log.info('[GEN] sin formato propio de herramientas: ${model.lastChatError}');
+    }
     _contar(model, options);
     return buf.toString();
   }

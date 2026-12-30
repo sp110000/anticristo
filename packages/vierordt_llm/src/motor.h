@@ -7,9 +7,11 @@
 
 #include <atomic>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
+#include "conversacion.h"
 #include "llama.h"
 #include "reparto.h"
 #include "vierordt_llm.h"
@@ -48,6 +50,7 @@ struct vllm_model {
   int32_t last_propuestos = 0;
   reparto sitio;
   std::string donde;
+  charla_ptr charla;  // solo si se usan herramientas
 };
 
 // Tokens de [prompt], o vacío si no se pudo.
@@ -64,6 +67,11 @@ llama_sampler *cadena_de(vllm_model *m, const vllm_sampling &s);
 llama_sampler *gramatica_de(vllm_model *m);
 llama_token elegir(vllm_model *m, llama_context *ctx, llama_sampler *cadena, llama_sampler *gramatica,
                    std::vector<llama_token_data> &cand, int32_t idx);
+
+// Genera desde [toks]. [recibir] se queda cada token y dice si se sigue; quien llama
+// cuenta en [generados] los que valen. Devuelve [generados] o el error de vllm_generate.
+int32_t generar(vllm_model *m, const std::vector<llama_token> &toks, const vllm_sampling &s,
+                llama_sampler *gram, int32_t &generados, const std::function<bool(llama_token)> &recibir);
 
 // Propone lo que siguió a los últimos tokens de [h] la última vez que salieron en [donde].
 void proponer(const std::vector<llama_token> &h, const std::vector<llama_token> &donde,

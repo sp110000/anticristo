@@ -248,6 +248,61 @@ void main() {
       expect(t.trim(), endsWith('data: [DONE]'));
     });
 
+    group('en el formato propio del modelo', () {
+      Map peticion(Map<String, dynamic> c) => jsonDecode(ApiOpenAi.nativa(c)!.peticion) as Map;
+      const persona = {'role': 'user', 'content': 'Lee a.txt'};
+
+      test('solo si hay herramientas, su historia o JSON', () {
+        expect(ApiOpenAi.nativa({'messages': [persona]}), isNull);
+        expect(ApiOpenAi.nativa({'messages': [persona], 'tools': [leer], 'tool_choice': 'none'}), isNull);
+        expect(ApiOpenAi.nativa({'messages': [persona], 'tools': [leer]}), isNotNull);
+        expect(ApiOpenAi.nativa({
+          'messages': [persona, {'role': 'tool', 'tool_call_id': 'a', 'content': 'x'}],
+        }), isNotNull);
+      });
+
+      test('un solo mensaje de sistema y al principio; los de en medio, de la persona', () {
+        final m = peticion({
+          'messages': [
+            {'role': 'system', 'content': 'A'},
+            {'role': 'developer', 'content': [{'type': 'text', 'text': 'B'}]},
+            persona,
+            {'role': 'system', 'content': 'C'},
+          ],
+          'tools': [leer],
+          'tool_choice': 'required',
+        });
+        expect([for (final x in m['messages'] as List) (x as Map)['role']], ['system', 'user', 'user']);
+        expect(((m['messages'] as List).first as Map)['content'], 'A\n\nB');
+        expect(m['tool_choice'], 'required');
+      });
+
+      test('el esquema JSON llega como esquema, salvo con herramientas', () {
+        final c = {
+          'messages': [persona],
+          'response_format': {'type': 'json_schema', 'json_schema': {'name': 'x', 'schema': {'type': 'object'}}},
+        };
+        expect(peticion(c)['json_schema'], {'type': 'object'});
+        expect(peticion({...c, 'tools': [leer]}).containsKey('json_schema'), isFalse);
+      });
+
+      for (final vez in [false, true]) {
+        test('las llamadas que ya leyó el motor salen como tales (flujo: $vez)', () async {
+          api.generador = (prompt, o) async* {
+            yield 'Miro. ';
+            o.nativa!.anotar('{"content":"Miro. ","tool_calls":'
+                '[{"name":"leer","arguments":"{\\"ruta\\":\\"a.txt\\"}"}]}');
+          };
+          final c = {'messages': [persona], 'tools': [leer]};
+          final texto = vez ? await flujo(c) : jsonEncode(await chat(c));
+          expect(texto, contains('Miro. '));
+          expect(texto, contains('"name":"leer"'));
+          expect(texto, contains('"finish_reason":"tool_calls"'));
+          expect('"name":"leer"'.allMatches(texto).length, 1);
+        });
+      }
+    });
+
     test('dos peticiones a la vez no se cortan: la segunda espera', () async {
       var activas = 0, maximo = 0;
       api.generador = (p, o) async* {

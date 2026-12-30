@@ -68,12 +68,9 @@ class ApiOpenAi {
       }
     }
     final h = herramientas(cuerpo);
-    final json = (cuerpo['response_format'] as Map?)?['type'];
     final extra = [
       if (h.isNotEmpty) _instrucciones(h, cuerpo['tool_choice']),
-      if (json == 'json_object' || json == 'json_schema')
-        'Reply with a single valid JSON value and nothing else.'
-            '${json == 'json_schema' ? '\nIt must follow this JSON Schema: ${jsonEncode(((cuerpo['response_format'] as Map)['json_schema'] as Map?)?['schema'])}' : ''}',
+      if (_pideJson(cuerpo['response_format'] as Map?) case final t?) t,
     ].join('\n\n');
     if (extra.isNotEmpty && out.isNotEmpty) {
       out.first.role == 'system'
@@ -126,8 +123,61 @@ class ApiOpenAi {
         if (parada is List) ...parada.whereType<String>().where((s) => s.isNotEmpty),
       ],
       usage: uso,
+      nativa: nativa(cuerpo),
     );
   }
+
+  /// La petición para el motor que habla con cada modelo en su formato, o `null` si no
+  /// hay herramientas ni se pide JSON: ahí el prompt de siempre ya es el suyo.
+  static ConversacionNativa? nativa(Map<String, dynamic> cuerpo) {
+    final h = herramientas(cuerpo);
+    final formato = cuerpo['response_format'] as Map?;
+    final json = switch (formato?['type']) {
+      'json_schema' => (formato!['json_schema'] as Map?)?['schema'] ?? const {'type': 'object'},
+      'json_object' => const {'type': 'object'},
+      _ => null,
+    };
+    final entrada = (cuerpo['messages'] as List? ?? const []).whereType<Map>().toList();
+    final conHistoria = entrada.any((m) => m['role'] == 'tool' || m['tool_calls'] is List);
+    if (h.isEmpty && json == null && !conHistoria) return null;
+
+    // Las plantillas suelen admitir un solo mensaje de sistema, y el primero.
+    final sistema = <String>[], resto = <Map>[];
+    for (final m in entrada) {
+      final esSistema = m['role'] == 'system' || m['role'] == 'developer';
+      if (esSistema && resto.isEmpty) {
+        sistema.add(texto(m['content']));
+      } else {
+        resto.add({
+          ...m,
+          if (esSistema) 'role': 'user',
+          if (m['content'] is List) 'content': texto(m['content']),
+        });
+      }
+    }
+    if (resto.isEmpty) return null;
+    if (_pideJson(formato) case final t?) sistema.add(t);
+    final eleccion = cuerpo['tool_choice'];
+    return ConversacionNativa(jsonEncode({
+      'messages': [
+        if (sistema.any((t) => t.trim().isNotEmpty))
+          {'role': 'system', 'content': sistema.where((t) => t.trim().isNotEmpty).join('\n\n')},
+        ...resto,
+      ],
+      if (h.isNotEmpty) 'tools': [for (final f in h) {'type': 'function', 'function': f}],
+      if (h.isNotEmpty && eleccion != null) 'tool_choice': eleccion,
+      if (cuerpo['parallel_tool_calls'] is bool) 'parallel_tool_calls': cuerpo['parallel_tool_calls'],
+      // Con herramientas la gramática es la de las llamadas.
+      if (h.isEmpty && json != null) 'json_schema': json,
+    }));
+  }
+
+  static String? _pideJson(Map? formato) => switch (formato?['type']) {
+        'json_object' => 'Reply with a single valid JSON value and nothing else.',
+        'json_schema' => 'Reply with a single valid JSON value and nothing else.\n'
+            'It must follow this JSON Schema: ${jsonEncode((formato!['json_schema'] as Map?)?['schema'])}',
+        _ => null,
+      };
 }
 
 /// Separa el texto de las llamadas a herramientas mientras se genera.

@@ -35,6 +35,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ### API local
 - `POST /v1/responses`, la que usa Codex, y `usage` en las respuestas.
+- Cada modelo recibe las herramientas en su propio formato y sus llamadas salen siempre bien formadas.. `response_format` ahora obliga de verdad la forma de la respuesta. No en iOS.
+- Un archivo con marcas del modelo dentro ya no puede hacerse pasar por instrucciones en estas peticiones.
 - Las llamadas a herramientas que un modelo escribe sin su marca (Qwen 2.5 Coder) llegan como llamadas y no como texto.
 
 ### Cambia

@@ -105,7 +105,7 @@ mejora: 27 de 48 antes y ahora. Lo ganado viene de los demás.
 
 ⚠️ **OpenCode sacó 29 de 129 en esa pasada, y esa cifra no vale.** Dentro de la jaula sin
 internet le faltaba `ripgrep`, que él descarga, y en 22 encargos no pudo buscar. Además le servía
-el modelo nuestra API, que no usa el formato de herramientas de cada modelo: en 16 la llamada llegó
+el modelo nuestra API, que entonces no usaba el formato de herramientas de cada modelo (ya sí, `docs/24-api-local.md`): en 16 la llamada llegó
 como texto. El comparador ya exige `rg` y usa el `llama-server` oficial. Se repite.
 
 Contenedor Linux de 4 vCPU y 15 GB, sin GPU y sin red. Encargos de

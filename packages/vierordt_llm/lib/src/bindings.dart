@@ -8,7 +8,7 @@ import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 
-const int expectedAbiVersion = 9;
+const int expectedAbiVersion = 10;
 
 final class VllmParams extends Struct {
   @Int32()
@@ -83,6 +83,25 @@ class VllmBindings {
                 int,
                 Pointer<NativeFunction<TokenCbNative>>,
                 Pointer<Void>)>('vllm_generate'),
+        chat = lib.lookupFunction<
+            Int32 Function(
+                Pointer<Void>,
+                Pointer<Utf8>,
+                VllmSampling,
+                Pointer<Pointer<Utf8>>,
+                Int32,
+                Pointer<NativeFunction<TokenCbNative>>,
+                Pointer<Void>),
+            int Function(
+                Pointer<Void>,
+                Pointer<Utf8>,
+                VllmSampling,
+                Pointer<Pointer<Utf8>>,
+                int,
+                Pointer<NativeFunction<TokenCbNative>>,
+                Pointer<Void>)>('vllm_chat'),
+        chatResult = lib.lookupFunction<Pointer<Utf8> Function(Pointer<Void>),
+            Pointer<Utf8> Function(Pointer<Void>)>('vllm_chat_result'),
         generateMany = lib.lookupFunction<
             Int32 Function(
                 Pointer<Void>,
@@ -172,6 +191,15 @@ class VllmBindings {
       int,
       Pointer<NativeFunction<TokenCbNative>>,
       Pointer<Void>) generate;
+  final int Function(
+      Pointer<Void>,
+      Pointer<Utf8>,
+      VllmSampling,
+      Pointer<Pointer<Utf8>>,
+      int,
+      Pointer<NativeFunction<TokenCbNative>>,
+      Pointer<Void>) chat;
+  final Pointer<Utf8> Function(Pointer<Void>) chatResult;
   final int Function(
       Pointer<Void>,
       Pointer<Utf8>,

@@ -21,12 +21,33 @@ quedarse sin sitio.
 - `GET /v1/models`, `POST /v1/chat/completions` y `POST /v1/responses`, con `stream` y sin él.
 - `usage` en cada respuesta (en flujo, si se pide con `stream_options`).
 - `tools` y `tool_choice`, `response_format`, `temperature`, `top_p`, `seed`, `stop`,
-  `max_tokens` y `max_completion_tokens`. `response_format` solo se le pide al modelo: no
-  se obliga la forma de la respuesta.
+  `max_tokens` y `max_completion_tokens`.
 - Dos peticiones a la vez esperan su turno. Si el programa se desconecta, el modelo para.
 
 **Las herramientas las ejecuta el programa conectado**, con sus permisos. Intelligence solo
 devuelve lo que pide el modelo.
+
+## Cada modelo, en su formato
+
+Cada familia aprendió a pedir herramientas a su manera: Qwen2.5 con JSON, Qwen3.5 con
+etiquetas, Gemma 4 con marcas propias. En Android, Windows, Linux y macOS el servidor le
+pasa la petición al motor sin traducir (`vllm_chat`, `src/conversacion.cpp`), y allí:
+
+- la plantilla del propio modelo escribe el prompt, con las herramientas donde las espera;
+- una gramática hace que la llamada sea válida: nombre que existe y argumentos del esquema;
+- con `tool_choice: required` la llamada empieza ya. Sin eso, un modelo pequeño escribía
+  texto hasta agotar los tokens;
+- `response_format` obliga la forma de la respuesta (si no se piden también herramientas);
+- lo que viene de la persona o de un archivo es solo texto: un archivo que contenga
+  `<|im_end|>` no puede cerrar el turno ni hacerse pasar por el sistema.
+
+Si la plantilla del modelo no admite herramientas, y siempre en iOS, se usa el formato de
+Hermes, igual para todos. El registro lo dice: «sin formato propio de herramientas».
+
+Probado con Qwen3.5 0.8B y Qwen2.5 Coder 1.5B
+(`packages/vierordt_llm/test/conversacion_e2e_test.dart`) y con OpenCode 1.19.6: Qwen3.5 0.8B
+encadena órdenes y lecturas con sus rutas bien puestas. Eso mide la conexión: un modelo tan
+pequeño no termina el encargo.
 
 ## Codex
 

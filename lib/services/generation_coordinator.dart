@@ -14,6 +14,7 @@
 // cancelación determinista vía `stop`.
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'generation_trace.dart';
@@ -56,6 +57,10 @@ class GenerationOptions {
   /// Pide varias respuestas a la vez. Un motor que no sabe hacerlas lo ignora y da una.
   final VariasRespuestas? varias;
 
+  /// La misma petición sin traducir, para el motor que sepa hablar con el modelo en su
+  /// propio formato. Los demás usan el prompt.
+  final ConversacionNativa? nativa;
+
   const GenerationOptions({
     this.maxTokens,
     this.temperature,
@@ -66,7 +71,25 @@ class GenerationOptions {
     this.usage,
     this.gramatica,
     this.varias,
+    this.nativa,
   });
+}
+
+/// Una conversación con herramientas tal como la pidió el programa. Es también la
+/// SALIDA: si el motor la usó, [llamadas] trae las que hizo el modelo, ya leídas.
+class ConversacionNativa {
+  final String peticion;
+  List<({String nombre, String argumentos})>? llamadas;
+  ConversacionNativa(this.peticion);
+
+  /// Anota lo que devolvió el motor (JSON de `vllm_chat_result`).
+  void anotar(String? resultado) {
+    if (resultado == null) return;
+    llamadas = [
+      for (final l in ((jsonDecode(resultado) as Map)['tool_calls'] as List? ?? const []).cast<Map>())
+        (nombre: l['name'] as String, argumentos: l['arguments'] as String)
+    ];
+  }
 }
 
 /// Varias respuestas al mismo prompt, una por temperatura. Es también la SALIDA: el

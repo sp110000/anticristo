@@ -5,7 +5,7 @@ Plugin FFI de Flutter que expone **llama.cpp** (copia oficial, sin cambios, en
 
 ```
 Dart (lib/vierordt_llm.dart)  ──FFI──▶  vierordt_llm.h  (interfaz C ESTABLE, 8 funciones)
-   isolate de trabajo                     vierordt_llm.cpp, candidatos.cpp, reparto.cpp (lo único que toca llama.cpp)
+   isolate de trabajo                     vierordt_llm.cpp, candidatos.cpp, conversacion.cpp, reparto.cpp (lo único que toca llama.cpp)
                                                  │
                                                  ▼
                                     llama.cpp (copia en el repositorio)
@@ -68,6 +68,19 @@ Medido en 4 núcleos (`test/candidatos_e2e_test.dart`): cuatro respuestas cuesta
 lo que una con Qwen2.5 Coder 3B y 2 con el 1.5B, lectura del prompt incluida. Con estado
 recurrente (Qwen3.5 0.8B) funciona y la primera sale igual que sola. Sin probar en GPU,
 Android ni macOS.
+
+## Conversación con herramientas (ABI 10)
+
+`vllm_chat` (`src/conversacion.cpp`) recibe la petición de la API de OpenAI en JSON y habla con
+el modelo en su propio formato: plantilla, gramática y lectura de la respuesta son las de
+`common/chat.cpp` de llama.cpp. Devuelve -7 sin generar nada si el modelo no puede; entonces
+`LlamaModel.generate` usa el prompt normal.
+
+De `common` se compilan solo las plantillas y sus analizadores. Las diez funciones que piden
+del resto están en `src/apoyo_common.cpp`: al actualizar llama.cpp, si pide otra más, el
+enlazado falla y dice cuál. La librería crece unos 3 MB.
+
+Prueba con modelo real: `test/conversacion_e2e_test.dart`.
 
 ## Leer imágenes (ABI 5)
 

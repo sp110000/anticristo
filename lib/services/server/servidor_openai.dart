@@ -158,9 +158,17 @@ class ServidorOpenAi {
     final m = await motor();
     if (m.aviso != null) return _error(res, 503, m.aviso!);
     final uso = GenerationUsage();
-    final stream = m.generar(prompt(m), ApiOpenAi.opciones(cuerpo, uso));
+    final opciones = ApiOpenAi.opciones(cuerpo, uso);
+    final stream = m.generar(prompt(m), opciones);
 
+    // También con el formato propio del modelo: un modelo pequeño puede escribir la
+    // llamada como texto.
     final lector = LectorLlamadas(ApiOpenAi.herramientas(cuerpo));
+    String terminar() {
+      final resto = lector.terminar();
+      lector.llamadas.addAll(opciones.nativa?.llamadas ?? const []);
+      return resto;
+    }
 
     if (cuerpo['stream'] == true) {
       res.statusCode = 200;
@@ -198,7 +206,7 @@ class ServidorOpenAi {
           if (roto.isCompleted) break;
         }
         if (roto.isCompleted) return red.destroy();
-        final resto = lector.terminar();
+        final resto = terminar();
         if (resto.isNotEmpty) enviar(formato.texto(resto));
         enviar(formato.acabar(lector, uso));
       } on IOException {
@@ -218,7 +226,7 @@ class ServidorOpenAi {
     await for (final trozo in stream) {
       b.write(lector.leer(trozo));
     }
-    b.write(lector.terminar());
+    b.write(terminar());
     return _json(res, 200, formato.completa('$b', lector, uso));
   }
 

@@ -23,7 +23,7 @@
 extern "C" {
 #endif
 
-#define VLLM_ABI_VERSION 9
+#define VLLM_ABI_VERSION 10
 
 typedef struct vllm_model vllm_model;
 
@@ -121,6 +121,19 @@ VLLM_API int32_t vllm_generate_many(vllm_model *m, const char *prompt,
 // Cómo acabó el candidato `i` de la última: 0 entero, 1 cortado por falta de sitio,
 // 2 parado, -1 no se hizo.
 VLLM_API int32_t vllm_candidate_state(vllm_model *m, int32_t i);
+
+// ── Conversación con herramientas (ABI 10) ─────────────────────────────────
+// [peticion] es JSON con lo de la API de OpenAI: {"messages", "tools", "tool_choice",
+// "parallel_tool_calls", "json_schema", "enable_thinking"}. La plantilla del modelo escribe el prompt y
+// una gramática hace que sus llamadas sean válidas. [cb] recibe solo el texto para la
+// persona. Devuelve lo mismo que vllm_generate, o -7 si este modelo no puede (no se ha
+// generado nada: usa vllm_generate con tu propio prompt).
+VLLM_API int32_t vllm_chat(vllm_model *m, const char *peticion, vllm_sampling s,
+                           const char *const *stops, int32_t n_stops,
+                           vllm_token_cb cb, void *user);
+// De la última vllm_chat: {"content", "reasoning", "tool_calls": [{"name", "arguments"}]},
+// con `arguments` como texto JSON; o {"error"} tras un -7. Válido hasta la siguiente.
+VLLM_API const char *vllm_chat_result(vllm_model *m);
 
 // Borrador por copia (ABI 4): cuando lo último generado ya apareció en el
 // prompt, se proponen los tokens que seguían y el modelo los comprueba en un

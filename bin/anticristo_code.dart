@@ -536,7 +536,9 @@ Future<void> _servir(String gguf, int puerto) async {
                       topP: o.topP ?? 0.95,
                       repeatPenalty: o.repeatPenalty ?? 1.1,
                       seed: o.seed ?? 0xC0FFEE),
-                  stops: [...allStopSequences, ...o.stop]);
+                  stops: [...allStopSequences, ...o.stop],
+                  chat: o.nativa == null ? null : LlamaChat(o.nativa!.peticion, stops: o.stop));
+              o.nativa?.anotar(model.lastChat);
               o.usage
                 ?..completionTokens = model.lastGeneratedTokens
                 ..promptTokens = model.lastPromptTokens
