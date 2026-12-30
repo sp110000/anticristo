@@ -18,6 +18,12 @@
 - Las llamadas MCP manuales requieren permiso individual y comprobación básica de argumentos. La cola no abre servidores. La terminal sigue usando órdenes delimitadas. Las pruebas dependen de los ejecutores instalados. La web no ejecuta un SDK Flutter local por abrir un ZIP.
 - El índice conserva sus presupuestos de memoria. En la web se selecciona un subconjunto cuando las fuentes superan 5000 archivos o 64 MB. No hay garantía de tamaño ilimitado.
 
+## Navegación con Dart
+
+Abre una carpeta Dart o Flutter en Linux con Bubblewrap y el SDK local. En el editor, pulsa F12 sobre una llamada para ir a la definición. Prueba también `definition lib/main.dart:12:9` o `references lib/main.dart:12:9` en la consola. Las líneas y columnas comienzan en uno. Las columnas cuentan unidades UTF-16. Solo se muestran ubicaciones que existen en la copia, hasta 40 por consulta.
+
+En una pregunta o un encargo puedes indicar una posición exacta, por ejemplo `Explica @lib/main.dart:12:9`. Si el SDK identifica una definición del proyecto, el agente recibe su ruta, posición y línea. Los intervalos `@ruta:10-20` conservan su comportamiento. El servidor de lenguaje se inicia por consulta sobre una copia temporal sin red. Puede tardar en proyectos grandes. Si no hay un SDK compatible, F12 conserva la búsqueda por nombre.
+
 ## Medición reproducible
 
 `flutter test test/matriz_code_test.dart` comprueba 300 contratos con acciones de referencia y rechazo de cambios ajenos. Son variantes parametrizadas de nueve familias. No mide aciertos de un modelo. El juez exige equivalencia textual salvo fin de línea y espacios finales, y puede rechazar soluciones semánticamente equivalentes. Las tareas largas cubren seis archivos, sin simular jornadas enteras.
@@ -27,7 +33,10 @@ Para evaluar inferencia prepara el entorno de la tarea agent-gguf de CI (Dart, N
 ```sh
 CODE_MATRIX=consulta-7,python-6,correccion-9,flutter-3,web-4 bash scripts/agent_gguf.sh /ruta/modelo.gguf
 CODE_MATRIX=all bash scripts/agent_gguf.sh /ruta/modelo.gguf
+CODE_MATRIX=all CODE_SHARD=1/10 bash scripts/agent_gguf.sh /ruta/modelo.gguf
 ```
+
+También puedes ejecutar el flujo **Banco GGUF local** manualmente o sincronizar una PR del mismo repositorio con el prefijo `[banco]` en el título. Son diez lotes por tamaño. Cada lote guarda sus resultados, verifica el número de casos y falla ante errores de ejecución. `CODE_REPORT_ONLY=1` permite medir desaciertos de los modelos sin confundirlos con fallos del banco. El marcador de éxito del flujo no mide precisión.
 
 El modelo solo recibe el proyecto inicial y el objetivo. El evaluador compara la copia final, sin enviar el resultado de referencia al modelo. Se puede elegir una familia o varios identificadores. Cada línea CODE_MATRIX registra identificador, éxito, llamadas y tiempo. La ejecución completa puede tardar horas en CPU. El tiempo de cinco minutos por caso se comprueba entre operaciones. En CI se mide una muestra fija y una reparación Dart con prueba real y comparación exacta.
 

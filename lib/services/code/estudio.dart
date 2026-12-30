@@ -40,6 +40,7 @@ import 'second_context_stub.dart' if (dart.library.io) 'second_context.dart';
 import 'subagentes.dart';
 import 'tarea_code.dart';
 import 'terminal_proyecto.dart';
+import 'semantica.dart';
 import 'vista_web.dart';
 
 enum TipoMensaje { persona, agente, plan, paso, prueba, aviso, error }
@@ -633,6 +634,30 @@ class Estudio extends ChangeNotifier {
     punto('Restaurar $nombre');
     _volver(puntoGuardado);
     return 'Variante restaurada. Vuelve a probar la copia.';
+  }
+
+  /// F12 puede consultar el SDK sin enviar el proyecto ni la ruta al modelo.
+  Future<UbicacionCode?> definicionExacta(UbicacionCode punto) async {
+    if (_cerrado || bloqueado || !punto.ruta.endsWith('.dart')) return null;
+    if (repo case ProyectoSemantico motor when motor.admiteLsp) {
+      ocupado = true;
+      detenido = false;
+      herramientaActiva = 'Dart LSP';
+      avisar(false);
+      try {
+        final lista = await motor.localizar(punto);
+        if (lista.length == 1 && !detenido && !_cerrado) return lista.single;
+      } catch (_) {
+        if (!detenido && !_cerrado) {
+          consola.add('› Dart LSP · sin resultado. Se usará el índice local.');
+        }
+      } finally {
+        ocupado = false;
+        herramientaActiva = null;
+        avisar(false);
+      }
+    }
+    return null;
   }
 
   Future<void> terminal(String entrada) async {

@@ -62,6 +62,7 @@ class EditorCodigo extends StatefulWidget {
 
   /// Ir a donde se define la palabra del cursor (F12).
   final void Function(String nombre)? alDefinir;
+  final void Function(String nombre, int linea, int columna)? alDefinirEn;
 
   /// Líneas (base 0) que difieren del proyecto guardado.
   final Set<int> cambiadas;
@@ -81,6 +82,7 @@ class EditorCodigo extends StatefulWidget {
       required this.alPedir,
       this.alEscribir,
       this.alDefinir,
+      this.alDefinirEn,
       this.cambiadas = const {},
       this.nota,
       this.linea,
@@ -233,7 +235,12 @@ class _EditorCodigoState extends State<EditorCodigo> {
     final s = _c.selection;
     if (!s.isValid) return;
     for (final m in RegExp(r'[\p{L}\p{N}_$]+', unicode: true).allMatches(_c.text)) {
-      if (m.start <= s.extentOffset && m.end >= s.extentOffset) return widget.alDefinir?.call(m[0]!);
+      if (m.start <= s.extentOffset && m.end >= s.extentOffset) {
+        final resolver = widget.alDefinirEn;
+        if (resolver == null) return widget.alDefinir?.call(m[0]!);
+        final inicio = _c.text.substring(0, m.start);
+        return resolver(m[0]!, '\n'.allMatches(inicio).length + 1, m.start - inicio.lastIndexOf('\n'));
+      }
       if (m.start > s.extentOffset) return;
     }
   }

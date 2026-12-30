@@ -1,5 +1,6 @@
 import 'memory_repo.dart';
 import 'repository.dart';
+import 'semantica.dart';
 
 /// Órdenes internas. Ninguna cadena de la interfaz se pasa a un shell.
 abstract final class TerminalProyecto {
@@ -8,6 +9,8 @@ ls [carpeta]       listar archivos
 read ruta[:línea]  leer desde una línea
 search texto       buscar texto literal
 refs símbolo       definiciones y usos
+definition ruta:línea:columna   definición exacta en Dart
+references ruta:línea:columna   usos en el proyecto Dart (hasta 40)
 map ruta           símbolos y dependencias
 impact ruta        ver cadenas de importaciones inversas
 review             revisar el alcance del parche
@@ -53,6 +56,20 @@ help               ver esta ayuda''';
         }
         if (!f.names.contains(ruta)) return 'Archivo no disponible. Usa ls.';
         return f.execute({'tool': verbo, 'file': ruta, 'line': linea}, (_, a, b) async => false);
+      case 'definition':
+      case 'references':
+        final punto = Semantica.posicion(arg);
+        if (punto == null) return 'Uso: $verbo lib/archivo.dart:línea:columna (desde 1)';
+        if (repo case ProyectoSemantico motor when motor.admiteLsp) {
+          final resultados = await motor.localizar(punto, referencias: verbo == 'references');
+          if (resultados.isEmpty) return 'Sin resultados del SDK dentro de la copia.';
+          return [
+            'Dart LSP · $arg',
+            for (final u in resultados)
+              '${Semantica.mostrar(u)}  ${f.contents(u.ruta).split("\n")[u.linea - 1].trim()}',
+          ].join('\n');
+        }
+        return 'Requiere una carpeta con SDK de Dart en Linux aislado. Usa refs símbolo.';
       case 'refs':
       case 'search':
         if (arg.isEmpty) return 'Uso: $verbo texto';
@@ -63,6 +80,8 @@ help               ver esta ayuda''';
           'Pruebas · ${repo.canTest ? repo.suite : "sin ejecutor compatible"}',
           'Git · ${repo.git == null ? "no disponible" : "carpeta local"}',
           'Edición local · replace, batch, ancla por símbolo',
+          if (repo case ProyectoSemantico motor when motor.admiteLsp)
+            'Dart LSP · definition y references disponibles',
           'Terminal · órdenes internas sin shell',
         ].join('\n');
       case 'review':

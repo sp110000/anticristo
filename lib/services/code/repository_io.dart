@@ -15,6 +15,8 @@ import 'filtro_fuentes.dart';
 import 'herramientas_proyecto.dart';
 import 'js_local.dart';
 import 'repository.dart';
+import 'lsp_proyecto_io.dart';
+import 'semantica.dart';
 import 'sdk_workspace.dart';
 import 'git_local.dart';
 import 'memoria_proyecto.dart';
@@ -61,7 +63,42 @@ Future<LocalRepo> open(String root, {Map<String, String>? entorno}) async {
   return repo;
 }
 
-class DiskRepo implements LocalRepo {
+class DiskRepo implements LocalRepo, ProyectoSemantico {
+  @override
+  bool get admiteLsp => _aislamiento && sdk != null && !sinSdk;
+  bool _consultando = false;
+
+  @override
+  Future<List<UbicacionCode>> localizar(UbicacionCode origen, {bool referencias = false}) async {
+    final s = sdk;
+    if (!admiteLsp || s == null) throw UnsupportedError('Se necesita el SDK de Dart y aislamiento.');
+    if (_consultando || _active != null) throw StateError('Hay una tarea en curso.');
+    if (!origen.ruta.endsWith('.dart') || !files.names.contains(origen.ruta) ||
+        !Semantica.valida(origen, files.contents(origen.ruta))) {
+      throw const FormatException('Ruta o posición no válida en la copia.');
+    }
+    final captura = {for (final n in files.names) n: files.contents(n)};
+    _consultando = true;
+    _cancelled = false;
+    try {
+      final tmp = await copiar(captura);
+      try {
+        final lista = await LspProyecto.consultar(
+            copia: tmp, sdk: s, archivos: captura, origen: origen, referencias: referencias,
+            cancelado: () => _cancelled, activo: (proc) => _active = proc);
+        if (_cancelled || files.names.length != captura.length ||
+            files.names.any((n) => files.contents(n) != captura[n])) {
+          throw StateError('Consulta cancelada o copia modificada.');
+        }
+        return lista;
+      } finally {
+        await tmp.delete(recursive: true);
+      }
+    } finally {
+      _consultando = false;
+    }
+  }
+
   final String root;
 
   /// SDK del proyecto. En uno nuevo aparece cuando el agente crea el

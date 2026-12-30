@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 import 'package:vierordt/services/code/repository.dart';
+import 'package:vierordt/services/code/semantica.dart';
+import 'package:vierordt/services/code/terminal_proyecto.dart';
 
 void main() {
   if (Platform.environment['ANTICRISTO_BWRAP_TEST'] != '1') return;
@@ -12,6 +14,35 @@ void main() {
     final r = await repo.test();
     expect(r.passed, isTrue, reason: r.output);
   }, timeout: const Timeout(Duration(minutes: 5)));
+
+  test('Dart LSP resuelve homónimos, UTF-16 y código sin guardar en la copia', () async {
+    final dir = await Directory.systemTemp.createTemp('intelligence-lsp-');
+    addTearDown(() => dir.delete(recursive: true));
+    await File('${dir.path}/pubspec.yaml').writeAsString('name: tienda\n');
+    await Directory('${dir.path}/lib').create();
+    await Directory('${dir.path}/test').create();
+    await File('${dir.path}/test/run.dart').writeAsString('void main() {}');
+    const original = 'int precio() => 7;\n';
+    await File('${dir.path}/lib/a.dart').writeAsString(original);
+    await File('${dir.path}/lib/b.dart').writeAsString('int precio() => 25;');
+    const linea = "void main() { print('🌎'); print(a.precio()); print(b.precio()); }";
+    await File('${dir.path}/lib/uso.dart').writeAsString(
+        "import 'a.dart' as a;\nimport 'b.dart' as b;\n$linea\n");
+    final repo = await LocalRepo.open(dir.path);
+    final motor = repo as ProyectoSemantico;
+    expect(motor.admiteLsp, isTrue);
+    repo.files.updateCopy('lib/a.dart', '// copia local\n$original', original);
+    final col = linea.indexOf('precio') + 1;
+    final resultado = await TerminalProyecto.consultar(repo, 'definition lib/uso.dart:3:$col');
+    expect(resultado, contains('lib/a.dart:2:5'), reason: resultado);
+    final referencias = await motor.localizar(
+        (ruta: 'lib/a.dart', linea: 2, columna: 5), referencias: true);
+    expect(referencias, contains((ruta: 'lib/uso.dart', linea: 3, columna: col)));
+    expect(referencias.where((u) => u.ruta == 'lib/b.dart'), isEmpty);
+    expect(await File('${dir.path}/lib/a.dart').readAsString(), original);
+    await expectLater(motor.localizar((ruta: '../otro.dart', linea: 1, columna: 1)),
+        throwsFormatException);
+  }, timeout: const Timeout(Duration(minutes: 2)));
 
   test('Dart real y commit local, sin tocar otros archivos', () async {
     final dir = await Directory.systemTemp.createTemp('dart-git-');

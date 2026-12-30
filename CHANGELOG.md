@@ -5,6 +5,13 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
+## [2.0.0-rc.2] - 2026-12-29
+
+- F12 y las consultas por posición usan el servidor de lenguaje de Dart sobre una copia aislada del proyecto en Linux. La navegación por índice sigue disponible sin SDK.
+- La terminal muestra accesos a las consultas de impacto, cola, variantes y métricas.
+- Se amplían las pruebas de Firefox a la apertura de repositorios, ejecución de QuickJS, exportación y lectura de fuentes.
+- El banco admite lotes reproducibles y una evaluación manual de los 300 casos por modelo.
+
 ## [2.0.0-rc.1] - 2026-12-29
 
 - Code incorpora una cola local con verificación independiente, pausa y recuperación manual.

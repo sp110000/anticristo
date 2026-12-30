@@ -27,6 +27,7 @@ import '../services/code/filtro_fuentes.dart';
 import '../services/code/memory_repo.dart';
 import '../services/code/parche.dart';
 import '../services/code/repository.dart';
+import '../services/code/semantica.dart';
 import '../widgets/code/editor_codigo.dart';
 import '../widgets/code/terminal_code.dart';
 import '../widgets/code/panel_agente.dart';
@@ -328,6 +329,17 @@ class _CodeScreenState extends State<CodeScreen> {
   }
 
   // ───────────────────────────── Navegación ────────────────────────────────
+
+  Future<void> _definicionEn(String nombre, UbicacionCode punto) async {
+    final proyecto = e.repo;
+    if (proyecto case ProyectoSemantico motor when motor.admiteLsp &&
+        !e.bloqueado && punto.ruta.endsWith('.dart')) {
+      final exacta = await e.definicionExacta(punto);
+      if (!mounted || e.repo != proyecto || e.activo != punto.ruta || e.detenido) return;
+      if (exacta != null) return _abrir(exacta.ruta, exacta.linea);
+    }
+    await _definicion(nombre);
+  }
 
   /// Abre la definición; si hay varias o ninguna, se elige entre los usos.
   Future<void> _definicion(String nombre) async {
@@ -742,7 +754,8 @@ class _CodeScreenState extends State<CodeScreen> {
           alEscribir: e.bloqueado || !e.repo!.editableAMano(n)
               ? null
               : (c) => e.escribirAqui(n, c),
-          alDefinir: _definicion,
+          alDefinirEn: (nombre, linea, columna) =>
+              _definicionEn(nombre, (ruta: n, linea: linea, columna: columna)),
           cambiadas: _cambiadas(n),
           nota: f.dePersona.contains(n) ? 'tuyo: el agente no lo toca' : null,
           alPedir: _pedir,
