@@ -39,8 +39,9 @@ import banco_real
 RAIZ = Path(__file__).resolve().parent.parent
 PERMITIDO = re.compile(
     r'lib/services/code/(tarea_code|tarea/\w+|accion_modelo|contraste|mutantes|injerto|comprobador|'
-    r'code_agent|context_policy|guiones_prueba)\.dart')
-PRUEBAS = ['test/tarea_code_test.dart', 'test/contraste_test.dart', 'test/mutantes_test.dart']
+    r'code_agent|context_policy|guiones_prueba|indice_proyecto)\.dart')
+PRUEBAS = ['test/tarea_code_test.dart', 'test/contraste_test.dart', 'test/mutantes_test.dart',
+           'test/cambios_code_test.dart', 'test/modos_code_test.dart']
 
 
 def no_permitidos(parche):

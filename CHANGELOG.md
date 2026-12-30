@@ -15,6 +15,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - El cambio se enseña en cuanto pasan las pruebas. Modos Rápido y A fondo. Los ejemplos de la persona se ejecutan y resuelven la duda.
 - Varias sesiones por proyecto. Cerrar no pierde los cambios sin guardar.
 - Los límites de respuestas y tiempo son de cada parte, y una respuesta cortada se pide otra vez con más sitio.
+- Si nada pasa las pruebas, entrega la última versión que se puede ejecutar.
 - Commits con el nombre de la persona y en `git worktree`.
 - Casos de prueba para JavaScript que exporta con `exports.f =`, `module.exports = f` o `export default`.
 

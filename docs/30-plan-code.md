@@ -5,8 +5,11 @@ día y el orden para resolverlos.
 
 **Estado (30/12/2026, sin publicar).** Hecho y con pruebas: F1–F7, D1, D2, C1–C5, T1–T5, V1–V3,
 M3 (sin el proyecto Flutter con paquetes) y M4. V4 no se ha intentado. T6 está escrito y **sin
-probar** en Windows ni macOS. P2 necesita equipos reales. M1, M2 y P1 están en la tabla de `docs/23`.
-Además: `/v1/responses` para Codex y las órdenes de archivos sin modelo.
+probar** en Windows ni macOS. P2 necesita equipos reales. M1, M2 y P1 están **en curso** en `banco.yml` (1.24.5, esta versión y
+OpenCode 1.19.6, con tres modelos): hasta que esté la tabla en `docs/23`, no se sabe si el agente
+resuelve más que antes ni más que OpenCode.
+T7 hecho: Codex 0.180.0 completa un encargo contra `/v1/responses`, con respuestas fijas en vez de un
+modelo. Además, las órdenes claras de archivos se cumplen sin modelo.
 
 **Meta.** Con el mismo modelo local, resolver al menos tantos encargos como OpenCode, sin más
 falsos «verificado» que hoy, y poder hacer las tareas normales de un proyecto: cambiar una
