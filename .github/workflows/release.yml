@@ -99,6 +99,7 @@ jobs:
       - run: flutter build linux --release
         env:
           VLLM_VULKAN: '1' # módulo ggml-vulkan (opcional en ejecución)
+          VLLM_IMAGENES: '1' # vierordt_imagen: crear imágenes (docs/31)
       - name: El enlace con otros equipos sigue apagado (docs/26)
         run: |
           if grep -qa "enlace/emparejar" build/linux/x64/release/bundle/lib/libapp.so; then
@@ -120,6 +121,7 @@ jobs:
           # El nombre anterior sigue valiendo para quien ya lo usa en sus guiones.
           ln -s intelligence-code "$bundle/anticristo-code"
           test -s "$bundle/lib/libvierordt_llm.so"
+          test -s "$bundle/lib/libvierordt_imagen.so"
           test -s "$bundle/lib/libanticristo_js.so"
           "$bundle/intelligence-code" --help
           "$bundle/anticristo-code" --help > /dev/null
@@ -163,6 +165,7 @@ jobs:
       - name: Build Windows
         env:
           VLLM_VULKAN: '1' # módulo ggml-vulkan (se usa solo si el usuario activa la GPU)
+          VLLM_IMAGENES: '1' # vierordt_imagen: crear imágenes (docs/31)
           VLLM_EP_BASE: 'C:/vk' # rutas cortas para vulkan-shaders-gen (MAX_PATH)
           CMAKE_POLICY_VERSION_MINIMUM: '3.5' # pdfx/pdfium con CMake 4
         run: flutter build windows --release
