@@ -245,7 +245,7 @@ ${GramaticaCode.pienso}''';
         final any = ext == 'ts' ? ': any' : '';
         return "${ext == 'ts' ? "import test from 'node:test';\nimport assert from 'node:assert/strict';" : "const test = require('node:test');\nconst assert = require('node:assert/strict');"}\n$imports\n\n"
             'function igual(real$any, esperado$any) {\n'
-            "  if (typeof real === 'number' && typeof esperado === 'number' && Math.abs(real - esperado) < 1e-6) return;\n"
+            "  if (typeof real === 'number' && typeof esperado === 'number' && Math.abs(real - esperado) < 1e-6) return assert.ok(true);\n"
             '  assert.deepEqual(real, esperado);\n}\n\n'
             "${cada((n, c, t) => "test('caso $n: $t', () => {\n${usa(c, '  ')}  ${c.esError ? 'assert.throws(() => ${c.llama});' : 'igual(${c.llama}, ${c.da});'}\n});\n")}";
       case 'go':

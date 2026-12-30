@@ -123,6 +123,14 @@ void main() {
     }
   });
 
+  test('un ejemplo con números también cuenta en QuickJS', () async {
+    final r = proyecto();
+    r.files.updateCopy('src/texto.js', "${r.original('src/texto.js')}exports.largo = (s) => s.length;\n", r.original('src/texto.js'));
+    final bien = await EjemploPersona.ejecutar(r, Casos.delEncargo("largo('sol') da 3"));
+    expect((bien.pasa, bien.antesFallaba), (true, true), reason: bien.detalle);
+    expect((await EjemploPersona.ejecutar(r, Casos.delEncargo("largo('sol') da 4"))).pasa, isFalse);
+  });
+
   test('órdenes de archivos: solo las que no dejan dudas', () {
     const n = ['src/a.js', 'src/b.js', 'lib/b.js', 'test/a.test.js'];
     (String, String?)? l(String t) => switch (OrdenArchivo.leer(t, n)) { final o? => (o.de, o.a), _ => null };
