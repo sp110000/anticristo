@@ -28,7 +28,7 @@ mixin _Edicion on _Nucleo {
     if (stopped()) return false;
     _motivo = '';
     final existe = _files.names.contains(ruta);
-    if (RegExp(r'^\s*\{\s*"(tool|final)"\s*:').hasMatch(despues)) {
+    if (AccionModelo.esOrden(despues)) {
       _motivo = 'el contenido de $ruta sería una acción JSON, no el archivo. '
           'La acción va fuera del código.';
     } else if (_files.dePersona.contains(ruta)) {
@@ -124,7 +124,8 @@ mixin _Edicion on _Nucleo {
     _repetidas = salida.trim() == _anterior ? _repetidas + 1 : 0;
     _anterior = salida.trim();
     var acciones = AccionModelo.leerTodas(salida);
-    final suelto = destino == null ? null : AccionModelo.bloque(salida);
+    var suelto = destino == null ? null : AccionModelo.bloque(salida);
+    if (suelto != null && AccionModelo.esOrden(suelto)) suelto = null;
     String? cortado;
     if (medidor.cortada && AccionModelo.incompleta(salida)) {
       _cortadas++;
@@ -149,8 +150,11 @@ mixin _Edicion on _Nucleo {
       log('Respuesta sin acciones válidas.');
       return (
         cambios: 0,
-        notas: 'Tu respuesta no contenía ninguna acción válida. Usa el formato '
-            '{"tool":"write","file":"ruta"} seguido de un bloque ``` con el archivo completo.',
+        notas: solo
+            ? 'Tu respuesta no traía el código. Escribe solo un bloque ``` con el contenido de $destino, '
+                'sin ninguna línea {"tool":…}.\n'
+            : 'Tu respuesta no contenía ninguna acción válida. Usa el formato '
+                '{"tool":"write","file":"ruta"} seguido de un bloque ``` con el archivo completo.',
         fin: null
       );
     }
@@ -181,7 +185,7 @@ mixin _Edicion on _Nucleo {
       if (tool == 'write' && archivo is String && a['content'] is String &&
           CodeWorkspace.contieneRegistro(archivo,
               _files.names.contains(archivo) ? _files.contents(archivo) : '', a['content'] as String)) {
-        final accion = RegExp(r'^\s*\{\s*"(tool|final)"\s*:').hasMatch(a['content'] as String);
+        final accion = AccionModelo.esOrden(a['content'] as String);
         log(accion ? 'Rechazado · el contenido de $archivo sería una acción JSON.'
             : 'Rechazado · $archivo contiene texto del registro del agente.');
         notas.add('Corrige $archivo con replace. Incluye solo código fuente.');

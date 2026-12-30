@@ -16,6 +16,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Varias sesiones por proyecto. Cerrar no pierde los cambios sin guardar.
 - Los límites de respuestas y tiempo son de cada parte, y una respuesta cortada se pide otra vez con más sitio.
 - Si nada pasa las pruebas, entrega la última versión que se puede ejecutar.
+- Una orden mal escrita por el modelo ya no se guarda como si fuera el código de una prueba, y tras razonar no puede quedarse escribiendo líneas en blanco.
 - Commits con el nombre de la persona y en `git worktree`.
 - Casos de prueba para JavaScript que exporta con `exports.f =`, `module.exports = f` o `export default`.
 

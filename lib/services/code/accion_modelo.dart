@@ -117,6 +117,10 @@ class AccionModelo {
     return out;
   }
 
+  /// [texto] es una orden, bien o mal escrita: nunca el código de un archivo.
+  static bool esOrden(String texto) => _orden.hasMatch(texto);
+  static final _orden = RegExp(r'^\s*[{\[(]?\s*"(tool|final)"\s*:');
+
   /// Contenido del bloque de código más largo, o `null`.
   static String? bloque(String texto) {
     String? mejor;

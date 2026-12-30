@@ -9,15 +9,17 @@
 import 'dart:convert';
 
 abstract final class GramaticaCode {
+  // Con espacios sin límite detrás, un modelo pequeño se queda ahí hasta agotar la respuesta.
   static const pienso =
-      r'''pienso ::= ("<think>" ([^<] | "<" [^/])* "</think>" | "<|channel>" ([^<] | "<" [^c])* "<channel|>") [ \n]*''';
+      r'''pienso ::= ("<think>" ([^<] | "<" [^/])* "</think>" | "<|channel>" ([^<] | "<" [^c])* "<channel|>") [ \n]{0,8}''';
 
   // Un bloque termina en una línea que empieza por ```: el código no puede.
-  // Tampoco empieza por {"tool": metían la acción dentro del archivo.
+  // Tampoco empieza por {"tool": metían la acción dentro del archivo. Ni por
+  // ["tool", que es lo que escribía Qwen 2.5 Coder 3B al cerrarle lo otro.
   // El razonamiento se admite antes: los modelos que piensan empeoran sin él.
   static const _comun = r'''
 bloque ::= "```" [a-zA-Z0-9+#-]* "\n" primera linea* "```\n"
-primera ::= ([^`{ \t\n] [^\n]* | "{" ([^"\n] [^\n]*)?) "\n"
+primera ::= ([^`{\[ \t\n] [^\n]* | [{\[] ([^" \n] [^\n]*)?) "\n"
 linea ::= ([^`\n] [^\n]* | "`" [^`\n] [^\n]* | "``" [^`\n] [^\n]* | "`" | "``")? "\n"
 ''' '$pienso\n';
 
@@ -25,7 +27,7 @@ linea ::= ([^`\n] [^\n]* | "`" [^`\n] [^\n]* | "``" [^`\n] [^\n]* | "`" | "``")?
 
   /// Un solo archivo de código.
   static final codigo = 'root ::= pienso? bloque\n'
-      '${_comun.replaceFirst(RegExp(r'primera ::= .*'), r'primera ::= [^`{ \t\n] [^\n]* "\n"')}';
+      '${_comun.replaceFirst(RegExp(r'primera ::= .*'), r'primera ::= ([^`{\[ \t\n] [^\n]* | "[" ([^" \n] [^\n]*)?) "\n"')}';
 
   /// Lista de 1 a [max] archivos nuevos con [extension]: «ruta: qué hace».
   static String archivos(String extension, {int max = 4}) => '''

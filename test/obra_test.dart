@@ -110,9 +110,9 @@ void main() {
       expect(t, matches(RegExp(r'^(Causa: .+\n+)?\{"(tool|final)":"')));
       if (t.contains('}\n')) expect(AccionModelo.leerTodas('$t\n$_f'), isNotEmpty);
       final casos = await con(Casos.gramatica, 200);
-      expect(casos, startsWith('caso: '));
+      expect(AccionModelo.sinPensar(casos), startsWith('caso: '));
       expect(Casos.leer(casos), isNotEmpty, reason: casos);
-      expect(await con(AppDatos.gramatica, 60), allOf(startsWith('app: '), contains('entidad: ')));
+      expect(AccionModelo.sinPensar(await con(AppDatos.gramatica, 60)), allOf(startsWith('app: '), contains('entidad: ')));
       final muchos = [for (var i = 0; i < 500; i++) 'src/con espacio y "comilla"$i.js'];
       expect(await con(GramaticaCode.acciones(muchos, muchos, bloque: true), 8), isNotEmpty);
       await expectLater(con('root ::= (', 8), throwsA(isA<LlamaException>()));

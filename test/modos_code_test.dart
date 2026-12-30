@@ -198,4 +198,21 @@ void main() {
     expect((x.verificado, x.duda), (false, false));
     expect(r.files.contents('src/texto.js'), contains('=> s;'), reason: registro.join('\n'));
   });
+
+  test('una orden mal escrita no se guarda como si fuera la prueba', () async {
+    final r = proyecto();
+    var veces = 0;
+    final x = await tarea(r, (n, entrada) {
+      if (!entrada.contains('escribe SOLO el archivo de pruebas')) {
+        return write('src/texto.js', 'exports.mayus = (s) => String(s).toUpperCase();');
+      }
+      return ++veces == 1
+          ? '```json\n["tool":"write","file":"test/nueva_texto.test.js"]\n```'
+          : "```js\nconst test = require('node:test');\nconst assert = require('node:assert/strict');\n"
+              "const { mayus } = require('../src/texto');\ntest('números', () => assert.equal(mayus(7), '7'));\n```";
+    }).ejecutar('Haz que mayus admita números. Escribe pruebas', ModoCode.programar);
+    expect(veces, greaterThan(1));
+    expect(registro.join('\n'), isNot(contains('SyntaxError')));
+    expect(r.files.created.map(r.files.contents).join(), contains("mayus(7), '7'"), reason: x.respuesta);
+  });
 }
