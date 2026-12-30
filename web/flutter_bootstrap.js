@@ -28,7 +28,7 @@ new MutationObserver(vierordtAjustarViewport).observe(document.head, {
   attributeFilter: ['content'],
 });
 
-_flutter.loader.load({
+Promise.resolve(window.intelligenceCoiReady).then(() => _flutter.loader.load({
   onEntrypointLoaded: async (engineInitializer) => {
     const appRunner = await engineInitializer.initializeEngine({
       // Los alfabetos que no trae la fuente de la app los pide Flutter a Google;
@@ -38,4 +38,4 @@ _flutter.loader.load({
     await appRunner.runApp();
     vierordtAjustarViewport();
   },
-});
+}));
