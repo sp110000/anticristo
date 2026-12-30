@@ -11,13 +11,13 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
 import '../code/code_chunker.dart';
 import '../code/proyectos.dart';
 import '../documentos/formatos.dart';
 import 'document_importer.dart';
+import '../platform/carpeta_documentos.dart';
 
 DocumentImporter createDocumentImporter() => IoDocumentImporter();
 
@@ -125,7 +125,7 @@ class IoDocumentImporter implements DocumentImporter {
 
   /// Directorio propio de la app para los documentos importados (crea si no existe).
   Future<String> _documentsStorageDir() async {
-    final base = await getApplicationDocumentsDirectory();
+    final base = await carpetaDocumentos();
     final dir = Directory(p.join(base.path, 'VierordtDocs'));
     await dir.create(recursive: true);
     return dir.path;

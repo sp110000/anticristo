@@ -9,10 +9,10 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+import 'platform/carpeta_documentos.dart';
 
 Future<File> _file() async {
-  final base = await getApplicationDocumentsDirectory();
+  final base = await carpetaDocumentos();
   return File(p.join(base.path, 'favorites.json'));
 }
 

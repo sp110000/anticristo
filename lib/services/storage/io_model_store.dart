@@ -21,6 +21,7 @@ import '../gguf_file.dart';
 import '../partes_gguf.dart';
 import 'model_file_ref.dart';
 import 'model_store.dart';
+import '../platform/carpeta_documentos.dart';
 
 class IoModelStore implements ModelStore {
   final _log = Logger('IoModelStore');
@@ -43,7 +44,7 @@ class IoModelStore implements ModelStore {
       dir = await getExternalStorageDirectory();
     } else {
       // EN MODO RELEASE, USA LA CARPETA PRIVADA Y SEGURA
-      dir = await getApplicationDocumentsDirectory();
+      dir = await carpetaDocumentos();
     }
 
     if (dir != null) {

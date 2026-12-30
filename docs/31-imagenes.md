@@ -66,4 +66,4 @@ VIERORDT_LLM_LIB=<carpeta>/libvierordt_llm.so LD_LIBRARY_PATH=<carpeta> \
 - **GPU:** con Vulkan debería bajar de minutos a segundos. Sin probar.
 - Windows: compila en la CI (`52762552461`), sin probar en un equipo. macOS, Android e iOS: sin motor de imágenes.
 - Navegador: no. El modelo no cabe en los 4 GB de una pestaña.
-- La app entera con el modelo real, en un escritorio de verdad.
+- Un escritorio de verdad. La app entera de Linux está probada con el modelo real en una pantalla virtual (512×512, ventana sin bloquearse).

@@ -10,7 +10,7 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+import '../platform/carpeta_documentos.dart';
 
 bool get ficherosProyectoDisponibles =>
     Platform.isLinux || Platform.isWindows || Platform.isMacOS;
@@ -49,7 +49,7 @@ Future<void> escribirFicheroProyecto(
 Future<String?> carpetaNueva(String nombre) async {
   if (!ficherosProyectoDisponibles) return null;
   try {
-    final base = p.join((await getApplicationDocumentsDirectory()).path, 'Intelligence');
+    final base = p.join((await carpetaDocumentos()).path, 'Intelligence');
     final limpio = nombre.replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1f]'), ' ').trim()
         .replaceAll(RegExp(r'^\.+|[. ]+$'), '');
     final n = limpio.isEmpty ? 'proyecto' : limpio;

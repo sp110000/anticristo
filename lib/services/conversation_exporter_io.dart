@@ -17,6 +17,7 @@ import '../models/conversation.dart';
 import '../models/message.dart';
 import 'conversation_exporter.dart';
 import 'conversation_render.dart';
+import 'platform/carpeta_documentos.dart';
 
 ConversationExporter createConversationExporter() => IoConversationExporter();
 
@@ -48,9 +49,9 @@ class IoConversationExporter implements ConversationExporter {
     Directory base;
     try {
       base = await getExternalStorageDirectory() ??
-          await getApplicationDocumentsDirectory();
+          await carpetaDocumentos();
     } catch (_) {
-      base = await getApplicationDocumentsDirectory();
+      base = await carpetaDocumentos();
     }
     final dir = Directory(p.join(base.path, 'VierordtExports'));
     await dir.create(recursive: true);

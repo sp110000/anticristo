@@ -12,12 +12,12 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+import '../../platform/carpeta_documentos.dart';
 
 /// Abre la base de datos sobre un fichero en el directorio de documentos.
 QueryExecutor openConnection() {
   return LazyDatabase(() async {
-    final dbFolder = await getApplicationDocumentsDirectory();
+    final dbFolder = await carpetaDocumentos();
     // Nombre `_v2` para forzar una DB nueva (ver historia de migración FTS).
     final file = File(p.join(dbFolder.path, 'vierordt_v2.db'));
     return NativeDatabase(file);

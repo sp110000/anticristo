@@ -6,7 +6,7 @@
 // Crear una imagen con un texto, o retocar una foto. Todo en este equipo. No se
 // guarda nada solo: la imagen se pierde al salir si la persona no la guarda.
 
-import 'dart:math';
+import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -140,7 +140,7 @@ class _ImagenesScreenState extends State<ImagenesScreen> {
       final r = await widget.creador.crear(que,
           ancho: foto?.ancho ?? _tamano.ancho,
           alto: foto?.alto ?? _tamano.alto,
-          semilla: Random().nextInt(1 << 31),
+          semilla: math.Random().nextInt(1 << 31),
           referencia: foto,
           alAvanzar: _avance);
       if (r != null) {
@@ -191,10 +191,10 @@ class _ImagenesScreenState extends State<ImagenesScreen> {
                   icon: const Icon(Icons.delete_outline)),
           ],
         ),
-        body: ListView(
+        // El hueco de verdad: al lado puede estar el menú.
+        body: LayoutBuilder(builder: (context, hueco) => ListView(
           padding: EdgeInsets.symmetric(
-              vertical: 16,
-              horizontal: ((MediaQuery.sizeOf(context).width - 680) / 2).clamp(16.0, 400.0)),
+              vertical: 16, horizontal: math.max(16, (hueco.maxWidth - 680) / 2)),
           children: [
             ...switch (_fase) {
               _Fase.mirando => const [Center(child: CircularProgressIndicator())],
@@ -253,7 +253,7 @@ class _ImagenesScreenState extends State<ImagenesScreen> {
               ]),
             ],
           ],
-        ),
+        )),
       );
 
   List<Widget> _taller() {
@@ -306,9 +306,11 @@ class _ImagenesScreenState extends State<ImagenesScreen> {
             ? 'Preparando el modelo…'
             : _parte! >= 1
                 ? 'Terminando la imagen…'
+                : _parte == 0
+                ? 'Dibujando…'
                 : 'Dibujando… ${(_parte! * 100).round()} %'),
         const SizedBox(height: 8),
-        LinearProgressIndicator(value: _parte == null || _parte! >= 1 ? null : _parte),
+        LinearProgressIndicator(value: _parte == null || _parte! <= 0 || _parte! >= 1 ? null : _parte),
         Align(
             alignment: Alignment.centerRight,
             child: TextButton(onPressed: widget.creador.parar, child: const Text('Parar'))),

@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../widgets/movimiento.dart';
@@ -47,9 +49,9 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
       appBar: AppBar(
         centerTitle: true, title: const Entrada(child: Text('Catálogo de modelos')),
       ),
-      body: ListView(
-        padding: EdgeInsets.symmetric(vertical: 16, horizontal:
-          ((MediaQuery.sizeOf(context).width - 760) / 2).clamp(16.0, 360.0).toDouble()),
+      body: LayoutBuilder(builder: (context, hueco) => ListView(
+        padding: EdgeInsets.symmetric(
+            vertical: 16, horizontal: math.max(16, (hueco.maxWidth - 760) / 2)),
         children: [
           ..._buildCatalogSection(),
           const Divider(height: 40),
@@ -57,7 +59,7 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
           if (LectorVision.motor != null) const TarjetaVision(),
           ..._modelManager.models.values.map(_buildModelTile),
         ],
-      ),
+      )),
     );
   }
 
