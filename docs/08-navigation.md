@@ -22,3 +22,10 @@ flowchart LR
 - Se navega con `Navigator.push(MaterialPageRoute(...))`. No hay rutas con nombre.
 - Un archivo compartido desde otra app o soltado en la ventana va a Fuentes. Con un chat abierto no se sale de él.
 - Lo que una plataforma no puede hacer no aparece: Imágenes, por ejemplo, solo está donde se compiló su motor.
+
+## Mi LILI y Ajustes
+
+`SettingsScreen` tiene dos pestañas: **Mi LILI** (mapa de actividad, memoria y la cara de puntos,
+`widgets/mosaico_lili.dart`) y **Ajustes**. El menú abre una u otra. Todo lo que se abre desde ahí usa
+`PaginaPanel`, `GrupoPanel` y `FilaPanel` (`widgets/panel.dart`): una pantalla nueva también. La actividad
+sale de las conversaciones guardadas en el equipo; no se registra nada aparte.

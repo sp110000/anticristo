@@ -16,6 +16,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:provider/provider.dart';
@@ -28,6 +29,7 @@ import 'package:lili/services/database_service.dart';
 import 'package:lili/services/rag_service.dart';
 import 'package:lili/app_state.dart';
 import 'package:lili/widgets/message_bubble.dart';
+import 'package:lili/widgets/mosaico_lili.dart';
 import 'package:lili/models/knowledge_chunk.dart';
 import 'package:lili/screens/model_management_screen.dart';
 import 'package:lili/services/import/document_importer.dart';
@@ -43,6 +45,7 @@ void main() {
 
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
+    await initializeDateFormatting();
 
     // `path_provider` es un plugin: en el entorno de test (VM, sin plataforma)
     // su MethodChannel no tiene implementación y `getApplicationDocumentsDirectory`
@@ -355,6 +358,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('CLAVE API'), findsNothing);
 
+    expect(find.byType(MosaicoLili), findsOneWidget);
+    await tester.tap(find.text('Ajustes'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Ajustes del motor'));
     await tester.pumpAndSettle();
     expect(find.text('Hilos de CPU'), findsOneWidget);

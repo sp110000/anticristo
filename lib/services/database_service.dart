@@ -148,6 +148,18 @@ class DatabaseService {
 
   /// Guarda un mensaje y devuelve el número real de mensajes de la conversación
   /// (fuente única para mantener sincronizado el contador en memoria).
+  /// Preguntas de cada día (hora de este equipo) en el último año.
+  Future<Map<DateTime, int>> preguntasPorDia() async {
+    final hoy = DateTime.now();
+    final dias = <DateTime, int>{};
+    for (final m in await _db.conversationsDao
+        .momentosDePreguntas(DateTime(hoy.year - 1, hoy.month, hoy.day - 7))) {
+      final d = m.toLocal();
+      dias.update(DateTime(d.year, d.month, d.day), (n) => n + 1, ifAbsent: () => 1);
+    }
+    return dias;
+  }
+
   Future<int> saveMessage(ChatMessage msg) async {
     await _db.conversationsDao.insertMessage(msg.toDriftEntry());
 

@@ -13,6 +13,7 @@ external _Storage? get _localStorage;
 extension type _Storage(JSObject _) implements JSObject {
   external String? getItem(String key);
   external void setItem(String key, String value);
+  external void removeItem(String key);
 }
 
 Future<String?> readCatalogFile(String name) async {
@@ -27,6 +28,7 @@ Future<String?> readCatalogFile(String name) async {
 Future<void> writeCatalogFile(String name, String data) async {
   try {
     _localStorage?.setItem('lili.$name', data);
+    _localStorage?.removeItem('vierordt.$name'); // lo olvidado no se queda en la copia vieja
   } catch (_) {
     // Almacenamiento bloqueado (modo privado): se ignora, no es crítico.
   }

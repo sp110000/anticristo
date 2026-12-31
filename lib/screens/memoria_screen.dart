@@ -9,8 +9,8 @@
 import 'package:flutter/material.dart';
 
 import '../widgets/movimiento.dart';
+import '../widgets/panel.dart';
 
-import '../app_colors.dart';
 import '../services/memoria/memoria.dart';
 
 class MemoriaScreen extends StatefulWidget {
@@ -50,53 +50,34 @@ class _MemoriaScreenState extends State<MemoriaScreen> {
   }
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      appBar: AppBar(title: const Text('LILI')),
-      body: ListenableBuilder(
+    return ListenableBuilder(
         listenable: Memoria.instance,
         builder: (context, _) {
           final lista = Memoria.instance.recuerdos;
-          return Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 700), child: ListView(
-            padding: const EdgeInsets.all(16),
+          return PaginaPanel(
+            titulo: 'Memoria',
+            texto: 'LILI tiene en cuenta estos datos en todas las conversaciones. Escribe en el chat '
+                '«Recuerda que …» o añádelos aquí. Se guardan solo en este dispositivo.',
+            accion: FilledButton.icon(onPressed: _agregar, icon: const Icon(Icons.add, size: 18), label: const Text('Añadir')),
             children: [
-              Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  const Entrada(child: Text('Memoria', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700))),
-                  FilledButton.icon(onPressed: _agregar, icon: const Icon(Icons.add), label: const Text('Añadir')),
-                ]),
-              const SizedBox(height: 12),
-              Text(
-                'LILI tiene en cuenta estos datos en todas las '
-                'conversaciones. Escribe en el chat «Recuerda que …» o '
-                'añádelos aquí. Se guardan solo en este dispositivo.',
-                style: TextStyle(
-                    color: AppColors.textMuted, fontSize: 13, height: 1.5),
-              ),
-              const SizedBox(height: 12),
-
-              const SizedBox(height: 16),
               if (lista.isEmpty)
-                Text('Todavía no hay nada guardado.',
-                    style: TextStyle(color: AppColors.textMuted)),
-              for (final r in lista.reversed)
-                Card(
-                  elevation: 0,
-                  color: AppColors.surface2,
-                  child: ListTile(
-                    leading: const Icon(Icons.bookmark_outline),
-                    title: Entrada(child: Text(r.texto)),
-                    trailing: IconButton(
-                      tooltip: 'Olvidar',
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () => Memoria.instance.borrar(r),
+                const GrupoPanel(relleno: EdgeInsets.all(18), children: [TextoPanel('Todavía no hay nada guardado.')])
+              else
+                GrupoPanel(children: [
+                  for (final r in lista.reversed)
+                    ListTile(
+                      contentPadding: const EdgeInsets.only(left: 12, right: 4),
+                      title: Entrada(child: Text(r.texto)),
+                      trailing: IconButton(
+                        tooltip: 'Olvidar',
+                        icon: const Icon(Icons.delete_outline, size: 20),
+                        onPressed: () => Memoria.instance.borrar(r),
+                      ),
                     ),
-                  ),
-                ),
+                ]),
             ],
-          )));
+          );
         },
-      ),
-    );
+      );
   }
 }

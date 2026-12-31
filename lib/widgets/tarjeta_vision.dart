@@ -46,7 +46,6 @@ class _TarjetaVisionState extends State<TarjetaVision> {
     return ValueListenableBuilder(
       valueListenable: LectorVision.activo,
       builder: (context, activo, _) => Card(
-        margin: const EdgeInsets.only(bottom: 16),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(

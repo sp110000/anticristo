@@ -369,6 +369,7 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> {
   final _seccion = ValueNotifier(0);
+  final _vistaAjustes = ValueNotifier(SettingsScreen.miLili);
   final _marco = GlobalKey<ScaffoldState>();
   bool _compacto = false;
 
@@ -415,6 +416,7 @@ class _MainScreenState extends State<MainScreen> {
   @override
   void dispose() {
     _seccion.dispose();
+    _vistaAjustes.dispose();
     _abierta.dispose();
     super.dispose();
   }
@@ -464,7 +466,13 @@ class _MainScreenState extends State<MainScreen> {
       abierta: _abierta,
       alElegir: (i) {
         cerrar();
+        if (i == 3) _vistaAjustes.value = SettingsScreen.ajustes;
         _ir(i);
+      },
+      alVerLili: () {
+        cerrar();
+        _vistaAjustes.value = SettingsScreen.miLili;
+        _ir(3);
       },
       alAbrir: (id) {
         cerrar();
@@ -528,7 +536,7 @@ class _MainScreenState extends State<MainScreen> {
                         alInvestigar: () => _seccion.value = 2),
                     CodeScreen(key: _codigo, estudio: Estudio.app),
                     const KnowledgeScreen(),
-                    const SettingsScreen(),
+                    SettingsScreen(vista: _vistaAjustes),
                   ].asMap().entries.map((entry) => AnimatedSlide(
                     offset: entry.key == i ? Offset.zero : const Offset(0, 0.012),
                     duration: ritmo(context, 210),
@@ -592,12 +600,12 @@ class _MenuLateral extends StatelessWidget {
       required this.abierta,
       required this.alElegir,
       required this.alAbrir,
-      required this.alBuscar,required this.sugerir,required this.nuevo, required this.alCrear});
+      required this.alBuscar,required this.sugerir,required this.nuevo, required this.alCrear, required this.alVerLili});
   final ValueNotifier<int> seccion;
   final ValueNotifier<String?> abierta;
   final ValueChanged<int> alElegir;
   final void Function(String) alAbrir;
-  final VoidCallback alCrear, alBuscar,nuevo;
+  final VoidCallback alCrear, alBuscar,nuevo, alVerLili;
   final ValueChanged<String> sugerir;
   void _mas(BuildContext context)=>showModalBottomSheet<void>(context:context,showDragHandle:true,
     builder:(ctx)=>SafeArea(child:ListView(shrinkWrap:true,children:[
@@ -729,7 +737,7 @@ class _MenuLateral extends StatelessWidget {
                   ),
                   _fila('Nuevo chat',alCrear,icono:Icons.add_comment_outlined),
                   const SizedBox(height:5),
-                  _fila('Mi LILI',()=>alElegir(3),robot:true,activo:seccion.value==3),
+                  _fila('Mi LILI',alVerLili,robot:true,activo:seccion.value==3),
                   _fila('Complementos',()=>complementosInicio(context,()=>alElegir(2)),icono:Icons.extension_outlined),
                   _fila('Biblioteca',()=>alElegir(2),icono:Icons.copy_rounded,activo:seccion.value==2),
                   _fila('Centro de tareas',()=>_tareas(context),icono:Icons.alarm_on_outlined),

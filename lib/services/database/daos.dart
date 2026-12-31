@@ -41,6 +41,13 @@ class ConversationsDao extends DatabaseAccessor<AppDatabase>
             ..orderBy([(t) => OrderingTerm(expression: t.timestamp)]))
           .get();
 
+  /// Cuándo preguntó algo la persona, desde [desde].
+  Future<List<DateTime>> momentosDePreguntas(DateTime desde) => (selectOnly(messages)
+        ..addColumns([messages.timestamp])
+        ..where(messages.role.equals('user') & messages.timestamp.isBiggerOrEqualValue(desde)))
+      .map((f) => f.read(messages.timestamp)!)
+      .get();
+
   Future<void> insertMessage(MessageEntry entry) =>
       into(messages).insert(entry, mode: InsertMode.replace);
 }

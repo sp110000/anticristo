@@ -6,12 +6,10 @@
 // Selector de modelos GGUF, el mismo desde Chat y desde Code: biblioteca,
 // ficha con lo que se sabe de cada uno, ajustes del motor y catálogo.
 
-import 'dart:math' as math;
-
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
-import '../widgets/movimiento.dart';
+import '../widgets/panel.dart';
 
 import '../app_colors.dart';
 import '../services/biblioteca/ajustes_motor.dart';
@@ -134,12 +132,11 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
         const id = ModelId.general;
         final descargando = m.getState(id) == ModelState.downloading;
         final ocupado = _haciendo != null || descargando || m.uso.titular != null;
-        return Scaffold(
-          appBar: AppBar(centerTitle: true, title: widget.soloMotor
-              ? null : const Entrada(child: Text('Mis modelos'))),
-          body: LayoutBuilder(builder: (context, box) => ListView(
-              padding: EdgeInsets.symmetric(
-                  vertical: 16, horizontal: math.max(16, (box.maxWidth - 760) / 2)),
+        return PaginaPanel(
+              titulo: widget.soloMotor ? 'Ajustes del motor' : 'Mis modelos',
+              texto: widget.soloMotor
+                  ? 'Cómo usa LILI este equipo para responder. En automático ya elige lo adecuado.'
+                  : 'Los que tienes en este equipo. Toca uno para usarlo, comprobarlo o quitarlo.',
               children: [
             if (_haciendo != null || descargando) ...[
               Text(_haciendo ?? 'Descargando ${m.models[id]!.displayName}'),
@@ -155,7 +152,7 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
               ),
 
             if (!widget.soloMotor) ...[
-        Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [
+        Wrap(spacing: 8, runSpacing: 8, children: [
               if (_selector.isSupported)
                 FilledButton.icon(
                     onPressed: ocupado
@@ -188,31 +185,22 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
             ]),
         const SizedBox(height: 20),
             if (m.biblioteca.isEmpty)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 12),
-                child: Text(
-                    'Aún no hay modelos. Importa un archivo .gguf o descarga uno del catálogo.'),
-              ),
+              const GrupoPanel(relleno: EdgeInsets.all(18), children: [
+                TextoPanel('Aún no hay modelos. Importa un archivo .gguf o descarga uno del catálogo.'),
+              ]),
             for (final f in m.biblioteca) _ficha(f, ocupado),
         const SizedBox(height: 24),
         ],
             if (!widget.soloMotor)
-              ListTile(
-                contentPadding: EdgeInsets.zero, leading: const Icon(Icons.tune),
-                title: const Text('Ajustes del motor'), trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.push(context, MaterialPageRoute<void>(
-                  builder: (_) => const MisModelosScreen(soloMotor: true))),
-              )
+              GrupoPanel(children: [FilaPanel(Icons.tune, 'Ajustes del motor',
+                alTocar: () => Navigator.push(context, MaterialPageRoute<void>(
+                  builder: (_) => const MisModelosScreen(soloMotor: true))))])
             else ...[
-              const Entrada(child: Text('Ajustes del motor',
-                style: TextStyle(fontSize: 28, letterSpacing: -.8, fontWeight: FontWeight.w700))),
-              const SizedBox(height: 20),
               _ajustes(ocupado),
               const SizedBox(height: 16),
               Text(motorDescripcion(), style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
             ],
-          ])),
-        );
+          ]);
       });
 
   Widget _ficha(FichaModelo f, bool ocupado) {
@@ -235,17 +223,15 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
     ];
     return Card(
       elevation: 0,
-      margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(
-              color: activo ? AppColors.orange : AppColors.line)),
+          borderRadius: BorderRadius.circular(16),
+          side: activo ? BorderSide(color: AppColors.placeholder) : BorderSide.none),
       child: ExpansionTile(
         shape: const Border(),
         initiallyExpanded: false,
         leading: Icon(cargado ? Icons.check_circle : Icons.view_in_ar_outlined,
             color: cargado ? AppColors.success : AppColors.muted),
-        title: Text(f.nombre, style: const TextStyle(fontWeight: FontWeight.w600)),
+        title: Text(f.nombre, style: semiNegrita),
         subtitle: Text(
             [
               cargado ? 'En uso' : activo ? 'Elegido, sin cargar' : null,
@@ -354,14 +340,13 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
         temperatura: _a.temperatura);
     Widget campo(String titulo, DropdownButton<int> menu) =>
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(titulo, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          Text(titulo, style: const TextStyle(fontSize: 15)),
           const SizedBox(height: 8),
           Container(padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(color: AppColors.surface,
-              borderRadius: BorderRadius.circular(10), border: Border.all(color: AppColors.line)),
+            decoration: BoxDecoration(color: AppColors.surfaceGrey, borderRadius: BorderRadius.circular(10)),
             child: DropdownButtonHideUnderline(child: menu)),
         ]);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return GrupoPanel(relleno: const EdgeInsets.all(18), children: [
       campo('Hilos de CPU', DropdownButton<int>(isExpanded: true,
             value: _a.hilos,
             onChanged: ocupado ? null : (v) => setState(() => _a = con(hilos: v)),
@@ -386,7 +371,7 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
         style: TextStyle(color: AppColors.muted, fontSize: 13)),
       const SizedBox(height: 22),
       Row(children: [
-        const Expanded(child: Text('Temperatura', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+        const Expanded(child: Text('Temperatura', style: TextStyle(fontSize: 15))),
         Text(_a.temperatura?.toStringAsFixed(2).replaceAll('.', ',') ?? 'Auto'),
       ]),
       Slider(
@@ -420,8 +405,8 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
               onChanged: gpu.setEnabled),
         )
       else if (kIsWeb)
-        Text('En el navegador el modelo se ejecuta en la CPU.',
-            style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
+        Padding(padding: const EdgeInsets.only(top: 14), child: Text('En el navegador el modelo se ejecuta en la CPU.',
+            style: TextStyle(fontSize: 13, color: AppColors.textMuted))),
       const SizedBox(height: 24),
       FilledButton(
             onPressed: ocupado || !cambiado

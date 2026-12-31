@@ -14,7 +14,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
-import '../widgets/movimiento.dart';
+import '../widgets/panel.dart';
 import 'package:flutter/services.dart';
 
 import '../app_colors.dart';
@@ -78,11 +78,11 @@ class _DiagnosticoNavegadorScreenState
   @override
   Widget build(BuildContext context) {
     final d = _d;
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      appBar: AppBar(
-        title: const Entrada(child: Text('LILI')),
-        actions: [
+    return PaginaPanel(
+      titulo: 'Diagnóstico del navegador',
+      texto: 'Haz una captura de esta pantalla (o pulsa Copiar) y envíala para investigar un fallo. '
+          'No se envía nada automáticamente.',
+      acciones: [
           if (d == null) IconButton(onPressed: _leer, icon: const Icon(Icons.refresh)),
 
           IconButton(
@@ -102,29 +102,13 @@ class _DiagnosticoNavegadorScreenState
                   },
           ),
         ],
-      ),
-      body: _error != null
-          ? Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text('No se pudo leer el diagnóstico: $_error'))
-          : d == null
-              ? const Center(child: CircularProgressIndicator())
-          : Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                const Text('Diagnóstico del navegador', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 12),
-                Text(
-                      'Haz una captura de esta pantalla (o pulsa Copiar) y '
-                      'envíala para investigar un fallo. No se envía nada '
-                      'automáticamente.',
-                      style: TextStyle(
-                          color: AppColors.textMuted,
-                          fontSize: 12,
-                          height: 1.5),
-                    ),
-                    const SizedBox(height: 16),
-                    _bloque('ESPACIO', [
+      children: [
+        if (_error != null)
+          Text('No se pudo leer el diagnóstico: $_error')
+        else if (d == null)
+          const Center(child: CircularProgressIndicator())
+        else ...[
+                    _bloque('Espacio', [
                       ('Cuota del sitio', _mb(d['cuota'])),
                       ('Usado', _mb(d['usado'])),
                       (
@@ -135,7 +119,7 @@ class _DiagnosticoNavegadorScreenState
                       ),
                       ('Almacenamiento persistente', _siNo(d['persistente'])),
                     ]),
-                    _bloque('NAVEGADOR', [
+                    _bloque('Navegador', [
                       ('Versión de LILI', kAppVersion),
                       ('Núcleos', '${d['nucleos'] ?? '—'}'),
                       (
@@ -154,27 +138,21 @@ class _DiagnosticoNavegadorScreenState
                     FilledButton.icon(onPressed: _leer, icon: const Icon(Icons.refresh), label: const Text('Actualizar')),
                     _bloquePrueba(),
                     _errores(d),
-                  ],
-              ))),
+        ],
+      ],
     );
   }
 
   Widget _cabecera(String t) => Padding(
-        padding: const EdgeInsets.only(top: 12, bottom: 6),
-        child: Text(t,
-            style: TextStyle(
-        color: AppColors.text, fontSize: 17, fontWeight: FontWeight.w700)),
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+        child: Text(t, style: TextStyle(color: AppColors.placeholder, fontSize: 13)),
       );
 
   Widget _caja(List<Widget> hijos) => Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-        color: AppColors.surface, border: Border.all(color: AppColors.line),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start, children: hijos),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(16)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: hijos),
       );
 
   Widget _fila(String a, String b) => Padding(
@@ -187,13 +165,13 @@ class _DiagnosticoNavegadorScreenState
                     style:
                         TextStyle(color: AppColors.text, fontSize: 13))),
             const SizedBox(width: 8),
-            Flexible(
+            Expanded(
               child: Text(b,
                   textAlign: TextAlign.right,
                   style: TextStyle(
                       color: AppColors.text,
                       fontSize: 13,
-                      fontWeight: FontWeight.w600)),
+                      fontWeight: FontWeight.w500)),
             ),
           ],
         ),
@@ -218,7 +196,7 @@ class _DiagnosticoNavegadorScreenState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _cabecera('FICHEROS GUARDADOS (OPFS)'),
+        _cabecera('Ficheros guardados (OPFS)'),
         _caja([
           if (d['errorOpfs'] != null)
             _texto('No se pudo leer OPFS: ${d['errorOpfs']}')
@@ -269,7 +247,7 @@ class _DiagnosticoNavegadorScreenState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _cabecera('PRUEBA DE ESCRITURA'),
+        _cabecera('Prueba de escritura'),
         _caja([
           Text(
             'Escribe un fichero de prueba, comprueba que el navegador lo '
@@ -300,7 +278,7 @@ class _DiagnosticoNavegadorScreenState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _cabecera('ÚLTIMOS ERRORES'),
+        _cabecera('Últimos errores'),
         _caja([
           if (lista.isEmpty)
             _texto('Ninguno anotado.')

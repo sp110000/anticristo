@@ -8,10 +8,8 @@
 
 import 'package:flutter/material.dart';
 
-import '../widgets/movimiento.dart';
-
-import '../app_colors.dart';
 import '../app_version.dart';
+import '../widgets/panel.dart';
 
 class AvisoLegalScreen extends StatelessWidget {
   const AvisoLegalScreen({super.key});
@@ -62,36 +60,17 @@ class AvisoLegalScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      appBar: AppBar(centerTitle: true, title: const Entrada(child: Text('Aviso legal'))),
-      body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 700), child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-
-          for (final (titulo, texto) in _secciones) ...[
-            Text(titulo,
-                style: TextStyle(
-                    color: AppColors.text,
-                fontSize: 21, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 4),
-            Text(texto,
-                style: TextStyle(
-                color: AppColors.text, fontSize: 16, height: 1.55)),
-            const SizedBox(height: 24),
-          ],
-          Text('LILI v$kAppVersion',
-              style: TextStyle(
-                  color: AppColors.text,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600)),
-          const SizedBox(height: 4),
-          Text(
-              '© 2026 Santiago Polo Ballesteros. Todos los derechos reservados.',
-              style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
-          const SizedBox(height: 16),
+    return PaginaPanel(
+      titulo: 'Aviso legal',
+      texto: 'LILI v$kAppVersion · © 2026 Santiago Polo Ballesteros. Todos los derechos reservados.',
+      children: [
+        for (final (titulo, texto) in _secciones) ...[
+          Text(titulo, style: semiNegrita.copyWith(fontSize: 17, letterSpacing: -.3)),
+          const SizedBox(height: 6),
+          TextoPanel(texto),
+          const SizedBox(height: 26),
         ],
-      ))),
+      ],
     );
   }
 }

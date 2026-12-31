@@ -472,6 +472,20 @@ class _Trazo extends CustomPainter {
         girar(.3);
         linea([3, 20, 12, 11, 14, 13, 5, 22, 3, 20]);
         linea([7, 7, 12, 2, 22, 12, 17, 17, 7, 7]);
+      case Icons.wifi:
+        for (final (i, r) in const [9.0, 5.5].indexed) {
+          c.drawArc(Rect.fromCircle(center: Offset(12, 18 - (1 - i) * t), radius: r + 2), -2.36, 1.57, false, p);
+        }
+        aro(12, 18, .8);
+      case Icons.image_outlined:
+        caja(3, 4, 18, 16);
+        aro(8.5, 9.5 - t, 1.7);
+        linea([3.5, 18, 9.5, 13, 13, 16, 16.5, 12, 20.5, 16]);
+      case Icons.psychology_outlined:
+        linea([6, 21, 6, 3 + t, 18, 3 + t, 18, 21, 12, 16.5, 6, 21]);
+      case Icons.troubleshoot_outlined:
+        aro(12, 12, 9);
+        linea([6, 12, 9, 12, 11, 8 - t, 13.5, 16 + t, 15, 12, 18, 12]);
       default:
         linea([5, 21, 5, 3, 14, 3, 19, 8, 19, 21, 5, 21]);
         linea([14, 3, 14, 8, 19, 8]);

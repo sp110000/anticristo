@@ -17,7 +17,7 @@ import '../services/ruta_local.dart';
 import '../services/imagenes/creador_imagenes.dart';
 import '../services/imagenes/modelo_imagen.dart';
 import '../services/imagenes/pixeles.dart';
-import '../widgets/movimiento.dart';
+import '../widgets/panel.dart';
 import '../widgets/pedir_texto.dart';
 
 /// El de este equipo; `null` donde la app no trae el motor.
@@ -179,29 +179,20 @@ class _ImagenesScreenState extends State<ImagenesScreen> {
       d.inMinutes == 0 ? '${d.inSeconds} s' : '${d.inMinutes} min ${d.inSeconds % 60} s';
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-          centerTitle: true,
-          title: const Entrada(child: Text('Imágenes')),
-          actions: [
+  Widget build(BuildContext context) => PaginaPanel(
+          titulo: 'Imágenes',
+          texto: 'Describe una imagen y LILI la dibuja, o retoca una de tus fotos. Todo pasa en este equipo.',
+          acciones: [
             if (_fase == _Fase.lista)
               IconButton(
                   tooltip: 'Borrar el modelo de imágenes',
                   onPressed: _borrar,
                   icon: const Icon(Icons.delete_outline)),
           ],
-        ),
-        // El hueco de verdad: al lado puede estar el menú.
-        body: LayoutBuilder(builder: (context, hueco) => ListView(
-          padding: EdgeInsets.symmetric(
-              vertical: 16, horizontal: math.max(16, (hueco.maxWidth - 680) / 2)),
           children: [
             ...switch (_fase) {
               _Fase.mirando => const [Center(child: CircularProgressIndicator())],
               _Fase.sinModelo => [
-                  const Text('Describe una imagen y LILI la dibuja. También retoca tus fotos. '
-                      'Todo pasa en este equipo: ni el texto ni las fotos salen de él.'),
-                  const SizedBox(height: 12),
                   Text('Usa ${ModeloImagen.nombre}. Se descarga una vez (${_gb(ModeloImagen.bytes)}) y '
                       'necesita unos 4 GB de memoria libre. Sin tarjeta gráfica, cada imagen tarda minutos.'),
                   const SizedBox(height: 16),
@@ -253,7 +244,6 @@ class _ImagenesScreenState extends State<ImagenesScreen> {
               ]),
             ],
           ],
-        )),
       );
 
   List<Widget> _taller() {

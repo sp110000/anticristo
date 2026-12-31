@@ -1,11 +1,11 @@
 // Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
+import '../widgets/icono_lili.dart';
 import '../widgets/movimiento.dart';
+import '../widgets/panel.dart';
 import '../app_colors.dart';
 import 'package:lili/services/catalog/model_catalog.dart';
 import 'package:lili/services/embedding/embedding_model.dart';
@@ -45,22 +45,21 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        centerTitle: true, title: const Entrada(child: Text('Catálogo de modelos')),
-      ),
-      body: LayoutBuilder(builder: (context, hueco) => ListView(
-        padding: EdgeInsets.symmetric(
-            vertical: 16, horizontal: math.max(16, (hueco.maxWidth - 760) / 2)),
+    final ram = _modelManager.deviceProfile?.totalRamMb;
+    return PaginaPanel(
+        titulo: 'Catálogo de modelos',
+        texto: ram == null
+            ? 'No se pudo medir la memoria de este dispositivo; se asume 4 GB.'
+            : 'Memoria del dispositivo: ${(ram / 1024).toStringAsFixed(1)} GB. '
+                'Se recomienda el mejor modelo que cabe con holgura.',
         children: [
           ..._buildCatalogSection(),
-          const Divider(height: 40),
+          const SizedBox(height: 24),
           _buildSemanticCard(),
           if (LectorVision.motor != null) const TarjetaVision(),
           ..._modelManager.models.values.map(_buildModelTile),
         ],
-      )),
-    );
+      );
   }
 
   // ── Búsqueda por significado (embeddings) ───────────────────────────────
@@ -88,7 +87,6 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
     }
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 16),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -100,7 +98,7 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
               const SizedBox(width: 8),
               const Expanded(
                 child: Text('Búsqueda por significado en documentos',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
+                    style: semiNegrita),
               ),
             ]),
             const SizedBox(height: 8),
@@ -158,7 +156,6 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
     final error = _modelManager.getError(config.id);
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 16.0),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
@@ -170,7 +167,7 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
                 Expanded(
                   child: Text(
                     config.displayName,
-                    style: Theme.of(context).textTheme.titleLarge,
+                    style: semiNegrita.copyWith(fontSize: 15),
                   ),
                 ),
                 _buildStateChip(state),
@@ -231,8 +228,6 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
       ModelState.loading,
       ModelState.unloading
     }.contains(mm.getState(ModelId.general));
-    final theme = Theme.of(context);
-
     return [
       Padding(
         padding: const EdgeInsets.only(bottom: 12),
@@ -248,7 +243,7 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
         children: [
           Expanded(
             child:
-                Text('Modelos disponibles', style: theme.textTheme.titleMedium),
+                Text('Modelos disponibles', style: TextStyle(fontSize: 13, color: AppColors.placeholder)),
           ),
           TextButton.icon(
             onPressed: _refreshing ? null : _refreshCatalog,
@@ -261,16 +256,6 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
             label: const Text('Buscar nuevos'),
           ),
         ],
-      ),
-      Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Text(
-          ram == null
-              ? 'No se pudo medir la memoria de este dispositivo; se asume 4 GB.'
-              : 'Memoria del dispositivo: ${(ram / 1024).toStringAsFixed(1)} GB. '
-                  'Se recomienda el mejor modelo que cabe con holgura.',
-          style: theme.textTheme.bodySmall,
-        ),
       ),
 
       if (!mm.catalog.forPlatform(platform).any((e) =>
@@ -295,9 +280,9 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
         : '${e.sizeMb} MB';
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
       child: ListTile(
-        title: Text(e.displayName, style: const TextStyle(fontWeight: FontWeight.w600)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        title: Text(e.displayName, style: semiNegrita),
         subtitle: Text([
           size,
           'formato ${e.template.name}',
@@ -306,7 +291,7 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
           else if (e.codigo > 0) 'sirve para programar',
           if (tooBig) 'puede ir lento o no caber en memoria',
         ].join(' · ')),
-        leading: const Icon(Icons.view_in_ar_outlined),
+        leading: const IconoLili(Icons.view_in_ar, size: 20),
         trailing: installed
             ? Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 decoration: BoxDecoration(color: AppColors.success.withValues(alpha: .1),
@@ -370,42 +355,19 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
   }
 
   Widget _buildStateChip(ModelState state) {
-    Color color;
-    String label;
-    switch (state) {
-      case ModelState.notDownloaded:
-        color = Colors.grey;
-        label = 'No Descargado';
-        break;
-      case ModelState.downloading:
-        color = AppColors.orange;
-        label = 'Descargando';
-        break;
-      case ModelState.downloaded:
-        color = Colors.indigo;
-        label = 'En Disco';
-        break;
-      case ModelState.loading:
-        color = AppColors.orange;
-        label = 'Cargando';
-        break;
-      case ModelState.ready:
-        color = AppColors.orange;
-        label = 'Listo';
-        break;
-      case ModelState.unloading:
-        color = AppColors.orange;
-        label = 'Descargando';
-        break;
-      case ModelState.error:
-        color = AppColors.orange;
-        label = 'Error';
-        break;
-    }
-    return Chip(
-      label: Text(label),
-      backgroundColor: color,
-      labelStyle: const TextStyle(color: Colors.white),
+    final label = switch (state) {
+      ModelState.notDownloaded => 'Sin descargar',
+      ModelState.downloading => 'Descargando',
+      ModelState.downloaded => 'En disco',
+      ModelState.loading => 'Cargando',
+      ModelState.ready => 'Listo',
+      ModelState.unloading => 'Liberando memoria',
+      ModelState.error => 'Error',
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(color: AppColors.surfaceGrey, borderRadius: BorderRadius.circular(8)),
+      child: Text(label, style: TextStyle(fontSize: 12.5, color: AppColors.muted)),
     );
   }
 
@@ -441,7 +403,7 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
           const SizedBox(width: 8),
           ElevatedButton(
             onPressed: () => _modelManager.loadModel(config.id),
-            child: const Text('Cargar en Memoria'),
+            child: const Text('Cargar en memoria'),
           ),
         ];
       case ModelState.ready:
@@ -459,14 +421,14 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
           if (!isRequired)
             OutlinedButton(
               onPressed: () => _modelManager.unloadModel(config.id),
-              child: const Text('Descargar de Memoria'),
+              child: const Text('Liberar memoria'),
             ),
         ];
       case ModelState.error:
         return [
           ElevatedButton(
             onPressed: () => _modelManager.downloadModel(config.id),
-            child: const Text('Reintentar Descarga'),
+            child: const Text('Reintentar descarga'),
           ),
         ];
       case ModelState.loading:
