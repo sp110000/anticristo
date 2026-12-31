@@ -24,11 +24,13 @@ class DocumentoIlegible implements Exception {
 
 /// ZIP con tope de tamaño: un archivo de 1 MB puede declarar 100 GB.
 class ZipDocumento {
-  static const _topeTotal = 300 * 1024 * 1024;
-  static const _topeXml = 120 * 1024 * 1024;
+  final int _topeTotal, _topeXml;
   final Map<String, ArchiveFile> _f = {};
 
-  ZipDocumento(Uint8List bytes) {
+  /// Topes en MB: todo junto y cada pieza.
+  ZipDocumento(Uint8List bytes, {int total = 300, int pieza = 120})
+      : _topeTotal = total * 1024 * 1024,
+        _topeXml = pieza * 1024 * 1024 {
     final Archive a;
     try {
       a = ZipDecoder().decodeBytes(bytes);

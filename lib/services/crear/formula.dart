@@ -28,7 +28,8 @@ class ErrorHoja {
   String toString() => texto;
 }
 
-const maxFilasHoja = 20000, maxColumnasHoja = 256;
+/// Hasta XFD1048576, lo que admite el archivo.
+const maxFilasHoja = 1048576, maxColumnasHoja = 16384;
 
 String letraColumna(int c) {
   var r = '';
@@ -91,7 +92,16 @@ String escribirNumero(double v, {String unidad = ''}) {
 }
 
 /// Lee una celda. [hoja]: el nombre de otra hoja, o la misma si falta.
-typedef Lector = Object? Function(int fila, int columna, [String? hoja]);
+abstract interface class Lector {
+  Object? call(int fila, int columna, [String? hoja]);
+
+  /// Cuántas filas y columnas tienen algo.
+  (int, int) hasta([String? hoja]);
+
+  /// Las celdas con algo entre esas dos, por filas.
+  Iterable<(int, int, Object?)> llenas(int f1, int c1, int f2, int c2,
+      [String? hoja]);
+}
 
 abstract class Nodo {
   const Nodo();
@@ -187,24 +197,48 @@ class Rango extends Nodo {
   int get ancho => (b.columna - a.columna).abs() + 1;
   int get fila => math.min(a.fila, b.fila);
   int get columna => math.min(a.columna, b.columna);
+  int get celdas => alto * ancho;
+  bool get _columnas =>
+      a.filaFija && b.filaFija && a.fila == 0 && b.fila == maxFilasHoja - 1;
+  bool get _filas =>
+      a.columnaFija &&
+      b.columnaFija &&
+      a.columna == 0 &&
+      b.columna == maxColumnasHoja - 1;
+
+  /// Todos, por filas. Las filas vacías del final no van: en «A:A» serían un millón.
   List<Object?> valores(Lector celda) {
     final r = <Object?>[];
-    // «A1:ZZ999999» se puede escribir, pero la hoja no llega tan lejos.
-    final f1 = math.min(math.max(a.fila, b.fila), maxFilasHoja - 1);
-    final c1 = math.min(math.max(a.columna, b.columna), maxColumnasHoja - 1);
-    for (var f = math.min(a.fila, b.fila); f <= f1; f++) {
-      for (var c = math.min(a.columna, b.columna); c <= c1; c++) {
+    final f1 = math.min(fila + alto, celda.hasta(a.hoja).$1) - 1;
+    final c1 = columna + ancho - 1;
+    for (var f = fila; f <= f1; f++) {
+      for (var c = columna; c <= c1; c++) {
         r.add(celda(f, c, a.hoja));
       }
     }
     return r;
   }
 
+  /// Solo los de las celdas con algo.
+  Iterable<Object?> llenos(Lector celda) => celda
+      .llenas(fila, columna, fila + alto - 1, columna + ancho - 1, a.hoja)
+      .map((x) => x.$3);
+
   @override
   Object? valor(Lector celda) => ErrorHoja.valor;
   @override
-  String escrita({required bool ingles}) =>
-      '${a.escrita(ingles: ingles)}:${b._sitio}';
+  String escrita({required bool ingles}) {
+    if (_columnas) {
+      String l(Ref r) =>
+          '${r.columnaFija ? r'$' : ''}${letraColumna(r.columna)}';
+      return '${Ref.prefijo(a.hoja)}${l(a)}:${l(b)}';
+    }
+    if (_filas) {
+      String l(Ref r) => '${r.filaFija ? r'$' : ''}${r.fila + 1}';
+      return '${Ref.prefijo(a.hoja)}${l(a)}:${l(b)}';
+    }
+    return '${a.escrita(ingles: ingles)}:${b._sitio}';
+  }
 }
 
 class Entre extends Nodo {
@@ -420,13 +454,17 @@ class _Lectura {
   }
 
   static final _ref =
-      RegExp(r'(\$?)([A-Za-z]{1,3})(\$?)([1-9]\d{0,5})(?![\w(.])');
+      RegExp(r'(\$?)([A-Za-z]{1,3})(\$?)([1-9]\d{0,6})(?![\w(.])');
   Ref? _referencia() {
+    final antes = i;
     final m = _casa(_ref);
-    return m == null
-        ? null
-        : Ref(int.parse(m[4]!) - 1, columnaDe(m[2]!),
-            filaFija: m[3] != '', columnaFija: m[1] != '');
+    if (m == null) return null;
+    final f = int.parse(m[4]!) - 1, c = columnaDe(m[2]!);
+    if (f >= maxFilasHoja || c >= maxColumnasHoja) {
+      i = antes;
+      return null;
+    }
+    return Ref(f, c, filaFija: m[3] != '', columnaFija: m[1] != '');
   }
 
   static final _otra =
@@ -453,14 +491,28 @@ class _Lectura {
     // Lo que deja una fila borrada.
     if (_casa(RegExp('#¡?REF!')) != null) return const Fijo(ErrorHoja.ref);
     if (_casa(RegExp('#N/[AD]')) != null) return const Fijo(ErrorHoja.nd);
+    final otra = _casa(_otra);
+    final h = otra?[1]?.replaceAll("''", "'") ?? otra?[2];
+    // «2:5», filas enteras.
+    if (_casa(RegExp(r'(\$?)([1-9]\d{0,6}):(\$?)([1-9]\d{0,6})(?![\w.])'))
+        case final m?) {
+      Ref lado(int en, int columna) => Ref(int.parse(m[en + 1]!) - 1, columna,
+          filaFija: m[en] != '', columnaFija: true, hoja: h);
+      final a = lado(1, 0), b = lado(3, maxColumnasHoja - 1);
+      if (math.max(a.fila, b.fila) >= maxFilasHoja) {
+        throw const FormatException();
+      }
+      return Rango(a, b);
+    }
+    if (otra != null && i < s.length && '0123456789'.contains(s[i])) {
+      throw const FormatException();
+    }
     // Fuera de una función, la coma solo puede ser decimal.
     final coma = _enFuncion == 0 ? !ingles : _comaDecimal;
     if (_casa(RegExp(coma ? r'\d+(?:[.,]\d+)?' : r'\d+(?:\.\d+)?'))
         case final m?) {
       return Fijo(double.parse(m[0]!.replaceFirst(',', '.')));
     }
-    final otra = _casa(_otra);
-    final h = otra?[1]?.replaceAll("''", "'") ?? otra?[2];
     if (_referencia() case final a?) {
       if (!_hay(':')) return a.deHoja(h);
       final b = _referencia();
@@ -472,7 +524,11 @@ class _Lectura {
         case final m?) {
       Ref lado(int en, int fila) => Ref(fila, columnaDe(m[en + 1]!),
           columnaFija: m[en] != '', filaFija: true, hoja: h);
-      return Rango(lado(1, 0), lado(3, maxFilasHoja - 1));
+      final a = lado(1, 0), b = lado(3, maxFilasHoja - 1);
+      if (math.max(a.columna, b.columna) >= maxColumnasHoja) {
+        throw const FormatException();
+      }
+      return Rango(a, b);
     }
     if (otra != null) throw const FormatException();
     if (_casa(RegExp(r'[A-Za-zÁÉÍÓÚÑáéíóúñ_][\wÁÉÍÓÚÑáéíóúñ.]*'))

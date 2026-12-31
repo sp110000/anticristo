@@ -166,54 +166,16 @@ Uint8List guardaXlsx(Libro libro) {
           '<pane${h.columnasFijas > 0 ? ' xSplit="${h.columnasFijas}"' : ''}${h.filasFijas > 0 ? ' ySplit="${h.filasFijas}"' : ''}'
           ' topLeftCell="${letraColumna(h.columnasFijas)}${h.filasFijas + 1}" activePane="$lado" state="frozen"/>');
     }
-    b.write(
-        '</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>');
-    for (var c = 0; c < h.columnas; c++) {
-      b.write(
-          '<col min="${c + 1}" max="${c + 1}" width="${((h.anchoDe(c) - 5) / 7).toStringAsFixed(2)}" customWidth="1"${h.columnasOcultas.contains(c) ? ' hidden="1"' : ''}/>');
-    }
-    b.write('</cols><sheetData>');
-    final vistas = h.filasVistas.toSet();
-    for (var r = 0; r < h.filas; r++) {
-      final fila = StringBuffer();
-      for (var c = 0; c < h.columnas; c++) {
-        final t = h.celdas[r][c];
-        final fo = h.formato(r, c);
-        if (t.isEmpty && fo == FormatoCelda.liso) continue;
-        final s = est.de(fo, t.isEmpty ? fo.numero : h.codigoDeCelda(r, c));
-        final donde = 'r="${letraColumna(c)}${r + 1}" s="$s"';
-        if (t.isEmpty) {
-          fila.write('<c $donde/>');
-          continue;
-        }
-        final nodo = h.nodo(r, c), v = h.valor(r, c);
-        final fx = nodo == null ? '' : '<f>${Ooxml.texto(formula(nodo))}</f>';
-        fila.write(switch (v) {
-          double d => '<c $donde>$fx<v>$d</v></c>',
-          bool x => '<c $donde t="b">$fx<v>${x ? 1 : 0}</v></c>',
-          ErrorHoja() when nodo != null =>
-            '<c $donde t="e">$fx<v>${v.clave}</v></c>',
-          _ when nodo != null =>
-            '<c $donde t="str">$fx<v>${Ooxml.texto('$v')}</v></c>',
-          _ =>
-            '<c $donde t="inlineStr"><is><t xml:space="preserve">${Ooxml.texto(v is String ? v : t)}</t></is></c>',
-        });
-      }
-      final alto = h.altos[r], oculta = !vistas.contains(r);
-      if (fila.isEmpty && alto == null && !oculta) continue;
-      // Con letra grande o texto en varias líneas, el alto que se ve aquí.
-      final suyo = alto ?? (h.altoDe(r) > 28 ? h.altoDe(r) : null);
-      b.write(
-          '<row r="${r + 1}"${suyo == null ? '' : ' ht="${(suyo * .75).toStringAsFixed(2)}" customHeight="1"'}${oculta ? ' hidden="1"' : ''}>$fila</row>');
-    }
-    b.write('</sheetData>');
+    b.write('</sheetView></sheetViews>');
+    _escribeCeldas(b, h, est, formula);
     if (h.filtro case final z?) {
       b.write('<autoFilter ref="${z.texto}">');
       for (final e in h.filtrados.entries) {
         if (e.value.isEmpty) continue;
         final si = {
           for (var r = z.f1 + 1; r <= math.min(z.f2, h.filas - 1); r++)
-            h.visto(r, e.key)
+            h.visto(r, e.key),
+          if (z.f2 >= h.filas) ''
         }..removeAll(e.value);
         b.write(
             '<filterColumn colId="${e.key - z.c1}"><filters${si.remove('') ? ' blank="1"' : ''}>'
@@ -249,15 +211,16 @@ Uint8List guardaXlsx(Libro libro) {
       });
       b.write('</conditionalFormatting>');
     }
-    if (h.listas.isNotEmpty) {
-      // Las celdas con las mismas opciones, juntas.
-      final por = <String, List<int>>{};
-      h.listas.forEach((k, v) =>
-          (por[v.map((x) => x.replaceAll(',', ' ')).join(',')] ??= []).add(k));
+    // Las celdas con las mismas opciones, juntas.
+    final por = <String, List<String>>{};
+    for (final (z, v) in h.listas.trozos(Zona.toda)) {
+      if (v == null) continue;
+      (por[v.map((x) => x.replaceAll(',', ' ')).join(',')] ??= []).add(z.texto);
+    }
+    if (por.isNotEmpty) {
       b.write('<dataValidations count="${por.length}">');
       por.forEach((v, k) => b.write(
-          '<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="'
-          '${k.map((x) => '${letraColumna(x % maxColumnasHoja)}${x ~/ maxColumnasHoja + 1}').join(' ')}">'
+          '<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${k.join(' ')}">'
           '<formula1>"${Ooxml.texto(v.replaceAll('"', '""'))}"</formula1></dataValidation>'));
       b.write('</dataValidations>');
     }
@@ -271,14 +234,9 @@ Uint8List guardaXlsx(Libro libro) {
       for (final (k, g) in h.graficos.indexed) {
         graficos++;
         relD.add(('chart', '../charts/chart$graficos.xml'));
-        var c = 0, r = 0;
-        var x = g.x, y = g.y;
-        while (c < h.columnas - 1 && x >= h.anchoDe(c)) {
-          x -= h.anchoDe(c++);
-        }
-        while (r < h.filas - 1 && y >= h.altoDe(r)) {
-          y -= h.altoDe(r++);
-        }
+        final sx = h.sitiosColumnas, sy = h.sitiosFilas;
+        final c = sx.en(g.x), r = sy.en(g.y);
+        final x = g.x - sx.inicio(c), y = g.y - sy.inicio(r);
         int e(double v) => (v * _emu).round();
         d.write(
             '<xdr:oneCellAnchor><xdr:from><xdr:col>$c</xdr:col><xdr:colOff>${e(x)}</xdr:colOff><xdr:row>$r</xdr:row><xdr:rowOff>${e(y)}</xdr:rowOff></xdr:from>'
@@ -291,7 +249,7 @@ Uint8List guardaXlsx(Libro libro) {
         final b1 = t ? z.f1 : z.c1, b0 = b1 + (g.categorias ? 1 : 0);
         String tramo(int s) =>
             _fija(t ? Zona(s, a1, s, a2) : Zona(a1, s, a2, s), hn);
-        f['xl/charts/chart$graficos.xml'] = h.graficoDe(g).xml(
+        f['xl/charts/chart$graficos.xml'] = h.graficoDe(g, entero: true).xml(
             val: (s) => tramo(b0 + s),
             cat: (_) => g.categorias ? tramo(b1) : '',
             nombre: (s) => !g.cabecera
@@ -403,7 +361,7 @@ List<int> coloresTema(XmlElement? tema) {
 }
 
 Libro abreXlsx(Uint8List bytes, String nombre) {
-  final z = ZipDocumento(bytes);
+  final z = ZipDocumento(bytes, total: 900, pieza: 450);
   final libro = z.xml('xl/workbook.xml')?.rootElement;
   if (libro == null) throw DocumentoIlegible('No es una hoja de cálculo.');
   final rel = z.relaciones('xl/workbook.xml');
@@ -543,136 +501,15 @@ Libro abreXlsx(Uint8List bytes, String nombre) {
   final hojas = <Hoja>[];
   for (final hoja in libro.dentro('sheet')) {
     final ruta = rel[id(hoja)] ?? '';
-    final x = z.xml(ruta)?.rootElement;
+    if (z.tiene(ruta) && z.bytes(ruta) == null) {
+      throw DocumentoIlegible(
+          'La hoja «${hoja.at('name')}» es demasiado grande para abrirla.');
+    }
+    final (x, datos) = _sinDatos(z.texto(ruta) ?? '');
     if (x == null || x.n != 'worksheet') continue;
-    final r = <List<String>>[];
-    final m = <int, FormatoCelda>{};
-    final altos = <int, double>{}, anchos = <int, double>{};
-    final filasOcultas = <int>{}, columnasOcultas = <int>{};
-    final compartidas = <String, (String, int, int)>{};
-    for (final c in x.hijo('cols')?.hijos('col') ?? const <XmlElement>[]) {
-      final a = (int.tryParse(c.at('min') ?? '') ?? 1) - 1;
-      final b = math.min(int.tryParse(c.at('max') ?? '') ?? 1, maxColumnasHoja);
-      final w = double.tryParse(c.at('width') ?? '');
-      for (var i = a; i < b; i++) {
-        if (w != null && w > 0) anchos[i] = (w * 7 + 5).clamp(20.0, 900.0);
-        if (c.at('hidden') == '1') columnasOcultas.add(i);
-      }
-    }
-    for (final fila
-        in x.hijo('sheetData')?.hijos('row') ?? const <XmlElement>[]) {
-      final f = (int.tryParse(fila.at('r') ?? '') ?? r.length + 1) - 1;
-      if (f < maxFilasHoja) {
-        if (fila.at('hidden') == '1') filasOcultas.add(f);
-        if (fila.at('customHeight') == '1') {
-          if (double.tryParse(fila.at('ht') ?? '') case final h?) {
-            altos[f] = (h / .75).clamp(8.0, 800.0);
-          }
-        }
-      }
-      var c = -1;
-      for (final e in fila.hijos('c')) {
-        final rc = RegExp(r'^([A-Z]+)').firstMatch(e.at('r') ?? '');
-        c = rc == null ? c + 1 : columnaDe(rc[1]!);
-        final s = int.tryParse(e.at('s') ?? '') ?? 0;
-        final fo = s < formatos.length ? formatos[s] : FormatoCelda.liso;
-        final v = e.hijo('v')?.innerText ?? '';
-        final n = double.tryParse(v);
-        String constante() {
-          switch (e.at('t') ?? 'n') {
-            case 's':
-              final i = int.tryParse(v) ?? -1;
-              return i >= 0 && i < cadenas.length ? cadenas[i] : '';
-            case 'inlineStr':
-              return [for (final t in e.dentro('t')) t.innerText].join();
-            case 'b':
-              return v == '1' ? 'VERDADERO' : 'FALSO';
-            case 'n' when n != null:
-              if (esFormatoFecha(fo.numero)) {
-                final d = desde1904 ? n + 1462 : n;
-                final hora = d != d.floorToDouble();
-                return conFormato(
-                        d,
-                        d < 1
-                            ? 'hh:mm:ss'
-                            : hora
-                                ? 'dd/mm/yyyy hh:mm:ss'
-                                : 'dd/mm/yyyy')!
-                    .replaceFirst(RegExp(r'(?<=:\d\d):00$'), '');
-              }
-              final t = n == n.roundToDouble() && n.abs() < 1e15
-                  ? '${n.toInt()}'
-                  : '$n';
-              // En una celda con % se escribe «20 %», no «0,2».
-              if (fo.numero.contains('%')) {
-                return '${escribirNumero(double.parse((n * 100).toStringAsPrecision(12))).replaceAll('.', '')} %';
-              }
-              return t.replaceFirst('.', ',');
-          }
-          return v;
-        }
-
-        var texto = constante();
-        final esTexto = const {'s', 'inlineStr', 'str'}.contains(e.at('t'));
-        if (e.hijo('f') case final fx?) {
-          var formula = fx.innerText;
-          if (fx.at('t') == 'shared') {
-            final si = fx.at('si') ?? '';
-            if (formula.isNotEmpty) {
-              compartidas[si] = (
-                Nodo.lee(formula, ingles: true)?.escrita(ingles: false) ?? '',
-                f,
-                c
-              );
-            } else if (compartidas[si] case (final t, final f0, final c0)?
-                when t.isNotEmpty) {
-              formula = Nodo.lee(Hoja.lleva('=$t', f - f0, c - c0))!
-                  .escrita(ingles: true);
-            }
-          }
-          final nodo = formula.isEmpty ? null : Nodo.lee(formula, ingles: true);
-          if (nodo != null && fx.at('t') != 'array') {
-            texto = '=${nodo.escrita(ingles: false)}';
-          } else {
-            sinCalcular++;
-          }
-        } else if (esTexto &&
-            texto.isNotEmpty &&
-            fo.numero != '@' &&
-            (texto.startsWith('=') ||
-                texto.startsWith("'") ||
-                leerNumero(texto) != null ||
-                leerFecha(texto) != null)) {
-          // Un texto que parece un número sigue siendo texto.
-          texto = "'$texto";
-        }
-        // Cortarla y guardarla encima perdería datos.
-        if (f >= maxFilasHoja || c >= maxColumnasHoja) {
-          if (texto.isEmpty) continue;
-          throw DocumentoIlegible(
-              'La hoja es demasiado grande: el máximo son $maxFilasHoja filas y $maxColumnasHoja columnas.');
-        }
-        if (fo != FormatoCelda.liso) m[Hoja.clave(f, c)] = fo;
-        if (texto.isEmpty) continue;
-        while (r.length <= f) {
-          r.add([]);
-        }
-        while (r[f].length <= c) {
-          r[f].add('');
-        }
-        r[f][c] = texto.trim();
-      }
-    }
-    // Sitio para seguir escribiendo.
-    final ancho = r.fold(0, (a, b) => math.max(a, b.length));
-    while (r.length < 40) {
-      r.add([]);
-    }
-    r[0] = [
-      ...r[0],
-      for (var i = r[0].length; i < math.max(12, ancho); i++) ''
-    ];
-    var h = Hoja(hoja.at('name') ?? 'Hoja', r);
+    final leidas = _leeCeldas(x, datos, cadenas, formatos, desde1904);
+    var h = leidas.ponEn(hoja.at('name') ?? 'Hoja');
+    sinCalcular += leidas.sinCalcular;
 
     Zona? zona(String? s) => s == null ? null : Zona.lee(s.trim());
     final relH = z.relaciones(ruta);
@@ -727,28 +564,24 @@ Libro abreXlsx(Uint8List bytes, String nombre) {
         }
       }
     }
-    final listas = <int, List<String>>{};
+    var listas = h.listas;
     for (final d
         in x.dentro('dataValidation').where((e) => e.at('type') == 'list')) {
       final t = d.hijo('formula1')?.innerText ?? '';
       final op = switch (Nodo.lee(t, ingles: true)) {
         Fijo(v: final String s) => s.split(',').map((s) => s.trim()).toList(),
         Rango(:final a, :final b) when a.hoja == null => [
-            for (final (f, c)
-                in Zona.entre(a.fila, a.columna, b.fila, b.columna)
-                    .celdas
-                    .take(500))
-              if (f < h.filas && c < h.columnas && h.visto(f, c).isNotEmpty)
-                h.visto(f, c)
+            for (final (f, c, _) in h
+                .escritas(Zona.entre(a.fila, a.columna, b.fila, b.columna))
+                .take(500))
+              h.visto(f, c)
           ],
         _ => const <String>[]
       };
       if (op.isEmpty) continue;
       for (final s in (d.at('sqref') ?? '').split(' ')) {
-        for (final (f, c)
-            in (zona(s)?.celdas ?? const <(int, int)>[]).take(20000)) {
-          if (c < maxColumnasHoja) listas[Hoja.clave(f, c)] = op;
-        }
+        final zn = zona(s);
+        if (zn != null) listas = listas.cambia(zn, (_) => op);
       }
     }
     final pane = x
@@ -757,14 +590,9 @@ Libro abreXlsx(Uint8List bytes, String nombre) {
         .firstOrNull;
     int fija(String a) => double.tryParse(pane?.at(a) ?? '')?.toInt() ?? 0;
     h = h.con(
-        formatos: m,
-        anchos: anchos,
-        altos: altos,
         notas: notas,
         listas: listas,
         condiciones: condiciones,
-        filasOcultas: filasOcultas,
-        columnasOcultas: columnasOcultas,
         filasFijas: math.min(fija('ySplit'), 50),
         columnasFijas: math.min(fija('xSplit'), 20),
         colorPestana: color(x.hijo('sheetPr')?.hijo('tabColor')),
@@ -791,18 +619,15 @@ Libro abreXlsx(Uint8List bytes, String nombre) {
           };
           filtrados[c] = {
             for (var f = zf.f1 + 1; f <= math.min(zf.f2, h.filas - 1); f++)
-              if (c < h.columnas) h.visto(f, c)
+              h.visto(f, c),
+            if (zf.f2 >= h.filas) ''
           }..removeAll(ver);
         }
         h = h.con(
             filtro: zf,
             filtrados: filtrados,
-            filasOcultas: otro
-                ? null
-                : {
-                    for (final f in filasOcultas)
-                      if (f <= zf.f1 || f > zf.f2) f
-                  });
+            filasOcultas:
+                otro ? null : h.filasOcultas.pon(zf.f1 + 1, zf.f2, false));
       }
     }
     // Gráficos.
@@ -828,14 +653,13 @@ Libro abreXlsx(Uint8List bytes, String nombre) {
         double n(XmlElement? e, String k) =>
             double.tryParse(e?.hijo(k)?.innerText ?? '') ?? 0;
         (double, double) punto(XmlElement? e) {
-          var px = n(e, 'colOff') / _emu, py = n(e, 'rowOff') / _emu;
-          for (var c = 0; c < math.min(n(e, 'col'), 300); c++) {
-            px += c < h.columnas ? h.anchoDe(c) : 88;
-          }
-          for (var f = 0; f < math.min(n(e, 'row'), 5000); f++) {
-            py += f < h.filas ? h.altoDe(f) : 28;
-          }
-          return (px, py);
+          int en(String k, int tope) => n(e, k).clamp(0, tope - 1).toInt();
+          return (
+            h.sitiosColumnas.inicio(en('col', maxColumnasHoja)) +
+                n(e, 'colOff') / _emu,
+            h.sitiosFilas.inicio(en('row', maxFilasHoja)) +
+                n(e, 'rowOff') / _emu
+          );
         }
 
         final (px, py) = punto(a.hijo('from'));
@@ -878,6 +702,463 @@ Libro abreXlsx(Uint8List bytes, String nombre) {
         if (z.nombres.any((n) => n.endsWith('vbaProject.bin')))
           'Las macros no se conservan.',
       ]);
+}
+
+/// Las columnas, las filas y las celdas. Un formato de columna o de fila entera va en
+/// ella; en las celdas, solo lo que se aparta.
+void _escribeCeldas(
+    StringBuffer b, Hoja h, _Estilos est, String Function(Nodo) formula) {
+  final altoBase = h.altos.ultimo, ocultaBase = h.filasTapadas.ultimo;
+  b.write('<sheetFormatPr defaultColWidth="${_ancho(Hoja.anchoNormal)}" '
+      'defaultRowHeight="${altoBase == null ? 15 : (altoBase * .75).toStringAsFixed(2)}"'
+      '${altoBase == null ? '' : ' customHeight="1"'}${ocultaBase ? ' zeroHeight="1"' : ''}/>');
+
+  final grupos = h.formatos.columnas.todos.toList();
+  final columnas = Tramos.junta(
+      Tramos.junta(
+          Tramos.todo(maxColumnasHoja, Hoja.anchoNormal)
+              .con({for (var c = 0; c < h.columnas; c++) c: h.anchoDe(c)}),
+          Tramos.junta(
+              h.anchos, h.columnasOcultas, (double? a, bool no) => (a, no)),
+          (double a, (double?, bool) x) => (x.$1 ?? a, x.$2)),
+      h.formatos.columnas,
+      ((double, bool) a, Tramos<FormatoCelda> t) => (a.$1, a.$2, t.ultimo));
+  final cols = StringBuffer();
+  for (final (a, z, (w, no, fo)) in columnas.todos) {
+    if (w == Hoja.anchoNormal && !no && fo == FormatoCelda.liso) continue;
+    cols.write(
+        '<col min="${a + 1}" max="${z + 1}" width="${_ancho(w)}" customWidth="1"'
+        '${fo == FormatoCelda.liso ? '' : ' style="${est.de(fo, fo.numero)}"'}${no ? ' hidden="1"' : ''}/>');
+  }
+  if (cols.isNotEmpty) b.write('<cols>$cols</cols>');
+
+  // Lo que hay en la última columna es de la fila entera.
+  final deFila = grupos.last.$3;
+  bool suya(int f) => deFila[f] != deFila.ultimo;
+  final sueltos = [
+    for (final g in grupos)
+      if (!g.$3.uniforme || !deFila.uniforme) g
+  ];
+  Tramos<bool> o(Tramos<bool> a, Tramos<bool> b) =>
+      Tramos.junta(a, b, (bool x, bool y) => x || y);
+  var filas = Tramos.de(
+      maxFilasHoja, false, h.celdas.todas.map((e) => (e.$1, e.$1, true)));
+  for (final g in sueltos) {
+    final t = g.$3;
+    filas = o(filas, t.como((v) => v != t.ultimo));
+  }
+  filas = o(filas, h.altos.como((a) => a != altoBase));
+  filas = o(filas, h.filasTapadas.como((x) => x != ocultaBase));
+
+  b.write('<sheetData>');
+  for (final (a, z, si) in filas.todos) {
+    if (!si) continue;
+    for (var f = a; f <= z; f++) {
+      final fila = h.celdas.fila(f), entera = suya(f);
+      final alto = h.altos[f] ??
+          (altoBase != null || h.altoDe(f) > Hoja.altoNormal
+              ? h.altoDe(f)
+              : null);
+      b.write('<row r="${f + 1}"');
+      if (entera) {
+        b.write(' s="${est.de(deFila[f], deFila[f].numero)}" customFormat="1"');
+      }
+      if (alto != null) {
+        b.write(' ht="${(alto * .75).toStringAsFixed(2)}" customHeight="1"');
+      }
+      if (h.filasTapadas[f]) b.write(' hidden="1"');
+      b.write('>');
+      void celda(int c, String t) {
+        final fo = h.formato(f, c);
+        final s = est.de(fo, t.isEmpty ? fo.numero : h.codigoDeCelda(f, c));
+        b.write('<c r="${letraColumna(c)}${f + 1}" s="$s"');
+        if (t.isEmpty) return b.write('/>');
+        final nodo = h.nodo(f, c), v = h.valor(f, c);
+        final fx = nodo == null ? '' : '<f>${Ooxml.texto(formula(nodo))}</f>';
+        b.write(switch (v) {
+          double d => '>$fx<v>$d</v></c>',
+          bool x => ' t="b">$fx<v>${x ? 1 : 0}</v></c>',
+          ErrorHoja() when nodo != null => ' t="e">$fx<v>${v.clave}</v></c>',
+          _ when nodo != null => ' t="str">$fx<v>${Ooxml.texto('$v')}</v></c>',
+          _ =>
+            ' t="inlineStr"><is><t xml:space="preserve">${Ooxml.texto(v is String ? v : t)}</t></is></c>',
+        });
+      }
+
+      // Las celdas sin texto que no se ven como su fila o su columna.
+      final aparte = [
+        for (final (c1, c2, t) in sueltos)
+          if (t[f] != (entera ? deFila[f] : t.ultimo)) (c1, c2)
+      ];
+      if (aparte.isEmpty) {
+        for (final (c, t) in fila.todas) {
+          celda(c, t);
+        }
+      } else {
+        final cs = {
+          for (final (c, _) in fila.todas) c,
+          for (final (c1, c2) in aparte)
+            for (var c = c1; c <= c2; c++) c
+        }.toList()
+          ..sort();
+        for (final c in cs) {
+          celda(c, fila[c]);
+        }
+      }
+      b.write('</row>');
+    }
+  }
+  b.write('</sheetData>');
+}
+
+String _ancho(double w) => ((w - 5) / 7).toStringAsFixed(2);
+
+/// La hoja sin sus celdas, que van aparte: un millón de filas no cabe en memoria como árbol.
+(XmlElement?, String) _sinDatos(String t) {
+  var datos = '';
+  final m = RegExp(r'<((?:\w+:)?)sheetData(?:\s[^>]*)?(/?)>').firstMatch(t);
+  if (m != null && m[2] != '/') {
+    final fin = t.indexOf('</${m[1]}sheetData', m.end);
+    if (fin > 0) {
+      datos = t.substring(m.end, fin);
+      t = t.replaceRange(m.end, fin, '');
+    }
+  }
+  try {
+    return (
+      XmlDocument.parse(t.startsWith('\uFEFF') ? t.substring(1) : t)
+          .rootElement,
+      datos
+    );
+  } on XmlException {
+    return (null, '');
+  }
+}
+
+/// Recorre las etiquetas de un XML una a una, sin guardar nada.
+class _Etiquetas {
+  final String s;
+  int _i = 0, _a = 0, _b = 0;
+  _Etiquetas(this.s);
+
+  /// Lo que hay entre la etiqueta de antes y esta, y su nombre sin prefijo.
+  String texto = '', nombre = '';
+  bool cierra = false, vacia = false;
+
+  bool sigue() {
+    final t = StringBuffer();
+    while (true) {
+      final j = s.indexOf('<', _i);
+      if (j < 0) return false;
+      t.write(_sin(s.substring(_i, j)));
+      if (s.startsWith('<!--', j)) {
+        _i = _tras('-->', j);
+      } else if (s.startsWith('<![CDATA[', j)) {
+        _i = _tras(']]>', j);
+        t.write(s.substring(j + 9, math.max(j + 9, _i - 3)));
+      } else if (s.startsWith('<?', j)) {
+        _i = _tras('?>', j);
+      } else {
+        _i = j;
+        break;
+      }
+    }
+    texto = '$t';
+    var k = _i + 1;
+    cierra = k < s.length && s.codeUnitAt(k) == 0x2F;
+    if (cierra) k++;
+    var n = k;
+    for (; k < s.length; k++) {
+      final u = s.codeUnitAt(k);
+      if (u == 0x3A) n = k + 1;
+      if (u <= 0x20 || u == 0x3E || u == 0x2F) break;
+    }
+    nombre = s.substring(n, k);
+    _a = k;
+    var comilla = 0;
+    for (; k < s.length; k++) {
+      final u = s.codeUnitAt(k);
+      if (comilla != 0) {
+        if (u == comilla) comilla = 0;
+      } else if (u == 0x22 || u == 0x27) {
+        comilla = u;
+      } else if (u == 0x3E) {
+        break;
+      }
+    }
+    _b = k;
+    vacia = !cierra && k > 0 && s.codeUnitAt(k - 1) == 0x2F;
+    _i = math.min(k + 1, s.length);
+    return k < s.length;
+  }
+
+  int _tras(String que, int de) {
+    final k = s.indexOf(que, de);
+    return k < 0 ? s.length : k + que.length;
+  }
+
+  String? at(String n) {
+    var k = _a;
+    while (k < _b) {
+      while (k < _b && s.codeUnitAt(k) <= 0x20) {
+        k++;
+      }
+      final d = k;
+      while (k < _b && s.codeUnitAt(k) != 0x3D) {
+        k++;
+      }
+      final esta = k - d == n.length && s.startsWith(n, d);
+      while (k < _b && s.codeUnitAt(k) != 0x22 && s.codeUnitAt(k) != 0x27) {
+        k++;
+      }
+      if (k >= _b) return null;
+      final fin = s.indexOf(s[k], k + 1);
+      if (esta) return _sin(s.substring(k + 1, fin));
+      k = fin + 1;
+    }
+    return null;
+  }
+
+  static String _sin(String t) => !t.contains('&')
+      ? t
+      : t.replaceAllMapped(RegExp(r'&(?:#(\d+)|#x([0-9A-Fa-f]+)|(\w+));'), (m) {
+          final n = m[1] != null
+              ? int.tryParse(m[1]!)
+              : m[2] != null
+                  ? int.tryParse(m[2]!, radix: 16)
+                  : null;
+          if (n != null) return n <= 0x10FFFF ? String.fromCharCode(n) : '';
+          return const {
+                'lt': '<', 'gt': '>', 'amp': '&', 'quot': '"', 'apos': "'" //
+              }[m[3]] ??
+              m[0]!;
+        });
+}
+
+/// Lo que se va leyendo de una hoja.
+class _Leidas {
+  final filas = <(int, FilaCeldas)>[];
+  var sinCalcular = 0;
+
+  /// Por columnas: el formato de sus celdas, en tramos de filas.
+  final celdas = <int, List<(int, int, FormatoCelda)>>{};
+  final deFila = <(int, int, FormatoCelda?)>[];
+  final altos = <(int, int, double?)>[];
+  final ocultas = <int, bool>{};
+  double? altoBase;
+  var ocultaBase = false, desorden = false;
+  Tramos<double?> anchos = Tramos.todo(maxColumnasHoja, null);
+  Tramos<bool> columnasOcultas = Tramos.todo(maxColumnasHoja, false);
+  Tramos<FormatoCelda> deColumna =
+      Tramos.todo(maxColumnasHoja, FormatoCelda.liso);
+
+  void formato(int f, int c, FormatoCelda fo) {
+    final l = celdas[c] ??= [];
+    if (l.isNotEmpty && l.last.$2 == f - 1 && l.last.$3 == fo) {
+      l.last = (l.last.$1, f, fo);
+    } else {
+      l.add((f, f, fo));
+    }
+  }
+
+  Hoja ponEn(String nombre) {
+    if (desorden) {
+      filas.sort((a, b) => a.$1 - b.$1);
+      deFila.sort((a, b) => a.$1 - b.$1);
+      altos.sort((a, b) => a.$1 - b.$1);
+      for (final l in celdas.values) {
+        l.sort((a, b) => a.$1 - b.$1);
+      }
+    }
+    final porFila = Tramos<FormatoCelda?>.de(maxFilasHoja, null, deFila);
+    var capa = deColumna.como((v) => porFila.como((x) => x ?? v));
+    capa = capa.con({
+      for (final e in celdas.entries)
+        e.key: Tramos.junta(
+            capa[e.key],
+            Tramos<FormatoCelda?>.de(maxFilasHoja, null, e.value),
+            (FormatoCelda a, FormatoCelda? b) => b ?? a)
+    });
+    // Las filas que faltan llevan la base; las que están, lo suyo.
+    return Hoja.celdas(nombre, Celdas.de(filas)).con(
+        formatos: Capa.por(capa, FormatoCelda.liso),
+        anchos: anchos,
+        columnasOcultas: columnasOcultas,
+        altos: Tramos.de(maxFilasHoja, altoBase, altos),
+        filasOcultas: Tramos.todo(maxFilasHoja, ocultaBase).con(ocultas));
+  }
+}
+
+_Leidas _leeCeldas(XmlElement x, String datos, List<String> cadenas,
+    List<FormatoCelda> formatos, bool desde1904) {
+  final r = _Leidas();
+  FormatoCelda estilo(String? s) {
+    final i = int.tryParse(s ?? '') ?? 0;
+    return i >= 0 && i < formatos.length ? formatos[i] : FormatoCelda.liso;
+  }
+
+  final base = x.hijo('sheetFormatPr');
+  double? alto(String? ht) => switch (double.tryParse(ht ?? '')) {
+        final h? => (h / .75).clamp(8.0, 800.0),
+        _ => null
+      };
+  bool si(String? v) => v == '1' || v == 'true';
+  if (si(base?.at('customHeight'))) {
+    r.altoBase = alto(base?.at('defaultRowHeight'));
+  }
+  r.ocultaBase = si(base?.at('zeroHeight'));
+  for (final c in x.hijo('cols')?.hijos('col') ?? const <XmlElement>[]) {
+    final a = (int.tryParse(c.at('min') ?? '') ?? 1) - 1;
+    final b = (int.tryParse(c.at('max') ?? '') ?? 1) - 1;
+    if (a < 0) continue;
+    final w = double.tryParse(c.at('width') ?? '');
+    if (w != null && w > 0) {
+      r.anchos = r.anchos.pon(a, b, (w * 7 + 5).clamp(20.0, 900.0));
+    }
+    if (si(c.at('hidden'))) {
+      r.columnasOcultas = r.columnasOcultas.pon(a, b, true);
+    }
+    if (c.at('style') case final s?) {
+      r.deColumna = r.deColumna.pon(a, b, estilo(s));
+    }
+  }
+
+  final compartidas = <String, (String, int, int)>{};
+  final t = _Etiquetas(datos);
+  var f = -1, c = -1;
+  var fila = <(int, String)>[];
+  void acaba() {
+    if (fila.isNotEmpty) r.filas.add((f, FilaCeldas.de(fila)));
+    fila = [];
+  }
+
+  while (t.sigue()) {
+    if (t.nombre == 'row') {
+      acaba();
+      if (t.cierra) continue;
+      final antes = f;
+      f = (int.tryParse(t.at('r') ?? '') ?? f + 2) - 1;
+      if (f <= antes) r.desorden = true;
+      c = -1;
+      if (f < 0 || f >= maxFilasHoja) continue;
+      final no = si(t.at('hidden'));
+      if (no != r.ocultaBase) r.ocultas[f] = no;
+      final suyo = si(t.at('customHeight')) ? alto(t.at('ht')) : null;
+      if (suyo != null) r.altos.add((f, f, suyo));
+      if (si(t.at('customFormat'))) r.deFila.add((f, f, estilo(t.at('s'))));
+      continue;
+    }
+    if (t.nombre != 'c' || t.cierra) continue;
+    // Una celda, con su fórmula, su valor o su texto.
+    final en = t.at('r') ?? '';
+    var col = 0, k = 0;
+    for (; k < en.length; k++) {
+      final u = en.codeUnitAt(k);
+      if (u < 65 || u > 90) break;
+      col = col * 26 + u - 64;
+    }
+    c = k == 0 ? c + 1 : col - 1;
+    final fo = estilo(t.at('s')), tipo = t.at('t') ?? 'n';
+    var v = '', dentro = '';
+    String? formula, si0, clase;
+    if (!t.vacia) {
+      var fonetica = false;
+      while (t.sigue() && !(t.cierra && t.nombre == 'c')) {
+        if (t.nombre == 'f') {
+          if (t.cierra) {
+            formula = t.texto;
+          } else {
+            formula = '';
+            clase = t.at('t');
+            si0 = t.at('si');
+          }
+        } else if (t.nombre == 'v' && t.cierra) {
+          v = t.texto;
+        } else if (t.nombre == 'rPh') {
+          fonetica = !t.cierra;
+        } else if (t.nombre == 't' && t.cierra && !fonetica) {
+          dentro += t.texto;
+        }
+      }
+    }
+    final n = double.tryParse(v);
+    String constante() {
+      switch (tipo) {
+        case 's':
+          final i = int.tryParse(v) ?? -1;
+          return i >= 0 && i < cadenas.length ? cadenas[i] : '';
+        case 'inlineStr':
+          return dentro;
+        case 'b':
+          return v == '1' ? 'VERDADERO' : 'FALSO';
+        case 'n' when n != null:
+          if (esFormatoFecha(fo.numero)) {
+            final d = desde1904 ? n + 1462 : n;
+            final hora = d != d.floorToDouble();
+            return conFormato(
+                    d,
+                    d < 1
+                        ? 'hh:mm:ss'
+                        : hora
+                            ? 'dd/mm/yyyy hh:mm:ss'
+                            : 'dd/mm/yyyy')!
+                .replaceFirst(RegExp(r'(?<=:\d\d):00$'), '');
+          }
+          final t =
+              n == n.roundToDouble() && n.abs() < 1e15 ? '${n.toInt()}' : '$n';
+          // En una celda con % se escribe «20 %», no «0,2».
+          if (fo.numero.contains('%')) {
+            return '${escribirNumero(double.parse((n * 100).toStringAsPrecision(12))).replaceAll('.', '')} %';
+          }
+          return t.replaceFirst('.', ',');
+      }
+      return v;
+    }
+
+    var texto = constante();
+    if (formula != null) {
+      if (clase == 'shared') {
+        final clave = si0 ?? '';
+        if (formula.isNotEmpty) {
+          compartidas[clave] = (
+            Nodo.lee(formula, ingles: true)?.escrita(ingles: false) ?? '',
+            f,
+            c
+          );
+        } else if (compartidas[clave] case (final t, final f0, final c0)?
+            when t.isNotEmpty) {
+          formula = Nodo.lee(Hoja.lleva('=$t', f - f0, c - c0))!
+              .escrita(ingles: true);
+        }
+      }
+      final nodo = formula.isEmpty ? null : Nodo.lee(formula, ingles: true);
+      if (nodo != null && clase != 'array') {
+        texto = '=${nodo.escrita(ingles: false)}';
+      } else {
+        r.sinCalcular++;
+      }
+    } else if (const {'s', 'inlineStr', 'str'}.contains(tipo) &&
+        texto.isNotEmpty &&
+        fo.numero != '@' &&
+        (texto.startsWith('=') ||
+            texto.startsWith("'") ||
+            leerNumero(texto) != null ||
+            leerFecha(texto) != null)) {
+      // Un texto que parece un número sigue siendo texto.
+      texto = "'$texto";
+    }
+    // Cortarla y guardarla encima perdería datos.
+    if (f < 0 || f >= maxFilasHoja || c >= maxColumnasHoja) {
+      if (texto.isEmpty) continue;
+      throw DocumentoIlegible(
+          'La hoja es demasiado grande: el máximo son $maxFilasHoja filas y $maxColumnasHoja columnas.');
+    }
+    r.formato(f, c, fo);
+    texto = texto.trim();
+    if (texto.isNotEmpty) fila.add((c, texto));
+  }
+  acaba();
+  return r;
 }
 
 /// La zona de la que sale un gráfico, si sus series están juntas.

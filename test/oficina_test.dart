@@ -96,17 +96,17 @@ void main() {
 
   test('las cuentas por nombre se vuelven fórmulas, y al revés', () {
     final x = Hoja.leer(guion)!;
-    expect(x.celdas[1][3], '=B2 * C2');
-    expect(x.celdas[2][4], '=D3 * 1,21');
-    expect(x.celdas[3], ['Total', '', '', '=SUMA(D2:D3)', '=SUMA(E2:E3)']);
+    expect(x.celdas.tabla[1][3], '=B2 * C2');
+    expect(x.celdas.tabla[2][4], '=D3 * 1,21');
+    expect(x.celdas.tabla[3], ['Total', '', '', '=SUMA(D2:D3)', '=SUMA(E2:E3)']);
     expect(x.visto(3, 4), '15,37 €');
     expect(x.visto(4, 1), '1,75 €');
     expect(x.guion, guion);
-    expect(Hoja.leer(x.guion)!.celdas, x.celdas);
+    expect(Hoja.leer(x.guion)!.celdas.tabla, x.celdas.tabla);
     // Con nombres que se contienen, con todas las celdas escritas y a medias.
     final y = Hoja.leer(
         'columnas: Precio total | Precio | Resto = Precio total - Precio\nfila: 10 | 4 | 99\nfila: 1')!;
-    expect(y.celdas[1], ['10', '4', '=A2 - B2']);
+    expect(y.celdas.tabla[1], ['10', '4', '=A2 - B2']);
     expect(y.visto(2, 2), '1');
     final z = Hoja.leer('columnas: A1 | Qué = foo(A1)\nfila: 2')!;
     expect(z.avisos.single, contains('Qué'));
@@ -116,20 +116,20 @@ void main() {
     // Una celda cambiada a mano no se pierde al pedir otro cambio.
     final w = x.escribe(1, 3, '=5');
     expect(w.guion, contains('fila: Manzanas | 2,40 € | 3 | =5'));
-    expect(Hoja.leer(w.guion)!.celdas, w.celdas);
+    expect(Hoja.leer(w.guion)!.celdas.tabla, w.celdas.tabla);
   });
 
   test('añadir y quitar filas y columnas no descoloca las fórmulas', () {
     final x = Hoja.leer(guion)!;
     final mas = x.conFila(3).escribe(3, 1, '10 €').escribe(3, 2, '1');
-    expect(mas.celdas[3][3], '=B4 * C4');
-    expect(mas.celdas[4][3], '=SUMA(D2:D4)');
+    expect(mas.celdas.tabla[3][3], '=B4 * C4');
+    expect(mas.celdas.tabla[4][3], '=SUMA(D2:D4)');
     expect(mas.visto(4, 3), '22,70 €');
-    expect(mas.sinFila(3).celdas, x.celdas);
-    expect(x.sinFila(1).celdas[1][3], '=B2 * C2');
-    expect(x.sinFila(1).celdas[2][3], '=SUMA(D2:D2)');
-    expect(x.conColumna(1).celdas[1][4], '=C2 * D2');
-    expect(x.conColumna(1).sinColumna(1).celdas, x.celdas);
+    expect(mas.sinFila(3).celdas.tabla, x.celdas.tabla);
+    expect(x.sinFila(1).celdas.tabla[1][3], '=B2 * C2');
+    expect(x.sinFila(1).celdas.tabla[2][3], '=SUMA(D2:D2)');
+    expect(x.conColumna(1).celdas.tabla[1][4], '=C2 * D2');
+    expect(x.conColumna(1).sinColumna(1).celdas.tabla, x.celdas.tabla);
     expect(x.sinColumna(1).visto(1, 2), '#¡REF!');
     final y = h([
       ['a', 'b'],
@@ -137,7 +137,7 @@ void main() {
       ['2', ''],
       ['3', '']
     ]).copiaAbajo(1, 1);
-    expect(y.celdas[3][1], r'=A4 * $A$2');
+    expect(y.celdas.tabla[3][1], r'=A4 * $A$2');
     expect(y.escribe(9, 3, 'x').filas, 10);
   });
 
@@ -170,7 +170,7 @@ void main() {
       for (var f = 0; f < x.filas; f++)
         [for (var c = 0; c < x.columnas; c++) x.visto(f, c)]
     ]);
-    expect(y.celdas[1][3], '=B2 * C2');
+    expect(y.celdas.tabla[1][3], '=B2 * C2');
   });
 
   const texto =

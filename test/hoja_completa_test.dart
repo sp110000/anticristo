@@ -137,9 +137,9 @@ void main() {
     final y = x
         .rellena(const Zona(0, 0, 1, 0), const Zona(0, 0, 4, 0))
         .rellena(const Zona(0, 1, 0, 5), const Zona(0, 1, 4, 5));
-    expect([for (var f = 0; f < 5; f++) y.celdas[f][0]], ['1', '3', '5', '7', '9']);
-    expect(y.celdas[4].sublist(1, 6), ['viernes', '05/01/2026', 'Sala 5', 'May', '=A5 * 2']);
-    expect(x.rellena(const Zona(0, 0, 0, 0), const Zona(0, 0, 0, 2)).celdas[0].take(3), ['1', '1', '1']);
+    expect([for (var f = 0; f < 5; f++) y.celdas.tabla[f][0]], ['1', '3', '5', '7', '9']);
+    expect(y.celdas.tabla[4].sublist(1, 6), ['viernes', '05/01/2026', 'Sala 5', 'May', '=A5 * 2']);
+    expect(x.rellena(const Zona(0, 0, 0, 0), const Zona(0, 0, 0, 2)).celdas.tabla[0].take(3), ['1', '1', '1']);
   });
 
   test('ordenar, quitar repetidas, filtrar y copiar', () {
@@ -151,17 +151,17 @@ void main() {
       ['b', '2', '=B5*2'],
     ]).formatea(const Zona.celda(3, 0), (f) => f.con(fondo: 0xFF0000));
     final o = x.ordena(const Zona(0, 0, 4, 2), [(1, false)]);
-    expect([for (final f in o.celdas) f.join('|')], ['n|v|doble', 'a|10|=B2 * 2', 'b|2|=B3 * 2', 'b|2|=B4 * 2', '||']);
+    expect([for (final f in o.celdas.tabla) f.join('|')], ['n|v|doble', 'a|10|=B2 * 2', 'b|2|=B3 * 2', 'b|2|=B4 * 2']);
     expect(o.formato(1, 0).fondo, 0xFF0000);
-    expect(o.sinRepetidas(const Zona(0, 0, 4, 2)).filas, 4);
+    expect(o.sinRepetidas(const Zona(0, 0, 4, 2)).filas, 3);
     final f = x.con(filtro: const Zona(0, 0, 4, 2), filtrados: {0: {'b', ''}});
-    expect(f.filasVistas, [0, 3]);
+    expect([for (var i = 0; i < 4; i++) if (f.seVe(i)) i], [0, 3]);
     expect(f.recorta(const Zona(0, 0, 4, 1)).texto, 'n\tv\na\t10');
     final p = x.pega(x.recorta(const Zona(1, 1, 1, 2)), const Zona.celda(5, 3));
-    expect(p.celdas[5][4], '=D6 * 2');
-    expect(x.pega(x.recorta(const Zona(1, 2, 1, 2)), const Zona.celda(6, 0), que: 'valores').celdas[6][0], '4');
-    expect(x.pega(x.recorta(const Zona(0, 0, 1, 1)), const Zona.celda(6, 0), gira: true).celdas[7], ['v', '2', '']);
-    expect(x.pegaTexto('1\t2\n3\t4\n', 0, 0).celdas[1].take(2), ['3', '4']);
+    expect(p.celdas.tabla[5][4], '=D6 * 2');
+    expect(x.pega(x.recorta(const Zona(1, 2, 1, 2)), const Zona.celda(6, 0), que: 'valores').celdas.tabla[6][0], '4');
+    expect(x.pega(x.recorta(const Zona(0, 0, 1, 1)), const Zona.celda(6, 0), gira: true).celdas.tabla[7], ['v', '2', '']);
+    expect(x.pegaTexto('1\t2\n3\t4\n', 0, 0).celdas.tabla[1].take(2), ['3', '4']);
   });
 
   test('varias hojas: se citan, se renombran y al poner filas todo la sigue', () {
@@ -172,10 +172,10 @@ void main() {
     expect(l.hoja.visto(0, 0), '725,5');
     expect(l.hoja.visto(1, 0), '726,5');
     l = l.ver(0).lineas(true, 1, 2).ver(1);
-    expect(l.hoja.celdas[0], ['=SUMA(Datos!C4:C7)', '=Datos!A4']);
+    expect(l.hoja.celdas.tabla[0], ['=SUMA(Datos!C4:C7)', '=Datos!A4']);
     expect(l.hoja.visto(0, 1), 'Ana');
     l = l.ver(0).renombra('Ventas 2026');
-    expect(l.hojas[1].celdas[0][1], "='Ventas 2026'!A4");
+    expect(l.hojas[1].celdas.tabla[0][1], "='Ventas 2026'!A4");
     expect(l.hojas[1].visto(0, 0), '725,5');
     expect(l.quita().hoja.visto(0, 0), '#¡REF!');
     final v = Libro.abrir(l.xlsx(), 'x');
@@ -183,7 +183,7 @@ void main() {
     expect(v.hojas[1].visto(0, 0), '725,5');
     final r = l.reemplaza('norte', 'Oeste', soloHoja: false);
     expect(r.cuantas, 2);
-    expect(r.libro.hojas[0].celdas[3][1], 'Oeste');
+    expect(r.libro.hojas[0].celdas.tabla[3][1], 'Oeste');
   });
 
   test('quitar varias filas ajusta uniones, formatos, filtro y rangos', () {
@@ -212,14 +212,14 @@ void main() {
         .formatea(const Zona.celda(1, 2), (_) => azul)
         .une(const Zona(6, 0, 7, 2))
         .con(
-            anchos: {0: 180},
-            altos: {2: 60},
+            anchos: Tramos<double?>.todo(maxColumnasHoja, null).pon(0, 0, 180),
+            altos: Tramos<double?>.todo(maxFilasHoja, null).pon(2, 2, 60),
             notas: {Hoja.clave(1, 0): 'Una nota & más'},
-            listas: {Hoja.clave(1, 1): ['Norte', 'Sur']},
+            listas: Capa<List<String>?>(null).cambia(const Zona.celda(1, 1), (_) => ['Norte', 'Sur']),
             filasFijas: 1,
             columnasFijas: 1,
             colorPestana: 0x2E7D32,
-            columnasOcultas: {4},
+            columnasOcultas: Tramos.todo(maxColumnasHoja, false).pon(4, 4, true),
             filtro: const Zona(0, 0, 4, 3),
             filtrados: {1: {'Sur'}},
             condiciones: const [
@@ -241,12 +241,12 @@ void main() {
     expect(y.anchos[0], closeTo(180, 1));
     expect(y.altos[2], closeTo(60, 1));
     expect(y.notas, conJuntos.notas);
-    expect(y.listas, conJuntos.listas);
+    expect([y.listas.en(1, 1), y.listas.en(0, 1), y.listas.en(2, 1)], [['Norte', 'Sur'], null, null]);
     expect((y.filasFijas, y.columnasFijas, y.colorPestana), (1, 1, 0x2E7D32));
-    expect(y.columnasOcultas, {4});
-    expect(y.filasOcultas, isEmpty);
+    expect(y.columnasOcultas, conJuntos.columnasOcultas);
+    expect(y.filasOcultas.uniforme, isTrue);
     expect(y.filtrados, {1: {'Sur'}});
-    expect(y.filasVistas.contains(2), isFalse);
+    expect(y.seVe(2), isFalse);
     expect([for (final c in y.condiciones) (c.zona, c.regla, c.a, c.b, c.color)],
         [for (final c in conJuntos.condiciones) (c.zona, c.regla, c.a, c.b, c.color)]);
     final g = y.graficos.single;
@@ -260,12 +260,12 @@ void main() {
     // Guardar lo abierto da lo mismo otra vez.
     final z = Libro.abrir(Libro.abrir(bytes, 'x').xlsx(), 'x').hojas.first;
     expect(z.formatos, y.formatos);
-    expect(z.celdas, y.celdas);
+    expect(z.celdas.tabla, y.celdas.tabla);
   });
 
   test('un CSV se abre con su separador y no ejecuta nada', () {
     final l = Libro.deCsv(utf8.encode('a;b\r\n"x;y ""z""";=1+1\r\n2,5;'), 'd');
-    expect(l.hoja.celdas[1], ['x;y "z"', "'=1+1"]);
+    expect(l.hoja.celdas.tabla[1], ['x;y "z"', "'=1+1"]);
     expect(l.hoja.visto(1, 1), '=1+1');
     expect(l.hoja.valor(2, 0), 2.5);
   });

@@ -320,7 +320,7 @@ void main() {
     corta = true;
     guion = 'columnas: A | B\nfila: 9 | 9\n';
     await pide(t, 'y', 'Cambiar');
-    expect(t.widget<EditorHoja>(find.byType(EditorHoja)).hoja.celdas,
+    expect(t.widget<EditorHoja>(find.byType(EditorHoja)).hoja.celdas.tabla,
         hasLength(3));
     expect(find.textContaining('no se ha tocado nada'), findsOneWidget);
   });

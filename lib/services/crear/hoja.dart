@@ -21,51 +21,9 @@ import 'formula.dart';
 import 'funciones.dart';
 import 'grafico.dart';
 import 'libro.dart';
+import 'rejilla.dart';
 
-/// Un rectángulo de celdas, con los bordes dentro.
-class Zona {
-  final int f1, c1, f2, c2;
-  const Zona(this.f1, this.c1, this.f2, this.c2);
-  factory Zona.entre(int fa, int ca, int fb, int cb) => Zona(
-      math.min(fa, fb), math.min(ca, cb), math.max(fa, fb), math.max(ca, cb));
-  const Zona.celda(int f, int c) : this(f, c, f, c);
-  int get alto => f2 - f1 + 1;
-  int get ancho => c2 - c1 + 1;
-  bool get unica => alto == 1 && ancho == 1;
-  bool tiene(int f, int c) => f >= f1 && f <= f2 && c >= c1 && c <= c2;
-  bool toca(Zona o) => f1 <= o.f2 && o.f1 <= f2 && c1 <= o.c2 && o.c1 <= c2;
-  Zona con(Zona o) => Zona(math.min(f1, o.f1), math.min(c1, o.c1),
-      math.max(f2, o.f2), math.max(c2, o.c2));
-  Iterable<(int, int)> get celdas sync* {
-    for (var f = f1; f <= f2; f++) {
-      for (var c = c1; c <= c2; c++) {
-        yield (f, c);
-      }
-    }
-  }
-
-  String get texto => unica
-      ? '${letraColumna(c1)}${f1 + 1}'
-      : '${letraColumna(c1)}${f1 + 1}:${letraColumna(c2)}${f2 + 1}';
-  static Zona? lee(String s) {
-    final n = Nodo.lee(s.replaceAll(r'$', ''));
-    return switch (n) {
-      Ref r => Zona.celda(r.fila, r.columna),
-      Rango r => Zona.entre(r.a.fila, r.a.columna, r.b.fila, r.b.columna),
-      _ => null
-    };
-  }
-
-  @override
-  bool operator ==(Object other) =>
-      other is Zona &&
-      f1 == other.f1 &&
-      c1 == other.c1 &&
-      f2 == other.f2 &&
-      c2 == other.c2;
-  @override
-  int get hashCode => Object.hash(f1, c1, f2, c2);
-}
+export 'rejilla.dart';
 
 /// Cómo se ve una celda. Los bordes son una suma: 1 arriba, 2 derecha, 4 abajo, 8 izquierda.
 class FormatoCelda {
@@ -197,37 +155,85 @@ class Condicion {
   const Condicion(this.zona, this.regla, this.a, this.b, this.color);
 }
 
+/// Lo copiado: de qué hoja, qué zona y qué filas de ella (sin las que esconde un filtro).
+/// La hoja no cambia, así que basta con recordarla.
 class Recorte {
+  final Hoja hoja;
   final Zona zona;
-  final List<List<String>> celdas, vistas;
-  final List<List<FormatoCelda>> formatos;
+  final List<int>? _filas;
   final bool cortado;
-  const Recorte(this.zona, this.celdas, this.vistas, this.formatos,
-      {this.cortado = false});
+  Recorte(this.hoja, this.zona, this._filas, {this.cortado = false});
+
+  int get alto => _filas?.length ?? zona.alto;
+  int get ancho => zona.ancho;
+  int fila(int i) => _filas?[i] ?? zona.f1 + i;
+
+  /// Las celdas escritas, contando desde la esquina.
+  Iterable<(int, int, String)> get escritas sync* {
+    final l = _filas;
+    if (l == null) {
+      for (final (f, c, t) in hoja.escritas(zona)) {
+        yield (f - zona.f1, c - zona.c1, t);
+      }
+      return;
+    }
+    for (final (i, f) in l.indexed) {
+      for (final (c, t) in hoja.celdas.fila(f).entre(zona.c1, zona.c2)) {
+        yield (i, c - zona.c1, t);
+      }
+    }
+  }
+
+  /// Los formatos, por trozos, contando desde la esquina.
+  Iterable<(Zona, FormatoCelda)> get formatos sync* {
+    Zona en(Zona z, int f) =>
+        Zona(z.f1 - f, z.c1 - zona.c1, z.f2 - f, z.c2 - zona.c1);
+    final l = _filas;
+    if (l == null) {
+      for (final (z, v) in hoja.formatos.trozos(zona)) {
+        yield (en(z, zona.f1), v);
+      }
+      return;
+    }
+    for (final (i, f) in l.indexed) {
+      for (final (z, v) in hoja.formatos.trozos(Zona(f, zona.c1, f, zona.c2))) {
+        yield (en(z, f - i), v);
+      }
+    }
+  }
 
   /// Para pegarlo en otro programa.
-  String get texto => vistas.map((f) => f.join('\t')).join('\n');
+  late final String texto = () {
+    final u = hoja.enUso(zona);
+    return [
+      for (var i = 0; i < alto && fila(i) <= u.f2; i++)
+        [for (var c = u.c1; c <= u.c2; c++) hoja.visto(fila(i), c)].join('\t')
+    ].join('\n');
+  }();
 }
 
-class Hoja {
+class Hoja implements Lector {
   final String titulo;
 
-  /// Rectangular: todas las filas tienen las mismas columnas.
-  final List<List<String>> celdas;
+  /// Lo escrito. La hoja sigue más allá, hasta [maxFilasHoja] y [maxColumnasHoja].
+  final Celdas celdas;
   final List<String> avisos;
 
-  /// Lo que no es lo normal, por celda (`fila * maxColumnasHoja + columna`).
-  final Map<int, FormatoCelda> formatos;
+  final Capa<FormatoCelda> formatos;
+
+  /// Por celda, con su [clave].
   final Map<int, String> notas;
 
   /// Lo que se puede elegir en una celda.
-  final Map<int, List<String>> listas;
-  final Map<int, double> anchos, altos;
+  final Capa<List<String>?> listas;
+
+  /// Lo que mide cada columna y cada fila, si se ha puesto a mano.
+  final Tramos<double?> anchos, altos;
   final List<Zona> uniones;
   final int filasFijas, columnasFijas;
 
   /// Filas y columnas escondidas a mano.
-  final Set<int> filasOcultas, columnasOcultas;
+  final Tramos<bool> filasOcultas, columnasOcultas;
 
   /// La fila de cabecera y lo que abarca. En [filtrados], lo que NO se enseña.
   final Zona? filtro;
@@ -241,55 +247,63 @@ class Hoja {
 
   Hoja._(this.titulo, this.celdas,
       {this.avisos = const [],
-      this.formatos = const {},
+      Capa<FormatoCelda>? formatos,
       this.notas = const {},
-      this.listas = const {},
-      this.anchos = const {},
-      this.altos = const {},
+      Capa<List<String>?>? listas,
+      Tramos<double?>? anchos,
+      Tramos<double?>? altos,
       this.uniones = const [],
       this.filasFijas = 0,
       this.columnasFijas = 0,
-      this.filasOcultas = const {},
-      this.columnasOcultas = const {},
+      Tramos<bool>? filasOcultas,
+      Tramos<bool>? columnasOcultas,
       this.filtro,
       this.filtrados = const {},
       this.graficos = const [],
       this.condiciones = const [],
-      this.colorPestana});
+      this.colorPestana})
+      : formatos = formatos ?? _sinFormato,
+        listas = listas ?? _sinListas,
+        anchos = anchos ?? _sinAnchos,
+        altos = altos ?? _sinAltos,
+        filasOcultas = filasOcultas ?? _filasTodas,
+        columnasOcultas = columnasOcultas ?? _columnasTodas;
+
+  static final _sinFormato = Capa<FormatoCelda>(FormatoCelda.liso);
+  static final _sinListas = Capa<List<String>?>(null);
+  static final _sinAnchos = Tramos<double?>.todo(maxColumnasHoja, null);
+  static final _sinAltos = Tramos<double?>.todo(maxFilasHoja, null);
+  static final _filasTodas = Tramos.todo(maxFilasHoja, false);
+  static final _columnasTodas = Tramos.todo(maxColumnasHoja, false);
 
   factory Hoja(String titulo, List<List<String>> filas,
-      [List<String> avisos = const []]) {
-    final n = filas
-        .fold(1, (m, f) => math.max(m, f.length))
-        .clamp(1, maxColumnasHoja);
-    return Hoja._(
-        titulo,
-        [
-          for (final f
-              in filas.isEmpty ? [<String>[]] : filas.take(maxFilasHoja))
-            [for (var c = 0; c < n; c++) c < f.length ? f[c].trim() : '']
-        ],
-        avisos: avisos);
-  }
+          [List<String> avisos = const []]) =>
+      Hoja.celdas(
+          titulo,
+          Celdas.de(filas.indexed.map(
+              (e) => (e.$1, FilaCeldas([for (final t in e.$2) t.trim()])))),
+          avisos: avisos);
+  Hoja.celdas(String titulo, Celdas celdas, {List<String> avisos = const []})
+      : this._(titulo, celdas, avisos: avisos);
 
   factory Hoja.vacia([String nombre = 'Hoja 1']) =>
-      Hoja(nombre, List.filled(40, List.filled(12, '')));
+      Hoja.celdas(nombre, Celdas());
 
   static const _nada = Object();
   Hoja con(
           {String? titulo,
-          List<List<String>>? celdas,
+          Celdas? celdas,
           List<String>? avisos,
-          Map<int, FormatoCelda>? formatos,
+          Capa<FormatoCelda>? formatos,
           Map<int, String>? notas,
-          Map<int, List<String>>? listas,
-          Map<int, double>? anchos,
-          Map<int, double>? altos,
+          Capa<List<String>?>? listas,
+          Tramos<double?>? anchos,
+          Tramos<double?>? altos,
           List<Zona>? uniones,
           int? filasFijas,
           int? columnasFijas,
-          Set<int>? filasOcultas,
-          Set<int>? columnasOcultas,
+          Tramos<bool>? filasOcultas,
+          Tramos<bool>? columnasOcultas,
           Object? filtro = _nada,
           Map<int, Set<String>>? filtrados,
           List<GraficoHoja>? graficos,
@@ -316,24 +330,20 @@ class Hoja {
               : colorPestana as int?)
         ..libro = libro;
 
-  int get filas => celdas.length;
-  int get columnas => celdas.first.length;
-  Zona get todo => Zona(0, 0, filas - 1, columnas - 1);
-  static int clave(int f, int c) => f * maxColumnasHoja + c;
-
   /// Hasta dónde hay algo escrito.
-  late final Zona? usada = () {
-    var f2 = -1, c2 = -1;
-    for (var f = 0; f < filas; f++) {
-      for (var c = 0; c < columnas; c++) {
-        if (celdas[f][c].isNotEmpty) {
-          f2 = f;
-          if (c > c2) c2 = c;
-        }
-      }
-    }
-    return f2 < 0 ? null : Zona(0, 0, f2, c2);
-  }();
+  int get filas => celdas.filas;
+  int get columnas => celdas.columnas;
+  Zona? get usada => filas == 0 ? null : Zona(0, 0, filas - 1, columnas - 1);
+  String texto(int f, int c) => celdas.en(f, c);
+  Iterable<(int, int, String)> escritas(Zona z) => celdas.zona(z);
+  static int clave(int f, int c) => claveCelda(f, c);
+
+  /// De unas columnas o filas enteras, la parte con datos.
+  Zona enUso(Zona z) => Zona(
+      z.f1,
+      z.c1,
+      z.deColumnas ? math.max(z.f1, filas - 1) : z.f2,
+      z.deFilas ? math.max(z.c1, columnas - 1) : z.c2);
 
   static const instrucciones = '''
 Escribes hojas de cálculo. Usa el idioma de la petición. Responde solo con este formato, sin nada más:
@@ -503,13 +513,17 @@ ${GramaticaCode.pienso}
       }
     }
     final h = Hoja(titulo.isEmpty ? 'Hoja' : titulo, r, avisos);
-    return h.con(filasFijas: 1, formatos: {
-      for (var c = 0; c < h.columnas; c++) c: FormatoCelda.cabecera,
-      for (var f = datos.length + 1; f < h.filas; f++)
-        for (var c = 0; c < h.columnas; c++)
-          clave(f, c):
+    final ancho = h.columnas - 1;
+    return h.con(
+        filasFijas: 1,
+        formatos: h.formatos.conTrozos([
+          (Zona(0, 0, 0, ancho), FormatoCelda.cabecera),
+          if (h.filas > datos.length + 1)
+            (
+              Zona(datos.length + 1, 0, h.filas - 1, ancho),
               const FormatoCelda(letra: Letra(negrita: true), bordes: 1)
-    });
+            )
+        ]));
   }
 
   static int? _masLarga(List<String> nombres, String en) {
@@ -528,16 +542,12 @@ ${GramaticaCode.pienso}
   /// El guion que da esta misma hoja: las columnas con la misma cuenta en todas las
   /// filas, por su nombre; lo demás, celda a celda.
   String get guion {
-    // Las columnas vacías del final no son parte de la tabla.
-    final columnas = (usada?.c2 ?? 0) + 1;
-    var ultima = filas - 1;
-    while (ultima > 0 && celdas[ultima].every((c) => c.isEmpty)) {
-      ultima--;
-    }
+    final columnas = math.max(1, this.columnas);
+    var ultima = math.max(0, filas - 1);
     // Las filas de totales, desde abajo.
     final totales = <String>[];
     while (ultima > 1) {
-      final f = celdas[ultima];
+      final f = celdas.fila(ultima);
       final suyos = <String>[];
       var vale = true;
       for (var c = 0; c < columnas && vale; c++) {
@@ -550,8 +560,8 @@ ${GramaticaCode.pienso}
                 b.fila >= ultima - _totales.length) {
           final k =
               _totales.entries.where((e) => e.value.$1 == nombre).firstOrNull;
-          vale = k != null && celdas[0][c].isNotEmpty;
-          if (vale) suyos.add('total: ${celdas[0][c]} ${k.key}');
+          vale = k != null && texto(0, c).isNotEmpty;
+          if (vale) suyos.add('total: ${texto(0, c)} ${k.key}');
         } else {
           vale = f[c].isEmpty ||
               (c == 0 && _totales.values.any((t) => t.$2 == f[c]));
@@ -573,12 +583,12 @@ ${GramaticaCode.pienso}
                     (x.fila != f ||
                         x.hoja != null ||
                         x.columna >= columnas ||
-                        celdas[0][x.columna].isEmpty))) {
+                        texto(0, x.columna).isEmpty))) {
           comun = null;
           break;
         }
         final t = n
-            .cambia((x) => x is Ref ? _Nombre(celdas[0][x.columna]) : x)
+            .cambia((x) => x is Ref ? _Nombre(texto(0, x.columna)) : x)
             .escrita(ingles: false);
         if (comun != null && comun != t) {
           comun = null;
@@ -593,13 +603,13 @@ ${GramaticaCode.pienso}
       'columnas: ${[
         for (var c = 0; c < columnas; c++)
           cuentas.containsKey(c)
-              ? '${celdas[0][c]} = ${cuentas[c]}'
-              : celdas[0][c]
+              ? '${texto(0, c)} = ${cuentas[c]}'
+              : texto(0, c)
       ].join(' | ')}',
       for (var f = 1; f <= ultima; f++)
         'fila: ${[
           for (var c = 0; c < columnas; c++)
-            if (!cuentas.containsKey(c)) celdas[f][c]
+            if (!cuentas.containsKey(c)) texto(f, c)
         ].join(' | ')}',
       ...totales,
     ].join('\n');
@@ -607,18 +617,37 @@ ${GramaticaCode.pienso}
 
   // ─────────────────────────────── Cálculo ───────────────────────────────
 
-  static const _sinLeer = Object();
-  final _nodos = <int, Nodo?>{};
-  late final _valores = List<List<Object?>?>.filled(filas, null);
+  /// Lo que dan las fórmulas ya calculadas.
+  final _valores = <int, Object?>{};
   final _enCurso = <int>{};
   static var _hondo = 0;
 
   /// La fórmula de una celda, o `null` si no lo es.
-  Nodo? nodo(int f, int c) {
-    final t = celdas[f][c];
-    if (!t.startsWith('=')) return null;
-    return _nodos.putIfAbsent(clave(f, c), () => Nodo.lee(t));
+  Nodo? nodo(int f, int c) =>
+      f < 0 || c < 0 ? null : _nodoDe(celdas.fila(f).leida(c));
+  static Nodo? _nodoDe(Object? v) => v is Nodo ? v : null;
+
+  @override
+  Object? call(int f, int c, [String? otra]) => valor(f, c, otra);
+  @override
+  (int, int) hasta([String? otra]) {
+    final h = otra == null ? this : libro?.porNombre(otra);
+    return h == null ? (1, 1) : (h.filas, h.columnas);
   }
+
+  @override
+  Iterable<(int, int, Object?)> llenas(int f1, int c1, int f2, int c2,
+      [String? otra]) {
+    if (otra != null) {
+      final h = libro?.porNombre(otra);
+      return h == null ? [(f1, c1, ErrorHoja.ref)] : h.llenas(f1, c1, f2, c2);
+    }
+    return escritas(Zona(f1, c1, f2, c2))
+        .map((x) => (x.$1, x.$2, valor(x.$1, x.$2)));
+  }
+
+  late final _conTexto = formatos.columnas.valores
+      .any((x) => x.valores.any((v) => v.numero == '@'));
 
   /// Lo que vale: `null`, `double`, `String`, `bool` o [ErrorHoja].
   Object? valor(int f, int c, [String? otra]) {
@@ -627,26 +656,21 @@ ${GramaticaCode.pienso}
       return h == null ? ErrorHoja.ref : h.valor(f, c);
     }
     if (f < 0 || c < 0) return ErrorHoja.ref;
-    if (f >= filas || c >= columnas) return null;
-    // Lo que no es fórmula también se guarda: una suma acumulada vuelve a leer
-    // la columna entera en cada fila.
-    final fila = _valores[f] ??= List.filled(columnas, _sinLeer);
-    final ya = fila[c];
-    if (!identical(ya, _sinLeer)) return ya;
-    final t = celdas[f][c];
-    if (t.isEmpty) return fila[c] = null;
-    if (!t.startsWith('=')) {
-      // «'007» y las celdas con formato de texto se quedan como están.
-      if (t.startsWith("'")) return fila[c] = t.substring(1);
-      if (formatos[clave(f, c)]?.numero == '@') return fila[c] = t;
-      return fila[c] = switch (t.toUpperCase()) {
-        'VERDADERO' => true,
-        'FALSO' => false,
-        _ => leerNumero(t)?.valor ?? leerFecha(t)?.valor ?? t
-      };
+    final fila = celdas.fila(f);
+    final v0 = fila.leida(c);
+    if (v0 is! Nodo) {
+      if (v0 is! ErrorHoja && v0 != null && _conTexto) {
+        // Las celdas con formato de texto se quedan como están.
+        if (formato(f, c).numero == '@') {
+          final t = fila[c];
+          return t.startsWith("'") ? t.substring(1) : t;
+        }
+      }
+      return v0;
     }
-    final n = nodo(f, c);
-    if (n == null) return fila[c] = ErrorHoja.formula;
+    final n = v0;
+    final ya = _valores[clave(f, c)];
+    if (ya != null) return ya;
     final k = clave(f, c);
     // Una cadena larguísima de celdas agotaría la pila.
     if (_hondo > 900 || !_enCurso.add(k)) return ErrorHoja.ciclo;
@@ -655,23 +679,23 @@ ${GramaticaCode.pienso}
     celdaEnCurso = (f, c);
     Object? v;
     try {
-      v = n.valor(valor);
+      v = n.valor(this);
     } finally {
       celdaEnCurso = antes;
       _hondo--;
       _enCurso.remove(k);
     }
-    return fila[c] = v ?? 0.0;
+    return _valores[k] = v ?? 0.0;
   }
 
   /// € o %: el de la celda o el de la primera que usa su fórmula.
   String unidad(int f, int c, [int hondo = 0]) {
-    if (f < 0 || c < 0 || f >= filas || c >= columnas || hondo > 20) return '';
+    if (f < 0 || c < 0 || hondo > 20) return '';
     final n = nodo(f, c);
     if (n == null) {
-      final propia = leerNumero(celdas[f][c])?.unidad ?? '';
-      if (propia.isNotEmpty || celdas[f][c].isEmpty) return propia;
-      final codigo = formatos[clave(f, c)]?.numero ?? '';
+      final propia = leerNumero(texto(f, c))?.unidad ?? '';
+      if (propia.isNotEmpty || texto(f, c).isEmpty) return propia;
+      final codigo = formato(f, c).numero;
       return ['€', '£', r'$'].where(codigo.contains).firstOrNull ??
           (codigo.contains('%') ? '%' : '');
     }
@@ -698,11 +722,11 @@ ${GramaticaCode.pienso}
 
   /// El formato de fecha u hora de una celda, o vacío: sumar días a una fecha da una fecha.
   String fechaDeCelda(int f, int c, [int hondo = 0]) {
-    if (f < 0 || c < 0 || f >= filas || c >= columnas || hondo > 20) return '';
-    final propio = formatos[clave(f, c)]?.numero ?? '';
+    if (f < 0 || c < 0 || hondo > 20) return '';
+    final propio = formato(f, c).numero;
     if (propio.isNotEmpty) return esFormatoFecha(propio) ? propio : '';
     final n = nodo(f, c);
-    if (n == null) return leerFecha(celdas[f][c])?.unidad ?? '';
+    if (n == null) return leerFecha(texto(f, c))?.unidad ?? '';
     String de(Nodo n) => switch (n) {
           Ref r => (r.hoja == null ? this : libro?.porNombre(r.hoja!))
                   ?.fechaDeCelda(r.fila, r.columna, hondo + 1) ??
@@ -738,14 +762,13 @@ ${GramaticaCode.pienso}
     return de(n);
   }
 
-  FormatoCelda formato(int f, int c) =>
-      formatos[clave(f, c)] ?? FormatoCelda.liso;
+  FormatoCelda formato(int f, int c) => formatos.en(f, c);
 
   /// Lo que se ve en la celda.
   String visto(int f, int c) {
-    final t = celdas[f][c];
+    final t = texto(f, c);
     if (t.isEmpty) return t;
-    final codigo = formatos[clave(f, c)]?.numero ?? '';
+    final codigo = formato(f, c).numero;
     final formula = t.startsWith('=');
     if (!formula && (codigo.isEmpty || codigo == '@')) {
       return t.startsWith("'") ? t.substring(1) : t;
@@ -778,13 +801,13 @@ ${GramaticaCode.pienso}
   int? _cumple(int i, Condicion k, Object? v) {
     if (v == null || v is ErrorHoja) return null;
     Object? lado(String s) => s.startsWith('=')
-        ? Nodo.lee(s)?.valor(valor)
+        ? Nodo.lee(s)?.valor(this)
         : leerNumero(s)?.valor ?? leerFecha(s)?.valor ?? s;
     switch (k.regla) {
       case Regla.escala:
         if (v is! double) return null;
         final (a, b) = _resumen.putIfAbsent(i, () {
-          final n = [for (final (f, c) in k.zona.celdas) valor(f, c)]
+          final n = [for (final (f, c, _) in escritas(k.zona)) valor(f, c)]
               .whereType<double>();
           return n.isEmpty
               ? (0.0, 0.0)
@@ -794,7 +817,7 @@ ${GramaticaCode.pienso}
       case Regla.repetido:
         final veces = _resumen.putIfAbsent(i, () {
           final m = <String, int>{};
-          for (final (f, c) in k.zona.celdas) {
+          for (final (f, c, _) in escritas(k.zona)) {
             final t = textoDe(valor(f, c)).toLowerCase();
             if (t.isNotEmpty) m[t] = (m[t] ?? 0) + 1;
           }
@@ -830,11 +853,24 @@ ${GramaticaCode.pienso}
     }
   }
 
-  /// Las filas que se ven, contando el filtro.
-  late final List<int> filasVistas = [
-    for (var f = 0; f < filas; f++)
-      if (!filasOcultas.contains(f) && !_filtrada(f)) f
-  ];
+  /// Las filas que no se ven, contando el filtro.
+  late final Tramos<bool> filasTapadas = () {
+    final z = filtro;
+    if (z == null || filtrados.values.every((v) => v.isEmpty)) {
+      return filasOcultas;
+    }
+    final fin = math.min(z.f2, filas - 1);
+    final m = {
+      for (var f = z.f1 + 1; f <= fin; f++)
+        if (_filtrada(f)) f: true
+    };
+    final r = filasOcultas.con(m);
+    // Debajo de los datos todas están vacías: basta mirar una.
+    return z.f2 > fin && _filtrada(math.max(fin, z.f1) + 1)
+        ? r.pon(math.max(fin, z.f1) + 1, z.f2, true)
+        : r;
+  }();
+  bool seVe(int f) => !filasTapadas[f];
   bool _filtrada(int f) {
     final z = filtro;
     if (z == null || f <= z.f1 || f > z.f2) return false;
@@ -844,33 +880,53 @@ ${GramaticaCode.pienso}
   Zona? unionDe(int f, int c) =>
       uniones.where((z) => z.tiene(f, c)).firstOrNull;
 
-  /// Los datos de un gráfico de esta hoja.
-  late final _tapadas = () {
-    final v = filasVistas.toSet();
-    return {
-      for (var f = 0; f < filas; f++)
-        if (!v.contains(f)) f
-    };
-  }();
+  final _graficos = <GraficoHoja, Grafico>{};
 
-  Grafico graficoDe(GraficoHoja g) {
+  /// Los datos de un gráfico de esta hoja. Con más puntos de los que caben en una
+  /// pantalla se quedan el mayor y el menor de cada trozo, salvo que se pida [entero].
+  Grafico graficoDe(GraficoHoja g, {bool entero = false}) =>
+      entero ? _grafico(g, true) : _graficos[g] ??= _grafico(g, false);
+  Grafico _grafico(GraficoHoja g, bool entero) {
     final z = g.datos, t = g.enFilas;
     // (a, b): a recorre las categorías; b, las series.
-    final a1 = t ? z.c1 : z.f1, a2 = t ? z.c2 : z.f2;
-    final b1 = t ? z.f1 : z.c1, b2 = t ? z.f2 : z.c2;
+    final a1 = t ? z.c1 : z.f1, b1 = t ? z.f1 : z.c1;
+    final a2 = math.min(t ? z.c2 : z.f2, (t ? columnas : filas) - 1);
+    final b2 = math.min(t ? z.f2 : z.c2, (t ? filas : columnas) - 1);
     (int, int) en(int a, int b) => t ? (b, a) : (a, b);
     String ve(int a, int b) {
       final (f, c) = en(a, b);
-      return f < filas && c < columnas ? visto(f, c) : '';
+      return visto(f, c);
     }
 
     final a0 = a1 + (g.cabecera ? 1 : 0), b0 = b1 + (g.categorias ? 1 : 0);
     // Lo escondido o filtrado no cuenta.
-    final fuera = t ? columnasOcultas : _tapadas;
-    final cuales = [
+    final fuera = t ? columnasOcultas : filasTapadas;
+    var cuales = [
       for (var a = a0; a <= a2; a++)
-        if (!fuera.contains(a)) a
+        if (!fuera[a]) a
     ];
+    if (!entero && cuales.length > 4000) {
+      final paso = cuales.length / 1000;
+      cuales = [
+        for (var k = 0; k < 1000; k++)
+          ...() {
+            final trozo = cuales.sublist((k * paso).floor(),
+                math.min(cuales.length, ((k + 1) * paso).floor()));
+            final si = <int>{};
+            for (var b = b0; b <= math.min(b2, b0 + 5); b++) {
+              int? mn, mx;
+              double x(int a) => valor(en(a, b).$1, en(a, b).$2) as double;
+              for (final a in trozo) {
+                if (valor(en(a, b).$1, en(a, b).$2) is! double) continue;
+                if (mn == null || x(a) < x(mn)) mn = a;
+                if (mx == null || x(a) > x(mx)) mx = a;
+              }
+              if (mn != null) si.addAll([mn, mx!]);
+            }
+            return si.toList()..sort();
+          }()
+      ];
+    }
     return g.estilo.con(categorias: [
       for (final a in cuales) g.categorias ? ve(a, b1) : '${a - a0 + 1}'
     ], series: [
@@ -894,53 +950,119 @@ ${GramaticaCode.pienso}
 
   // ── Tamaños, en puntos de pantalla ──
 
-  double anchoDe(int c) => anchos[c] ?? (_medidos[c] ??= _mide(c));
-  late final _medidos = <int, double>{};
-  double _mide(int c) {
-    var n = 0.0;
-    for (var f = 0; f < math.min(filas, 200); f++) {
-      if (celdas[f][c].isEmpty || unionDe(f, c) != null) continue;
+  static const anchoNormal = 88.0, altoNormal = 28.0;
+
+  double anchoDe(int c) => anchos[c] ?? _medidos[c] ?? anchoNormal;
+
+  /// El ancho de cada columna con algo, por sus primeras filas y las últimas, donde
+  /// van los totales.
+  late final Map<int, double> _medidos = () {
+    final n = <int, double>{};
+    const c2 = maxColumnasHoja - 1;
+    for (final (f, c, _) in escritas(const Zona(0, 0, 199, c2)).followedBy(
+        escritas(Zona(math.max(200, filas - 50), 0, filas - 1, c2)))) {
+      if (uniones.isNotEmpty && unionDe(f, c) != null) continue;
       final fo = formato(f, c);
-      n = math.max(
-          n,
+      n[c] = math.max(
+          n[c] ?? 0,
           visto(f, c).length *
               (fo.letra.cuerpo ?? 11) /
               11 *
               (fo.letra.esNegrita ? 1.08 : 1));
     }
-    return (n * 7.6 + 22).clamp(88.0, 300.0);
-  }
+    return n
+        .map((c, x) => MapEntry(c, (x * 7.6 + 22).clamp(anchoNormal, 300.0)));
+  }();
 
-  late final _conFormato = {
-    for (final k in formatos.keys) k ~/ maxColumnasHoja
-  };
-  double altoDe(int f) {
-    if (altos[f] case final a?) return a;
-    if (!_conFormato.contains(f)) return 28;
-    var r = 28.0;
-    for (var c = 0; c < columnas; c++) {
-      final fo = formatos[clave(f, c)];
-      if (fo == null || celdas[f][c].isEmpty) continue;
-      final cuerpo = fo.letra.cuerpo ?? 11;
-      final linea = cuerpo * 1.65;
-      var n = 1;
-      if (fo.ajusta) {
-        final caben = math.max(1, (anchoDe(c) - 12) / (cuerpo * .7));
-        n = visto(f, c)
-            .split('\n')
-            .fold(0, (a, l) => a + math.max(1, (l.length / caben).ceil()));
+  /// Las columnas con letra grande o texto en varias líneas: solo ellas cambian el
+  /// alto de sus filas.
+  late final List<(int, int, Tramos<FormatoCelda>)> _altas = [
+    for (final t in formatos.columnas.entre(0, columnas - 1))
+      if (t.$3.valores.any((v) => v.ajusta || (v.letra.cuerpo ?? 11) > 12)) t
+  ];
+
+  /// Los altos que salen de lo escrito. Cada bloque de filas recuerda los suyos.
+  late final Map<int, double> _calculados = () {
+    if (_altas.isEmpty) return const <int, double>{};
+    final ajusta = _altas.any((t) => t.$3.valores.any((v) => v.ajusta));
+    final clave = <Object?>[
+      for (final (a, b, t) in _altas) ...[
+        a,
+        t,
+        if (ajusta)
+          for (var c = a; c <= b; c++) anchoDe(c)
+      ]
+    ];
+    bool igual(List<Object?>? o) =>
+        o != null &&
+        o.length == clave.length &&
+        [for (var i = 0; i < o.length; i++) i].every((i) =>
+            identical(o[i], clave[i]) || o[i] is num && o[i] == clave[i]);
+    final r = <int, double>{};
+    for (final (k, b) in celdas.bloques.indexed) {
+      if (b == null) continue;
+      if (!igual(b.claveAltos)) {
+        final m = <int, double>{};
+        for (var i = 0; i < b.filas.length; i++) {
+          if (b.filas[i].esVacia) continue;
+          final f = k * Celdas.porBloque + i, a = _altoDe(f, b.filas[i]);
+          if (a != altoNormal) m[f] = a;
+        }
+        b.altos = m;
+        // Lo que da una fórmula puede cambiar sin que cambie la fila.
+        b.claveAltos = ajusta && b.tieneFormulas ? null : clave;
       }
-      r = math.max(r, linea * n + 8);
+      r.addAll(b.altos);
+    }
+    return r;
+  }();
+
+  double altoDe(int f) => altos[f] ?? _calculados[f] ?? altoNormal;
+  double _altoDe(int f, FilaCeldas fila) {
+    var r = altoNormal;
+    for (final (a, b, t) in _altas) {
+      final fo = t[f];
+      if (!fo.ajusta && (fo.letra.cuerpo ?? 11) <= 12) continue;
+      final cuerpo = fo.letra.cuerpo ?? 11;
+      for (final (c, _) in fila.entre(a, b)) {
+        var n = 1;
+        if (fo.ajusta) {
+          final caben = math.max(1, (anchoDe(c) - 12) / (cuerpo * .7));
+          n = visto(f, c)
+              .split('\n')
+              .fold(0, (a, l) => a + math.max(1, (l.length / caben).ceil()));
+        }
+        r = math.max(r, cuerpo * 1.65 * n + 8);
+      }
     }
     return math.min(r, 400);
   }
+
+  /// Dónde cae cada columna y cada fila.
+  late final Sitios sitiosColumnas = Sitios(Tramos.junta(
+      Tramos.junta(Tramos.todo(maxColumnasHoja, anchoNormal).con(_medidos),
+          anchos, (double a, double? b) => b ?? a),
+      columnasOcultas,
+      (double a, bool no) => no ? 0.0 : a));
+  late final Sitios sitiosFilas = Sitios(Tramos.junta(
+      Tramos.junta(Tramos.todo(maxFilasHoja, altoNormal).con(_calculados),
+          altos, (double a, double? b) => b ?? a),
+      filasTapadas,
+      (double a, bool no) => no ? 0.0 : a));
+
+  static final _soloCifras = RegExp(r'^-?\d+(,\d+)?$');
 
   /// El código con el que va un número al archivo, para que allí se vea igual.
   String codigoDeCelda(int f, int c) {
     final propio = formato(f, c).numero;
     if (propio.isNotEmpty) return propio;
+    final llana = texto(f, c);
+    if (!llana.startsWith('=') &&
+        (valor(f, c) is! double || _soloCifras.hasMatch(llana))) {
+      return '';
+    }
     if (fechaDeCelda(f, c) case final x when x.isNotEmpty) return x;
-    final u = unidad(f, c), t = celdas[f][c];
+    final u = unidad(f, c), t = texto(f, c);
     if (t.startsWith('=')) return u.isEmpty ? '' : '#,##0.00\\ "$u"';
     final n = leerNumero(t);
     if (n == null) return '';
@@ -959,18 +1081,6 @@ ${GramaticaCode.pienso}
 
   Hoja conTitulo(String t) => con(titulo: t);
 
-  /// Una copia donde se puede escribir en esas filas; las demás son las mismas.
-  List<List<String>> _abierta(int hastaFila, int hastaColumna) {
-    final n = math.min(math.max(columnas, hastaColumna + 1), maxColumnasHoja);
-    final crece = n - columnas;
-    return [
-      for (final f in celdas)
-        crece == 0 ? f : [...f, for (var i = 0; i < crece; i++) ''],
-      for (var f = filas; f <= math.min(hastaFila, maxFilasHoja - 1); f++)
-        List.filled(n, '', growable: true)
-    ];
-  }
-
   static String limpia(String texto) {
     final t = texto.trim();
     if (!t.startsWith('=')) return t;
@@ -984,54 +1094,41 @@ ${GramaticaCode.pienso}
       escribeVarias({(f, c): limpia(texto)});
 
   Hoja escribeVarias(Map<(int, int), String> que) {
-    if (que.isEmpty) return this;
-    final r = _abierta(que.keys.map((k) => k.$1).reduce(math.max),
-        que.keys.map((k) => k.$2).reduce(math.max));
-    final tocadas = <int>{};
-    que.forEach((k, t) {
-      final (f, c) = k;
-      if (f >= r.length || c >= r.first.length) return;
-      if (tocadas.add(f)) r[f] = [...r[f]];
-      r[f][c] = t;
-    });
-    return con(celdas: r);
+    final por = <int, Map<int, String>>{};
+    que.forEach((k, t) => (por[k.$1] ??= {})[k.$2] = t);
+    return conFilas(por);
   }
 
-  Hoja borra(Zona z) => escribeVarias({
-        for (final (f, c) in z.celdas)
-          if (f < filas && c < columnas && celdas[f][c].isNotEmpty) (f, c): ''
-      });
+  /// Lo mismo, ya puesto por filas.
+  Hoja conFilas(Map<int, Map<int, String>> que) =>
+      que.isEmpty ? this : con(celdas: celdas.con(que));
 
-  Hoja formatea(Zona z, FormatoCelda Function(FormatoCelda) cambia) {
-    final m = {...formatos};
-    for (final (f, c) in z.celdas) {
-      final n = cambia(formato(f, c));
-      n == FormatoCelda.liso ? m.remove(clave(f, c)) : m[clave(f, c)] = n;
+  Hoja borra(Zona z) {
+    final por = <int, Map<int, String>>{};
+    for (final (f, c, _) in escritas(z)) {
+      (por[f] ??= {})[c] = '';
     }
-    // Un número escrito con «€» y luego pasado a fecha o a porcentaje usa el formato nuevo.
-    return con(formatos: m);
+    return conFilas(por);
   }
+
+  Hoja formatea(Zona z, FormatoCelda Function(FormatoCelda) cambia) =>
+      con(formatos: formatos.cambia(z, cambia));
 
   /// Bordes de una zona: `todos`, `fuera`, `abajo`, `arriba` o `ninguno`.
   Hoja conBordes(Zona z, String cuales, {int grosor = 1, int? color}) {
-    final m = {...formatos};
-    for (final (f, c) in z.celdas) {
-      final a = formato(f, c);
-      final b = switch (cuales) {
-        'todos' => 15,
-        'ninguno' => 0,
-        'arriba' => a.bordes | (f == z.f1 ? 1 : 0),
-        'abajo' => a.bordes | (f == z.f2 ? 4 : 0),
-        _ => a.bordes |
-            (f == z.f1 ? 1 : 0) |
-            (c == z.c2 ? 2 : 0) |
-            (f == z.f2 ? 4 : 0) |
-            (c == z.c1 ? 8 : 0)
-      };
-      final n = a.con(bordes: b, grosor: grosor, colorBorde: color);
-      n == FormatoCelda.liso ? m.remove(clave(f, c)) : m[clave(f, c)] = n;
+    final todos = switch (cuales) { 'todos' => 15, 'ninguno' => 0, _ => null };
+    var r = formatos.cambia(
+        z, (a) => a.con(bordes: todos, grosor: grosor, colorBorde: color));
+    void lado(int bit, Zona donde) =>
+        r = r.cambia(donde, (a) => a.con(bordes: a.bordes | bit));
+    final fuera = cuales == 'fuera';
+    if (fuera || cuales == 'arriba') lado(1, Zona(z.f1, z.c1, z.f1, z.c2));
+    if (fuera || cuales == 'abajo') lado(4, Zona(z.f2, z.c1, z.f2, z.c2));
+    if (fuera) {
+      lado(2, Zona(z.f1, z.c2, z.f2, z.c2));
+      lado(8, Zona(z.f1, z.c1, z.f2, z.c1));
     }
-    return con(formatos: m);
+    return con(formatos: r);
   }
 
   Hoja une(Zona z) {
@@ -1041,12 +1138,8 @@ ${GramaticaCode.pienso}
         if (!u.toca(z)) u
     ];
     // Se queda lo primero que haya escrito.
-    final primera = z.celdas
-        .where((k) => k.$1 < filas && k.$2 < columnas)
-        .map((k) => celdas[k.$1][k.$2])
-        .where((t) => t.isNotEmpty)
-        .firstOrNull;
-    return borra(z).escribeVarias({(z.f1, z.c1): primera ?? ''}).con(
+    final primera = escritas(z).firstOrNull;
+    return borra(z).escribeVarias({(z.f1, z.c1): primera?.$3 ?? ''}).con(
         uniones: [...otras, z]);
   }
 
@@ -1064,8 +1157,11 @@ ${GramaticaCode.pienso}
     Ref a(Ref r) {
       final f = r.filaFija ? r.fila : r.fila + df,
           c = r.columnaFija ? r.columna : r.columna + dc;
-      if (f < 0 || c < 0) rota = true;
-      return r.en(math.max(0, f), math.max(0, c));
+      if (f < 0 || c < 0 || f >= maxFilasHoja || c >= maxColumnasHoja) {
+        rota = true;
+        return r;
+      }
+      return r.en(f, c);
     }
 
     final m = n.cambia((x) {
@@ -1083,9 +1179,7 @@ ${GramaticaCode.pienso}
   /// Copia una celda en las de debajo que estén vacías, mientras la fila tenga datos.
   Hoja copiaAbajo(int f, int c) {
     var i = f;
-    while (i + 1 < filas &&
-        celdas[i + 1][c].isEmpty &&
-        celdas[i + 1].any((t) => t.isNotEmpty)) {
+    while (texto(i + 1, c).isEmpty && !celdas.fila(i + 1).esVacia) {
       i++;
     }
     return i == f
@@ -1093,55 +1187,104 @@ ${GramaticaCode.pienso}
         : rellena(Zona.celda(f, c), Zona(f, c, i, c), serie: false);
   }
 
-  Recorte recorta(Zona z, {bool cortado = false}) {
-    String de(int f, int c, {bool visible = false}) => f < filas && c < columnas
-        ? visible
-            ? visto(f, c)
-            : celdas[f][c]
-        : '';
-    List<List<T>> tabla<T>(T Function(int, int) g) => [
-          for (var f = z.f1; f <= z.f2; f++)
-            // Lo que un filtro esconde no se copia.
-            if (cortado || filtro == null || !_filtrada(f))
-              [for (var c = z.c1; c <= z.c2; c++) g(f, c)]
-        ];
-    return Recorte(z, tabla((f, c) => de(f, c)),
-        tabla((f, c) => de(f, c, visible: true)), tabla(formato),
-        cortado: cortado);
+  /// La tabla en la que está una celda: hasta la primera fila y columna vacías.
+  Zona tabla(int f, int c) {
+    var z = Zona.celda(f, c);
+    while (true) {
+      var (f1, c1, f2, c2) = (z.f1, z.c1, z.f2, z.c2);
+      bool fila(int f) =>
+          f >= 0 && celdas.fila(f).algoEntre(math.max(0, c1 - 1), c2 + 1);
+      while (fila(f1 - 1)) {
+        f1--;
+      }
+      while (fila(f2 + 1)) {
+        f2++;
+      }
+      bool columna(int c) =>
+          c >= 0 &&
+          celdas
+              .entre(math.max(0, f1 - 1), f2 + 1)
+              .any((x) => x.$2[c].isNotEmpty);
+      while (columna(c1 - 1)) {
+        c1--;
+      }
+      while (columna(c2 + 1)) {
+        c2++;
+      }
+      final n = Zona(f1, c1, f2, c2);
+      if (n == z) return z;
+      z = n;
+    }
+  }
+
+  Recorte recorta(Zona z, {bool cortado = false}) => Recorte(
+      this,
+      z,
+      // Lo que un filtro esconde no se copia.
+      cortado || identical(filasTapadas, filasOcultas)
+          ? null
+          : [
+              for (var f = z.f1; f <= enUso(z).f2; f++)
+                if (!_filtrada(f)) f
+            ],
+      cortado: cortado);
+
+  /// Cuántas celdas escribiría [pega].
+  static int alPegar(Recorte r, Zona z, {bool gira = false}) {
+    final (a, b, alto, ancho) = _hueco(r, z, gira);
+    return r.hoja.celdas.zona(r.zona).length *
+        (alto ~/ math.max(1, a)) *
+        (ancho ~/ math.max(1, b));
+  }
+
+  static (int, int, int, int) _hueco(Recorte r, Zona z, bool gira) {
+    final a = gira ? r.ancho : r.alto, b = gira ? r.alto : r.ancho;
+    if (a == 0 || b == 0) return (a, b, 0, 0);
+    return (a, b, z.alto % a == 0 ? z.alto : a, z.ancho % b == 0 ? z.ancho : b);
   }
 
   /// Pega en [z]; si es mayor que lo copiado, lo repite. [que]: `todo`, `valores` o `formato`.
   Hoja pega(Recorte r, Zona z, {String que = 'todo', bool gira = false}) {
-    if (r.celdas.isEmpty) return this;
+    final (a, b, alto, ancho) = _hueco(r, z, gira);
+    if (alto == 0) return this;
     var h = this;
     if (r.cortado) {
       h = h.borra(r.zona).formatea(r.zona, (_) => FormatoCelda.liso);
     }
-    final a = gira ? r.celdas.first.length : r.celdas.length;
-    final b = gira ? r.celdas.length : r.celdas.first.length;
-    final alto = z.alto % a == 0 ? z.alto : a,
-        ancho = z.ancho % b == 0 ? z.ancho : b;
-    final textos = <(int, int), String>{};
-    final m = {...h.formatos};
-    for (var i = 0; i < alto; i++) {
-      for (var j = 0; j < ancho; j++) {
-        final (x, y) = gira ? (j % b, i % a) : (i % a, j % b);
-        final f = z.f1 + i, c = z.c1 + j;
-        if (f >= maxFilasHoja || c >= maxColumnasHoja) continue;
+    final destino = Zona(z.f1, z.c1, math.min(z.f1 + alto, maxFilasHoja) - 1,
+        math.min(z.c1 + ancho, maxColumnasHoja) - 1);
+    final filas = <int, Map<int, String>>{};
+    final trozos = <(Zona, FormatoCelda)>[];
+    if (que != 'formato') h = h.borra(destino);
+    // Con un solo formato no hay que ir copia a copia.
+    final suyos = que == 'valores' ? null : r.formatos.take(2).toList();
+    final uno = suyos?.length == 1;
+    if (uno) trozos.add((destino, suyos!.first.$2));
+    for (var i = z.f1; i <= destino.f2; i += a) {
+      for (var j = z.c1; j <= destino.c2; j += b) {
         if (que != 'formato') {
-          textos[(f, c)] = que == 'valores'
-              ? r.vistas[x][y]
-              : r.cortado
-                  ? r.celdas[x][y]
-                  : lleva(r.celdas[x][y], f - r.zona.f1 - x, c - r.zona.c1 - y);
+          for (final (x, y, t) in r.escritas) {
+            final f = i + (gira ? y : x), c = j + (gira ? x : y);
+            if (f >= maxFilasHoja || c >= maxColumnasHoja) continue;
+            final of = r.fila(x), oc = r.zona.c1 + y;
+            (filas[f] ??= {})[c] = que == 'valores'
+                ? r.hoja.visto(of, oc)
+                : r.cortado
+                    ? t
+                    : lleva(t, f - of, c - oc);
+          }
         }
-        if (que != 'valores') {
-          final fo = r.formatos[x][y];
-          fo == FormatoCelda.liso ? m.remove(clave(f, c)) : m[clave(f, c)] = fo;
+        if (que != 'valores' && !uno) {
+          for (final (x, v) in r.formatos) {
+            final y = gira
+                ? Zona(i + x.c1, j + x.f1, i + x.c2, j + x.f2)
+                : Zona(i + x.f1, j + x.c1, i + x.f2, j + x.c2);
+            if (y.toca(destino)) trozos.add((y.dentroDe(destino), v));
+          }
         }
       }
     }
-    return h.con(formatos: m).escribeVarias(textos);
+    return h.con(formatos: h.formatos.conTrozos(trozos)).conFilas(filas);
   }
 
   /// Lo que viene de otro programa: celdas separadas por tabuladores.
@@ -1159,8 +1302,8 @@ ${GramaticaCode.pienso}
   /// Rellena [hasta] siguiendo lo que hay en [de]: series, fechas, meses y fórmulas.
   Hoja rellena(Zona de, Zona hasta, {bool serie = true}) {
     final abajo = hasta.alto > de.alto;
-    final textos = <(int, int), String>{};
-    final m = {...formatos};
+    final textos = <int, Map<int, String>>{};
+    final m = <int, FormatoCelda>{};
     final n = abajo ? de.alto : de.ancho;
     for (var k = 0; k < (abajo ? de.ancho : de.alto); k++) {
       (int, int) sitio(int i) =>
@@ -1168,7 +1311,7 @@ ${GramaticaCode.pienso}
       final antes = abajo ? de.f1 - hasta.f1 : de.c1 - hasta.c1;
       final base = [
         for (var i = 0; i < n; i++)
-          abajo ? celdas[de.f1 + i][de.c1 + k] : celdas[de.f1 + k][de.c1 + i]
+          abajo ? texto(de.f1 + i, de.c1 + k) : texto(de.f1 + k, de.c1 + i)
       ];
       final sigue = serie ? _serie(base) : null;
       for (var i = 0; i < (abajo ? hasta.alto : hasta.ancho); i++) {
@@ -1177,14 +1320,14 @@ ${GramaticaCode.pienso}
         final (f, c) = sitio(i);
         if (f >= maxFilasHoja || c >= maxColumnasHoja) continue;
         final o = d % n;
-        textos[(f, c)] = sigue?.call(d) ??
+        (textos[f] ??= {})[c] = sigue?.call(d) ??
             lleva(base[o], abajo ? d - o : 0, abajo ? 0 : d - o);
         final (of, oc) = sitio(o + antes);
         final fo = formato(of, oc);
-        fo == FormatoCelda.liso ? m.remove(clave(f, c)) : m[clave(f, c)] = fo;
+        if (fo != formato(f, c)) m[clave(f, c)] = fo;
       }
     }
-    return con(formatos: m).escribeVarias(textos);
+    return con(formatos: formatos.con(m)).conFilas(textos);
   }
 
   static String Function(int)? _serie(List<String> b) {
@@ -1250,37 +1393,53 @@ ${GramaticaCode.pienso}
       }
       return a - b;
     });
-    final textos = <(int, int), String>{};
-    final m = {...formatos}, no = {...notas};
-    for (final (i, de) in orden.indexed) {
-      final a = f0 + i;
+    return _recoloca(z, f0, orden);
+  }
+
+  /// Quita las filas repetidas de [z]: las de debajo suben.
+  Hoja sinRepetidas(Zona z, {bool cabecera = true}) {
+    final f0 = z.f1 + (cabecera ? 1 : 0), u = enUso(z), vistas = <String>{};
+    return _recoloca(z, f0, [
+      for (var f = f0; f <= math.min(u.f2, filas - 1); f++)
+        if (vistas.add(
+            [for (var c = u.c1; c <= u.c2; c++) visto(f, c)].join('\u0000')))
+          f
+    ]);
+  }
+
+  /// Pone en [f0] y las siguientes las filas [orden]; las que sobran quedan vacías.
+  Hoja _recoloca(Zona z, int f0, List<int> orden) {
+    final c2 = math.min(z.c2, columnas - 1), fin = math.min(z.f2, filas - 1);
+    final textos = <int, Map<int, String>>{};
+    final m = <int, FormatoCelda>{}, no = {...notas};
+    // Las columnas con un solo formato de arriba abajo no hay que moverlas.
+    final conFormato = [
+      for (var c = z.c1; c <= c2; c++)
+        if (!formatos.columnas[c].igualEntre(f0, math.max(f0, fin))) c
+    ];
+    for (var a = f0; a <= fin; a++) {
+      final i = a - f0, de = i < orden.length ? orden[i] : -1;
       if (a == de) continue;
-      for (var c = z.c1; c <= math.min(z.c2, columnas - 1); c++) {
-        textos[(a, c)] = lleva(celdas[de][c], a - de, 0);
-        final fo = formato(de, c), nota = notas[clave(de, c)];
-        fo == FormatoCelda.liso ? m.remove(clave(a, c)) : m[clave(a, c)] = fo;
+      final vieja = celdas.fila(a),
+          nueva = <int, String>{
+            for (final (c, _) in vieja.entre(z.c1, c2)) c: ''
+          };
+      if (de >= 0) {
+        for (final (c, t) in celdas.fila(de).entre(z.c1, c2)) {
+          nueva[c] = lleva(t, a - de, 0);
+        }
+      }
+      textos[a] = nueva;
+      for (final c in conFormato) {
+        m[clave(a, c)] = de < 0 ? FormatoCelda.liso : formato(de, c);
+      }
+      if (notas.isEmpty) continue;
+      for (var c = z.c1; c <= c2; c++) {
+        final nota = de < 0 ? null : notas[clave(de, c)];
         nota == null ? no.remove(clave(a, c)) : no[clave(a, c)] = nota;
       }
     }
-    return con(formatos: m, notas: no).escribeVarias(textos);
-  }
-
-  /// Quita las filas repetidas de [z].
-  Hoja sinRepetidas(Zona z, {bool cabecera = true}) {
-    final vistas = <String>{};
-    var h = this;
-    for (var f = z.f1 + (cabecera ? 1 : 0), quitadas = 0;
-        f <= math.min(z.f2, filas - 1);
-        f++) {
-      final k = [
-        for (var c = z.c1; c <= math.min(z.c2, columnas - 1); c++) visto(f, c)
-      ].join('\u0000');
-      if (!vistas.add(k)) {
-        h = h.quita(true, f - quitadas, 1);
-        quitadas++;
-      }
-    }
-    return h;
+    return con(formatos: formatos.con(m), notas: no).conFilas(textos);
   }
 
   // ── Filas y columnas ──
@@ -1293,6 +1452,7 @@ ${GramaticaCode.pienso}
     final n = Nodo.lee(t);
     if (n == null) return t;
     int de(Ref r) => filas ? r.fila : r.columna;
+    final tope = (filas ? maxFilasHoja : maxColumnasHoja) - 1;
     Ref a(Ref r, int v) => filas ? r.en(v, r.columna) : r.en(r.fila, v);
     bool suya(Ref r) => r.hoja?.toLowerCase() == hoja?.toLowerCase();
     const rota = Fijo(ErrorHoja.ref);
@@ -1300,7 +1460,13 @@ ${GramaticaCode.pienso}
     return '=${n.cambia((x) {
       if (x is Ref && suya(x)) {
         final v = de(x);
-        if (cuanto > 0) return v >= en ? a(x, v + cuanto) : x;
+        if (cuanto > 0) {
+          return v < en
+              ? x
+              : v + cuanto > tope
+                  ? rota
+                  : a(x, v + cuanto);
+        }
         return v < en
             ? x
             : v < fin
@@ -1309,11 +1475,14 @@ ${GramaticaCode.pienso}
       }
       if (x is Rango && suya(x.a)) {
         final i = de(x.a), j = de(x.b);
+        // Una columna entera sigue siéndolo.
+        if (i == 0 && j == tope) return x;
         if (cuanto > 0) {
+          if (i >= en && i + cuanto > tope) return rota;
           // Una fila nueva justo debajo de lo que se suma también se suma.
           final crece = j >= en || (alarga && j == en - 1 && j > i);
-          return Rango(
-              a(x.a, i >= en ? i + cuanto : i), a(x.b, crece ? j + cuanto : j));
+          return Rango(a(x.a, i >= en ? i + cuanto : i),
+              a(x.b, crece ? math.min(tope, j + cuanto) : j));
         }
         if (i >= en && j < fin) return rota;
         return Rango(
@@ -1340,9 +1509,15 @@ ${GramaticaCode.pienso}
               : v + cuanto;
 
   Zona? _zonaTras(Zona z, bool filas, int en, int cuanto) {
+    final tope = (filas ? maxFilasHoja : maxColumnasHoja) - 1;
     (int, int)? tramo(int a, int b) {
+      if (a == 0 && b == tope) return (a, b);
       if (cuanto > 0) {
-        return (a >= en ? a + cuanto : a, b >= en ? b + cuanto : b);
+        if (a >= en && a + cuanto > tope) return null;
+        return (
+          a >= en ? a + cuanto : a,
+          b >= en ? math.min(tope, b + cuanto) : b
+        );
       }
       final fin = en - cuanto;
       if (a >= en && b < fin) return null;
@@ -1361,7 +1536,7 @@ ${GramaticaCode.pienso}
     return filas ? Zona(t.$1, z.c1, t.$2, z.c2) : Zona(z.f1, t.$1, z.f2, t.$2);
   }
 
-  Hoja _cambiado(List<List<String>> r, bool deFilas, int en, int cuanto) {
+  Hoja _cambiado(Celdas r, bool deFilas, int en, int cuanto, {int? como}) {
     Map<int, T> porCelda<T>(Map<int, T> m) => {
           for (final e in m.entries)
             if (_pasa(
@@ -1379,23 +1554,22 @@ ${GramaticaCode.pienso}
           for (final e in m.entries)
             if (_pasa(e.key, en, cuanto) case final v?) v: e.value
         };
-    Set<int> sueltas(Set<int> s) => {
-          for (final x in s)
-            if (_pasa(x, en, cuanto) case final v?) v
-        };
+    Tramos<T> tramos<T>(Tramos<T> t, T nuevo) =>
+        cuanto > 0 ? t.mete(en, cuanto, nuevo) : t.quita(en, -cuanto, t.ultimo);
     Zona? z(Zona? x) => x == null ? null : _zonaTras(x, deFilas, en, cuanto);
     final fijas = deFilas ? filasFijas : columnasFijas;
     final int nuevas =
         en < fijas ? math.max(0, fijas + math.max(cuanto, en - fijas)) : fijas;
     return con(
         celdas: r,
-        formatos: porCelda(formatos),
+        formatos: formatos.lineas(deFilas, en, cuanto, como: como),
         notas: porCelda(notas),
-        listas: porCelda(listas),
-        anchos: deFilas ? anchos : porLinea(anchos),
-        altos: deFilas ? porLinea(altos) : altos,
-        filasOcultas: deFilas ? sueltas(filasOcultas) : filasOcultas,
-        columnasOcultas: deFilas ? columnasOcultas : sueltas(columnasOcultas),
+        listas: listas.lineas(deFilas, en, cuanto),
+        anchos: deFilas ? anchos : tramos(anchos, null),
+        altos: deFilas ? tramos(altos, null) : altos,
+        filasOcultas: deFilas ? tramos(filasOcultas, false) : filasOcultas,
+        columnasOcultas:
+            deFilas ? columnasOcultas : tramos(columnasOcultas, false),
         filasFijas: deFilas ? nuevas : filasFijas,
         columnasFijas: deFilas ? columnasFijas : nuevas,
         uniones: [
@@ -1422,17 +1596,13 @@ ${GramaticaCode.pienso}
         : columnas + cuantas > maxColumnasHoja) {
       return this;
     }
-    final r = [
-      for (final f in celdas)
-        [for (final c in f) mueve(c, deFilas, en, cuantas, alarga: deFilas)]
-    ];
-    if (deFilas) {
-      r.insertAll(en, [
-        for (var i = 0; i < cuantas; i++)
-          List.filled(columnas, '', growable: true)
-      ]);
+    var r = celdas
+        .conFormulas((t) => mueve(t, deFilas, en, cuantas, alarga: deFilas))
+        .lineas(deFilas, en, cuantas);
+    if (deFilas && en >= 2) {
       // Las columnas calculadas siguen calculándose en la fila nueva.
-      for (var c = 0; en >= 2 && c < columnas; c++) {
+      final nuevas = <int, Map<int, String>>{};
+      for (final (c, _) in celdas.fila(en - 1).todas) {
         final n = nodo(en - 1, c);
         if (n == null ||
             n.dentro.any((x) =>
@@ -1442,44 +1612,24 @@ ${GramaticaCode.pienso}
           continue;
         }
         for (var i = 0; i < cuantas; i++) {
-          r[en + i][c] =
+          (nuevas[en + i] ??= {})[c] =
               '=${n.cambia((x) => x is Ref && !x.filaFija ? x.en(en + i, x.columna) : x).escrita(ingles: false)}';
         }
       }
-    } else {
-      for (final f in r) {
-        f.insertAll(en, List.filled(cuantas, ''));
-      }
+      if (nuevas.isNotEmpty) r = r.con(nuevas);
     }
-    var h = _cambiado(r, deFilas, en, cuantas);
     // La nueva se ve como la de antes, salvo si la de antes es la cabecera.
-    if (en > (deFilas ? 1 : 0)) {
-      final m = {...h.formatos};
-      for (var i = 0; i < cuantas; i++) {
-        for (var k = 0; k < (deFilas ? columnas : h.filas); k++) {
-          final de = deFilas ? clave(en - 1, k) : clave(k, en - 1);
-          if (h.formatos[de] case final fo?) {
-            m[deFilas ? clave(en + i, k) : clave(k, en + i)] = fo;
-          }
-        }
-      }
-      h = h.con(formatos: m);
-    }
-    return h;
+    return _cambiado(r, deFilas, en, cuantas,
+        como: en > (deFilas ? 1 : 0) ? en - 1 : null);
   }
 
-  Hoja quita(bool deFilas, int en, [int cuantas = 1]) {
-    if (cuantas >= (deFilas ? filas : columnas)) return this;
-    return _cambiado([
-      for (final (i, r) in celdas.indexed)
-        if (!deFilas || i < en || i >= en + cuantas)
-          [
-            for (final (j, t) in r.indexed)
-              if (deFilas || j < en || j >= en + cuantas)
-                mueve(t, deFilas, en, -cuantas)
-          ]
-    ], deFilas, en, -cuantas);
-  }
+  Hoja quita(bool deFilas, int en, [int cuantas = 1]) => _cambiado(
+      celdas
+          .lineas(deFilas, en, -cuantas)
+          .conFormulas((t) => mueve(t, deFilas, en, -cuantas)),
+      deFilas,
+      en,
+      -cuantas);
 
   Hoja conFila(int en) => pone(true, en);
   Hoja conColumna(int en) => pone(false, en);

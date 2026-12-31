@@ -119,7 +119,7 @@ class Libro extends Obra {
     if (nueva is! Libro) return nueva;
     final n = nueva.hoja, a = hoja;
     final misma = n.columnas == a.columnas ||
-        n.celdas.first.join() == a.celdas.first.join();
+        n.celdas.fila(0).todas.join() == a.celdas.fila(0).todas.join();
     return conHoja(n.con(
             titulo: hojas.length > 1 ? a.titulo : n.titulo,
             anchos: misma ? a.anchos : null,
@@ -195,31 +195,20 @@ class Libro extends Obra {
     ]);
   }
 
-  static Hoja _sigue(Hoja h, Nodo Function(Ref) f) {
-    if (!h.celdas
-        .any((r) => r.any((t) => t.startsWith('=') && t.contains('!')))) {
-      return h;
-    }
-    return h.con(celdas: [
-      for (final r in h.celdas)
-        [
-          for (final t in r)
-            if (!t.startsWith('=') || !t.contains('!'))
-              t
-            else if (Nodo.lee(t) case final n?)
-              '=${n.cambia((x) => switch (x) {
-                    Ref x => f(x),
-                    Rango x => switch (f(x.a)) {
-                        Ref a => Rango(a, x.b.deHoja(a.hoja)),
-                        final otro => otro
-                      },
-                    _ => x
-                  }).escrita(ingles: false)}'
-            else
-              t
-        ]
-    ]);
-  }
+  static Hoja _sigue(Hoja h, Nodo Function(Ref) f) =>
+      h.con(celdas: h.celdas.conFormulas((t) {
+        final n = t.contains('!') ? Nodo.lee(t) : null;
+        return n == null
+            ? t
+            : '=${n.cambia((x) => switch (x) {
+                  Ref x => f(x),
+                  Rango x => switch (f(x.a)) {
+                      Ref a => Rango(a, x.b.deHoja(a.hoja)),
+                      final otro => otro
+                    },
+                  _ => x
+                }).escrita(ingles: false)}';
+      }));
 
   /// Pone o quita filas o columnas en la hoja actual; las fórmulas de todas la siguen.
   Libro lineas(bool filas, int en, int cuantas) {
@@ -232,14 +221,11 @@ class Libro extends Obra {
       for (final (i, h) in hojas.indexed)
         if (i == actual)
           nueva
-        else if (!h.celdas
-            .any((r) => r.any((t) => t.startsWith('=') && t.contains('!'))))
-          h
         else
-          h.con(celdas: [
-            for (final r in h.celdas)
-              [for (final t in r) Hoja.mueve(t, filas, en, cuantas, hoja: n)]
-          ])
+          h.con(
+              celdas: h.celdas.conFormulas((t) => t.contains('!')
+                  ? Hoja.mueve(t, filas, en, cuantas, hoja: n)
+                  : t))
     ]);
   }
 
@@ -255,11 +241,11 @@ class Libro extends Obra {
           x
         else
           x.escribeVarias({
-            for (final (f, c) in x.todo.celdas)
-              if (x.celdas[f][c].contains(r))
+            for (final (f, c, t) in x.escritas(Zona.toda))
+              if (t.contains(r))
                 (f, c): () {
-                  n += r.allMatches(x.celdas[f][c]).length;
-                  return Hoja.limpia(x.celdas[f][c].replaceAll(r, por));
+                  n += r.allMatches(t).length;
+                  return Hoja.limpia(t.replaceAll(r, por));
                 }()
           })
     ];
@@ -284,10 +270,16 @@ class Libro extends Obra {
     String campo(String s) =>
         s.contains(RegExp('[;"\n]')) ? '"${s.replaceAll('"', '""')}"' : s;
     final u = hoja.usada;
+    // Con una celda suelta en la otra punta, cada fila acaba donde acaban sus datos.
+    final entera = hoja.filas * hoja.columnas < 50000000;
     final filas = [
       for (var f = 0; f <= (u?.f2 ?? 0); f++)
-        [for (var c = 0; c <= (u?.c2 ?? 0); c++) campo(hoja.visto(f, c))]
-            .join(';')
+        [
+          for (var c = 0;
+              c <= (entera ? (u?.c2 ?? 0) : hoja.celdas.fila(f).fin - 1);
+              c++)
+            campo(hoja.visto(f, c))
+        ].join(';')
     ];
     // Con la marca del principio, se sabe que es UTF-8.
     return utf8.encode('\uFEFF${filas.join('\r\n')}\r\n');

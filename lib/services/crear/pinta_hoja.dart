@@ -13,57 +13,13 @@ import 'hoja.dart';
 import 'lienzo.dart';
 import 'lienzo_pdf.dart';
 
-/// Dónde cae cada fila y cada columna, contando las escondidas.
-class Sitios {
-  final List<int> cuales;
-  final List<double> desde;
-  Sitios(this.cuales, double Function(int) mide) : desde = [0] {
-    for (final i in cuales) {
-      desde.add(desde.last + mide(i));
-    }
-  }
-  double get total => desde.last;
-
-  /// El puesto (no el número) que hay en [p].
-  int puesto(double p) {
-    var a = 0, b = cuales.length - 1;
-    while (a < b) {
-      final m = (a + b + 1) ~/ 2;
-      desde[m] <= p ? a = m : b = m - 1;
-    }
-    return math.max(0, a);
-  }
-
-  /// El puesto de una fila o columna; si está escondida, el siguiente.
-  int de(int i) {
-    var a = 0, b = cuales.length;
-    while (a < b) {
-      final m = (a + b) ~/ 2;
-      cuales[m] < i ? a = m + 1 : b = m;
-    }
-    return math.min(a, cuales.length - 1);
-  }
-
-  double inicio(int i) => desde[de(i)];
-  double fin(int i) {
-    final p = de(i);
-    return cuales[p] == i ? desde[p + 1] : desde[p];
-  }
-}
-
 class PintaHoja {
   static const raya = 0xD9D9D9;
   final Hoja h;
   final Sitios sx, sy;
-  PintaHoja(this.h, this.sx, this.sy);
-
-  static (Sitios, Sitios) sitios(Hoja h) => (
-        Sitios([
-          for (var c = 0; c < h.columnas; c++)
-            if (!h.columnasOcultas.contains(c)) c
-        ], h.anchoDe),
-        Sitios(h.filasVistas, h.altoDe)
-      );
+  PintaHoja(this.h)
+      : sx = h.sitiosColumnas,
+        sy = h.sitiosFilas;
 
   /// Las celdas que caen en un hueco. [dx], [dy]: qué punto de la hoja, ya a escala [z],
   /// está en su esquina. [activa]: la que se está escribiendo, con lo [escrito].
@@ -72,17 +28,15 @@ class PintaHoja {
       {(int, int)? activa, String escrito = '', bool rayas = true}) {
     double px(double v) => x + v * z - dx;
     double py(double v) => y + v * z - dy;
-    final p0 = sx.puesto(dx / z), q0 = sy.puesto(dy / z);
-    final p1 = sx.puesto((dx + w) / z), q1 = sy.puesto((dy + al) / z);
+    final cs = sx.vistas(sx.en(dx / z), sx.en((dx + w) / z)).toList();
+    final fs = sy.vistas(sy.en(dy / z), sy.en((dy + al) / z)).toList();
     // Rayas primero, y encima lo que tenga color.
-    for (var p = p0; rayas && p <= p1; p++) {
-      l.linea(px(sx.desde[p + 1]), y, px(sx.desde[p + 1]),
-          math.min(y + al, py(sy.total)),
+    for (final c in rayas ? cs : const <int>[]) {
+      l.linea(px(sx.fin(c)), y, px(sx.fin(c)), math.min(y + al, py(sy.total)),
           color: raya, grueso: .7);
     }
-    for (var q = q0; rayas && q <= q1; q++) {
-      l.linea(x, py(sy.desde[q + 1]), math.min(x + w, px(sx.total)),
-          py(sy.desde[q + 1]),
+    for (final f in rayas ? fs : const <int>[]) {
+      l.linea(x, py(sy.fin(f)), math.min(x + w, px(sx.total)), py(sy.fin(f)),
           color: raya, grueso: .7);
     }
     final pintadas = <Zona>{};
@@ -96,7 +50,7 @@ class PintaHoja {
       }
       final editando = activa == (f, c);
       final fo = h.pintado(f, c);
-      if (h.celdas[f][c].isEmpty && !editando && fo == FormatoCelda.liso) {
+      if (h.texto(f, c).isEmpty && !editando && fo == FormatoCelda.liso) {
         return;
       }
       final a = px(sx.inicio(c)), b = py(sy.inicio(f));
@@ -167,21 +121,19 @@ class PintaHoja {
         } else {
           // Un texto largo se sale por encima de las celdas vacías de al lado.
           if (alinea != Alinea.derecha) {
-            for (var p = sx.de(c) + 1;
-                p < sx.cuales.length &&
-                    fin < a + tw + margen &&
-                    h.celdas[f][sx.cuales[p]].isEmpty;
-                p++) {
-              fin = px(sx.desde[p + 1]);
+            for (var k = sx.otra(c, 1), antes = c;
+                k != antes && fin < a + tw + margen && h.texto(f, k).isEmpty;
+                antes = k, k = sx.otra(k, 1)) {
+              fin = px(sx.fin(k));
             }
           }
           if (alinea != Alinea.izquierda) {
-            for (var p = sx.de(c) - 1;
-                p >= 0 &&
+            for (var k = sx.otra(c, -1), antes = c;
+                k != antes &&
                     ini > a + cw - tw - margen &&
-                    h.celdas[f][sx.cuales[p]].isEmpty;
-                p--) {
-              ini = px(sx.desde[p]);
+                    h.texto(f, k).isEmpty;
+                antes = k, k = sx.otra(k, -1)) {
+              ini = px(sx.inicio(k));
             }
           }
         }
@@ -204,18 +156,18 @@ class PintaHoja {
               });
     }
 
-    for (var q = q0; q <= q1; q++) {
-      final f = sy.cuales[q];
-      if (py(sy.desde[q]) > y + al) break;
+    for (final f in fs) {
+      if (py(sy.inicio(f)) > y + al) break;
       // Un texto que empieza antes de lo que se ve puede llegar hasta aquí.
-      for (var p = p0 - 1; p >= math.max(0, p0 - 12); p--) {
-        if (h.celdas[f][sx.cuales[p]].isNotEmpty) {
-          celda(f, sx.cuales[p], soloTexto: true);
-          break;
+      final fila = h.celdas.fila(f);
+      if (cs.isNotEmpty && fila[cs.first].isEmpty) {
+        final c = fila.anterior(cs.first);
+        if (c >= 0 && sx.visible(c) && sx.inicio(cs.first) - sx.fin(c) < 3000) {
+          celda(f, c, soloTexto: true);
         }
       }
-      for (var p = p0; p <= p1; p++) {
-        celda(f, sx.cuales[p]);
+      for (final c in cs) {
+        celda(f, c);
       }
     }
     for (final b in bordes) {
@@ -226,7 +178,7 @@ class PintaHoja {
   /// En hojas A4, de pie o tumbadas según quepa mejor. Las filas inmovilizadas se repiten.
   static List<PaginaPdf> paginas(Hoja h) {
     final u = h.usada;
-    var (sx, sy) = sitios(h);
+    final sx = h.sitiosColumnas, sy = h.sitiosFilas;
     var ancho = 0.0, alto = 0.0;
     if (u != null) {
       ancho = sx.fin(u.c2);
@@ -247,9 +199,7 @@ class PintaHoja {
       final out = <(double, double)>[];
       var a = 0.0;
       while (a < total - .5) {
-        final i = s.puesto(a + hueco);
-        var b = s.desde[i];
-        if (a + hueco >= math.max(total, s.total)) b = total;
+        var b = a + hueco >= total ? total : s.inicio(s.en(a + hueco));
         if (b <= a + .5) b = a + hueco;
         b = math.min(b, total);
         out.add((a, b));
@@ -258,15 +208,47 @@ class PintaHoja {
       return out;
     }
 
-    final fijas = h.filasFijas == 0
-        ? 0.0
-        : math.min(sy.inicio(math.min(h.filasFijas, h.filas - 1)), al / z / 3);
-    final p = PintaHoja(h, sx, sy);
+    final fijas =
+        h.filasFijas == 0 ? 0.0 : math.min(sy.inicio(h.filasFijas), al / z / 3);
+    final p = PintaHoja(h);
     final out = <PaginaPdf>[];
     final filas = corta(sy, alto, al / z - fijas),
         columnas = corta(sx, ancho, w / z);
-    for (final (a, b) in columnas) {
+    // Dos celdas en dos esquinas no son miles de páginas en blanco.
+    final con = filas.length * columnas.length <= 400 ? null : <int>{};
+    if (con != null) {
+      int cual(List<(double, double)> l, double p) {
+        var a = 0, b = l.length - 1;
+        while (a < b) {
+          final m = (a + b + 1) ~/ 2;
+          l[m].$1 <= p ? a = m : b = m - 1;
+        }
+        return a;
+      }
+
+      final deColumna = <int, int>{};
+      for (final (f, x) in h.celdas.todas) {
+        if (!sy.visible(f)) continue;
+        final i = cual(filas, sy.inicio(f));
+        for (final (c, _) in x.todas) {
+          if (!sx.visible(c)) continue;
+          final j = deColumna[c] ??= cual(columnas, sx.inicio(c));
+          con.add(j * filas.length + i);
+        }
+      }
+      for (final g in h.graficos) {
+        for (var j = cual(columnas, g.x);
+            j <= cual(columnas, g.x + g.ancho);
+            j++) {
+          for (var i = cual(filas, g.y); i <= cual(filas, g.y + g.alto); i++) {
+            con.add(j * filas.length + i);
+          }
+        }
+      }
+    }
+    for (final (j, (a, b)) in columnas.indexed) {
       for (final (i, (c, d)) in filas.indexed) {
+        if (con != null && !con.contains(j * filas.length + i)) continue;
         out.add((
           ancho: pw,
           alto: ph,

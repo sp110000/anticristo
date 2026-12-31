@@ -65,7 +65,16 @@ class EditorHoja extends StatefulWidget {
 }
 
 class EditorHojaState extends State<EditorHoja> {
-  static const _margen = 44.0, _cabeza = 26.0;
+  static const _cabeza = 26.0;
+
+  double _altoVista = 600;
+
+  /// Lo que ocupan los números de fila: más cuanto más abajo.
+  double get _margen {
+    final n = '${_y.en((_dy + _altoVista) / _zoom) + 1}'.length;
+    return 44.0 + math.max(0, n - 4) * 8;
+  }
+
   final _barra = TextEditingController();
   final _foco = FocusNode(debugLabel: 'celda');
   final _lado = ScrollController(), _abajo = ScrollController();
@@ -83,7 +92,12 @@ class EditorHojaState extends State<EditorHoja> {
   int? _grafico;
   Recorte? _copiado;
   String? _textoCopiado;
-  late Sitios _x, _y;
+  Sitios get _x => _hoja.sitiosColumnas;
+  Sitios get _y => _hoja.sitiosFilas;
+
+  /// Hasta dónde deja mover la barra, en puntos de la hoja. Crece al acercarse: con
+  /// un millón de filas desde el principio, un dedo de barra serían miles.
+  double _finX = 0, _finY = 0;
 
   Libro get _libro => widget.libro;
   Hoja get _hoja => widget.hoja;
@@ -103,18 +117,16 @@ class EditorHojaState extends State<EditorHoja> {
     return z;
   }
 
-  /// Lo elegido, sin pasar de lo que hay en la hoja.
-  Zona get _enHoja {
-    final z = seleccion;
-    return Zona(z.f1, z.c1, math.min(z.f2, _hoja.filas - 1),
-        math.min(z.c2, _hoja.columnas - 1));
-  }
+  /// Lo elegido; de unas columnas o filas enteras, la parte con datos.
+  Zona get _enHoja => _hoja.enUso(seleccion);
 
   @override
   void initState() {
     super.initState();
-    _coloca();
-    _barra.text = _hoja.celdas[0][0];
+    _crece();
+    _lado.addListener(_alMover);
+    _abajo.addListener(_alMover);
+    _barra.text = _hoja.texto(0, 0);
   }
 
   @override
@@ -123,19 +135,45 @@ class EditorHojaState extends State<EditorHoja> {
     if (identical(oldWidget.libro, widget.libro)) return;
     if (oldWidget.libro.actual != _libro.actual) _grafico = null;
     if ((_grafico ?? -1) >= _hoja.graficos.length) _grafico = null;
-    _f = math.min(_f, _hoja.filas - 1);
-    _c = math.min(_c, _hoja.columnas - 1);
-    _f2 = math.min(_f2, _hoja.filas - 1);
-    _c2 = math.min(_c2, _hoja.columnas - 1);
-    _coloca();
+    _crece();
     if (!_sucio) _lee();
   }
 
-  void _coloca() {
-    final h = _hoja;
-    final (x, y) = PintaHoja.sitios(h);
-    _x = x;
-    _y = y;
+  static const _masAlla = 3000.0;
+
+  /// La hoja llega hasta lo escrito, lo elegido y lo que se ve, y un trozo más.
+  void _crece() {
+    final u = _hoja.usada, z = Zona.entre(_f, _c, _f2, _c2);
+    double fin(
+            Sitios s, int? dato, int sel, bool entera, double vista) =>
+        math.min(
+            s.total,
+            _masAlla +
+                math.max(vista / _zoom,
+                    math.max(s.fin(dato ?? 0), entera ? 0 : s.fin(sel))));
+    _finY = fin(_y, u?.f2, z.f2, z.deColumnas, _dy);
+    _finX = fin(_x, u?.c2, z.c2, z.deFilas, _dx);
+  }
+
+  void _alMover() {
+    bool cerca(ScrollController s, double fin, double total) =>
+        s.hasClients &&
+        fin < total &&
+        s.position.hasContentDimensions &&
+        s.offset > s.position.maxScrollExtent - 800;
+    final x = cerca(_lado, _finX, _x.total), y = cerca(_abajo, _finY, _y.total);
+    if (!x && !y) return;
+    // Cuanto más lejos, más de golpe: llegar abajo del todo no es eterno.
+    double mas(double v, double total) =>
+        math.min(total, v + math.max(_masAlla, v / 2));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() {
+        if (x) _finX = mas(_finX, _x.total);
+        if (y) _finY = mas(_finY, _y.total);
+      });
+    });
+    WidgetsBinding.instance.scheduleFrame();
   }
 
   @override
@@ -150,7 +188,7 @@ class EditorHojaState extends State<EditorHoja> {
   // ─────────────────────────────── Cambios ───────────────────────────────
 
   void _lee() {
-    final t = _hoja.celdas[_f][_c];
+    final t = _hoja.texto(_f, _c);
     if (_barra.text != t || !_sucio) {
       _barra.value = TextEditingValue(
           text: t,
@@ -166,7 +204,7 @@ class EditorHojaState extends State<EditorHoja> {
     if (!_edita || !_sucio) return _libro;
     _sucio = _dentro = false;
     final t = Hoja.limpia(_barra.text);
-    if (t == _hoja.celdas[_f][_c]) return _libro;
+    if (t == _hoja.texto(_f, _c)) return _libro;
     var h = _hoja.escribe(_f, _c, t);
     // Escrito con su moneda o su fecha en una celda que tenía otro formato: manda lo escrito.
     final u = leerNumero(t)?.unidad ?? '';
@@ -200,7 +238,7 @@ class EditorHojaState extends State<EditorHoja> {
   }
 
   void _formatea(FormatoCelda Function(FormatoCelda) f) =>
-      _con((h) => h.formatea(_enHoja, f));
+      _con((h) => h.formatea(seleccion, f));
 
   // ─────────────────────────────── Moverse ───────────────────────────────
 
@@ -210,8 +248,8 @@ class EditorHojaState extends State<EditorHoja> {
 
   void _va(int f, int c, {bool extiende = false, bool foco = true}) {
     guardaCelda();
-    f = f.clamp(0, _hoja.filas - 1);
-    c = c.clamp(0, _hoja.columnas - 1);
+    f = f.clamp(0, maxFilasHoja - 1);
+    c = c.clamp(0, maxColumnasHoja - 1);
     setState(() {
       _grafico = null;
       if (extiende) {
@@ -221,6 +259,7 @@ class EditorHojaState extends State<EditorHoja> {
         _f = _f2 = f;
         _c = _c2 = c;
       }
+      _crece();
     });
     // Lo recién escrito llega con el siguiente dibujo.
     if (!extiende) {
@@ -244,21 +283,14 @@ class EditorHojaState extends State<EditorHoja> {
 
     final h = _hoja;
     if (f >= h.filasFijas) {
-      lleva(_abajo, _y.inicio(f) * _zoom, _y.fin(f) * _zoom + _cabeza,
-          _y.desde[_fijasF] * _zoom);
+      lleva(_abajo, _y.inicio(f) * _zoom, _y.fin(f) * _zoom + _cabeza + 6,
+          _y.inicio(h.filasFijas) * _zoom);
     }
     if (c >= h.columnasFijas) {
-      lleva(_lado, _x.inicio(c) * _zoom, _x.fin(c) * _zoom + _margen,
-          _x.desde[_fijasC] * _zoom);
+      lleva(_lado, _x.inicio(c) * _zoom, _x.fin(c) * _zoom + _margen + 6,
+          _x.inicio(h.columnasFijas) * _zoom);
     }
   }
-
-  int get _fijasF => _hoja.filasFijas == 0
-      ? 0
-      : _y.cuales.where((f) => f < _hoja.filasFijas).length;
-  int get _fijasC => _hoja.columnasFijas == 0
-      ? 0
-      : _x.cuales.where((c) => c < _hoja.columnasFijas).length;
 
   /// Una celda más allá, saltando las escondidas y las unidas.
   void _paso(int df, int dc, {bool extiende = false, bool salta = false}) {
@@ -268,35 +300,29 @@ class EditorHojaState extends State<EditorHoja> {
       if (df > 0) f = u.f2;
       if (dc > 0) c = u.c2;
     }
-    bool llena(int f, int c) => _hoja.celdas[f][c].isNotEmpty;
-    int otra(Sitios s, int i, int d) =>
-        s.cuales[(s.de(i) + d).clamp(0, s.cuales.length - 1)];
-    var nf = df == 0 ? f : otra(_y, f, df), nc = dc == 0 ? c : otra(_x, c, dc);
-    if (salta) {
+    bool llena(int f, int c) => _hoja.texto(f, c).isNotEmpty;
+    var nf = df == 0 ? f : _y.otra(f, df), nc = dc == 0 ? c : _x.otra(c, dc);
+    if (salta && (nf != f || nc != c)) {
       // Hasta el borde del bloque, como con Ctrl en cualquier hoja.
-      final busca = !llena(f, c) || !llena(nf, nc);
-      while (true) {
-        final sf = df == 0 ? nf : otra(_y, nf, df),
-            sc = dc == 0 ? nc : otra(_x, nc, dc);
-        if (sf == nf && sc == nc || (busca ? llena(nf, nc) : !llena(sf, sc))) {
-          break;
+      if (llena(f, c) && llena(nf, nc)) {
+        while (true) {
+          final sf = df == 0 ? nf : _y.otra(nf, df),
+              sc = dc == 0 ? nc : _x.otra(nc, dc);
+          if (sf == nf && sc == nc || !llena(sf, sc)) break;
+          nf = sf;
+          nc = sc;
         }
-        nf = sf;
-        nc = sc;
+      } else if (df != 0) {
+        nf = _hoja.celdas.cercana(f, c, df) ?? (df > 0 ? maxFilasHoja - 1 : 0);
+        if (!_y.visible(nf)) nf = _y.otra(nf, df);
+      } else {
+        final fila = _hoja.celdas.fila(f);
+        nc = dc > 0
+            ? fila.entre(c + 1, maxColumnasHoja - 1).firstOrNull?.$1 ??
+                maxColumnasHoja - 1
+            : math.max(0, fila.anterior(c));
+        if (!_x.visible(nc)) nc = _x.otra(nc, dc);
       }
-    }
-    // Al llegar al final, la hoja crece.
-    if (df > 0 &&
-        nf == f &&
-        _edita &&
-        !extiende &&
-        _hoja.filas < maxFilasHoja) {
-      _con((h) => h.escribeVarias({(h.filas, 0): ''}));
-      nf = f + 1;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _va(nf, nc);
-      });
-      return;
     }
     if (!extiende) {
       if (_hoja.unionDe(nf, nc) case final z?) {
@@ -393,14 +419,16 @@ class EditorHojaState extends State<EditorHoja> {
       setState(() => _grafico = null);
       return _pon(_hoja.con(graficos: [..._hoja.graficos]..removeAt(i)));
     }
-    _con((h) => h.borra(_enHoja));
+    _con((h) => h.borra(seleccion));
   }
 
   void _todo() => setState(() {
-        final u = _hoja.usada ?? _hoja.todo;
+        // Los datos; si ya estaban elegidos o no hay, la hoja entera.
+        final u = _hoja.usada, z = seleccion;
+        final todo = u == null || z == u ? Zona.toda : u;
         _f = _c = 0;
-        _f2 = u.f2;
-        _c2 = u.c2;
+        _f2 = todo.f2;
+        _c2 = todo.c2;
       });
 
   // ─────────────────────────────── Copiar y pegar ───────────────────────────────
@@ -409,7 +437,7 @@ class EditorHojaState extends State<EditorHoja> {
     guardaCelda();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final r = _hoja.recorta(_enHoja, cortado: cortando);
+      final r = _hoja.recorta(seleccion, cortado: cortando);
       setState(() {
         _copiado = r;
         _textoCopiado = r.texto;
@@ -419,6 +447,7 @@ class EditorHojaState extends State<EditorHoja> {
     WidgetsBinding.instance.scheduleFrame();
   }
 
+  static const _muchas = 3000000;
   Future<void> pega({String que = 'todo', bool gira = false}) async {
     String? t;
     try {
@@ -433,13 +462,15 @@ class EditorHojaState extends State<EditorHoja> {
         r != null && (t == null || t.replaceAll('\r\n', '\n') == _textoCopiado);
     if (suyo) {
       final z = seleccion;
+      if (que != 'formato' && Hoja.alPegar(r, z, gira: gira) > _muchas) {
+        return _aviso('Son demasiadas celdas para pegarlas de una vez.');
+      }
       _con((h) => h.pega(r, z, que: que, gira: gira));
       setState(() {
         if (z.unica) {
-          _f2 = math.min(
-              _f + (gira ? r.zona.ancho : r.zona.alto) - 1, _hoja.filas - 1);
-          _c2 = math.min(
-              _c + (gira ? r.zona.alto : r.zona.ancho) - 1, _hoja.columnas - 1);
+          _f2 = math.min(_f + (gira ? r.ancho : r.alto) - 1, maxFilasHoja - 1);
+          _c2 =
+              math.min(_c + (gira ? r.alto : r.ancho) - 1, maxColumnasHoja - 1);
         }
         if (r.cortado) _copiado = null;
       });
@@ -476,15 +507,15 @@ class EditorHojaState extends State<EditorHoja> {
         var t = h;
         if (columna) {
           // Si lo último elegido está vacío, el total va ahí.
-          final vacia = [for (var c = z.c1; c <= z.c2; c++) h.celdas[z.f2][c]]
+          final vacia = [for (var c = z.c1; c <= z.c2; c++) h.texto(z.f2, c)]
               .every((x) => x.isEmpty);
           final f = vacia ? z.f2 : z.f2 + 1, hasta = vacia ? z.f2 - 1 : z.f2;
           for (var c = z.c1; c <= z.c2; c++) {
-            t = t.escribe(f, c, '=$es(${Zona(z.f1, c, hasta, c).texto})');
+            t = t.escribe(f, c, '=$es(${Zona(z.f1, c, hasta, c).nombre})');
           }
           return t;
         }
-        return t.escribe(z.f1, z.c2 + 1, '=$es(${z.texto})');
+        return t.escribe(z.f1, z.c2 + 1, '=$es(${z.nombre})');
       }
       bool numero(int f, int c) => f >= 0 && c >= 0 && h.valor(f, c) is double;
       var f = _f - 1;
@@ -503,7 +534,7 @@ class EditorHojaState extends State<EditorHoja> {
           : h;
     });
     // Sin nada que sumar cerca, se deja la fórmula empezada.
-    if (z.unica && _hoja.celdas[_f][_c].isEmpty) {
+    if (z.unica && _hoja.texto(_f, _c).isEmpty) {
       final v = _hoja.valor(_f - 1, _c), l = _hoja.valor(_f, _c - 1);
       if (v is! double && l is! double) {
         _empieza('=$es()', _barra.text.length + es.length + 2);
@@ -521,31 +552,7 @@ class EditorHojaState extends State<EditorHoja> {
 
   /// La tabla en la que está la celda: hasta la primera fila y columna vacías.
   Zona get _tabla {
-    if (!_enHoja.unica) return _enHoja;
-    final h = _hoja;
-    bool llena(int f, int c) =>
-        f >= 0 &&
-        c >= 0 &&
-        f < h.filas &&
-        c < h.columnas &&
-        h.celdas[f][c].isNotEmpty;
-    var z = Zona.celda(_f, _c);
-    for (var crece = true; crece;) {
-      crece = false;
-      final n = Zona(math.max(0, z.f1 - 1), math.max(0, z.c1 - 1),
-          math.min(h.filas - 1, z.f2 + 1), math.min(h.columnas - 1, z.c2 + 1));
-      bool fila(int f) =>
-          [for (var c = n.c1; c <= n.c2; c++) c].any((c) => llena(f, c));
-      bool col(int c) =>
-          [for (var f = n.f1; f <= n.f2; f++) f].any((f) => llena(f, c));
-      final m = Zona(fila(n.f1) ? n.f1 : z.f1, col(n.c1) ? n.c1 : z.c1,
-          fila(n.f2) ? n.f2 : z.f2, col(n.c2) ? n.c2 : z.c2);
-      if (m != z) {
-        z = m;
-        crece = true;
-      }
-    }
-    return z;
+    return _enHoja.unica ? _hoja.tabla(_f, _c) : _enHoja;
   }
 
   /// ¿Es la primera fila un encabezado? Texto arriba y algún número debajo.
@@ -649,7 +656,8 @@ class EditorHojaState extends State<EditorHoja> {
     final z = _hoja.filtro!;
     final valores = {
       for (var f = z.f1 + 1; f <= math.min(z.f2, _hoja.filas - 1); f++)
-        _hoja.visto(f, c): _hoja.valor(f, c)
+        _hoja.visto(f, c): _hoja.valor(f, c),
+      if (z.f2 >= _hoja.filas) '': null
     };
     final orden = valores.keys.toList()
       ..sort((a, b) => comparaValores(valores[a], valores[b]));
@@ -809,14 +817,14 @@ class EditorHojaState extends State<EditorHoja> {
   }
 
   Future<void> _opciones() async {
-    final z = _enHoja;
+    final z = seleccion;
     final r = await pedirVarios(
         context,
         'Lista para elegir en ${z.texto}',
         [
           (
             'Opciones, una por línea',
-            (_hoja.listas[Hoja.clave(_f, _c)] ?? const []).join('\n')
+            (_hoja.listas.en(_f, _c) ?? const []).join('\n')
           )
         ],
         lineas: 8,
@@ -827,13 +835,8 @@ class EditorHojaState extends State<EditorHoja> {
       for (final l in r[0].split('\n'))
         if (l.trim().isNotEmpty) l.trim()
     ];
-    _con((h) {
-      final m = {...h.listas};
-      for (final (f, c) in z.celdas) {
-        op.isEmpty ? m.remove(Hoja.clave(f, c)) : m[Hoja.clave(f, c)] = op;
-      }
-      return h.con(listas: m);
-    });
+    _con((h) =>
+        h.con(listas: h.listas.cambia(z, (_) => op.isEmpty ? null : op)));
   }
 
   Future<void> _funcion() async {
@@ -957,16 +960,18 @@ class EditorHojaState extends State<EditorHoja> {
               void siguiente() {
                 final q = que.text.toLowerCase();
                 if (q.isEmpty) return;
-                final h = _hoja,
-                    n = h.filas * h.columnas,
-                    i0 = _f * h.columnas + _c;
-                for (var k = 1; k <= n; k++) {
-                  final i = (i0 + k) % n,
-                      f = i ~/ h.columnas,
-                      c = i % h.columnas;
-                  if (h.visto(f, c).toLowerCase().contains(q) ||
-                      h.celdas[f][c].toLowerCase().contains(q)) {
-                    return _va(f, c, foco: false);
+                final h = _hoja;
+                // Desde la celda activa hasta el final, y vuelta a empezar.
+                for (final despues in [true, false]) {
+                  final z = despues
+                      ? Zona(_f, 0, maxFilasHoja - 1, maxColumnasHoja - 1)
+                      : Zona(0, 0, _f, maxColumnasHoja - 1);
+                  for (final (f, c, t) in h.escritas(z)) {
+                    if (despues && f == _f && c <= _c) continue;
+                    if (t.toLowerCase().contains(q) ||
+                        h.visto(f, c).toLowerCase().contains(q)) {
+                      return _va(f, c, foco: false);
+                    }
                   }
                 }
                 _aviso('No está «${que.text}».');
@@ -1022,7 +1027,7 @@ class EditorHojaState extends State<EditorHoja> {
   }
 
   Future<void> _mide(bool filas) async {
-    final z = _enHoja;
+    final z = seleccion;
     final r = await pedirVarios(
         context,
         filas ? 'Alto de fila' : 'Ancho de columna',
@@ -1035,27 +1040,26 @@ class EditorHojaState extends State<EditorHoja> {
         nota: 'Déjalo vacío para que se ajuste solo.');
     if (r == null) return;
     final v = leerNumero(r[0])?.valor;
-    _con((h) {
-      final m = {...filas ? h.altos : h.anchos};
-      for (var i = filas ? z.f1 : z.c1; i <= (filas ? z.f2 : z.c2); i++) {
-        v == null ? m.remove(i) : m[i] = v.clamp(8, 900).toDouble();
-      }
-      return filas ? h.con(altos: m) : h.con(anchos: m);
-    });
+    final m = v?.clamp(8, 900).toDouble();
+    _con((h) => filas
+        ? h.con(altos: h.altos.pon(z.f1, z.f2, m))
+        : h.con(anchos: h.anchos.pon(z.c1, z.c2, m)));
   }
 
   void _esconde(bool filas) {
-    final z = _enHoja;
+    final z = seleccion;
     _con((h) {
-      final s = {
-        ...filas ? h.filasOcultas : h.columnasOcultas,
-        for (var i = filas ? z.f1 : z.c1; i <= (filas ? z.f2 : z.c2); i++) i
-      };
+      final n = filas
+          ? h.con(filasOcultas: h.filasOcultas.pon(z.f1, z.f2, true))
+          : h.con(columnasOcultas: h.columnasOcultas.pon(z.c1, z.c2, true));
       // Toda la hoja escondida no se podría volver a enseñar.
-      if (s.length >= (filas ? h.filas : h.columnas)) return h;
-      return filas ? h.con(filasOcultas: s) : h.con(columnasOcultas: s);
+      return (filas ? n.sitiosFilas : n.sitiosColumnas).total == 0 ? h : n;
     });
   }
+
+  void _ensena() => _con((h) => h.con(
+      filasOcultas: Tramos.todo(maxFilasHoja, false),
+      columnasOcultas: Tramos.todo(maxColumnasHoja, false)));
 
   void _inmoviliza(int f, int c) => _con((h) =>
       h.con(filasFijas: math.min(f, 30), columnasFijas: math.min(c, 12)));
@@ -1068,7 +1072,7 @@ class EditorHojaState extends State<EditorHoja> {
   }
 
   void _lineas(bool filas, bool antes) {
-    final z = _enHoja;
+    final z = seleccion;
     _conLibro((l) => l.lineas(
         filas,
         filas ? (antes ? z.f1 : z.f2 + 1) : (antes ? z.c1 : z.c2 + 1),
@@ -1076,7 +1080,7 @@ class EditorHojaState extends State<EditorHoja> {
   }
 
   void _quitaLineas(bool filas) {
-    final z = _enHoja;
+    final z = seleccion;
     _conLibro((l) =>
         l.lineas(filas, filas ? z.f1 : z.c1, -(filas ? z.alto : z.ancho)));
     setState(() {
@@ -1086,7 +1090,7 @@ class EditorHojaState extends State<EditorHoja> {
   }
 
   List<(String, List<Orden>)> get _menus {
-    final h = _hoja, fo = h.formato(_f, _c), z = _enHoja;
+    final h = _hoja, fo = h.formato(_f, _c), z = seleccion;
     SingleActivator ctrl(LogicalKeyboardKey k, [bool may = false]) =>
         SingleActivator(k, control: true, shift: may);
     return [
@@ -1187,10 +1191,7 @@ class EditorHojaState extends State<EditorHoja> {
           Orden('Ancho de columna…', () => _mide(false)),
           Orden('Esconder filas', () => _esconde(true)),
           Orden('Esconder columnas', () => _esconde(false)),
-          Orden(
-              'Enseñar todo lo escondido',
-              () => _con((h) =>
-                  h.con(filasOcultas: const {}, columnasOcultas: const {}))),
+          Orden('Enseñar todo lo escondido', _ensena),
         ]
       ),
       (
@@ -1202,11 +1203,13 @@ class EditorHojaState extends State<EditorHoja> {
           const Orden.raya(),
           Orden('Filtro', _filtra, activa: h.filtro != null),
           Orden('Quitar filas repetidas', () {
-            final t = _tabla, antes = _hoja.filas;
+            final t = _tabla;
+            int llenas(Hoja h) => h.celdas.entre(t.f1, t.f2).length;
+            final antes = llenas(_hoja);
             var despues = antes;
             _con((h) {
               final r = h.sinRepetidas(t, cabecera: _tieneCabecera(t));
-              despues = r.filas;
+              despues = llenas(r);
               return r;
             });
             _aviso('Quitadas ${antes - despues}.');
@@ -1343,13 +1346,13 @@ class EditorHojaState extends State<EditorHoja> {
   /// De un punto de la vista a la hoja, contando lo inmovilizado.
   Offset _enPunto(Offset p) {
     final x = (p.dx - _margen) / _zoom, y = (p.dy - _cabeza) / _zoom;
-    return Offset(x < _x.desde[_fijasC] ? x : x + _dx / _zoom,
-        y < _y.desde[_fijasF] ? y : y + _dy / _zoom);
+    return Offset(x < _x.inicio(_hoja.columnasFijas) ? x : x + _dx / _zoom,
+        y < _y.inicio(_hoja.filasFijas) ? y : y + _dy / _zoom);
   }
 
   (int, int) _celdaEn(Offset p) {
     final q = _enPunto(p);
-    return (_y.cuales[_y.puesto(q.dy)], _x.cuales[_x.puesto(q.dx)]);
+    return (_y.en(q.dy), _x.en(q.dx));
   }
 
   int? _graficoEn(Offset p) {
@@ -1367,9 +1370,9 @@ class EditorHojaState extends State<EditorHoja> {
   /// El borde de una columna o una fila en la cabecera, para cambiarle el tamaño.
   int? _bordeEn(Offset p, bool deFilas) {
     final s = deFilas ? _y : _x, q = deFilas ? _enPunto(p).dy : _enPunto(p).dx;
-    final i = s.puesto(q);
-    if ((s.desde[i + 1] - q).abs() * _zoom < 6) return s.cuales[i];
-    if (i > 0 && (q - s.desde[i]).abs() * _zoom < 6) return s.cuales[i - 1];
+    final i = s.en(q), antes = s.otra(i, -1);
+    if ((s.fin(i) - q).abs() * _zoom < 6) return i;
+    if (antes != i && (q - s.inicio(i)).abs() * _zoom < 6) return antes;
     return null;
   }
 
@@ -1400,12 +1403,12 @@ class EditorHojaState extends State<EditorHoja> {
           if (!extiende) _f = f;
           _f2 = f;
           _c = 0;
-          _c2 = _hoja.columnas - 1;
+          _c2 = maxColumnasHoja - 1;
         } else {
           if (!extiende) _c = c;
           _c2 = c;
           _f = 0;
-          _f2 = _hoja.filas - 1;
+          _f2 = maxFilasHoja - 1;
         }
       });
       _lee();
@@ -1460,7 +1463,7 @@ class EditorHojaState extends State<EditorHoja> {
       final u = _hoja.unionDe(f, c);
       _va(u?.f1 ?? f, u?.c1 ?? c, foco: raton);
       if (!raton && otra && _edita) _entra();
-      if (_hoja.listas[Hoja.clave(_f, _c)] != null && otra) {
+      if (_hoja.listas.en(_f, _c) != null && otra) {
         unawaited(_eligeDeLista());
       }
     }
@@ -1477,10 +1480,10 @@ class EditorHojaState extends State<EditorHoja> {
   int _inicioRef = 0, _finRef = 0;
   void _ponRef(Zona z) {
     _barra.value = TextEditingValue(
-        text: _barra.text.replaceRange(_inicioRef, _finRef, z.texto),
+        text: _barra.text.replaceRange(_inicioRef, _finRef, z.nombre),
         selection:
-            TextSelection.collapsed(offset: _inicioRef + z.texto.length));
-    _finRef = _inicioRef + z.texto.length;
+            TextSelection.collapsed(offset: _inicioRef + z.nombre.length));
+    _finRef = _inicioRef + z.nombre.length;
     setState(() {});
     _foco.requestFocus();
   }
@@ -1565,9 +1568,9 @@ class EditorHojaState extends State<EditorHoja> {
     _hasta = null;
     switch (que) {
       case _Arrastre.ancho when t != null:
-        _con((h) => h.con(anchos: {...h.anchos, _cual: t}));
+        _con((h) => h.con(anchos: h.anchos.pon(_cual, _cual, t)));
       case _Arrastre.alto when t != null:
-        _con((h) => h.con(altos: {...h.altos, _cual: t}));
+        _con((h) => h.con(altos: h.altos.pon(_cual, _cual, t)));
       case _Arrastre.relleno when z != null:
         final de = _enHoja;
         _con((h) => h.rellena(de, z));
@@ -1592,8 +1595,8 @@ class EditorHojaState extends State<EditorHoja> {
       if (b != null) {
         // El tamaño justo.
         _con((h) => deFilas
-            ? h.con(altos: {...h.altos}..remove(b))
-            : h.con(anchos: {...h.anchos}..remove(b)));
+            ? h.con(altos: h.altos.pon(b, b, null))
+            : h.con(anchos: h.anchos.pon(b, b, null)));
       }
       return;
     }
@@ -1605,7 +1608,7 @@ class EditorHojaState extends State<EditorHoja> {
   }
 
   Future<void> _eligeDeLista() async {
-    final op = _hoja.listas[Hoja.clave(_f, _c)]!;
+    final op = _hoja.listas.en(_f, _c)!;
     final r = await showDialog<String>(
         context: context,
         builder: (ctx) => SimpleDialog(
@@ -1685,7 +1688,7 @@ class EditorHojaState extends State<EditorHoja> {
                 titulo: 'Ir a', pista: 'B12', boton: 'Ir');
             if (t == null) return;
             final z = Zona.lee(t.toUpperCase());
-            if (z == null || z.f1 >= _hoja.filas || z.c1 >= _hoja.columnas) {
+            if (z == null) {
               return _aviso('Esa celda no existe.');
             }
             _va(z.f1, z.c1);
@@ -1698,7 +1701,7 @@ class EditorHojaState extends State<EditorHoja> {
                   child: Text(
                       seleccion.unica
                           ? '${letraColumna(_c)}${_f + 1}'
-                          : seleccion.texto,
+                          : seleccion.nombre,
                       textScaler: TextScaler.noScaling,
                       style: TextStyle(
                           color: AppColors.muted,
@@ -1719,7 +1722,7 @@ class EditorHojaState extends State<EditorHoja> {
                 decoration: InputDecoration(
                     isDense: true,
                     hintText: 'Escribe un valor o una fórmula: =SUMA(B2:B9)',
-                    suffixIcon: _hoja.listas.containsKey(Hoja.clave(_f, _c))
+                    suffixIcon: _hoja.listas.en(_f, _c) != null
                         ? IconButton(
                             tooltip: 'Elegir de la lista',
                             onPressed: _eligeDeLista,
@@ -1793,8 +1796,10 @@ class EditorHojaState extends State<EditorHoja> {
   }
 
   Widget _cuadricula() => LayoutBuilder(builder: (context, hueco) {
+        _altoVista = hueco.maxHeight;
         final total = Size(
-            _x.total * _zoom + _margen + 80, _y.total * _zoom + _cabeza + 80);
+            _finX * _zoom + _margen + (_finX < _x.total ? 0 : 40),
+            _finY * _zoom + _cabeza + (_finY < _y.total ? 0 : 40));
         Offset local(Offset g) =>
             (_lienzo.currentContext!.findRenderObject()! as RenderBox)
                 .globalToLocal(g);
@@ -1930,7 +1935,7 @@ class EditorHojaState extends State<EditorHoja> {
 
   void _pinta(Lienzo l, Size s) {
     final h = _hoja, z = _zoom;
-    final fx = _x.desde[_fijasC] * z, fy = _y.desde[_fijasF] * z;
+    final fx = _x.inicio(h.columnasFijas) * z, fy = _y.inicio(h.filasFijas) * z;
     l.rect(0, 0, s.width, s.height, relleno: 0xFFFFFF);
     // Cuatro partes: la que se mueve, las inmovilizadas y la esquina.
     void parte(double x, double y, double w, double al, double dx, double dy) {
@@ -1961,9 +1966,8 @@ class EditorHojaState extends State<EditorHoja> {
     l.rect(0, 0, _margen, s.height, relleno: fondo);
     void cabeceras(Sitios t, int fijas, double fijo, double d, double largo,
         bool deFilas) {
-      void una(int p, double a) {
-        final i = t.cuales[p];
-        final w = (t.desde[p + 1] - t.desde[p]) * z;
+      void una(int i, double a) {
+        final w = t.tamanos[i] * z;
         final si =
             deFilas ? i >= sel.f1 && i <= sel.f2 : i >= sel.c1 && i <= sel.c2;
         final n = deFilas ? '${i + 1}' : letraColumna(i);
@@ -1984,25 +1988,23 @@ class EditorHojaState extends State<EditorHoja> {
 
       final m = deFilas ? _cabeza : _margen;
       void suelto() {
-        for (var p = math.max(fijas, t.puesto((d + fijo) / z));
-            p < t.cuales.length;
-            p++) {
-          final a = m + t.desde[p] * z - d;
-          if (a > largo) break;
-          una(p, a);
+        final a0 = math.max(fijas, t.en((d + fijo) / z)),
+            b0 = t.en((d + largo) / z);
+        for (final i in a0 <= b0 ? t.vistas(a0, b0) : const <int>[]) {
+          una(i, m + t.inicio(i) * z - d);
         }
       }
 
       deFilas
           ? l.recortado(0, m + fijo, _margen, largo, suelto)
           : l.recortado(m + fijo, 0, largo, _cabeza, suelto);
-      for (var p = 0; p < fijas; p++) {
-        una(p, m + t.desde[p] * z);
+      for (final i in fijas > 0 ? t.vistas(0, fijas - 1) : const <int>[]) {
+        una(i, m + t.inicio(i) * z);
       }
     }
 
-    cabeceras(_x, _fijasC, fx, _dx, s.width, false);
-    cabeceras(_y, _fijasF, fy, _dy, s.height, true);
+    cabeceras(_x, h.columnasFijas, fx, _dx, s.width, false);
+    cabeceras(_y, h.filasFijas, fy, _dy, s.height, true);
     l.rect(0, 0, _margen, _cabeza, relleno: fondo, borde: raya);
     if (_tamano case final t?) {
       final x = _que == _Arrastre.ancho
@@ -2026,18 +2028,16 @@ class EditorHojaState extends State<EditorHoja> {
     final h = _hoja, z = _zoom;
     double px(double v) => x + v * z - dx;
     double py(double v) => y + v * z - dy;
-    final p0 = _x.puesto(dx / z), q0 = _y.puesto(dy / z);
-    final p1 = _x.puesto((dx + w) / z), q1 = _y.puesto((dy + al) / z);
+    final cs = _x.vistas(_x.en(dx / z), _x.en((dx + w) / z)).toList();
+    final fs = _y.vistas(_y.en(dy / z), _y.en((dy + al) / z)).toList();
     final sel = seleccion;
-    PintaHoja(h, _x, _y).celdas(l, x, y, w, al, dx, dy, z,
+    PintaHoja(h).celdas(l, x, y, w, al, dx, dy, z,
         activa: _sucio ? (_f, _c) : null, escrito: _barra.text);
     // Notas, listas y filtro.
-    for (var q = q0; q <= q1; q++) {
-      for (var p = p0; p <= p1; p++) {
-        final f = _y.cuales[q], c = _x.cuales[p], k = Hoja.clave(f, c);
-        final d = px(_x.desde[p + 1]),
-            b = py(_y.desde[q]),
-            e = py(_y.desde[q + 1]);
+    for (final f in fs) {
+      for (final c in cs) {
+        final k = Hoja.clave(f, c);
+        final d = px(_x.fin(c)), b = py(_y.inicio(f)), e = py(_y.fin(f));
         if (h.notas.containsKey(k)) {
           l.poligono([(d - 8 * z, b), (d, b), (d, b + 8 * z)],
               relleno: 0xE65100);
@@ -2046,7 +2046,7 @@ class EditorHojaState extends State<EditorHoja> {
             f == h.filtro!.f1 &&
             c >= h.filtro!.c1 &&
             c <= h.filtro!.c2;
-        if (filtro || h.listas.containsKey(k) && f == _f && c == _c) {
+        if (filtro || f == _f && c == _c && h.listas.en(f, c) != null) {
           final si = filtro && (h.filtrados[c]?.isNotEmpty ?? false);
           final m = (b + e) / 2;
           l.rect(d - 20 * z, m - 8 * z, 16 * z, 16 * z,
@@ -2060,11 +2060,16 @@ class EditorHojaState extends State<EditorHoja> {
       }
     }
     // Lo elegido.
+    // Una columna entera mide millones de puntos: se dibuja lo que cae a la vista.
+    (double, double, double, double) hueco(Zona s) => (
+          math.max(x - 20, px(_x.inicio(s.c1))),
+          math.max(y - 20, py(_y.inicio(s.f1))),
+          math.min(x + w + 20, px(_x.fin(s.c2))),
+          math.min(y + al + 20, py(_y.fin(s.f2)))
+        );
     void marco(Zona s, {bool lleno = false, bool rayas = false}) {
-      final a = px(_x.inicio(s.c1)),
-          b = py(_y.inicio(s.f1)),
-          c = px(_x.fin(s.c2)),
-          d = py(_y.fin(s.f2));
+      final (a, b, c, d) = hueco(s);
+      if (c < a || d < b) return;
       if (lleno) l.rect(a, b, c - a, d - b, relleno: _marca, opaco: .12);
       l.poligono([(a, b), (c, b), (c, d), (a, d)],
           borde: _marca, grueso: rayas ? 1.5 : 2, aRayas: rayas);
@@ -2090,11 +2095,10 @@ class EditorHojaState extends State<EditorHoja> {
             Zona.entre(r.a.fila, r.a.columna, r.b.fila, r.b.columna),
           _ => null
         };
-        if (r == null || r.f1 >= h.filas || r.c1 >= h.columnas) continue;
+        if (r == null) continue;
         final k = coloresSerie[i++ % coloresSerie.length];
-        final a = px(_x.inicio(r.c1)), b = py(_y.inicio(r.f1));
-        final c = px(_x.fin(math.min(r.c2, h.columnas - 1))),
-            d = py(_y.fin(math.min(r.f2, h.filas - 1)));
+        final (a, b, c, d) = hueco(r);
+        if (c < a || d < b) continue;
         l.rect(a, b, c - a, d - b, relleno: k, opaco: .1);
         l.rect(a, b, c - a, d - b, borde: k, grueso: 1.5);
       }
@@ -2119,18 +2123,19 @@ class EditorHojaState extends State<EditorHoja> {
   /// Las celdas a la vista, para un lector de pantalla.
   List<(Rect, String)> _voz(Size s) {
     final out = <(Rect, String)>[];
-    final q1 = _y.puesto((_dy + s.height) / _zoom),
-        p1 = _x.puesto((_dx + s.width) / _zoom);
-    for (var q = _y.puesto(_dy / _zoom); q <= q1; q++) {
-      for (var p = _x.puesto(_dx / _zoom); p <= p1; p++) {
-        final f = _y.cuales[q], c = _x.cuales[p], t = _hoja.visto(f, c);
+    final cs =
+        _x.vistas(_x.en(_dx / _zoom), _x.en((_dx + s.width) / _zoom)).toList();
+    for (final f
+        in _y.vistas(_y.en(_dy / _zoom), _y.en((_dy + s.height) / _zoom))) {
+      for (final c in cs) {
+        final t = _hoja.visto(f, c);
         if (t.isEmpty && (f != _f || c != _c)) continue;
         out.add((
           Rect.fromLTRB(
-              _margen + _x.desde[p] * _zoom - _dx,
-              _cabeza + _y.desde[q] * _zoom - _dy,
-              _margen + _x.desde[p + 1] * _zoom - _dx,
-              _cabeza + _y.desde[q + 1] * _zoom - _dy),
+              _margen + _x.inicio(c) * _zoom - _dx,
+              _cabeza + _y.inicio(f) * _zoom - _dy,
+              _margen + _x.fin(c) * _zoom - _dx,
+              _cabeza + _y.fin(f) * _zoom - _dy),
           '${letraColumna(c)}${f + 1}: ${t.isEmpty ? 'vacía' : t}'
         ));
       }
@@ -2138,24 +2143,31 @@ class EditorHojaState extends State<EditorHoja> {
     return out;
   }
 
+  /// La suma de lo elegido. En una columna entera cuesta: se guarda.
+  (Hoja, Zona)? _deResumen;
+  var _resumen = '';
+  String _resume(Zona z) {
+    var s = 0.0, n = 0, llenas = 0;
+    (int, int)? primera;
+    for (final (f, c, _) in _hoja.escritas(z)) {
+      final v = _hoja.valor(f, c);
+      if (v != null && v != '') llenas++;
+      if (v is! double) continue;
+      s += v;
+      n++;
+      primera ??= (f, c);
+    }
+    if (primera == null) return llenas == 0 ? '' : 'Celdas: $llenas';
+    final u = _hoja.unidad(primera.$1, primera.$2);
+    String e(double v) => escribirNumero(v, unidad: u);
+    return 'Suma: ${e(s)} · Promedio: ${e(s / n)} · Celdas: $llenas';
+  }
+
   Widget _pie() {
-    final z = _enHoja;
-    String resumen() {
-      if (z.unica) return '';
-      final n = <double>[];
-      var llenas = 0;
-      for (final (f, c) in z.celdas) {
-        final v = _hoja.valor(f, c);
-        if (v != null && v != '') llenas++;
-        if (v is double) n.add(v);
-      }
-      if (n.isEmpty) return llenas == 0 ? '' : 'Celdas: $llenas';
-      final s = n.fold(0.0, (a, b) => a + b);
-      final (f0, c0) =
-          z.celdas.firstWhere((k) => _hoja.valor(k.$1, k.$2) is double);
-      final u = _hoja.unidad(f0, c0);
-      String e(double v) => escribirNumero(v, unidad: u);
-      return 'Suma: ${e(s)} · Promedio: ${e(s / n.length)} · Celdas: $llenas';
+    final z = seleccion;
+    if (!identical(_deResumen?.$1, _hoja) || _deResumen?.$2 != z) {
+      _deResumen = (_hoja, z);
+      _resumen = z.unica ? '' : _resume(z);
     }
 
     return SizedBox(
@@ -2199,7 +2211,7 @@ class EditorHojaState extends State<EditorHoja> {
           ]),
         ),
         Flexible(
-            child: Text(resumen(),
+            child: Text(_resumen,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 12.5, color: AppColors.muted))),

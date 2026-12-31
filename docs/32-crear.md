@@ -37,9 +37,15 @@ Los datos no cambian nunca por dentro: cada cambio es una obra nueva y deshacer 
 - Más de 150 funciones (`funciones.dart`), en español o en inglés, entre hojas y con fechas. Coma o punto decimal, `;` o `,`
   entre argumentos. En el archivo van en inglés. Lo que no se entiende da `#FÓRMULA`, nunca un número inventado.
 - Varias hojas, formato de celda, celdas unidas, bordes, color según el valor, listas para elegir, notas, ordenar, filtrar,
-  inmovilizar, esconder y nueve tipos de gráfico.
+  inmovilizar, esconder, filas y columnas enteras (`A:A`, `2:5`) y nueve tipos de gráfico.
 - Al abrir un `.xlsx`, una fórmula que no sabemos calcular se queda con el valor que tenía, y se avisa.
-  Máximo 20.000 filas y 256 columnas por hoja.
+  Una hoja llega a 1.048.576 filas y 16.384 columnas (hasta `XFD`), lo que admite el archivo.
+- **Cómo se guarda** (`rejilla.dart`): los textos, solo donde los hay y en bloques de 1.024 filas; formatos, listas, anchos, altos
+  y filas escondidas, por tramos iguales. Dar formato a una columna entera cuesta lo mismo que a una celda, y cada cambio
+  comparte con la hoja anterior todo lo que no toca. No recorras `Zona.celdas` de algo que pueda ser una columna entera:
+  `Hoja.escritas` da solo lo que tiene algo. Prueba: `test/hoja_grande_test.dart`; con `HOJA_TIEMPOS=1` enseña lo que tarda.
+- Con un millón de filas y tres columnas, en el contenedor: abrir 6,5 s, guardar 7,9 s, sumar una columna entera 1,1 s la
+  primera vez y 0,5 s tras cada cambio. En Chromium, abrir unos 13 s. Mientras abre o guarda, la pantalla espera.
 - No tiene tablas dinámicas, macros ni imágenes dentro de la hoja.
 
 ## Documentos

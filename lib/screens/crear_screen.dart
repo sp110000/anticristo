@@ -331,10 +331,15 @@ class _CrearScreenState extends State<CrearScreen> {
         throw FormatException(
             'aquí se abren archivos .${abre.keys.join(', .')}');
       }
+      if (r.$2.length > 1 << 20) {
+        await _espera('Abriendo «${r.$1}»…');
+        if (!mounted) return;
+      }
       final obra = lee(r.$2, r.$1.replaceFirst(RegExp(r'\.[^.]+$'), ''));
       setState(() {
         _pon(obra, _obra);
         _sinGuardar = _conIA = false;
+        _aviso = null;
       });
     } catch (e) {
       if (mounted) setState(() => _aviso = 'No se pudo abrir: $e');
@@ -377,6 +382,13 @@ class _CrearScreenState extends State<CrearScreen> {
     });
   }
 
+  /// Dice qué se está haciendo antes de algo que ocupa la pantalla unos segundos.
+  Future<void> _espera(String que) async {
+    setState(() => _aviso = que);
+    await WidgetsBinding.instance.endOfFrame;
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+  }
+
   Future<void> _guardar(Formato f) async {
     // Lo que se esté escribiendo en una celda cuenta.
     FocusScope.of(context).unfocus();
@@ -386,8 +398,12 @@ class _CrearScreenState extends State<CrearScreen> {
     final nombre =
         '${limpio.isEmpty ? 'LILI' : limpio.substring(0, math.min(60, limpio.length)).trim()}.${f.extension}';
     try {
+      final grande =
+          obra is Libro && obra.hojas.any((h) => h.celdas.cuantas > 100000);
+      if (grande) await _espera('Preparando el archivo…');
       final datos = await f.bytes();
       if (!mounted) return;
+      if (grande) setState(() => _aviso = null);
       final ruta = await elegirOEscribir<String>(context,
           selector: () => FilePicker.saveFile(
               dialogTitle: 'Guardar', fileName: nombre, bytes: datos),

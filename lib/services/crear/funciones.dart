@@ -416,7 +416,7 @@ class _Llamada {
   List<Object?> todos([int i = 0]) => [
         for (final a in args.skip(i))
           if (a is Rango)
-            ...a.valores(celda)
+            ...a.llenos(celda)
           else
             switch (a.valor(celda)) {
               String s when s.isNotEmpty => numeroDe(s) ?? s,
@@ -428,7 +428,7 @@ class _Llamada {
     final r = <double>[];
     for (final a in args.skip(i)) {
       if (a is Rango) {
-        for (final v in a.valores(celda)) {
+        for (final v in a.llenos(celda)) {
           if (v is ErrorHoja) _mal(v);
           if (v is double) r.add(v);
         }
@@ -444,34 +444,34 @@ class _Llamada {
 
   List<double> deRango(int i) {
     final r = <double>[];
-    for (final v in rango(i).valores(celda)) {
+    for (final v in rango(i).llenos(celda)) {
       if (v is ErrorHoja) _mal(v);
       if (v is double) r.add(v);
     }
     return r;
   }
 
-  /// Los puestos en los que se cumplen todas las parejas rango; condición.
-  Iterable<int> _cumplen(int desde) {
-    List<bool>? si;
-    for (var i = desde; i + 1 < args.length; i += 2) {
-      final c = criterio(uno(i + 1));
-      final v = rango(i).valores(celda);
-      si ??= List.filled(v.length, true);
-      if (si.length != v.length) _mal(ErrorHoja.valor);
-      for (var k = 0; k < v.length; k++) {
-        if (si[k] && !c(v[k])) si[k] = false;
-      }
-    }
-    final s = si ?? const <bool>[];
-    return [
-      for (var k = 0; k < s.length; k++)
-        if (s[k]) k
+  /// Los puestos en los que se cumplen todas las parejas rango; condición. Detrás,
+  /// cuántas celdas vacías del final las cumplen también.
+  (List<int>, int) _cumplen(int desde, {int largo = 0}) {
+    final pares = [
+      for (var i = desde; i + 1 < args.length; i += 2)
+        (rango(i).valores(celda), criterio(uno(i + 1)), rango(i).celdas)
     ];
+    if (pares.any((p) => p.$3 != pares.first.$3)) _mal(ErrorHoja.valor);
+    final n = pares.fold(largo, (a, p) => math.max(a, p.$1.length));
+    final si = [
+      for (var k = 0; k < n; k++)
+        if (pares.every((p) => p.$2(k < p.$1.length ? p.$1[k] : null))) k
+    ];
+    final resto = pares.isNotEmpty && pares.every((p) => p.$2(null))
+        ? math.max(0, pares.first.$3 - n)
+        : 0;
+    return (si, resto);
   }
 
-  List<double> _elegidos(Rango r, Iterable<int> cuales) {
-    final v = r.valores(celda), out = <double>[];
+  static List<double> _elegidos(List<Object?> v, Iterable<int> cuales) {
+    final out = <double>[];
     for (final k in cuales) {
       if (k >= v.length) break;
       if (v[k] case final ErrorHoja e) _mal(e);
@@ -504,9 +504,9 @@ class _Llamada {
 
   (double pendiente, double corte, double r) _recta(int iy, int ix) {
     final ys = rango(iy).valores(celda), xs = rango(ix).valores(celda);
-    if (ys.length != xs.length) _mal(ErrorHoja.nd);
+    if (rango(iy).celdas != rango(ix).celdas) _mal(ErrorHoja.nd);
     final p = [
-      for (var i = 0; i < xs.length; i++)
+      for (var i = 0; i < math.min(xs.length, ys.length); i++)
         if ((xs[i], ys[i]) case (final double x, final double y)) (x, y)
     ];
     if (p.length < 2) _mal(ErrorHoja.division);
@@ -607,17 +607,16 @@ class _Llamada {
       case 'SUM':
         return _suma(numeros());
       case 'SUMIF' || 'AVERAGEIF':
-        final n = _elegidos(rango(args.length > 2 ? 2 : 0), () {
-          final c = criterio(uno(1));
-          final v = rango(0).valores(celda);
-          return [
-            for (var i = 0; i < v.length; i++)
-              if (c(v[i])) i
-          ];
-        }());
+        final suma = rango(args.length > 2 ? 2 : 0).valores(celda);
+        final c = criterio(uno(1)), v = rango(0).valores(celda);
+        final n = _elegidos(suma, [
+          for (var i = 0; i < math.max(v.length, suma.length); i++)
+            if (c(i < v.length ? v[i] : null)) i
+        ]);
         return nombre == 'SUMIF' ? _suma(n) : _media(n);
       case 'SUMIFS' || 'AVERAGEIFS' || 'MINIFS' || 'MAXIFS':
-        final n = _elegidos(rango(0), _cumplen(1));
+        final suma = rango(0).valores(celda);
+        final n = _elegidos(suma, _cumplen(1, largo: suma.length).$1);
         return switch (nombre) {
           'SUMIFS' => _suma(n),
           'AVERAGEIFS' => _media(n),
@@ -629,9 +628,12 @@ class _Llamada {
         final l = [
           for (var i = 0; i < args.length; i++) rango(i).valores(celda)
         ];
-        if (l.any((x) => x.length != l.first.length)) _mal(ErrorHoja.valor);
+        if ([for (var i = 0; i < args.length; i++) rango(i).celdas]
+            .any((n) => n != rango(0).celdas)) {
+          _mal(ErrorHoja.valor);
+        }
         var t = 0.0;
-        for (var i = 0; i < l.first.length; i++) {
+        for (var i = 0; i < l.map((x) => x.length).reduce(math.min); i++) {
           var p = 1.0;
           for (final x in l) {
             if (x[i] case final ErrorHoja e) _mal(e);
@@ -778,19 +780,21 @@ class _Llamada {
       case 'COUNTA':
         return todos().where((x) => x != null && x != '').length.toDouble();
       case 'COUNTBLANK':
-        return rango(0)
-            .valores(celda)
-            .where((x) => x == null || x == '')
-            .length
+        final r = rango(0);
+        return (r.celdas -
+                r.llenos(celda).where((x) => x != null && x != '').length)
             .toDouble();
       case 'COUNTIF':
-        return rango(0)
-            .valores(celda)
-            .where(criterio(uno(1)))
-            .length
-            .toDouble();
+        final r = rango(0), c = criterio(uno(1));
+        var n = 0, llenas = 0;
+        for (final x in r.llenos(celda)) {
+          llenas++;
+          if (c(x)) n++;
+        }
+        return (n + (c(null) ? r.celdas - llenas : 0)).toDouble();
       case 'COUNTIFS':
-        return _cumplen(0).length.toDouble();
+        final (si, resto) = _cumplen(0);
+        return (si.length + resto).toDouble();
       case 'MEDIAN':
         return _percentil(numeros(), .5);
       case 'MODE':
@@ -838,13 +842,16 @@ class _Llamada {
         if (v.whereType<ErrorHoja>().firstOrNull case final e?) return e;
         return [
           for (final (i, a) in args.indexed)
-            if (a is Rango) a.valores(celda).map(textoDe).join() else txt(i)
+            if (a is Rango) a.llenos(celda).map(textoDe).join() else txt(i)
         ].join();
       case 'TEXTJOIN':
         final sinVacias = num(1) != 0;
         final v = [
           for (final a in args.skip(2))
-            if (a is Rango) ...a.valores(celda) else a.valor(celda)
+            if (a is Rango)
+              ...sinVacias ? a.llenos(celda) : a.valores(celda)
+            else
+              a.valor(celda)
         ];
         if (v.whereType<ErrorHoja>().firstOrNull case final e?) return e;
         return v
@@ -1040,12 +1047,20 @@ class _Llamada {
             _busca(uno(0), rango(1).valores(celda), exacto: num(4, 0) == 0);
         if (i == null) return hay(3) ? crudo(3) : ErrorHoja.nd;
         final v = rango(2).valores(celda);
-        return i < v.length ? v[i] : ErrorHoja.valor;
+        return i < v.length
+            ? v[i]
+            : i < rango(2).celdas
+                ? null
+                : ErrorHoja.valor;
       case 'LOOKUP':
         final i = _busca(uno(0), rango(1).valores(celda), exacto: false);
         if (i == null) return ErrorHoja.nd;
-        final v = rango(args.length > 2 ? 2 : 1).valores(celda);
-        return i < v.length ? v[i] : ErrorHoja.nd;
+        final r = rango(args.length > 2 ? 2 : 1), v = r.valores(celda);
+        return i < v.length
+            ? v[i]
+            : i < r.celdas
+                ? null
+                : ErrorHoja.nd;
       case 'MATCH':
         final v = rango(1).valores(celda), modo = num(2, 1);
         if (modo < 0) {

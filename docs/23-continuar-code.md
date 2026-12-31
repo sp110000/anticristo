@@ -130,6 +130,17 @@ qué valor esperaban. Por eso no se recalculaba ninguno ni se miraban los cambio
 `n > 10` donde el encargo pide «desde 10» salía «verificado». Las pruebas con tablas y las que comparan más de una
 cosa siguen sin poder leerse.
 
+### Antes del arreglo de Go, 31-12-2026
+
+La rama de los editores (`4b1974a`) frente a la 1.27.0 en la CI (`53002484037`), 43 encargos por modelo. El agente apenas
+cambia; sirve para ver que nada ha empeorado:
+
+| Modelo | 1.27.0 | Rama | Falsos «verificado» |
+|---|---|---|---|
+| Gemma 4 E2B | 28 | 28 | 0 |
+| Qwen2.5 Coder 3B | 22 | 22 | 0 |
+| Qwen3.5 4B | 34 | 33 | 0 |
+
 ### Comparación con OpenCode, 30-12-2026
 
 Los mismos 43 encargos, modelos, tiempo y juez, en la CI (`52772609304`). OpenCode 1.19.6 va con su
