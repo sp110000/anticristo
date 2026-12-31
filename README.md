@@ -4,7 +4,7 @@ IA que funciona en tu propio dispositivo, para programar, preguntar e investigar
 Usa modelos abiertos en formato GGUF. Una vez descargado el modelo, no necesita
 internet y nada sale de tu equipo.
 
-**[Abrir en el navegador](https://intelligence.historiasclinicas.net/)** · **[Descargar la última versión](https://github.com/sp110000/anticristo/releases/latest)**
+**[Abrir en el navegador](https://intelligence.historiasclinicas.net/)** · **[Descargar la última versión](https://github.com/sp110000/intelligence/releases/latest)**
 
 ## Empezar
 
@@ -12,9 +12,9 @@ internet y nada sale de tu equipo.
 
    | Sistema | Descarga | Requisitos |
    |---|---|---|
-   | Android | [APK](https://github.com/sp110000/anticristo/releases/latest/download/vierordt-android-arm64.apk) | Android 7 o posterior, 64 bits |
-   | Windows | [ZIP](https://github.com/sp110000/anticristo/releases/latest/download/vierordt-windows-x64.zip): descomprime y abre `vierordt.exe` | 64 bits |
-   | Linux | [tar.gz](https://github.com/sp110000/anticristo/releases/latest/download/vierordt-linux-x64.tar.gz): descomprime y abre `vierordt` | 64 bits, glibc 2.39 (Ubuntu 24.04 o posterior) |
+   | Android | [APK](https://github.com/sp110000/intelligence/releases/latest/download/vierordt-android-arm64.apk) | Android 7 o posterior, 64 bits |
+   | Windows | [ZIP](https://github.com/sp110000/intelligence/releases/latest/download/vierordt-windows-x64.zip): descomprime y abre `vierordt.exe` | 64 bits |
+   | Linux | [tar.gz](https://github.com/sp110000/intelligence/releases/latest/download/vierordt-linux-x64.tar.gz): descomprime y abre `vierordt` | 64 bits, glibc 2.39 (Ubuntu 24.04 o posterior) |
    | iPhone, iPad, Mac y otros | [Web](https://intelligence.historiasclinicas.net/), que se puede instalar desde el navegador | Navegador actualizado |
 
 2. Pulsa **Descargar IA**. La app elige un modelo adecuado para la memoria de tu
@@ -41,7 +41,8 @@ Los archivos conservan el nombre anterior del proyecto, `vierordt`.
   | Ejecutar pruebas | JavaScript, Python, Dart, Go, Rust, Ruby, PHP… | JavaScript y Python | JavaScript |
 
   En Linux hace falta Bubblewrap (`sudo apt install bubblewrap`).
-- Hay también una orden de terminal, `intelligence-code`, en el paquete de Linux.
+- En el paquete de Linux está también `intelligence-code`, para trabajar con un proyecto
+  desde la terminal.
 
 Guía completa: [Intelligence Code](docs/anticristo-code.md).
 
@@ -55,6 +56,11 @@ Conversa con el modelo. Las conversaciones se guardan en tu dispositivo.
   cita de dónde sale y la cita abre esa página.
 - **En internet:** Wikipedia, artículos científicos (OpenAlex) y Stack Overflow. Está
   apagado por defecto y apruebas cada búsqueda viendo el texto exacto que sale.
+
+### Dibujar
+
+Crea una imagen a partir de un texto o retoca una foto, en tu equipo. En Windows y Linux,
+con un modelo aparte de 5,1 GB. Sin tarjeta gráfica, cada imagen tarda minutos.
 
 ## Privacidad
 
@@ -78,8 +84,8 @@ App en Flutter 3.38.10, con un solo código para todas las plataformas. El motor
 llama.cpp en Android, Windows y Linux, y wllama (WebAssembly) en el navegador.
 
 ```bash
-git clone --recursive https://github.com/sp110000/anticristo.git
-cd anticristo
+git clone --recursive https://github.com/sp110000/intelligence.git
+cd intelligence
 flutter pub get --enforce-lockfile
 flutter analyze
 flutter test

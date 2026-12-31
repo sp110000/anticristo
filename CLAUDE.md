@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Guía para Claude Code al trabajar en el repositorio **Intelligence** (`sp110000/anticristo`; antes Anticristo y Vierordt, nombres que conservan el paquete, las carpetas de datos, los canales y las descargas): IA de propósito general, offline y local (modelos GGUF + RAG sobre documentos del usuario), una sola app Flutter para Android, iOS, web, macOS, Windows y Linux.
+Guía para Claude Code al trabajar en el repositorio **Intelligence** (`sp110000/intelligence`, antes `sp110000/anticristo`; antes Anticristo y Vierordt, nombres que conservan el paquete, las carpetas de datos, los canales y las descargas): IA de propósito general, offline y local (modelos GGUF + RAG sobre documentos del usuario), una sola app Flutter para Android, iOS, web, macOS, Windows y Linux.
 
 > Historia: Vierordt nació como asistente médico clínico; pasó por una fase
 > llamada **dropGGUF** (port multiplataforma y retirada del dominio clínico, ver
@@ -24,7 +24,7 @@ Guía para Claude Code al trabajar en el repositorio **Intelligence** (`sp110000
   - `docs/07-state-management.md` · Provider / AppState
   - `docs/08-navigation.md` · pantallas y flujo
   - `docs/09-known-issues.md` · problemas conocidos (IDs `Fx`)
-  - `docs/10-roadmap.md` · prioridades
+  - `docs/10-roadmap.md` · lo que falta y lo que necesita al propietario
   - `docs/11-development-rules.md` · convenciones y plantillas
   - `docs/12-analisis-smhea.md` · análisis/comparativa de la propuesta SMHEA y hoja de ruta por gamas (histórico, del producto clínico)
   - `docs/14-informe-timeout-generacion.md` · **investigación del `TimeoutException` de generación**: mapa del pipeline extremo a extremo, causas T1–T4 con evidencia, instrumentación `[GEN]`, protocolo de reproducción en dispositivo, auditoría técnica y arquitectura de próxima generación
@@ -138,7 +138,7 @@ Claves para leer la traza (detalle y árbol de decisión en `docs/14` §6.2):
 - **Leer imágenes:** PaddleOCR-VL 1.8 (`lib/services/vision/`), opcional. Nativo: mtmd (`vllm_vision_*` de `vierordt_llm`; `libmtmd` va en el paquete). Web: otra instancia de wllama. iOS no lo tiene; en macOS compila, sin probar con modelo. Prueba con modelo real: `test/documentos/vision_test.dart` con `VIERORDT_VISION_DIR`.
 - **Crear imágenes:** `docs/31-imagenes.md`. `vierordt_imagen` (stable-diffusion.cpp sobre nuestro ggml), solo si se compila con `VLLM_IMAGENES=1`. Prueba con modelo real: `packages/vierordt_llm/test/imagen_e2e_test.dart`. Ninguna API de imágenes de fuera sin permiso del propietario.
 - **T5 resuelto:** memoria conversacional. `PromptBuilder` (`lib/services/prompt_builder.dart`) mete el historial en el prompt ChatML, recortado por presupuesto (2400 chars, los turnos más antiguos salen primero); tests en `test/prompt_builder_test.dart`.
-- Identidad: el prompt de sistema (`LLMEngine.systemPrompt`) presenta al asistente como **Vierordt**.
+- El prompt de sistema (`LLMEngine.systemPrompt`) son solo reglas de uso: no le da nombre al modelo.
 - **Multi-familia:** no asumas ChatML. El formato lo decide `ModelManager.activeTemplate` (detectado al cargar: Jinja del GGUF → nombre → ChatML) y lo aplica `formatChat` en `lib/services/chat_template.dart`. Para una familia nueva: añade el valor a `ChatTemplate`, su rama en `formatChat`, su detección y sus fines de turno en `allStopSequences`, con tests.
 - **Herramientas en la API local:** `vllm_chat` (`src/conversacion.cpp`) usa el formato propio de cada modelo; `GenerationOptions.nativa` lo pide y el motor que no sabe lo ignora. El formato de Hermes de `api_openai.dart` es la reserva: no lo quites (iOS y plantillas sin herramientas).
 - **Lenguajes de Code:** la tabla está en `lib/services/code/lenguajes.dart`. Cada lenguaje con `prueba` necesita su caso real en `test/lenguajes_test.dart` y su paquete en `.github/workflows/lenguajes.yml`.

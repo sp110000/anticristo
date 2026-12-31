@@ -1,89 +1,43 @@
-# 00 · Visión general del proyecto
+# 00 · Visión general
 
-> Toda la información de este documento procede exclusivamente del código fuente del repositorio (`pubspec.yaml`, `lib/`, `android/`, `README.md`, `assets/`).
+**Intelligence** es una app de IA que funciona en el dispositivo de la persona: programa,
+conversa e investiga con modelos abiertos en formato GGUF. Con el modelo descargado no
+necesita internet. Un solo código en Flutter para Android, web, Windows y Linux; macOS
+compila y se prueba en la CI, pero no se publica; iOS compila con otro motor y tampoco.
 
-## Objetivo del proyecto
+La versión está en `lib/app_version.dart`, y qué cambió en cada una, en `CHANGELOG.md`.
 
-**Vierordt** es un **asistente médico clínico 100 % offline** con un pipeline **RAG** (Retrieval-Augmented Generation) local.
+## Qué hace
 
-- Descripción declarada: *"Asistente médico clínico offline con RAG local."* (`pubspec.yaml:2`)
-- Público objetivo (definido en el *system prompt*): médicos y personal de salud en **atención primaria rural y medicina de urgencias con recursos limitados** en **Colombia y Latinoamérica** (`lib/services/llm_engine.dart:21-38`).
-- Enfoque: ejecución local de un LLM (llama.cpp vía `fllama`) + recuperación de conocimiento médico local, **sin telemetría ni conexión a internet** salvo la descarga de modelos (`lib/screens/settings_screen.dart:209`).
+| Parte | Qué es | Detalle |
+|---|---|---|
+| Chat | Conversación con el modelo, con memoria y herramientas exactas (cuentas, fechas) | `05` |
+| Code | Agente que edita un proyecto en una copia, lo prueba y espera a que la persona acepte. También como orden de terminal, `intelligence-code` | `anticristo-code.md`, `23` |
+| Fuentes | Preguntas sobre documentos propios, con citas que abren la página | `04` |
+| Internet | Búsqueda apagada por defecto; la persona aprueba cada texto que sale | `lib/services/internet/` |
+| Imágenes | Crear y retocar, en Windows y Linux | `31` |
+| API local | El modelo, para otros programas del mismo equipo | `24` |
 
-## Estado actual
+Apagado y sin publicar: usar el modelo de otro equipo (`26`) y el control de máquinas en
+simulador (`27`).
 
-| Dato | Valor | Fuente |
-|------|-------|--------|
-| Versión declarada (pubspec) | `1.1.0+1` | `pubspec.yaml:4` |
-| Versión mostrada en UI (barra) | `v1.5` | `lib/screens/conversations_screen.dart:44` |
-| Versión mostrada en Ajustes | `v1.2 (Offline)` | `lib/screens/settings_screen.dart:201` |
-| SDK Dart | `>=3.3.0 <4.0.0` | `pubspec.yaml:7` |
-| Plataformas con librerías nativas | Solo `arm64-v8a` | `android/app/src/main/jniLibs/arm64-v8a/` |
-| Tests | 1 archivo, 8 casos | `test/widget_test.dart` |
+## Con qué está hecho
 
-> **Nota:** existe una incoherencia de versionado entre `pubspec` (1.1.0), la barra de conversaciones (v1.5) y Ajustes (v1.2). Ver `docs/09-known-issues.md`.
+| Pieza | Tecnología |
+|---|---|
+| Interfaz y estado | Flutter 3.38.10, Material 3, `provider` |
+| Motor en Android, Windows, Linux y macOS | llama.cpp, dentro de `packages/vierordt_llm` |
+| Motor web | wllama (llama.cpp en WebAssembly), `web/wllama/` |
+| Motor iOS | `fllama`, copiado en `third_party/fllama` |
+| Base de datos | Drift sobre SQLite, con búsqueda FTS5 |
+| Búsqueda por significado | multilingual-e5-small o EmbeddingGemma, en GGUF y con el mismo motor |
+| Leer imágenes | PaddleOCR-VL en GGUF, opcional; si no, ML Kit en Android e iOS y Tesseract en la web |
+| Crear imágenes | stable-diffusion.cpp sobre el mismo ggml |
+| JavaScript aislado | QuickJS (`packages/anticristo_js`) |
 
-## Tecnologías
+Las versiones exactas están en `pubspec.lock`, que se versiona.
 
-| Área | Tecnología | Fuente |
-|------|-----------|--------|
-| UI | Flutter + Material 3 (`useMaterial3: true`) | `lib/main.dart:41` |
-| Gestión de estado | `provider` (ChangeNotifier) | `pubspec.yaml:14` |
-| Base de datos | `drift` sobre SQLite + FTS5 | `lib/services/database/database.dart` |
-| LLM on-device | `fllama` (llama.cpp / GGUF) | `pubspec.yaml:20` |
-| Embeddings | `onnxruntime` (MiniLM 384-dim) + tokenizer **SentencePiece/Unigram** en Dart | `lib/services/onnx_embedder.dart`, `unigram_tokenizer.dart` |
-| PDF / OCR | `syncfusion_flutter_pdf`, `pdfx`, `google_mlkit_text_recognition` | `lib/services/pdf_processor.dart` |
-| Internacionalización | `intl` (fechas en español) | `lib/main.dart:18` |
+## Lo que no hace
 
-## Flujo general
-
-```mermaid
-flowchart TD
-    U[Usuario] --> UI[UI Flutter: Chat / Conocimiento / Ajustes]
-    UI --> AS[AppState · ChangeNotifier]
-    AS -->|1 clasifica intención| IC[_classifyIntent]
-    AS -->|2 recuperación| RAG[RagService]
-    RAG --> DB[(DatabaseService · Drift + FTS5)]
-    RAG --> ONNX[OnnxEmbedder]
-    AS -->|3 generación| LLM[LLMEngine]
-    LLM --> MM[ModelManager · fllama/GGUF]
-    LLM -->|fallback| HEUR[Motor heurístico]
-    AS -->|persistencia + auditoría| DB
-```
-
-Recorrido de un mensaje (`lib/app_state.dart:174` `sendMessage`):
-
-1. Guarda el mensaje del usuario y actualiza la conversación.
-2. Clasifica la intención por palabras clave (`_classifyIntent`).
-3. Recupera contexto con `RagService.retrieve(text, topK: 3, category: intent)`.
-4. Genera respuesta con `LLMEngine.chat(...)` (stream).
-5. Actualiza la UI token a token y persiste la respuesta + registro de auditoría.
-
-## Dependencias principales
-
-| Paquete | Versión | Uso en el código |
-|---------|---------|------------------|
-| `provider` | ^6.1.2 | Estado global (`main.dart`, `app_state.dart`) |
-| `drift` | ^2.15.0 | ORM tipado + FTS5 (`services/database/`) |
-| `sqlite3_flutter_libs` | ^0.5.0 | Backend SQLite nativo |
-| `fllama` | ^0.0.1 | LLM GGUF on-device (`model_manager.dart`) |
-| `onnxruntime` | ^1.4.1 | Inferencia de embeddings (`onnx_embedder.dart`) |
-| `syncfusion_flutter_pdf` | ^33.2.0 | Extracción de texto de PDF (`pdf_processor.dart`); 34.x exige Dart ≥3.11 |
-| `pdfx` | ^2.6.0 | Rasterización de páginas para OCR (sustituye a `pdf_render`, abandonado) |
-| `google_mlkit_text_recognition` | ^0.16.0 | OCR de páginas escaneadas |
-| `file_picker` | ^11.0.0 | Selección de PDFs |
-| `flutter_markdown` | ^0.7.3 | Render de respuestas (`message_bubble.dart`) |
-| `uuid` | ^4.3.0 | IDs de entidades |
-| `path` / `path_provider` | ^1.9.0 / ^2.1.5 | Rutas de almacenamiento |
-| `http` | ^1.2.1 | Descarga de modelos GGUF (`model_downloader.dart`) |
-| `crypto` | ^3.0.0 | Checksum SHA-256 de modelos descargados (`model_downloader.dart`) |
-| `unorm_dart` | ^0.3.0 | Normalización NFKC del tokenizer (`unigram_tokenizer.dart`) |
-| `intl` | ^0.20.0 | Formato de fechas |
-| `logging` | ^1.2.0 | Logging estructurado |
-
-Dev-dependencies destacables: `drift_dev` + `build_runner` (codegen Drift),
-`flutter_lints`, `test` (tests de lógica pura con `dart test`),
-`flutter_launcher_icons` / `flutter_native_splash` (generación de assets).
-
-> Las dependencias sin uso `shared_preferences` y `syncfusion_flutter_pdfviewer`
-> fueron **eliminadas** en la Fase 1 (ver `CHANGELOG.md`).
+No tiene cuentas ni telemetría. No simula respuestas: sin modelo, lo dice. No lleva
+contenido médico, legal ni financiero en el prompt.

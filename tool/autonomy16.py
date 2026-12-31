@@ -78,7 +78,8 @@ def evaluate(cli, model, case, mode='parallel'):
         if mode=='task':
             patch = out.read_text() if out.exists() else ''
             out.unlink(missing_ok=True)
-        if result.returncode or not patch:
+        # 3: las pruebas pasan y no está comprobado del todo. Lo decide el juez de abajo.
+        if result.returncode not in (0, 3) or not patch:
             return report
         # Apply only the diff produced by the CLI to this disposable fixture.
         subprocess.run(['git','apply','--whitespace=nowarn','-'],cwd=root,

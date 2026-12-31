@@ -1,111 +1,72 @@
 # 01 · Arquitectura
 
-> Basado exclusivamente en el código de `lib/`.
+## Capas
 
-## Patrón arquitectónico
+| Capa | Dónde | Qué hace |
+|---|---|---|
+| Pantallas | `lib/screens/`, `lib/widgets/` | Pintan y recogen lo que pide la persona |
+| Estado | `AppState` (chat y fuentes), `Estudio` (Code), `ModelManager` (modelo) | Avisan a las pantallas cuando algo cambia |
+| Servicios | `lib/services/` | Todo lo demás, sin interfaz |
+| Motores | `InferenceEngine` y sus implementaciones | Lo único que habla con llama.cpp o wllama |
 
-El proyecto usa una **arquitectura por capas con Provider (MVVM ligero)**:
+Los servicios compartidos son instancias únicas (`X.instance`). Lo que cambia según la
+plataforma va en ficheros `_io`, `_web` o `_stub`, y se elige al compilar con imports
+condicionales; el resto del código no pregunta dónde está.
 
-- **UI declarativa** en `screens/` y `widgets/`.
-- Un **ViewModel/estado global** único: `AppState extends ChangeNotifier` (`lib/app_state.dart:22`).
-- **Servicios de dominio** como *singletons* en `services/`.
-- **Persistencia** con Drift (`services/database/`).
-
-No es Clean Architecture estricta (no hay capa de casos de uso ni interfaces de repositorio; los servicios son concretos y accedidos vía `.instance`).
-
-## Capas y responsabilidades
-
-| Capa | Componentes | Responsabilidad |
-|------|-------------|-----------------|
-| Presentación | `screens/*`, `widgets/*`, `app_colors.dart` | Render, entrada de usuario, navegación |
-| Estado | `AppState` | Orquesta el flujo, expone estado observable, notifica a la UI |
-| Dominio / Servicios | `RagService`, `LLMEngine`, `ModelManager`, `ModelDownloader`, `PDFProcessor`, `OnnxEmbedder`, `OnnxTokenizer`, `UnigramTokenizer` | Lógica RAG, IA, procesamiento PDF, descargas |
-| Persistencia | `DatabaseService`, `services/database/*` | CRUD, FTS5, embeddings TF-IDF, similitud coseno |
-| Modelos | `models/*` | Entidades de dominio + mapeo a/desde Drift |
-
-### Responsabilidad de cada módulo (por archivo)
-
-| Archivo | Responsabilidad concreta |
-|---------|--------------------------|
-| `app_state.dart` | Estado global; carga conversaciones/documentos; `sendMessage`, streaming, auditoría, `_classifyIntent` |
-| `services/database_service.dart` | Fachada sobre Drift; `generateEmbedding` (TF-IDF), `cosineSimilarity`, semilla médica, búsqueda FTS+coseno |
-| `services/database/tables.dart` | Definición de 5 tablas Drift |
-| `services/database/daos.dart` | 3 DAOs (Conversations, Knowledge, Audit) + `searchFts` |
-| `services/database/database.dart` | `AppDatabase`, creación FTS5 + triggers, apertura de conexión |
-| `services/rag_service.dart` | Recuperación híbrida (ONNX + FTS), Reciprocal Rank Fusion, `encodeText`, `migrateEmbeddings` |
-| `services/onnx_embedder.dart` | Inferencia ONNX → vector 384-dim (mean pooling + L2) |
-| `services/onnx_tokenizer.dart` | Carga el asset SPM y delega en `UnigramTokenizer` |
-| `services/unigram_tokenizer.dart` | Tokenización SentencePiece/Unigram en Dart puro (NFKC + Viterbi) |
-| `services/model_manager.dart` | Ciclo de vida de modelos GGUF: estado, carga, unload, auto-unload, generación |
-| `services/model_downloader.dart` | Descarga reanudable (HTTP Range) + checksum SHA-256 + escritura atómica |
-| `services/llm_engine.dart` | *System prompt*, selección de modelo por intención, construcción de prompt, fallback heurístico |
-| `services/pdf_processor.dart` | Extracción PDF, OCR, limpieza, chunking recursivo, categorización |
-| `models/*` | `Conversation`, `ChatMessage`, `KnowledgeChunk`, `KnowledgeDocument`, `ProcessingResult` |
-
-## Flujo de datos (envío de mensaje)
+## Una respuesta del chat
 
 ```mermaid
 sequenceDiagram
-    participant UI as ChatScreen
-    participant AS as AppState
-    participant RAG as RagService
-    participant DB as DatabaseService
-    participant LLM as LLMEngine
-    participant MM as ModelManager
-
-    UI->>AS: sendMessage(text)
-    AS->>DB: saveMessage(userMsg)
-    AS->>AS: _classifyIntent(text)
-    AS->>RAG: retrieve(text, topK, category)
-    RAG->>DB: searchCandidateChunksFTS / searchRelevantChunks
-    RAG->>RAG: Reciprocal Rank Fusion
-    RAG-->>AS: List<KnowledgeChunk>
-    AS->>LLM: chat(history, text, ragContext, intent)
-    LLM->>MM: getContext(modelId) + generateStream(prompt)
-    MM-->>LLM: Stream<String>
-    LLM-->>AS: Stream<String>
-    AS->>UI: notifyListeners() (token a token)
-    AS->>DB: saveMessage(final) + saveAuditLog
+    participant P as ChatScreen
+    participant A as AppState
+    participant R as RagService
+    participant L as LLMEngine
+    participant M as ModelManager
+    participant E as InferenceEngine
+    P->>A: sendMessage(texto)
+    A->>M: uso.ocupar(chat)
+    A->>R: fragmentos de las fuentes activas
+    A->>L: chat(historial, fragmentos)
+    L->>L: reparte la ventana y arma el prompt
+    L->>M: generateStream(prompt)
+    M->>E: complete(...)
+    E-->>P: texto, por streamingText
+    A->>A: citar() busca de dónde sale cada frase
+    A->>A: guarda la respuesta y la traza
 ```
 
-## Patrones utilizados (presentes en el código)
+Las citas no se le piden al modelo: las pone la app comparando cada frase con los
+fragmentos (`lib/services/documentos/citador.dart`).
 
-- **Singleton**: `DatabaseService.instance`, `RagService.instance`, `ModelManager.instance`, `OnnxEmbedder`/`OnnxTokenizer` (constructor privado `._()`).
-- **Observer / ChangeNotifier + Provider**: `AppState`, `ModelManager` extienden `ChangeNotifier`.
-- **DAO**: `ConversationsDao`, `KnowledgeDao`, `AuditDao` (`@DriftAccessor`).
-- **Facade**: `DatabaseService` envuelve la API de Drift.
-- **Strategy / Fallback**: `LLMEngine.chat` selecciona motor nativo o heurístico; `RagService` usa ONNX o TF-IDF.
-- **DTO / Mapper**: cada modelo implementa `fromDriftEntry` / `toDriftEntry|Companion`.
-- **State machine**: `ModelManager` con `enum ModelState` (7 estados).
+## Un encargo de Code
 
-## Diagrama de dependencias entre módulos
+`Estudio` en la app e `intelligence-code` en la terminal usan la misma `TareaCode`
+(`lib/services/code/tarea_code.dart`):
 
-```mermaid
-flowchart LR
-    subgraph UI
-        CS[ChatScreen]
-        KS[KnowledgeScreen]
-        SS[SettingsScreen]
-        MMS[ModelManagementScreen]
-    end
-    CS --> AS[AppState]
-    KS --> AS
-    SS --> AS
-    MMS --> MM[ModelManager]
-    AS --> RAG[RagService]
-    AS --> LLM[LLMEngine]
-    AS --> PDF[PDFProcessor]
-    AS --> DBS[DatabaseService]
-    RAG --> DBS
-    RAG --> OE[OnnxEmbedder]
-    OE --> OT[OnnxTokenizer]
-    LLM --> MM
-    PDF --> DBS
-    DBS --> DRIFT[(Drift / SQLite / FTS5)]
-```
+1. `indice_proyecto.dart` elige los archivos que importan.
+2. `tarea/nucleo.dart` es la única puerta al modelo y lleva las cuentas de tiempo y respuestas.
+3. Las acciones se aplican a una **copia** (`CodeWorkspace`). Las rutas protegidas se comprueban ahí.
+4. Se ejecutan las pruebas en un aislamiento sin red. Las órdenes son fijas; el modelo no las elige.
+5. `tarea/contraste.dart` busca pruebas de que el cambio cumple el encargo. Sin ellas no sale «verificado».
+6. La persona acepta y `guardarCopia` lo escribe, uniendo lo que haya cambiado mientras.
 
-## Observaciones arquitectónicas
+Mapa completo de archivos y medidas: `23-continuar-code.md`.
 
-- Acoplamiento fuerte por *singletons* concretos → dificulta el *testing* (mitigado con el flag `AppState.testMode`, `app_state.dart:40`).
-- El modelo de dominio `KnowledgeChunk` importa `package:drift` (`models/knowledge_chunk.dart:3`) → fuga de infraestructura hacia el dominio.
-- `AppState` concentra mucha lógica (orquestación + reglas de negocio médicas). Ver `docs/09-known-issues.md` y `docs/11-development-rules.md`.
+## Un solo modelo cargado
+
+Dos generaciones a la vez en el mismo contexto cortarían la primera. Por eso cada parte
+reserva el modelo durante toda su tarea con `UsoModelo` (`lib/services/uso_modelo.dart`):
+el chat, Code, el creador de imágenes y quien use la API local.
+
+## Reglas que sostienen el diseño
+
+- El modelo propone y la app comprueba. Nada se da por bueno porque lo diga el modelo.
+- Lo exacto no se genera: cuentas, borrar o mover archivos y corregir imports los hace código.
+- Lo que sale del equipo lo aprueba la persona, viéndolo.
+- Una plataforma sin una función no la enseña.
+
+## Deuda conocida
+
+- `AppState`, `ModelManager`, `Estudio` y `TareaCode` pasan de mil líneas. Lo nuevo va en ficheros aparte.
+- `KnowledgeChunk` importa Drift (`lib/models/knowledge_chunk.dart:6`).
+- Las instancias únicas obligan a `AppState.testMode` en las pruebas.

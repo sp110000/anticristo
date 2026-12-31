@@ -4,30 +4,28 @@
 > **Confirmado por lectura** · **Muy probable (requiere ejecución)** · **Hipótesis** · **Falso positivo**.
 > La app Flutter no se ejecutó en este análisis; los ítems que dependen de runtime están marcados.
 
-## Estado actual (v1.3.3, 01/12/2026)
+## Estado actual (31/12/2026)
 
-> Revisado contra el código el 01/12/2026. `flutter analyze` → 0 issues;
-> `flutter test` → **169 en verde** (incluidos los tests de widget V1–V9, que
-> eran T8). Lo de más abajo («Detalle») es el **historial** de cada hallazgo:
-> sus cifras y rutas son las de su momento y pueden no coincidir con el código
-> de hoy. La fuente de verdad del estado es esta sección y `CHANGELOG.md`.
+> Esta sección y `CHANGELOG.md` dicen cómo está hoy. El «Detalle» de más abajo es
+> **historial**: sus cifras y rutas son las de su momento.
 
 ### Abiertos
 
 | ID | Problema | Estado | Prioridad |
 |----|----------|--------|-----------|
-| S1 | La versión web vivía en `historiasclinicas.net/vierordt/`: **mismo origen** que el consultorio y **sin CSP propia** | 🟡 **Resuelto en código (v1.3.4), pendiente de verificar publicado**: subdominio `vierordt.historiasclinicas.net` (`.github/workflows/pages.yml`) y CSP de `scripts/csp_web.py`, probada en Chromium (generación, embeddings, pdf.js y descarga desde Hugging Face; bloquea cualquier otro host) | 🟠 Alta |
 | S2 | Instaladores sin firmar (SmartScreen y Android avisan; el usuario no puede comprobar el origen) | Confirmado (`release.yml`) | 🟡 Media |
-| S3 | **Android no se actualiza encima:** cada release va firmada con la clave de depuración de su máquina de CI. Medido: v1.3.10, v1.3.11, v1.5.0 y v1.6.0 llevan cuatro certificados distintos. Hay que desinstalar, y eso borra los datos | Confirmado. `release.yml` y `build.gradle` ya usan una clave propia si existen los secretos `ANDROID_KEYSTORE_BASE64` y `ANDROID_KEYSTORE_PASSWORD`; falta crearlos (`docs/23`) | 🔴 Alta |
+| S3 | **Android no se actualiza encima:** cada release va firmada con la clave de depuración de su máquina de CI. Medido: v1.3.10, v1.3.11, v1.5.0 y v1.6.0 llevan cuatro certificados distintos. Hay que desinstalar, y eso borra los datos | Confirmado. `release.yml` y `build.gradle` ya usan una clave propia si existen los secretos `ANDROID_KEYSTORE_BASE64` y `ANDROID_KEYSTORE_PASSWORD`; falta que el propietario los cree (`docs/23`) | 🔴 Alta |
 | F15 | `AuditLogs` guarda preguntas, respuestas y fragmentos **sin cifrar** (`services/database/tables.dart:61`) | Confirmado por lectura | 🟡 Media |
 | D1 | macOS: sin publicar ni probar en el Mac de una persona. Los Mac con Intel no tienen app | El motor (`packages/vierordt_llm`) genera en la CI (`macos.yml`), solo en Apple Silicon y en el procesador: la GPU virtual de esas máquinas no puede con los pesos, así que Metal con un modelo entero está sin probar | 🟡 Media |
-| V1 | **Sin verificar en dispositivo:** voz en Android y Windows (v1.3.2), «Ver y aplicar», servidor local, importar carpeta de código, GPU Vulkan en GPUs reales, «Null check» en Firefox (tablet) | Requiere dispositivo | 🟡 Media |
+| V1 | **Sin verificar en un equipo real:** tarjetas gráficas (Vulkan y Metal), voz en Android y Windows, tarea larga en Android con la app en segundo plano, y Safari y Firefox | Requiere dispositivo | 🟡 Media |
+| V2 | Leer y crear imágenes solo se ha probado en la CI y en Linux, sin tarjeta gráfica | Requiere dispositivo | 🟡 Media |
 | A4 | Descarga cancelada al salir de la pantalla de modelos | No reproducido en el S22; la traza `[MODEL] … CANCELADA` dice quién la cancela | 🟢 Baja |
 
 ### Cerrados
 
 | ID | Resolución |
 |----|------------|
+| S1 | La web tiene dominio propio y CSP propia. Comprobado en la página publicada el 31/12/2026 |
 | T1, T2, T3 | Enrutado de tokens, reserva del contexto y watchdogs: corregidos y verificados por ejecución |
 | T5 | Memoria conversacional (`PromptBuilder`) |
 | T7 | `isDownloaded` exige también la firma `GGUF` (`lib/services/storage/io_model_store.dart`), y el modelo por defecto lleva su SHA-256 |

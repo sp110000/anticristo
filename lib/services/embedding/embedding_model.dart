@@ -18,7 +18,7 @@ enum EmbeddingModel {
     sha256: '028f03b46cf774e55ba41cf355f4bc44455c657a27e08716a928f8cd67ecfa52',
     sizeMb: 92,
     dimension: 384,
-    nativeUrl: 'https://github.com/sp110000/anticristo/releases/download/'
+    nativeUrl: 'https://github.com/sp110000/intelligence/releases/download/'
         'modelos/multilingual-e5-small-q5_0.gguf',
     // Servido junto a la app (las descargas de GitHub no llevan CORS). Lo copia
     // ahí `.github/workflows/pages.yml`.

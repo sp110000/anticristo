@@ -1,151 +1,62 @@
-# 05 · Sistema LLM
+# 05 · Modelos y generación
 
-> Fuente: `lib/services/model_manager.dart`, `lib/services/llm_engine.dart`.
+## Quién hace qué
 
-## Componentes
+| Pieza | Responsabilidad |
+|---|---|
+| `ModelManager` | Biblioteca, descarga, carga y descarga de memoria |
+| `ModelCatalog` | Modelos recomendados, con dirección, tamaño y SHA-256 comprobados |
+| `ModelStore` | Dónde se guardan: carpeta de la app, u OPFS en la web |
+| `InferenceEngine` | Interfaz común de los motores |
+| `GenerationCoordinator` | Una generación por contexto, con límites de tiempo y parada |
+| `ContextPolicy` | Tamaño de la ventana y cómo se reparte |
+| `PromptBuilder`, `chat_template.dart` | El prompt, en el formato de cada familia de modelos |
+| `LLMEngine` | Instrucciones y contexto del chat |
 
-| Componente | Responsabilidad |
-|-----------|-----------------|
-| `ModelManager` | Ciclo de vida de modelos GGUF: descarga, carga en memoria, unload, auto-unload, generación (fllama) |
-| `LLMEngine` | *System prompt*, selección de modelo por intención, construcción de prompt, motor de respaldo heurístico |
+## Motores
 
-## Modelos (GGUF vía `fllama`)
+`createInferenceEngine()` elige uno al compilar: `LlamaCppEngine` (Android, Windows, Linux
+y macOS), `FllamaEngine` (iOS) o `WebLlamaEngine` (navegador). Un motor que no sabe hacer
+algo de `GenerationOptions` lo ignora.
 
-`ModelManager` define un registro de 4 modelos (`model_manager.dart:47-79`):
+Lo que solo tiene `LlamaCppEngine`: varias respuestas a la vez (`VariasRespuestas`),
+gramáticas que cambian durante la respuesta y el formato de herramientas propio de cada
+modelo (`ConversacionNativa`).
 
-Cada modelo se describe con un `ModelConfig` que lleva su **`url`** y su
-**`sha256`** (checksum opcional), además de `fileName`, `displayName`,
-`estimatedSizeMb` e `isRequired` (`model_manager.dart`).
+Dart solo conoce `packages/vierordt_llm/src/vierordt_llm.h`. Cómo se actualiza llama.cpp:
+`packages/vierordt_llm/README.md`.
 
-| `ModelId` | fileName | url | displayName | ~MB | isRequired |
-|-----------|----------|-----|-------------|-----|-----------|
-| `general` | general.gguf | Qwen2.5-1.5B-Instruct (GGUF, repo oficial de Qwen) | Motor General (Qwen2.5 1.5B) | 640¹ | ✅ |
-| `diagnostico` | diagnostico.gguf | *(sin configurar)* | Motor de Diagnóstico | 640 | ❌ |
-| `tratamiento` | tratamiento.gguf | *(sin configurar)* | Motor de Tratamiento | 800 | ❌ |
-| `protocolo` | protocolo.gguf | *(sin configurar)* | Motor de Protocolos | 800 | ❌ |
+## De dónde sale un modelo
 
-> ¹ `estimatedSizeMb` se deja bajo a propósito: `isDownloaded` solo lo usa como
-> suelo para descartar descargas truncadas, de modo que acepta cualquier
-> cuantización ya presente (incluida una cargada a mano). La **plantilla de chat**
-> (ChatML) y las **secuencias de parada** están afinadas para **Qwen2.5**
-> (`<|im_start|>`/`<|im_end|>`, `<|endoftext|>`), no para Phi-3 (`<|end|>`) ni
-> TinyLlama (`</s>`) — ver `LLMEngine`. Qwen2.5 1.5B (~1 GB en Q4_K_M) es ligero y
-> apto para gama media (Samsung A24), a diferencia de Phi-3 Mini (3.8B).
+- **Catálogo.** Según la memoria del equipo se recomienda uno. La descarga se reanuda y
+  comprueba el SHA-256 antes de darla por buena.
+- **Archivo propio.** Se copia por trozos, sin cargarlo entero. Se rechaza si no empieza por `GGUF`.
 
-- Las URLs y checksums son **configurables**: editando `_defaultModels` o en
-  runtime con `ModelManager.configureModels({...})`.
-- Los motores especializados no traen URL por defecto: un intento de descarga
-  produce un error claro *"modelo no configurado"* (no un 404 silencioso).
-- **Nota de producción:** fija el `sha256` real de cada modelo para activar la
-  verificación de integridad (con `sha256: null` la descarga funciona pero no se
-  verifica y se registra un aviso por log).
+Al cargarlo se detecta su formato de conversación: la plantilla del propio archivo, luego
+su nombre y, si no, ChatML.
 
-## Máquina de estados
+## Ventana
 
-`enum ModelState { notDownloaded, downloading, downloaded, loading, ready, unloading, error }` (`model_manager.dart:17`).
+`ContextPolicy.elegir` toma la mayor que cabe en memoria con ese modelo: hasta 32 768
+tokens en el ordenador y 8 192 en el teléfono, con un mínimo de 2 048. La persona puede
+fijar otra en Ajustes. Se guarda sitio para la respuesta y el resto se reparte entre
+documentos e historial; los turnos más antiguos salen primero.
 
-```mermaid
-stateDiagram-v2
-    [*] --> notDownloaded
-    notDownloaded --> downloading: downloadModel()
-    downloading --> downloaded: descarga OK
-    downloading --> notDownloaded: cancelDownload()
-    downloading --> error: fallo de red
-    downloaded --> loading: loadModel()
-    loading --> ready: initContext OK
-    loading --> error: contexto inválido
-    ready --> unloading: unloadModel() (no required)
-    unloading --> downloaded
-    downloaded --> notDownloaded: deleteModel()
-    error --> downloading: reintento
-```
+## Tiempos
 
-## Descarga y almacenamiento
+El primer token no llega hasta que se ha leído el prompt entero, así que hay dos límites:
+180 s para el primero y 45 s entre uno y otro (15 y 2 minutos en la web). Cada petición
+deja una traza `[GEN#n]`; cómo leerla está en `CLAUDE.md` y `14-informe-timeout-generacion.md`.
 
-`ModelManager` no toca el sistema de ficheros directamente: delega en la
-interfaz **`ModelStore`** (`services/storage/model_store.dart`),
-**seleccionada por plataforma** por `model_store_factory.dart` (imports
-condicionales, igual que el motor): `IoModelStore` (disco vía `dart:io` +
-`path_provider` + `ModelDownloader`) en escritorio/móvil, `WebModelStore`
-(esqueleto IndexedDB/OPFS) en web. Gracias a esto `ModelManager` **no importa
-`dart:io`** y es web-compilable (aunque la app aún no: ver `docs/10`).
+## Memoria
 
-En nativo, `IoModelStore` usa **`ModelDownloader`** (`services/model_downloader.dart`),
-responsable único de la descarga robusta:
+El modelo se suelta tras diez minutos sin uso si no es el principal, cuando el sistema
+avisa de que falta memoria y al pasar la app a segundo plano. En Android, una tarea en
+curso lo mantiene con un aviso (`TrabajoEnCurso`).
 
-- **Reanudable**: escribe en `${destino}.gguf.part` y reanuda con `Range: bytes=<offset>-`
-  (HTTP 206). Si el servidor ignora el Range (200), reinicia limpio.
-- **Verificación de integridad**: si el `ModelConfig` tiene `sha256`, se calcula
-  el SHA-256 del fichero descargado (streaming) y se compara; si no coincide,
-  borra el `.part` y lanza error de checksum.
-- **Escritura atómica**: solo tras verificar, renombra `.part` → destino final.
-- **Cancelación cooperativa**: `cancelDownload` cambia el estado (que el
-  descargador consulta) y cierra el cliente; **conserva el `.part`** para poder
-  reanudar. `deleteModel` elimina el destino y el `.part`.
-- **Errores tipificados** (`DownloadException` con `network` / `checksum` / `io`
-  / `notConfigured`) traducidos a mensajes claros para el usuario.
-- **Validación adicional por tamaño**: `isDownloaded` exige que el fichero final
-  supere el 95 % del tamaño estimado.
+## Añadir
 
-> Verificado con `dart test` (`test/model_downloader_test.dart`): descarga
-> completa + checksum, checksum inválido, reanudación por Range y URL vacía.
-
-## Carga en memoria e inferencia
-
-- `loadModel`: llama a `_engine.loadContext(path, nCtx: 2048, nThreads: 4, useMlock: false)` (la interfaz `InferenceEngine`; el adaptador `_FllamaEngine` es quien invoca `Fllama.instance()?.initContext`), guarda el `contextId` devuelto y pasa a `ready`. **`useMlock=false` y `nCtx=2048` son críticos en móvil**: con `useMlock=true` (default) y `nCtx=4096`, Phi-3 (~2.3 GB) fijaba ~4.5 GB residentes → OOM → cierre de la app. Instrumentado con `[MODEL]` + `[MEMORY]`.
-- **Toda** la interacción de `ModelManager` con el backend de inferencia (cargar/soltar contexto, generar, abortar) pasa por la interfaz `InferenceEngine` (`generation_coordinator.dart`); las llamadas a `Fllama` están confinadas al adaptador `FllamaEngine` (`services/engine/fllama_engine.dart`), única pieza que importa `package:fllama`.
-- **Selección de motor por plataforma** (`services/engine/engine_factory.dart`): `ModelManager` obtiene su motor con `createInferenceEngine()`, que elige la implementación mediante **imports condicionales** (`export … if (dart.library.js_interop) …`) — `FllamaEngine` (nativo) por defecto, `WebLlamaEngine` (wllama/WASM, `web_llama_engine.dart`, **NO verificado** — ver `docs/16`) en Flutter web. No es `kIsWeb` (runtime) a propósito: así el bundle de web no arrastra el binding nativo. **Web no funciona todavía**: quedan los bloqueos de `onnxruntime`/`drift` y del resto del grafo (ver `docs/10`).
-- `getContext`: *lazy-loading* — si el modelo está `downloaded`, lo carga; si está `loading`, espera hasta 30 s. Devuelve el `contextId` (`double?`).
-- `generateStream`: delega en `GenerationCoordinator` (`generation_coordinator.dart`), que **serializa por `contextId`** y **aborta** con `stopCompletion` al cancelar. Cada contexto de llama.cpp solo admite una `completion` a la vez; el coordinador garantiza que nunca se lanza una nueva sobre un contexto ocupado → **evita `context is busy` (BUG 2)**. El adaptador `_FllamaEngine` implementa la interfaz `InferenceEngine`, por lo que la coordinación es testeable sin el binding nativo y está preparada para **múltiples modelos/contextos**.
-- **Watchdog de inactividad** (`generation_coordinator.dart`): un `Timer` (por defecto **120 s**) que se **reinicia con cada token**. Si la `completion` nativa no emite ningún token ni termina dentro del intervalo (síntoma de un modelo demasiado pesado que pagina por memoria), el coordinador **aborta la generación en segundo plano** y emite un `TimeoutException` por el stream, de modo que la UI se recupera (`isLoading→false`) en lugar de quedar cargando indefinidamente. Una generación sana nunca lo dispara. Es una **red de seguridad**: se añadió cuando el modelo por defecto era Phi-3 Mini (3.8B), demasiado pesado para un móvil modesto; con Qwen2.5 1.5B (~1 GB) el watchdog se mantiene como salvaguarda ante cualquier cuelgue nativo.
-
-> ⚠️ `completion` devuelve el texto **completo** de una sola vez; el "stream" emite un único chunk (no es streaming token a token). Ver defecto **F9** en `docs/09-known-issues.md`.
-
-## Auto-unload por inactividad
-
-`_startAutoUnloadTimer` (`:440-457`):
-- `Timer.periodic` cada **5 minutos**.
-- Descarga de memoria los modelos **no requeridos**, `ready`, no generando y con última utilización anterior a **10 minutos** (`markUsed` registra el último uso).
-
-## Selección de motor por intención
-
-`LLMEngine.chat` (`llm_engine.dart:46-90`):
-
-```mermaid
-flowchart TD
-    I[intent] --> MAP[_intentToModelId]
-    MAP --> TARGET{estado del modelo objetivo}
-    TARGET -->|ready o downloaded| USE[usar modelo objetivo]
-    TARGET -->|otro| FB[fallback a general]
-    USE --> CTX[getContext + generateStream]
-    FB --> CTX
-    CTX -->|excepción| HEUR[_offlineDemoStream heurístico]
-```
-
-Mapeo `_intentToModelId` (`llm_engine.dart:110-122`):
-| intent | ModelId |
-|--------|---------|
-| diagnostico | diagnostico |
-| tratamiento | tratamiento |
-| protocolo | protocolo |
-| general / otro | general |
-
-## System prompt
-
-Constante `_systemPrompt` (`llm_engine.dart:21-38`): define a Vierordt como asistente de atención primaria rural, respuestas en español, uso de protocolos basados en evidencia (OMS, MSPS Colombia), indicación de derivación, dosis/vías/contraindicaciones, y la advertencia de que el médico tiene la decisión final.
-
-## Motor de respaldo heurístico
-
-`_offlineDemoStream` / `_buildOfflineResponse` (`llm_engine.dart:129-275`):
-- Si hay contexto RAG, devuelve el contenido de los fragmentos.
-- Si no, responde con textos médicos **predefinidos** por palabra clave (malaria, sepsis, fiebre pediátrica, parto/eclampsia, dengue) o un mensaje genérico.
-- Simula streaming emitiendo grupos de 4 caracteres con `Future.delayed(5ms)`.
-
-## Etiqueta de motor activo
-
-`AppState.engineLabel` (`app_state.dart:392-397`):
-| Condición | Etiqueta |
-|-----------|----------|
-| `nativeModelAvailable` | `Motor IA Local` |
-| `RagService.isOnnxActive` | `RAG con Búsqueda Semántica` |
-| en otro caso | `Modo Offline Básico` |
+- **Un modelo al catálogo:** `ModelCatalog.bundled`, con tamaño y SHA-256 comprobados y una
+  arquitectura que entiendan los motores donde se ofrezca.
+- **Una familia nueva:** valor en `ChatTemplate`, su rama en `formatChat`, su detección y
+  sus fines de turno en `allStopSequences`, con pruebas.
