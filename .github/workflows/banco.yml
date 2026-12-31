@@ -14,6 +14,10 @@ on:
       modelos:
         description: Expresión regular de los modelos (vacío = todos)
         default: ''
+      reales:
+        description: Encargos de bibliotecas publicadas (tool/banco_real.py) en vez de los nuestros
+        type: boolean
+        default: false
   push:
     branches: ['claude/code-*']
     paths: ['tool/banco_ci.json']
@@ -86,7 +90,11 @@ jobs:
           python3 - >> "$GITHUB_OUTPUT" <<'PY'
           import json, os, re, sys
           sys.path.insert(0, 'tool')
-          from banco_code import TAREAS
+          reales = os.environ['REALES'] == 'true'
+          if reales:
+              from banco_real import ENCARGOS as TAREAS
+          else:
+              from banco_code import TAREAS
           c = json.load(open('tool/banco_ci.json'))
           todas = [t for t in (os.environ['TAREAS'] or c.get('tareas') or '').split(',') if t] or list(TAREAS)
           n = min(c['partes'], len(todas))
@@ -99,6 +107,7 @@ jobs:
           PY
         env:
           TAREAS: ${{ inputs.tareas }}
+          REALES: ${{ inputs.reales }}
           MODELOS: ${{ inputs.modelos }}
       - uses: actions/upload-artifact@v4
         with:
@@ -133,21 +142,32 @@ jobs:
           NOMBRE: ${{ matrix.nombre }}
           URL: ${{ matrix.url }}
           SHA: ${{ matrix.sha256 }}
+      - name: Bibliotecas de los encargos reales
+        if: inputs.reales
+        run: |
+          sudo -H pip install --quiet pytest
+          python3 banco/banco_real.py --bajar
+          # ¿Es justo el juez en esta máquina? Rechaza lo de antes y acepta lo del autor.
+          chmod +x banco/ahora
+          LD_LIBRARY_PATH="$PWD/banco/lib-ahora" VIERORDT_LLM_LIB="$PWD/banco/lib-ahora/libvierordt_llm.so" \
+            ANTICRISTO_JS_LIB="$PWD/banco/lib-ahora/libanticristo_js.so" python3 banco/banco_real.py --comprobar banco/ahora
       - name: Los lenguajes del banco funcionan aquí
         run: node --version; python3 --version; go version; ruby --version; cargo --version; dart --version
       - name: Medir, sin red
         run: |
           export DART_SDK="$FLUTTER_ROOT/bin/cache/dart-sdk"
           fallo=0
+          nuestro=banco_code.py; reales=
+          [ "$REALES" != true ] || { nuestro=banco_real.py; reales=--reales; }
           for v in $VERSIONES; do
             mkdir -p "res/$v"
             chmod +x banco/ahora "banco/$v"; [ "$v" != opencode ] || chmod +x banco/llama/llama-server
             # A OpenCode le sirve el modelo, y le juzga, esta versión.
             lib="$PWD/banco/lib-ahora"; [ "$v" != antes ] || lib="$PWD/banco/lib-antes"
             if [ "$v" = opencode ]; then
-              orden=(python3 banco/compara_opencode.py "$PWD/banco/ahora" "$PWD/banco/opencode" "res/$v/p$PARTE.json" "$NOMBRE.gguf" --servidor "$PWD/banco/llama/llama-server")
+              orden=(python3 banco/compara_opencode.py "$PWD/banco/ahora" "$PWD/banco/opencode" "res/$v/p$PARTE.json" "$NOMBRE.gguf" --servidor "$PWD/banco/llama/llama-server" $reales)
             else
-              orden=(python3 banco/banco_code.py "banco/$v" "res/$v/p$PARTE.json" "$NOMBRE.gguf")
+              orden=(python3 "banco/$nuestro" "banco/$v" "res/$v/p$PARTE.json" "$NOMBRE.gguf")
             fi
             sudo unshare -n -- sh -c 'ip link set lo up; exec "$@"' sh runuser -u "$(id -un)" -- env HOME="$HOME" PATH="$DART_SDK/bin:$PATH" \
               LD_LIBRARY_PATH="$lib" VIERORDT_LLM_LIB="$lib/libvierordt_llm.so" ANTICRISTO_JS_LIB="$lib/libanticristo_js.so" \
@@ -159,6 +179,7 @@ jobs:
           NOMBRE: ${{ matrix.nombre }}
           VERSIONES: ${{ matrix.versiones }}
           PARTE: ${{ matrix.parte }}
+          REALES: ${{ inputs.reales }}
           TAREAS: ${{ matrix.tareas }}
           SEGUNDOS: ${{ matrix.segundos }}
       - uses: actions/upload-artifact@v4
