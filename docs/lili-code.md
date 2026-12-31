@@ -193,7 +193,7 @@ python3 tool/banco_code.py lili-code medidas.json modelo1.gguf modelo2.gguf
 
 ### Volver a la versión estable
 
-Las versiones están en [Releases](https://github.com/sp110000/intelligence/releases).
+Las versiones están en [Releases](https://github.com/sp110000/lili/releases).
 En escritorio ábrela en otra carpeta; los chats y los modelos se conservan. Las
 sesiones de Code de la 1.7 se guardan aparte y la 1.6 no las lee: exporta antes
 el parche o el ZIP. En Android no se puede instalar encima una versión anterior
@@ -253,7 +253,7 @@ cambiaron, aplica el parche en el directorio temporal y añade comprobaciones
 reservadas. El resultado distingue una respuesta de un parche que supera las
 pruebas. Son dos casos sintéticos de varios módulos, no una medida general.
 
-La versión anterior está en https://github.com/sp110000/intelligence/releases/tag/v1.5.0.
+La versión anterior está en https://github.com/sp110000/lili/releases/tag/v1.5.0.
 Para volver atrás en escritorio, cierra la app y abre la versión anterior en
 otra carpeta. Conserva los datos, modelos y copias de trabajo.
 

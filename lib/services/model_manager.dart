@@ -548,8 +548,8 @@ class ModelManager extends ChangeNotifier {
       ? [Uri.base.resolve('catalog/models.json')]
       : [
           Uri.parse('https://lili.historiasclinicas.net/catalog/models.json'),
-          // GitHub lleva de aquí al dominio que esté puesto: si vuelve a cambiar, sigue valiendo.
-          Uri.parse('https://sp110000.github.io/intelligence/catalog/models.json'),
+          // GitHub lleva de aquí al dominio que esté puesto. Al cambiar el nombre del repositorio, esta deja de valer.
+          Uri.parse('https://sp110000.github.io/lili/catalog/models.json'),
         ];
 
   static const _catalogCacheFile = 'model_catalog.json';

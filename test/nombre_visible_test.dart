@@ -26,14 +26,13 @@ void main() {
   });
 
   test('ni la web, la licencia, la guía o los programas de cada sistema', () {
-    final permitido = RegExp(r'sp110000/intelligence|cd intelligence');
     final mal = <String>[];
     for (final f in ['web/index.html', 'web/manifest.json', 'web/coi_sw.js', 'web/flutter_bootstrap.js', 'LICENSE',
         'NOTICE', 'README.md', 'linux/CMakeLists.txt', 'windows/CMakeLists.txt', 'windows/runner/Runner.rc',
         'windows/runner/main.cpp', 'macos/Runner/Configs/AppInfo.xcconfig', 'macos/Runner/Info.plist',
         'ios/Runner/Info.plist']) {
       for (final l in File(f).readAsLinesSync()) {
-        if (_antes.hasMatch(l.replaceAll(permitido, ''))) mal.add('$f: ${l.trim()}');
+        if (_antes.hasMatch(l)) mal.add('$f: ${l.trim()}');
       }
     }
     expect(mal, isEmpty);

@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Guía para Claude Code al trabajar en el repositorio **LILI** (`sp110000/intelligence`, antes `sp110000/anticristo`; antes Anticristo y Vierordt): IA de propósito general, offline y local (modelos GGUF + RAG sobre documentos del usuario), una sola app Flutter para Android, iOS, web, macOS, Windows y Linux.
+Guía para Claude Code al trabajar en el repositorio **LILI** (`sp110000/lili`, antes `sp110000/intelligence` y `sp110000/anticristo`; antes Anticristo y Vierordt): IA de propósito general, offline y local (modelos GGUF + RAG sobre documentos del usuario), una sola app Flutter para Android, iOS, web, macOS, Windows y Linux.
 
 > Historia: Vierordt nació como asistente médico clínico; pasó por una fase
 > llamada **dropGGUF** (port multiplataforma y retirada del dominio clínico, ver
@@ -183,8 +183,8 @@ Claves para leer la traza (detalle y árbol de decisión en `docs/14` §6.2):
 - **Todo se llama LILI**, por fuera y por dentro: textos, descargas, ejecutables, librerías, carpetas,
   variables (`LILI_…`), paquetes, canales y bases de datos. Lo comprueba `test/nombre_visible_test.dart`.
   Los datos de versiones anteriores se pasan solos (`lib/services/platform/nombres_anteriores.dart`,
-  `connection_web.dart` y `tool/code_web/code_workspace.js`): no quites esos pasos. Quedan el nombre del
-  repositorio y las dos frases medidas de Code. El identificador (`net.historiasclinicas.lili`) no se
+  `connection_web.dart` y `tool/code_web/code_workspace.js`): no quites esos pasos. Quedan las dos
+  frases medidas de Code. El identificador (`net.historiasclinicas.lili`) no se
   vuelve a cambiar: en el teléfono sería otra app, sin los datos de esta.
 
 ## Comandos útiles

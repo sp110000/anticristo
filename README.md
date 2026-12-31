@@ -4,7 +4,7 @@ IA que funciona en tu propio dispositivo, para programar, preguntar, investigar 
 Usa modelos abiertos en formato GGUF. Una vez descargado el modelo, no necesita
 internet y nada sale de tu equipo.
 
-**[Abrir en el navegador](https://lili.historiasclinicas.net/)** · **[Descargar la última versión](https://github.com/sp110000/intelligence/releases/latest)**
+**[Abrir en el navegador](https://lili.historiasclinicas.net/)** · **[Descargar la última versión](https://github.com/sp110000/lili/releases/latest)**
 
 ## Empezar
 
@@ -12,9 +12,9 @@ internet y nada sale de tu equipo.
 
    | Sistema | Descarga | Requisitos |
    |---|---|---|
-   | Android | [APK](https://github.com/sp110000/intelligence/releases/latest/download/lili-android-arm64.apk) | Android 7 o posterior, 64 bits |
-   | Windows | [ZIP](https://github.com/sp110000/intelligence/releases/latest/download/lili-windows-x64.zip): descomprime y abre `lili.exe` | 64 bits |
-   | Linux | [tar.gz](https://github.com/sp110000/intelligence/releases/latest/download/lili-linux-x64.tar.gz): descomprime y abre `lili` | 64 bits, glibc 2.39 (Ubuntu 24.04 o posterior) |
+   | Android | [APK](https://github.com/sp110000/lili/releases/latest/download/lili-android-arm64.apk) | Android 7 o posterior, 64 bits |
+   | Windows | [ZIP](https://github.com/sp110000/lili/releases/latest/download/lili-windows-x64.zip): descomprime y abre `lili.exe` | 64 bits |
+   | Linux | [tar.gz](https://github.com/sp110000/lili/releases/latest/download/lili-linux-x64.tar.gz): descomprime y abre `lili` | 64 bits, glibc 2.39 (Ubuntu 24.04 o posterior) |
    | iPhone, iPad, Mac y otros | [Web](https://lili.historiasclinicas.net/), que se puede instalar desde el navegador | Navegador actualizado |
 
 2. Pulsa **Descargar IA**. La app elige un modelo adecuado para la memoria de tu
@@ -92,8 +92,8 @@ App en Flutter 3.38.10, con un solo código para todas las plataformas. El motor
 llama.cpp en Android, Windows y Linux, y wllama (WebAssembly) en el navegador.
 
 ```bash
-git clone --recursive https://github.com/sp110000/intelligence.git
-cd intelligence
+git clone --recursive https://github.com/sp110000/lili.git
+cd lili
 flutter pub get --enforce-lockfile
 flutter analyze
 flutter test

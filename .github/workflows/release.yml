@@ -1,7 +1,7 @@
 # Compila los instaladores de LILI y los publica como GitHub Release.
 #
 # Nombres FIJOS de los ficheros: la pantalla «Descargas» de historiasclinicas.net
-# enlaza a https://github.com/sp110000/intelligence/releases/latest/download/<nombre>,
+# enlaza a https://github.com/sp110000/lili/releases/latest/download/<nombre>,
 # que siempre apunta a la última release. No los cambies sin cambiar esa pantalla.
 #
 #   lili-android-arm64.apk   Android de 64 bits
