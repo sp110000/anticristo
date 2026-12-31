@@ -4,7 +4,7 @@
 // lib/services/crear/presentacion.dart
 //
 // Una presentación: el modelo escribe un guion por líneas y aquí se convierte en
-// láminas y en un PowerPoint. El guion es también lo que edita la persona.
+// láminas y en un PPTX. El guion es también lo que edita la persona.
 //
 //   título: Los volcanes
 //   lámina: Qué son
@@ -100,7 +100,7 @@ ${GramaticaCode.pienso}
         ],
       ].join('\n');
 
-  // ───────────────────────────── PowerPoint ─────────────────────────────
+  // ───────────────────────────── PPTX ─────────────────────────────
 
   static const _ns =
       'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
@@ -163,7 +163,7 @@ ${GramaticaCode.pienso}
 
   @override
   List<Formato> get formatos =>
-      [(extension: 'pptx', boton: 'Guardar PowerPoint', bytes: pptx)];
+      [(extension: 'pptx', boton: 'Guardar', bytes: pptx)];
 
   Uint8List pptx() {
     const fondo =

@@ -1,4 +1,4 @@
-// La hoja de cálculo y el documento. CREAR_SALIDA guarda lo hecho, para abrirlo con Office.
+// La hoja de cálculo y el documento. CREAR_SALIDA guarda lo hecho, para abrirlo con otro programa.
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -140,7 +140,7 @@ void main() {
     expect(alReves.visto(0, 0), isNotEmpty);
   });
 
-  test('un Excel guardado se vuelve a abrir igual', () {
+  test('una hoja guardada se vuelve a abrir igual', () {
     final x = Hoja.leer('$guion\nfila: "raro" & <b> | 20 % | 0,3 | ')!;
     guarda('x.xlsx', x.xlsx());
     guarda('x.csv', x.csv());
@@ -159,7 +159,7 @@ void main() {
       '# Contrato de *prueba*\n\nHola **Ana** & <Luis>, 2 * 3 * 4.\n\n## Puntos\n\n- Uno\n- Dos\n\n1. Primero\n2. Segundo\n\n'
       'Entre medias.\n\n1. Otra vez uno\n\n| Cosa | Precio |\n|---|---|\n| Pan \\| sal | 2 |';
 
-  test('el documento se lee y se escribe igual, y va y vuelve de Word', () {
+  test('el documento se lee y se escribe igual, y va y vuelve en DOCX', () {
     final d = Documento.leer(texto)!;
     expect(d.guion, texto);
     expect(d.titulo, 'Contrato de prueba');

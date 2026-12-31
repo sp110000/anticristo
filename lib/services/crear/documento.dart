@@ -4,7 +4,7 @@
 // lib/services/crear/documento.dart
 //
 // Un documento de texto. El guion es Markdown sencillo: títulos, párrafos, listas,
-// tablas, negrita y cursiva. Se guarda en Word y se abre desde Word.
+// tablas, negrita y cursiva. Se guarda y se abre en DOCX.
 
 import 'dart:convert';
 import 'dart:typed_data';
@@ -172,11 +172,11 @@ ${GramaticaCode.pienso}
     return '$b';
   }
 
-  // ──────────────────────────────── Word ────────────────────────────────
+  // ──────────────────────────────── DOCX ────────────────────────────────
 
   @override
   List<Formato> get formatos => [
-        (extension: 'docx', boton: 'Guardar Word', bytes: docx),
+        (extension: 'docx', boton: 'Guardar', bytes: docx),
         (
           extension: 'md',
           boton: 'Guardar Markdown',
@@ -223,7 +223,7 @@ ${GramaticaCode.pienso}
           }
           cuerpo.write('</w:tr>');
         }
-        // Word necesita un párrafo entre dos tablas.
+        // El formato necesita un párrafo entre dos tablas.
         cuerpo.write('</w:tbl><w:p/>');
       } else {
         if (p.tipo == TipoParrafo.numero && antes != p.tipo) listas++;
@@ -281,11 +281,11 @@ ${GramaticaCode.pienso}
             '$tipo.${r.contains('document') ? 'document.main' : r.contains('styles') ? 'styles' : 'numbering'}+xml');
   }
 
-  /// Abre un Word con sus títulos, listas, tablas, negrita y cursiva.
+  /// Abre un DOCX con sus títulos, listas, tablas, negrita y cursiva.
   static Documento abrir(Uint8List bytes, String nombre) {
     final z = ZipDocumento(bytes);
     final cuerpo = z.xml('word/document.xml')?.rootElement.hijo('body');
-    if (cuerpo == null) throw DocumentoIlegible('No es un documento de Word.');
+    if (cuerpo == null) throw DocumentoIlegible('No es un documento de texto (.docx).');
     // Estilo → nombre, nivel de título y si es de lista.
     final estilos = <String, ({String nombre, int? nivel, String? lista})>{};
     for (final e in z.xml('word/styles.xml')?.rootElement.hijos('style') ??

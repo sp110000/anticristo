@@ -610,7 +610,7 @@ class _ChatScreenState extends State<ChatScreen> {
             _buildModelDropZone(state)
           else
             Text(
-              'Añade PDF, Word, Excel, imágenes o libros en Fuentes y '
+              'Añade PDF, documentos, hojas de cálculo, imágenes o libros en Fuentes y '
               'responderá con ellos.',
               textAlign: TextAlign.center,
               style: TextStyle(

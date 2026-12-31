@@ -28,7 +28,7 @@ abstract class Obra {
   List<String> get avisos => const [];
 }
 
-/// Las piezas comunes de un archivo de Office.
+/// Las piezas comunes de un archivo DOCX, XLSX o PPTX.
 abstract final class Ooxml {
   static const cabecera =
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';

@@ -47,7 +47,7 @@ void main() {
         ('X', 'Y', 'ya'));
   });
 
-  test('el PowerPoint tiene todas las piezas a las que apunta', () {
+  test('el PPTX tiene todas las piezas a las que apunta', () {
     final zip =
         ZipDecoder().decodeBytes(Presentacion.leer('$guion\u0001')!.pptx());
     final f = {

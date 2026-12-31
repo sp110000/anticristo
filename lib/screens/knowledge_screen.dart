@@ -96,7 +96,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
             ListTile(
               leading: const IconoLili(Icons.upload_file_rounded),
               title: const Text('Documentos'),
-              subtitle: const Text('PDF, Word, Excel, PowerPoint, libros, '
+              subtitle: const Text('PDF, documentos, hojas de cálculo, presentaciones, libros, '
                   'páginas web, correos, imágenes… Puedes elegir varios'),
               onTap: () => Navigator.pop(ctx, 'documentos'),
             ),
@@ -141,7 +141,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
           const Text('Tu biblioteca', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 25)),
           const SizedBox(height: 8),
           Text(
-            'Añade PDF, Word, Excel, presentaciones, libros, imágenes, texto o '
+            'Añade PDF, documentos, hojas de cálculo, presentaciones, libros, imágenes, texto o '
             'tu código, y pregunta sobre ellos.\nTodo se queda en tu '
             'dispositivo.',
             textAlign: TextAlign.center,

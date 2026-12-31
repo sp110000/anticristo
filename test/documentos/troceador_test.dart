@@ -97,7 +97,7 @@ void main() {
         ['di "hola"', '3']
       ]);
     });
-    test('Office antiguo y binarios: mensaje que dice qué hacer', () {
+    test('formatos antiguos y binarios: mensaje que dice qué hacer', () {
       expect(
           () => leerDocumento('x.doc', Uint8List(10)),
           throwsA(isA<DocumentoIlegible>()

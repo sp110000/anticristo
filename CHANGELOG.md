@@ -17,9 +17,9 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Los proyectos nuevos se crean en `Documentos/LILI`.
 
 ### Crear
-- **Documentos:** escribe con LILI o en blanco, sobre la página: títulos, listas, tablas, negrita y cursiva. Abre y guarda Word.
-- **Hojas:** LILI hace la tabla y pone las fórmulas; las cuentas las hace la app, no el modelo. Más de veinte funciones en español o en inglés, filas y columnas que no descolocan las fórmulas, y abre y guarda Excel.
-- **Diapositivas:** LILI escribe las láminas y las notas de lo que dirás. Se presentan a pantalla completa, se corrigen hablando o a mano y se guardan en PowerPoint.
+- **Documentos:** escribe con LILI o en blanco, sobre la página: títulos, listas, tablas, negrita y cursiva. Abre y guarda `.docx`.
+- **Hojas de cálculo:** LILI hace la tabla y pone las fórmulas; las cuentas las hace la app, no el modelo. Más de veinte funciones en español o en inglés, filas y columnas que no descolocan las fórmulas, y abre y guarda `.xlsx`.
+- **Diapositivas:** LILI escribe las láminas y las notas de lo que dirás. Se presentan a pantalla completa, se corrigen hablando o a mano y se guardan en `.pptx`.
 - **3D Make:** describe un objeto y LILI lo construye con piezas. Se gira, se cambia y se guarda en GLB (Blender, Unity) o en STL para imprimir. Con un modelo pequeño salen figuras sencillas.
 - Todo se hace en el dispositivo, también en el navegador.
 - Fuera del menú lo que no existe: iniciar sesión, sincronizar y dictado.
@@ -315,7 +315,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ## [1.10.0] · 2026-12-25
 
 ### Tus documentos
-- Importa casi cualquier archivo: PDF, Word, Excel, PowerPoint, OpenDocument, EPUB,
+- Importa casi cualquier archivo: PDF, documentos, hojas de cálculo, presentaciones, OpenDocument, EPUB,
   HTML, CSV, correo, texto, código e imágenes. En Android también con «Compartir», y
   en la web soltándolos en la ventana.
 - **Leer imágenes** (opcional, 1,1 GB): lee escaneados, fotos, tablas y gráficos en
@@ -1257,7 +1257,7 @@ decisiones en `docs/17-plan-dropgguf.md`.
   reconocía los límites de turno y divagaba. Se ajustan la **plantilla**
   (`<|system|>…<|end|> <|user|>…<|end|> <|assistant|>`) y las **secuencias de
   parada** (`<|end|>`, `<|endoftext|>`), y la config del modelo (URL al GGUF
-  oficial de Microsoft, nombre). `estimatedSizeMb` se mantiene bajo a propósito
+  oficial del fabricante, nombre). `estimatedSizeMb` se mantiene bajo a propósito
   para no rechazar un GGUF de Phi-3 cargado a mano (cualquier cuantización).
 
 ### Corregido

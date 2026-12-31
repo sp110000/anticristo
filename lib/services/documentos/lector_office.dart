@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 //
-// Word (.docx), Excel (.xlsx), PowerPoint (.pptx), OpenDocument (.odt, .ods,
+// DOCX, XLSX, PPTX, OpenDocument (.odt, .ods,
 // .odp) y EPUB. Todos son un ZIP con XML dentro. Dart puro.
 
 import 'dart:convert';
@@ -101,7 +101,7 @@ class ZipDocumento {
   }
 }
 
-/// Un XML de Office por el nombre de sus elementos, sin prefijos.
+/// Un XML de estos formatos por el nombre de sus elementos, sin prefijos.
 extension XmlOffice on XmlElement {
   String get n => name.local;
   XmlElement? hijo(String local) =>
@@ -123,12 +123,12 @@ bool _esImagen(String ruta) =>
 /// Imágenes menores que esto son iconos o adornos.
 const minBytesImagen = 4 * 1024;
 
-// ── Word ────────────────────────────────────────────────────────────────────
+// ── DOCX ────────────────────────────────────────────────────────────────────
 
 Extraccion leerDocx(Uint8List bytes) {
   final z = ZipDocumento(bytes);
   final cuerpo = z.xml('word/document.xml')?.rootElement.hijo('body');
-  if (cuerpo == null) throw DocumentoIlegible('No es un documento de Word.');
+  if (cuerpo == null) throw DocumentoIlegible('No es un documento de texto (.docx).');
   final rel = z.relaciones('word/document.xml');
 
   // Estilo → nivel de título (por outlineLvl o por su nombre).
@@ -250,7 +250,7 @@ void _tablaOParrafo(List<List<String>> filas, List<Bloque> out,
   }
 }
 
-// ── PowerPoint ──────────────────────────────────────────────────────────────
+// ── PPTX ──────────────────────────────────────────────────────────────
 
 Extraccion leerPptx(Uint8List bytes) {
   final z = ZipDocumento(bytes);
@@ -324,7 +324,7 @@ Extraccion leerPptx(Uint8List bytes) {
   return Extraccion(out, imagenes: ims);
 }
 
-// ── Excel ───────────────────────────────────────────────────────────────────
+// ── XLSX ───────────────────────────────────────────────────────────────────
 
 /// Filas por documento: por encima, el índice tardaría horas en un móvil.
 const maxFilas = 50000;
@@ -332,7 +332,7 @@ const maxFilas = 50000;
 Extraccion leerXlsx(Uint8List bytes) {
   final z = ZipDocumento(bytes);
   final libro = z.xml('xl/workbook.xml')?.rootElement;
-  if (libro == null) throw DocumentoIlegible('No es una hoja de Excel.');
+  if (libro == null) throw DocumentoIlegible('No es una hoja de cálculo.');
   final rel = z.relaciones('xl/workbook.xml');
   final cadenas = [
     for (final s in z.xml('xl/sharedStrings.xml')?.rootElement.hijos('si') ??
@@ -429,7 +429,7 @@ int _columna(String ref) {
   return n - 1;
 }
 
-/// Un número de Excel como se ve: fecha, hora o porcentaje según su formato.
+/// Un número como se ve: fecha, hora o porcentaje según su formato.
 String formatoNumero(double n, int id, String codigo,
     {bool desde1904 = false}) {
   final c = codigo

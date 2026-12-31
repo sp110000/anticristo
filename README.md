@@ -52,16 +52,16 @@ Conversa con el modelo. Las conversaciones se guardan en tu dispositivo.
 
 ### Investigar
 
-- **En tus documentos:** importa PDF, Office, libros, páginas web o fotos. La respuesta
+- **En tus documentos:** importa PDF, documentos, hojas de cálculo, presentaciones, libros, páginas web o fotos. La respuesta
   cita de dónde sale y la cita abre esa página.
 - **En internet:** Wikipedia, artículos científicos (OpenAlex) y Stack Overflow. Está
   apagado por defecto y apruebas cada búsqueda viendo el texto exacto que sale.
 
 ### Crear
 
-- **Documentos** y **Hojas:** nuestro procesador de textos y nuestra hoja de cálculo. LILI los
-  escribe o empiezas en blanco, los editas tú, y abren y guardan Word y Excel.
-- **Diapositivas:** láminas con las notas de lo que dirás. Se presentan ahí mismo y se guardan en PowerPoint.
+- **Documentos** y **Hojas de cálculo:** LILI los escribe o empiezas en blanco,
+  y los editas tú. Abren y guardan `.docx` y `.xlsx`.
+- **Diapositivas:** láminas con las notas de lo que dirás. Se presentan ahí mismo y se guardan en `.pptx`.
 - **3D Make:** objetos sencillos hechos con piezas, para Blender o para imprimir.
 
 Qué hacen y qué no: [Crear](docs/32-crear.md).

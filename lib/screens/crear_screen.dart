@@ -39,21 +39,21 @@ enum Creacion {
       'Documentos',
       Icons.notes,
       'Una carta para pedir vacaciones en agosto',
-      'Di qué necesitas y LILI lo escribe. También puedes empezar en blanco o abrir un Word. Se guarda en Word.',
+      'Di qué necesitas y LILI lo escribe. También puedes empezar en blanco o abrir un archivo .docx, y se guarda en ese formato.',
       Documento.instrucciones,
       Documento.leer),
   hoja(
-      'Hojas',
+      'Hojas de cálculo',
       Icons.table_chart_outlined,
       'Gastos de una casa al mes, con el total',
-      'Di qué quieres llevar y LILI hace la tabla con sus fórmulas. También puedes empezar en blanco o abrir un Excel. Se guarda en Excel.',
+      'Di qué quieres llevar y LILI hace la tabla con sus fórmulas. También puedes empezar en blanco o abrir un archivo .xlsx, y se guarda en ese formato.',
       Hoja.instrucciones,
       Hoja.leer),
   presentacion(
       'Diapositivas',
       Icons.slideshow,
       'Los volcanes, para una clase de 10 años',
-      'Di de qué va y LILI escribe las láminas y lo que dirás en cada una. Se guarda en PowerPoint.',
+      'Di de qué va y LILI escribe las láminas y lo que dirás en cada una. Se guarda en un archivo .pptx.',
       Presentacion.instrucciones,
       Presentacion.leer),
   objeto(
@@ -407,7 +407,7 @@ class _CrearScreenState extends State<CrearScreen> {
         ? null
         : (
             texto:
-                widget.que == Creacion.documento ? 'Abrir Word' : 'Abrir Excel',
+                'Abrir',
             alTocar: _abrir
           );
     if (obra == null) {

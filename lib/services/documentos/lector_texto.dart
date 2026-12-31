@@ -13,7 +13,7 @@ import 'lector_office.dart' show maxFilas;
 import 'limpieza.dart';
 
 /// Bytes a texto: UTF-8 y UTF-16 con marca; si no es UTF-8 válido, Windows-1252
-/// (lo que guarda Excel en España), nunca un error.
+/// (lo que se guarda en España), nunca un error.
 String decodificar(Uint8List b, {String? juego}) {
   if (b.length >= 2 &&
       ((b[0] == 0xFF && b[1] == 0xFE) || (b[0] == 0xFE && b[1] == 0xFF))) {

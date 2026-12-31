@@ -28,7 +28,7 @@ class Formatos {
   static const documentos = {...pdf, ..._office, ..._texto};
   static const todos = {...documentos, ...imagen};
 
-  /// De versiones antiguas de Office: binarios sin lector.
+  /// De formatos antiguos: binarios sin lector.
   static const antiguos = {'doc': 'docx', 'xls': 'xlsx', 'ppt': 'pptx'};
 
   static String extension(String nombre) {
@@ -44,7 +44,7 @@ Extraccion leerDocumento(String nombre, Uint8List b, {int prof = 0}) {
   final ext = Formatos.extension(nombre);
   final nuevo = Formatos.antiguos[ext];
   if (nuevo != null) {
-    throw DocumentoIlegible('«$nombre» es del Office antiguo (.$ext). Ábrelo y '
+    throw DocumentoIlegible('«$nombre» es de un formato antiguo (.$ext). Ábrelo y '
         'guárdalo como .$nuevo o PDF.');
   }
   switch (ext) {

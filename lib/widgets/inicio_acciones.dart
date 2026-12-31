@@ -13,7 +13,7 @@ import 'icono_lili.dart';
 /// Lo que se puede empezar desde el inicio, en orden.
 const ideasInicio = <String, ({IconData icono, String pista})>{
   'Documentos': (icono: Icons.notes, pista: ''),
-  'Hojas': (icono: Icons.table_chart_outlined, pista: ''),
+  'Hojas de cálculo': (icono: Icons.table_chart_outlined, pista: ''),
   'Diapositivas': (icono: Icons.slideshow, pista: ''),
   '3D Make': (icono: Icons.view_in_ar, pista: ''),
   'Investigación profunda': (icono: Icons.biotech, pista: ''),

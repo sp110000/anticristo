@@ -4,7 +4,7 @@
 // lib/services/crear/formula.dart
 //
 // Las fórmulas de la hoja de cálculo. Se leen en español o en inglés, con coma o
-// con punto; se calculan aquí y se escriben como las espera Excel.
+// con punto; se calculan aquí y se escriben como las espera el formato XLSX.
 
 import 'dart:math' as math;
 

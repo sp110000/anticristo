@@ -501,15 +501,15 @@ ${GramaticaCode.pienso}
     return _con(r);
   }
 
-  // ──────────────────────────────── Excel ────────────────────────────────
+  // ──────────────────────────────── XLSX ────────────────────────────────
 
   @override
   List<Formato> get formatos => [
-        (extension: 'xlsx', boton: 'Guardar Excel', bytes: xlsx),
+        (extension: 'xlsx', boton: 'Guardar', bytes: xlsx),
         (extension: 'csv', boton: 'Guardar CSV', bytes: csv),
       ];
 
-  /// Separado por «;», que es como lo abre Excel en español.
+  /// Separado por «;», que es como lo abren las hojas de cálculo en español.
   Uint8List csv() {
     String campo(String s) =>
         s.contains(RegExp('[;"\n]')) ? '"${s.replaceAll('"', '""')}"' : s;
@@ -517,7 +517,7 @@ ${GramaticaCode.pienso}
       for (var f = 0; f < filas; f++)
         [for (var c = 0; c < columnas; c++) campo(visto(f, c))].join(';')
     ];
-    // Con la marca del principio, Excel sabe que es UTF-8.
+    // Con la marca del principio, se sabe que es UTF-8.
     return utf8.encode('\uFEFF${filasTexto.join('\r\n')}\r\n');
   }
 
@@ -597,11 +597,11 @@ ${GramaticaCode.pienso}
             '$tipo.${r.contains('sheet1') ? 'worksheet' : r.contains('styles') ? 'styles' : 'sheet.main'}+xml');
   }
 
-  /// Abre un Excel. Lo que no sabemos calcular se queda con el valor que tenía.
+  /// Abre un XLSX. Lo que no sabemos calcular se queda con el valor que tenía.
   static Hoja abrir(Uint8List bytes, String nombre) {
     final z = ZipDocumento(bytes);
     final libro = z.xml('xl/workbook.xml')?.rootElement;
-    if (libro == null) throw DocumentoIlegible('No es una hoja de Excel.');
+    if (libro == null) throw DocumentoIlegible('No es una hoja de cálculo.');
     final rel = z.relaciones('xl/workbook.xml');
     final hojas = libro.dentro('sheet').toList();
     String? id(XmlElement e) => e.attributes

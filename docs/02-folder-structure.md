@@ -31,7 +31,7 @@ Cada fichero empieza con un comentario que dice para qué sirve; aquí solo va e
 | `enlace/` | Usar el modelo de otro equipo. Apagado |
 | `gpu/` | Permiso y vigilancia de la tarjeta gráfica |
 | `imagenes/` | Crear y retocar imágenes |
-| `crear/` | Documentos (Word), hojas de cálculo (Excel), diapositivas (PowerPoint) y objetos 3D (GLB, STL) |
+| `crear/` | Documentos (DOCX), hojas de cálculo (XLSX), diapositivas (PPTX) y objetos 3D (GLB, STL) |
 | `internet/` | Búsquedas que aprueba la persona |
 | `memoria/`, `tools/`, `voz/` | Lo que recuerda de la persona, cuentas exactas y lectura en voz alta |
 | `seguridad/` | Revisión de seguridad del código propio |

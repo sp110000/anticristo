@@ -98,7 +98,7 @@ class CuadernoScreen extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 24),
               child: Text(
-                  'Añade PDF, Word, Excel, presentaciones, libros, imágenes o '
+                  'Añade PDF, documentos, hojas de cálculo, presentaciones, libros, imágenes o '
                   'texto. Las respuestas saldrán solo de lo que pongas aquí.',
                   style: TextStyle(color: AppColors.textMuted)),
             ),

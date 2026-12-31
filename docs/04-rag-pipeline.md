@@ -24,7 +24,7 @@ flowchart LR
 | Formatos | Lector |
 |---|---|
 | PDF | `pdf_maquetacion.dart`: columnas, títulos, tablas; quita cabeceras repetidas |
-| Word, Excel, PowerPoint, OpenDocument, EPUB | `lector_office.dart` |
+| DOCX, XLSX, PPTX, OpenDocument, EPUB | `lector_office.dart` |
 | HTML | `lector_html.dart` |
 | Texto, Markdown, CSV, JSON, RTF, correo, subtítulos, cuadernos Jupyter, código | `lector_texto.dart` |
 | PNG, JPEG, WebP, BMP, GIF | lector de imágenes |
