@@ -21,12 +21,12 @@ concurrency:
 
 env:
   FLUTTER_VERSION: 3.38.10
-  # De dónde sale «intelligence-code serve». Cuando esa rama esté en main, poner main.
+  # De dónde sale «lili-code serve». Cuando esa rama esté en main, poner main.
   RAMA_MOTOR: claude/lenguajes
 
 jobs:
   motor:
-    name: Compilar Intelligence
+    name: Compilar LILI
     runs-on: ubuntu-22.04
     timeout-minutes: 40
     outputs:

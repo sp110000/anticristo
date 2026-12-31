@@ -33,9 +33,11 @@ class _PdfxRasterizedPdf implements RasterizedPdf {
   _PdfxRasterizedPdf(this._doc);
 
   final pdfx.PdfDocument _doc;
+  @override
+  int get paginas => _doc.pagesCount;
 
   @override
-  Future<Uint8List?> renderPagePng(int pageIndex) async {
+  Future<Uint8List?> renderPagePng(int pageIndex, {String cita = ''}) async {
     pdfx.PdfPage? page;
     try {
       // pdfx numera las páginas desde 1.

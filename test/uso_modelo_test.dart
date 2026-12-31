@@ -24,8 +24,8 @@ void main() {
     expect(uso.impedimento(null), isNull);
     uso.ocupar(UsuarioModelo.code);
     expect(uso.impedimento(UsuarioModelo.code), isNull);
-    expect(uso.impedimento(UsuarioModelo.chat), contains('Intelligence Code'));
-    expect(uso.impedimento(null), contains('Intelligence Code'));
+    expect(uso.impedimento(UsuarioModelo.chat), contains('LILI Code'));
+    expect(uso.impedimento(null), contains('LILI Code'));
   });
 
   test('generateStream rechaza sin llegar al motor si lo tiene otro', () async {
@@ -36,7 +36,7 @@ void main() {
       await expectLater(
           manager.generateStream(contextId: 1, prompt: 'x', usuario: quien),
           emitsError(isA<StateError>().having(
-              (e) => e.message, 'message', contains('Intelligence Code'))));
+              (e) => e.message, 'message', contains('LILI Code'))));
     }
   });
 }

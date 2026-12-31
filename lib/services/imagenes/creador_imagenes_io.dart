@@ -27,7 +27,7 @@ class CreadorImagenesIo implements CreadorImagenes {
   bool _parado = false;
 
   Future<File> _fichero(FicheroImagen f) async {
-    final d = carpeta ?? Directory(p.join((await getApplicationSupportDirectory()).path, 'IntelligenceImagenes'));
+    final d = carpeta ?? Directory(p.join((await getApplicationSupportDirectory()).path, 'LILIImagenes'));
     await d.create(recursive: true);
     return File(p.join(d.path, f.nombre));
   }

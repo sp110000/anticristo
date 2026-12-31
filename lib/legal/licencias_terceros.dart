@@ -24,6 +24,7 @@ const _componentes = <(String, String)>[
   ('Visual Studio Code (diferencias, fusión y búsqueda)', 'assets/licencias/vscode.txt'),
   ('stable-diffusion.cpp', 'assets/licencias/stable-diffusion.cpp.txt'),
   ('Vulnerabilidades conocidas (OSV)', 'assets/licencias/osv.txt'),
+  ('Inter', 'assets/fonts/OFL-Inter.txt'),
   ('Instrument Sans', 'assets/fonts/OFL-InstrumentSans.txt'),
   ('Roboto', 'assets/fonts/LICENSE-Roboto.txt'),
   ('JetBrains Mono', 'assets/fonts/OFL-JetBrainsMono.txt'),

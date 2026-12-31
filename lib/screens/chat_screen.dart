@@ -8,6 +8,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../widgets/icono_lili.dart';
 
 import '../widgets/movimiento.dart';
 import 'package:flutter/services.dart';
@@ -15,6 +16,7 @@ import 'package:provider/provider.dart';
 import '../services/code/estudio.dart';
 import 'code_screen.dart';
 import 'imagenes_screen.dart';
+import 'documento_screen.dart';
 import 'mis_modelos_screen.dart';
 import '../app_colors.dart';
 import '../app_state.dart';
@@ -28,16 +30,12 @@ import '../services/uso_modelo.dart';
 import '../widgets/dialogo_internet.dart';
 import '../widgets/elegir_fuentes.dart';
 import '../widgets/message_bubble.dart';
-import '../services/voz/voz.dart';
-import '../widgets/cara_viva.dart';
-import '../widgets/logo_intelligence.dart';
-
 class ChatScreen extends StatefulWidget {
   final String conversationId;
   final String inicial;
 
   /// Abrir directamente la búsqueda en internet.
-  final bool buscar;
+  final bool buscar, investigar;
 
   /// Guía de estudio que se crea nada más abrir.
   final Guia? guia;
@@ -45,7 +43,7 @@ class ChatScreen extends StatefulWidget {
   const ChatScreen({
     super.key,
     required this.conversationId,
-    this.buscar = false,
+    this.buscar = false, this.investigar = false,
     this.inicial = '',
     this.guia,
   });
@@ -68,6 +66,7 @@ class _ChatScreenState extends State<ChatScreen> {
   void initState() {
     super.initState();
     final state = _state = Provider.of<AppState>(context, listen: false);
+    // La lectura por pasos se activa en las opciones de fuentes.
     final cargados = state.loadMessages(widget.conversationId);
     if (widget.inicial.isNotEmpty) {
       _controller.text = widget.inicial;
@@ -76,7 +75,7 @@ class _ChatScreenState extends State<ChatScreen> {
         if (mounted && ModalRoute.of(context)?.isCurrent == true &&
             state.activeConversationId == widget.conversationId &&
             _controller.text == widget.inicial) {
-          await _send();
+          if(widget.buscar){await _buscar();} else {await _send();}
         }
       });
     }
@@ -86,7 +85,7 @@ class _ChatScreenState extends State<ChatScreen> {
         if (mounted) await _enviar(widget.guia!.nombre, guia: widget.guia);
       });
     }
-    if (widget.buscar) {
+    if (widget.buscar && widget.inicial.isEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _buscar());
     }
     // Escucha los `.gguf` soltados sobre la ventana. Es idempotente y los
@@ -135,24 +134,6 @@ class _ChatScreenState extends State<ChatScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollBottom());
     }
   }
-
-  /// Lo que hace la IA, para la cara del logo.
-  EstadoCara _cara() {
-    if (_state.isLoading) {
-      final t = _state.streamingText.value;
-      // «_Leyendo tus fuentes…_» es un aviso de progreso, no la respuesta.
-      return t.isEmpty || (t.startsWith('_') && t.endsWith('_'))
-          ? EstadoCara.pensando
-          : EstadoCara.respondiendo;
-    }
-    if (textoLeyendo.value != null) return EstadoCara.respondiendo;
-    return _controller.text.trim().isEmpty
-        ? EstadoCara.espera
-        : EstadoCara.escuchando;
-  }
-
-  late final _senales = Listenable.merge(
-      [_state, _state.streamingText, _controller, textoLeyendo]);
 
   /// Con teclado físico, Intro envía y Mayús+Intro cambia de línea.
   static final _conTeclado = const {
@@ -238,7 +219,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       fontWeight: FontWeight.bold)),
             ),
             ListTile(
-              leading: const Icon(Icons.picture_as_pdf_rounded,
+              leading: const IconoLili(Icons.picture_as_pdf_rounded,
                   color: AppColors.orange),
               title: Text('Exportar a PDF',
                   style: TextStyle(color: AppColors.text)),
@@ -249,7 +230,7 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
             ListTile(
               leading:
-                  const Icon(Icons.description_rounded, color: AppColors.orange),
+                  const IconoLili(Icons.description_rounded, color: AppColors.orange),
               title: Text('Exportar a texto',
                   style: TextStyle(color: AppColors.text)),
               onTap: () {
@@ -332,60 +313,29 @@ class _ChatScreenState extends State<ChatScreen> {
           onPopInvokedWithResult: (didPop, result) async {
             if (didPop) await state.resetGeneration();
           },
-          child: Scaffold(
+          child: LectorCitas(child: Scaffold(
             backgroundColor: AppColors.bg,
             appBar: AppBar(
               leading: IconButton(
-                icon: const Icon(Icons.arrow_back_ios_rounded, size: 20),
+                icon: const IconoLili(Icons.arrow_back_ios_rounded, size: 20),
                 onPressed: () async {
                   await state.resetGeneration();
                   if (context.mounted) Navigator.of(context).pop();
                 },
               ),
               titleSpacing: 0,
-              title: Row(children: [
-                // Con el chat vacío la cara ya está en grande en el centro.
-                if (state.activeMessages.isNotEmpty) ...[
-                  CaraViva(cambios: _senales, estado: _cara, escritura: _controller, size: 32),
-                  const SizedBox(width: 10),
-                ],
-                Expanded(
-                    child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    ModelManager.instance.activeModelName ?? conv?.title ?? 'Conversación',
-                    style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.text),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Row(
-                    children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        margin: const EdgeInsets.only(right: 4),
-                        decoration: BoxDecoration(
-                            color: state.nativeModelAvailable ? AppColors.success : AppColors.muted, shape: BoxShape.circle),
-                      ),
-                      Flexible(
-                        child: Text(
-                          state.engineLabel,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              fontSize: 12, color: AppColors.textMuted),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              )),
-              ]),
+              title: Text(conv?.title ?? ModelManager.instance.activeModelName ?? 'Conversación',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500,color:AppColors.text),
+                  maxLines:1,overflow:TextOverflow.ellipsis),
               actions: [
+                if(MediaQuery.sizeOf(context).width>650)
+                  Tooltip(message:state.engineLabel,child:Row(mainAxisSize:MainAxisSize.min,children:[
+                    Container(width:7,height:7,decoration:BoxDecoration(shape:BoxShape.circle,
+                      color:state.nativeModelAvailable?AppColors.success:AppColors.muted)),
+                    const SizedBox(width:7),
+                    Text(state.nativeModelAvailable?'Modelo local':'Sin modelo activo',
+                      style:TextStyle(fontSize:13,color:AppColors.muted)),
+                  ])),
                 PopupMenuButton<String>(
                   tooltip: 'Opciones del chat',
                   onSelected: (item) {
@@ -403,16 +353,16 @@ class _ChatScreenState extends State<ChatScreen> {
                   itemBuilder: (_) => [
                     PopupMenuItem(value: 'modelos', enabled: !state.isLoadingModel, child: const Text('Mis modelos')),
                     PopupMenuItem(value: 'code', enabled: !state.isLoading && !state.isLoadingModel,
-                      child: const Text('Intelligence Code')),
+                      child: const Text('LILI Code')),
                     if (creadorImagenes != null)
                       PopupMenuItem(value: 'imagen', enabled: !state.isLoading && !state.isLoadingModel,
                         child: const Text('Crear una imagen')),
                     PopupMenuItem(value: 'exportar', enabled: state.activeMessages.isNotEmpty,
                       child: const Text('Exportar conversación')),
                   ],
-                  icon: const Icon(Icons.more_horiz),
+                  icon: const IconoLili(Icons.more_horiz),
                 ),
-                _buildStatusBadge(state),
+                if(MediaQuery.sizeOf(context).width<=650)_buildStatusBadge(state),
               ],
             ),
             body: Column(
@@ -443,7 +393,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                   style: IconButton.styleFrom(
                                       backgroundColor: AppColors.surface2),
                                   onPressed: _scrollBottom,
-                                  icon: const Icon(
+                                  icon: const IconoLili(
                                       Icons.arrow_downward_rounded,
                                       size: 20)),
                         ),
@@ -454,7 +404,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 _buildInput(state),
               ],
             ),
-          ),
+          )),
         );
       },
     );
@@ -476,7 +426,7 @@ class _ChatScreenState extends State<ChatScreen> {
       return const Padding(
         padding: EdgeInsets.only(right: 8.0),
         child:
-            Icon(Icons.library_books_rounded, color: AppColors.orange, size: 20),
+            IconoLili(Icons.library_books_rounded, color: AppColors.orange, size: 20),
       );
     }
 
@@ -539,7 +489,7 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
         child: Column(
           children: [
-            Icon(
+            IconoLili(
               canDrag
                   ? Icons.file_download_outlined
                   : Icons.upload_file_rounded,
@@ -637,8 +587,6 @@ class _ChatScreenState extends State<ChatScreen> {
         constraints: const BoxConstraints(maxWidth: 640),
         child: Column(
         children: [
-          CaraViva(cambios: _senales, estado: _cara, escritura: _controller, size: 102),
-          const SizedBox(height: 18),
           Text('¿En qué te ayudo?',
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -689,7 +637,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       child: Padding(
                         padding: const EdgeInsets.all(14),
                         child: Row(children: [
-                          Icon(icono, size: 20, color: AppColors.orange),
+                          IconoLili(icono, size: 20, color: AppColors.orange),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(texto,
@@ -720,12 +668,7 @@ class _ChatScreenState extends State<ChatScreen> {
             12, 4, 12, 12 + MediaQuery.of(context).padding.bottom),
         child: MarcoEntrada(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            IconButton(
-              tooltip: 'Buscar en internet',
-              onPressed: state.isLoading ? null : _buscar,
-              icon: Icon(Icons.travel_explore_rounded, size: 21, color: AppColors.textMuted)),
-            Expanded(child: ConstrainedBox(
+          ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 180),
             child: Focus(
               onKeyEvent: _tecla,
@@ -736,7 +679,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 autofocus: _conTeclado || state.activeMessages.isEmpty && state.nativeModelAvailable,
                 style: TextStyle(color: AppColors.text, fontSize: 16),
                 decoration: InputDecoration(
-                  hintText: 'Escribe tu mensaje…',
+                  hintText: widget.investigar || _aFondo || state.activeMessages.any((m)=>m.sources?.isNotEmpty==true) ? 'Pregunta sobre tus documentos…' : 'Escribe tu mensaje…',
                   hintStyle:
                       TextStyle(color: AppColors.placeholder, fontSize: 16),
                   filled: false,
@@ -748,7 +691,24 @@ class _ChatScreenState extends State<ChatScreen> {
                 textInputAction: TextInputAction.newline,
               ),
             ),
-            )),
+            ),
+          Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+            Expanded(child:Row(children:[
+            IconButton(tooltip:'Adjuntar documentos',onPressed:state.isLoading?null:()=>state.pickAndProcessDocument(
+              onError:(mensaje){if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(mensaje)));}),
+              icon:const IconoLili(Icons.add,size:21)),
+            if(state.documents.isNotEmpty) Flexible(child:TextButton(
+              onPressed:state.isLoading?null:()=>showModalBottomSheet<void>(
+                context:context,builder:(ctx)=>SafeArea(child:Padding(padding:const EdgeInsets.all(18),
+                  child:ElegirFuentes(state:state,conversationId:widget.conversationId,aFondo:_aFondo,
+                    alCambiar:(v){setState(()=>_aFondo=v);Navigator.pop(ctx);} )))),
+              child:Row(mainAxisSize:MainAxisSize.min,children:[
+                Flexible(child:Text(_aFondo?'Leer a fondo':'Investigar',overflow:TextOverflow.ellipsis,
+                  style:TextStyle(color:AppColors.teal))),
+                IconoLili(Icons.expand_more,size:17,color:AppColors.teal)]))),
+            IconButton(tooltip:'Buscar en internet',onPressed:state.isLoading?null:_buscar,
+              icon:IconoLili(Icons.search,size:19,color:AppColors.textMuted)),
+            ])),
             // Mientras genera, el botón detiene. Sin texto se ve apagado.
             ValueListenableBuilder(
               valueListenable: _controller,
@@ -770,7 +730,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   duration: ritmo(context, 160),
                   transitionBuilder: (child, animation) =>
                       ScaleTransition(scale: animation, child: child),
-                  child: Icon(
+                  child: IconoLili(
                     state.isLoading
                         ? Icons.stop_rounded
                         : Icons.arrow_upward_rounded,
@@ -778,13 +738,6 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
             ),
           ]),
-            Padding(padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: ElegirFuentes(
-                  state: state,
-                  conversationId: widget.conversationId,
-                  aFondo: _aFondo,
-                  alCambiar: (v) => setState(() => _aFondo = v)),
-            ),
         ]),
         ),
       ),

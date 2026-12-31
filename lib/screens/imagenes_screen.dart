@@ -199,7 +199,7 @@ class _ImagenesScreenState extends State<ImagenesScreen> {
             ...switch (_fase) {
               _Fase.mirando => const [Center(child: CircularProgressIndicator())],
               _Fase.sinModelo => [
-                  const Text('Describe una imagen e Intelligence la dibuja. También retoca tus fotos. '
+                  const Text('Describe una imagen y LILI la dibuja. También retoca tus fotos. '
                       'Todo pasa en este equipo: ni el texto ni las fotos salen de él.'),
                   const SizedBox(height: 12),
                   Text('Usa ${ModeloImagen.nombre}. Se descarga una vez (${_gb(ModeloImagen.bytes)}) y '

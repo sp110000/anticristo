@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Guía para Claude Code al trabajar en el repositorio **Intelligence** (`sp110000/intelligence`, antes `sp110000/anticristo`; antes Anticristo y Vierordt, nombres que conservan el paquete, las carpetas de datos, los canales y las descargas): IA de propósito general, offline y local (modelos GGUF + RAG sobre documentos del usuario), una sola app Flutter para Android, iOS, web, macOS, Windows y Linux.
+Guía para Claude Code al trabajar en el repositorio **LILI** (`sp110000/intelligence`, antes `sp110000/anticristo`; antes Anticristo y Vierordt, nombres que conservan el paquete, las carpetas de datos, los canales y las descargas): IA de propósito general, offline y local (modelos GGUF + RAG sobre documentos del usuario), una sola app Flutter para Android, iOS, web, macOS, Windows y Linux.
 
 > Historia: Vierordt nació como asistente médico clínico; pasó por una fase
 > llamada **dropGGUF** (port multiplataforma y retirada del dominio clínico, ver
@@ -30,14 +30,14 @@ Guía para Claude Code al trabajar en el repositorio **Intelligence** (`sp110000
   - `docs/14-informe-timeout-generacion.md` · **investigación del `TimeoutException` de generación**: mapa del pipeline extremo a extremo, causas T1–T4 con evidencia, instrumentación `[GEN]`, protocolo de reproducción en dispositivo, auditoría técnica y arquitectura de próxima generación
   - `docs/16-motor-web-wllama.md` · motor web (wllama/WASM): contrato, memoria y lo que no está verificado
   - `docs/18-despliegue-web.md` · build web, assets obligatorios, COOP/COEP, Cloudflare/GitHub Pages
-  - `docs/19-vision.md` · **visión del proyecto**: Intelligence como sustrato de la inteligencia electrónica (léela antes de decisiones de arquitectura)
+  - `docs/19-vision.md` · **visión del proyecto**: LILI como sustrato de la inteligencia electrónica (léela antes de decisiones de arquitectura)
   - `docs/21-evaluacion-rag.md` · medidas de la búsqueda en documentos y cómo repetirlas
-  - `docs/25-mejora-recursiva.md` · cómo Intelligence Code propone y mide cambios de su propio código
-  - `docs/anticristo-code.md` y `docs/23-continuar-code.md` · **Intelligence Code**: uso, mapa de archivos, medidas y pendientes
-  - `docs/24-api-local.md` · API local compatible con OpenAI y `intelligence-code serve`
+  - `docs/25-mejora-recursiva.md` · cómo LILI Code propone y mide cambios de su propio código
+  - `docs/anticristo-code.md` y `docs/23-continuar-code.md` · **LILI Code**: uso, mapa de archivos, medidas y pendientes
+  - `docs/24-api-local.md` · API local compatible con OpenAI y `lili-code serve`
   - `docs/26-enlace-y-servidor.md` · usar el modelo de otro equipo (**apagado**): cómo probarlo y qué falta
   - `docs/28-seguridad.md` · revisión de seguridad: cómo se demuestra y se arregla un fallo
-  - `docs/30-plan-code.md` · **plan de Intelligence Code** frente a Codex y OpenCode: problemas, orden y cómo se cierra cada uno
+  - `docs/30-plan-code.md` · **plan de LILI Code** frente a Codex y OpenCode: problemas, orden y cómo se cierra cada uno
   - `docs/17-plan-dropgguf.md` · **léelo primero**: análisis de acoplamiento, defectos verificados de la ruta web, diseño de interfaces y plan por fases de la transición a dropGGUF
 
 ## Pruebas
@@ -142,7 +142,7 @@ Claves para leer la traza (detalle y árbol de decisión en `docs/14` §6.2):
 - **Multi-familia:** no asumas ChatML. El formato lo decide `ModelManager.activeTemplate` (detectado al cargar: Jinja del GGUF → nombre → ChatML) y lo aplica `formatChat` en `lib/services/chat_template.dart`. Para una familia nueva: añade el valor a `ChatTemplate`, su rama en `formatChat`, su detección y sus fines de turno en `allStopSequences`, con tests.
 - **Herramientas en la API local:** `vllm_chat` (`src/conversacion.cpp`) usa el formato propio de cada modelo; `GenerationOptions.nativa` lo pide y el motor que no sabe lo ignora. El formato de Hermes de `api_openai.dart` es la reserva: no lo quites (iOS y plantillas sin herramientas).
 - **Lenguajes de Code:** la tabla está en `lib/services/code/lenguajes.dart`. Cada lenguaje con `prueba` necesita su caso real en `test/lenguajes_test.dart` y su paquete en `.github/workflows/lenguajes.yml`.
-- **Intelligence Code:** la app y `bin/anticristo_code.dart` comparten `TareaCode` (`lib/services/code/tarea_code.dart`). El modelo solo propone archivos: las órdenes de prueba son fijas (`herramientas_proyecto.dart`) y las pruebas existentes están protegidas. Si tocas el agente, mide con `tool/banco_code.py` antes y después: varias ideas razonables empeoraron los modelos pequeños (están anotadas en el código).
+- **LILI Code:** la app y `bin/anticristo_code.dart` comparten `TareaCode` (`lib/services/code/tarea_code.dart`). El modelo solo propone archivos: las órdenes de prueba son fijas (`herramientas_proyecto.dart`) y las pruebas existentes están protegidas. Si tocas el agente, mide con `tool/banco_code.py` antes y después: varias ideas razonables empeoraron los modelos pequeños (están anotadas en el código).
 - **Seguridad:** `lib/services/seguridad/` busca, demuestra y arregla fallos del código propio (`docs/28-seguridad.md`). Sin ataque autónomo ni pruebas contra terceros. Antes de cada versión, `python3 tool/paquete_cve.py`.
 - ⚠️ **El enlace con otros equipos está hecho y apagado** (`lib/services/enlace/`, `ANTICRISTO_ENLACE`, `docs/26`). No lo enciendas en una versión publicada, ni lo enseñes en la app, sin permiso expreso del propietario.
 - **Cuerpo (robots, autos, drones, planeadores):** `packages/anticristo_cuerpo`, fuera de la app y solo en simulador (`docs/27-cuerpo.md`). No subas `nivelMaximo` (`lib/src/ficha.dart`) ni conectes una máquina real sin instrucción expresa. El modelo nunca da órdenes: escribe un plan que se comprueba y aprueba una persona.

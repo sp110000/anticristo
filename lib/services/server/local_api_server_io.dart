@@ -97,7 +97,7 @@ class LocalApiServer {
     final ctx = ocupado == null ? await m.getContext(ModelId.general) : null;
     return (
       aviso: ocupado ??
-          (ctx == null ? 'No hay ningún modelo cargado en Intelligence.' : null),
+          (ctx == null ? 'No hay ningún modelo cargado en LILI.' : null),
       plantilla: m.activeTemplate,
       generar: (String p, GenerationOptions o) async* {
         if (!m.uso.ocupar(UsuarioModelo.otro)) throw StateError(m.uso.impedimento(null)!);

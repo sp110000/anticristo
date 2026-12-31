@@ -3,6 +3,7 @@
 //
 // lib/widgets/source_citations.dart
 import 'package:flutter/material.dart';
+import 'icono_lili.dart';
 import '../app_colors.dart';
 import '../models/message.dart';
 import '../models/source_citation.dart';
@@ -28,10 +29,19 @@ class _SourceCitationsState extends State<SourceCitations> {
   bool _expanded = false;
   Future<List<SourceCitation>>? _future;
 
+  @override
+  void didUpdateWidget(SourceCitations oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.message.id != widget.message.id) {
+      _future = null;
+      _expanded = false;
+    }
+  }
+
   void _toggle() {
     setState(() {
       _expanded = !_expanded;
-      // Carga diferida: solo se consulta la BD la primera vez que se expande.
+      // Se reutiliza la consulta de la etiqueta.
       _future ??=
           DatabaseService.instance.getMessageCitations(widget.message.id);
     });
@@ -45,37 +55,44 @@ class _SourceCitationsState extends State<SourceCitations> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          InkWell(
-            onTap: _toggle,
-            borderRadius: BorderRadius.circular(6),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.menu_book_rounded,
-                      size: 12, color: AppColors.orange),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(
-                      'Fuentes: ${docs.join(', ')}',
-                      style: TextStyle(
-                          color: AppColors.textMuted, fontSize: 10),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  const SizedBox(width: 2),
-                  Icon(
-                    _expanded
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
-                    size: 14,
-                    color: AppColors.textMuted,
-                  ),
-                ],
-              ),
-            ),
-          ),
+          FutureBuilder<List<SourceCitation>>(
+              future: _future ??= DatabaseService.instance
+                  .getMessageCitations(widget.message.id),
+              builder: (ctx, snapshot) {
+                final citas = snapshot.data ?? const <SourceCitation>[];
+                final c =
+                    citas.where((x) => x.documentId.isNotEmpty).firstOrNull;
+                final lugar = c?.ubicacion?.split(' · ').first;
+                return Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.teal,
+                              side: BorderSide(color: AppColors.teal),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(9))),
+                          onPressed:
+                              c == null ? _toggle : () => abrirCita(ctx, c),
+                          icon: const IconoLili(Icons.description_outlined,
+                              size: 17),
+                          label: Text(
+                              c == null
+                                  ? 'Fuentes: ${docs.join(', ')}'
+                                  : '${c.documentName}${lugar == null ? '' : ' · $lugar'} ↗',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis)),
+                      if (c != null)
+                        IconButton(
+                            tooltip: 'Detalles de las fuentes',
+                            onPressed: _toggle,
+                            icon: IconoLili(
+                                _expanded
+                                    ? Icons.expand_less
+                                    : Icons.expand_more,
+                                size: 18))
+                    ]);
+              }),
           if (_expanded)
             ConstrainedBox(
               constraints: BoxConstraints(

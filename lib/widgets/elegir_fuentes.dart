@@ -6,6 +6,7 @@
 // Con qué fuentes responde la conversación, encima del cuadro de texto.
 
 import 'package:flutter/material.dart';
+import 'icono_lili.dart';
 
 import '../app_colors.dart';
 import '../app_state.dart';
@@ -38,7 +39,7 @@ class ElegirFuentes extends StatelessWidget {
             child: Wrap(spacing: 8, children: [
               ActionChip(
                 visualDensity: VisualDensity.compact,
-                avatar: const Icon(Icons.library_books_outlined, size: 16),
+                avatar: const IconoLili(Icons.library_books_outlined, size: 16),
                 label: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 220),
                     child: Text(

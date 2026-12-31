@@ -3,7 +3,7 @@
 //
 // lib/services/code/consola/consola.dart
 //
-// `intelligence-code` sin argumentos: una conversación con el proyecto. Es la
+// `lili-code` sin argumentos: una conversación con el proyecto. Es la
 // misma [TareaCode] que la app; aquí solo están las órdenes y lo que se guarda.
 // No toca `stdin` ni `stdout`: recibe líneas y devuelve texto, y así se prueba.
 

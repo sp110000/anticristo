@@ -40,7 +40,7 @@ fragmentos (`lib/services/documentos/citador.dart`).
 
 ## Un encargo de Code
 
-`Estudio` en la app e `intelligence-code` en la terminal usan la misma `TareaCode`
+`Estudio` en la app e `lili-code` en la terminal usan la misma `TareaCode`
 (`lib/services/code/tarea_code.dart`):
 
 1. `indice_proyecto.dart` elige los archivos que importan.

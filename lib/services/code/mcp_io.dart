@@ -152,7 +152,7 @@ class ClienteMcp implements SesionMcp {
     await _pedir('initialize', {
       'protocolVersion': '2025-06-18',
       'capabilities': const <String, dynamic>{},
-      'clientInfo': {'name': 'intelligence-code', 'version': '1'},
+      'clientInfo': {'name': 'lili-code', 'version': '1'},
     }).timeout(const Duration(seconds: 15));
     _escribir({'method': 'notifications/initialized'});
     final out = <HerramientaMcp>[];

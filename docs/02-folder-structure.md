@@ -5,7 +5,7 @@ Cada fichero empieza con un comentario que dice para qué sirve; aquí solo va e
 | Carpeta | Contenido |
 |---|---|
 | `lib/` | La app |
-| `bin/anticristo_code.dart` | La orden `intelligence-code` |
+| `bin/anticristo_code.dart` | La orden `lili-code` |
 | `packages/vierordt_llm/` | Motor nativo: llama.cpp (sin tocar), nuestra capa en C++ y su puente a Dart. También imágenes |
 | `packages/anticristo_js/` | QuickJS para ejecutar JavaScript aislado |
 | `packages/anticristo_cuerpo/` | Robots y vehículos en simulador, fuera de la app |
@@ -23,7 +23,7 @@ Cada fichero empieza con un comentario que dice para qué sirve; aquí solo va e
 | Carpeta | Contenido |
 |---|---|
 | `biblioteca/`, `catalog/`, `storage/` | Modelos que tiene la persona, los que puede descargar y dónde se guardan |
-| `code/` | Intelligence Code. `tarea/` es el motor de encargos, `texto/` las diferencias y ediciones, `consola/` la terminal |
+| `code/` | LILI Code. `tarea/` es el motor de encargos, `texto/` las diferencias y ediciones, `consola/` la terminal |
 | `database/` | Tablas, consultas y migraciones |
 | `documentos/`, `import/`, `pdf/`, `vision/` | Leer, trocear, buscar y citar documentos |
 | `embedding/` | Búsqueda por significado |

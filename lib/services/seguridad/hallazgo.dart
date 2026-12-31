@@ -11,7 +11,7 @@
 /// Gravedad orientativa de un hallazgo (escala CVSS simplificada).
 enum Severidad { info, baja, media, alta, critica }
 
-/// Qué sabemos del hallazgo, con el mismo criterio que usa Intelligence Code.
+/// Qué sabemos del hallazgo, con el mismo criterio que usa LILI Code.
 enum EstadoHallazgo {
   /// Demostrada con una prueba que la dispara (o formato inequívoco, p. ej. una
   /// clave privada en claro).
@@ -62,7 +62,7 @@ class Hallazgo {
     this.cwe,
   });
 
-  /// Encargo para Intelligence Code. Sin el fragmento, que podría ser una
+  /// Encargo para LILI Code. Sin el fragmento, que podría ser una
   /// credencial, ni la explicación: Code toma cada frase por una exigencia.
   String get encargo => '@$archivo:$linea Corrige el fallo de seguridad ${cwe ?? regla} de esta '
       'línea sin cambiar lo que hace con datos normales. $arreglo';

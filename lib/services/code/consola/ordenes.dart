@@ -3,7 +3,7 @@
 //
 // lib/services/code/consola/ordenes.dart
 //
-// Qué quiere decir lo que se escribe detrás de `intelligence-code`.
+// Qué quiere decir lo que se escribe detrás de `lili-code`.
 
 import 'dart:io';
 

@@ -1,4 +1,4 @@
-# Continuar Intelligence Code
+# Continuar LILI Code
 
 Versión 1.25.0; estado del plan en
 [30-plan-code.md](30-plan-code.md). [Auditoría de la 1.14.0 y resultados por tarea](https://github.com/sp110000/anticristo/blob/a97854c8adfe9323921d399d88149c87e398dd13/docs/auditoria-intelligence.md). Uso:
@@ -324,9 +324,9 @@ Pasan la suite completa y las reservadas. El repositorio original no cambió.
 ## Reproducir
 
 ```sh
-python3 tool/banco_code.py intelligence-code medidas.json modelo.gguf --segundos 600
-python3 tool/autorreparar.py intelligence-code modelo.gguf informe.json
-python3 tool/acceptance_linux16.py intelligence-code modelo.gguf task
+python3 tool/banco_code.py lili-code medidas.json modelo.gguf --segundos 600
+python3 tool/autorreparar.py lili-code modelo.gguf informe.json
+python3 tool/acceptance_linux16.py lili-code modelo.gguf task
 ```
 
 `ANTICRISTO_TRACE=archivo` guarda cada petición y respuesta del modelo. La

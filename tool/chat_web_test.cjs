@@ -32,12 +32,7 @@ async function comprobar(motor) {
     await esperar(/Qué quieres hacer/);
     const boton = page.getByRole('button', {name:/Enviar mensaje/}).first();
     await boton.waitFor({timeout:15000});
-    // Al terminar la detección del motor aparece la tarjeta de descarga
-    // y se desplaza el campo. Esperar al diseño definitivo antes del clic.
-    await esperar(/Descargar IA|Elegir otra/);
-    await page.waitForTimeout(1200);
-    const b = await boton.boundingBox();
-    await page.mouse.click(b.x-150,b.y+b.height/2);
+    await page.getByRole('textbox').first().click();
     await page.waitForTimeout(300);
     await page.keyboard.type('jjj',{delay:90});
     await page.waitForFunction(() => [...document.querySelectorAll('input,textarea')].some(e=>e.value.includes('jjj')), null, {timeout:5000});

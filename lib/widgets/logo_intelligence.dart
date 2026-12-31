@@ -3,7 +3,7 @@
 //
 // lib/widgets/logo_intelligence.dart
 //
-// Logotipo de Intelligence: la cara de robot, dibujada (sin imágenes) con las
+// Logotipo de LILI: la cara de robot, dibujada (sin imágenes) con las
 // medidas del vídeo original, y sus cinco movimientos. Los iconos de cada
 // plataforma salen de este mismo dibujo (tool/iconos.dart).
 import 'dart:async';
@@ -12,6 +12,20 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../app_colors.dart';
+
+/// Se obtiene el Scaffold exterior antes de crear el de cada sección.
+Widget? botonMenu(BuildContext context, {EstadoCara estado = EstadoCara.espera}) {
+  final marco = Scaffold.maybeOf(context);
+  if (marco == null || !marco.hasDrawer) return null;
+  return IconButton(
+    tooltip: 'Abrir menú',
+    onPressed: () {
+      FocusManager.instance.primaryFocus?.unfocus();
+      marco.openDrawer();
+    },
+    icon: ExcludeSemantics(child: LogoIntelligence(size: 34, estado: estado)),
+  );
+}
 
 enum EstadoCara {
   /// Parpadea y mueve la mirada.
@@ -175,7 +189,7 @@ class _LogoIntelligenceState extends State<LogoIntelligence> with WidgetsBinding
 
   @override
   Widget build(BuildContext context) => Semantics(
-        label: 'Intelligence',
+        label: 'LILI',
         image: true,
         child: MouseRegion(
           onEnter: (event) {
@@ -376,25 +390,15 @@ class PintorCara extends CustomPainter {
     final p = pose.value;
     canvas.save();
     canvas.scale(size.width / ancho, size.height / alto);
-    final naranja = Paint()..color = AppColors.orange;
+    final tinta = Paint()..color = AppColors.robot;
     final pantalla = RRect.fromLTRBR(
         36, 36, ancho - 36, alto - 36, const Radius.circular(62));
     if (marco) {
-      // La peana queda fija cuando el monitor se inclina hacia el puntero.
-      final carcasa = Paint()..color = oscuro ? const Color(0xFFCBD0D8) : AppColors.sidebar;
-      void pieza(double x, double y, double w, double h, double radio) {
-        canvas.drawRRect(RRect.fromRectAndRadius(
-          Rect.fromLTWH(x, y, w, h), Radius.circular(radio)), carcasa);
-      }
-      pieza(258, 342, 96, 108, 12);
-      pieza(176, 438, 260, 36, 18);
       canvas
-        ..translate(306, 202 + p.y * .22)
-        ..rotate(p.giro * .42)
-        ..scale(.80)
-        ..translate(-306, -238.5);
-      pieza(0, 0, ancho, alto, 78);
-      canvas.drawRRect(pantalla, Paint()..color = AppColors.sidebar);
+        ..drawRRect(
+            RRect.fromLTRBR(0, 0, ancho, alto, const Radius.circular(98)),
+            tinta)
+        ..drawRRect(pantalla, Paint()..color = AppColors.sidebar);
     }
     canvas.clipRRect(pantalla);
 
@@ -421,7 +425,7 @@ class PintorCara extends CustomPainter {
             RRect.fromRectAndRadius(
                 Rect.fromCenter(center: Offset.zero, width: an, height: al),
                 Radius.circular(math.min(an, al) / 2)),
-            naranja)
+            tinta)
         ..restore();
     }
 
@@ -436,7 +440,7 @@ class PintorCara extends CustomPainter {
       }
       canvas.drawOval(
           Rect.fromCenter(center: Offset(x, 251), width: 59, height: p.ojos * (x > 0 ? 1 - .87 * p.guino : 1)),
-          naranja);
+          tinta);
     }
 
     // Boca: barra que se abre, o sonrisa.
@@ -449,7 +453,7 @@ class PintorCara extends CustomPainter {
             ..moveTo(-24, 296)
             ..quadraticBezierTo(0, 296 + 40 * p.sonrisa, 24, 296),
           Paint()
-            ..color = AppColors.orange
+            ..color = AppColors.robot
             ..style = PaintingStyle.stroke
             ..strokeWidth = 17
             ..strokeCap = StrokeCap.round);
@@ -466,7 +470,7 @@ class PintorCara extends CustomPainter {
       for (var i = 0; i < 3; i++) {
         final v = 0.5 + 0.5 * math.sin(p.fase * 5 - i * 1.6);
         canvas.drawCircle(Offset((i - 1) * 28.0, z > 1.2 ? 344 : 352),
-            (3 + 6 * v) * p.puntos, naranja);
+            (3 + 6 * v) * p.puntos, tinta);
       }
     }
     canvas.restore();

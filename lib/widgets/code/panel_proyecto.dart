@@ -8,6 +8,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import '../icono_lili.dart';
 
 import '../../app_colors.dart';
 import '../../services/code/estudio.dart';
@@ -76,7 +77,7 @@ class _PanelProyectoState extends State<PanelProyecto> {
         decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(12)),
         padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
         child: Row(children: [
-          Icon(Icons.folder_open_outlined, size: 22, color: AppColors.teal),
+          IconoLili(Icons.folder_open_outlined, size: 22, color: AppColors.teal),
           const SizedBox(width: 8),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -91,7 +92,7 @@ class _PanelProyectoState extends State<PanelProyecto> {
           IconButton(
               tooltip: 'Nuevo archivo',
               onPressed: e.bloqueado ? null : _nuevoArchivo,
-              icon: const Icon(Icons.note_add_outlined, size: 20)),
+              icon: const IconoLili(Icons.note_add_outlined, size: 20)),
         ]),
       ),
       SingleChildScrollView(
@@ -127,7 +128,7 @@ class _PanelProyectoState extends State<PanelProyecto> {
             style: const TextStyle(fontSize: 13),
             decoration: const InputDecoration(
                 isDense: true,
-                prefixIcon: Icon(Icons.search, size: 18),
+                prefixIcon: IconoLili(Icons.search, size: 18),
                 prefixIconConstraints: BoxConstraints(minWidth: 34),
                 hintText: 'Buscar ruta o texto'),
             onChanged: (_) => setState(() {}),
@@ -143,7 +144,7 @@ class _PanelProyectoState extends State<PanelProyecto> {
       const Divider(height: 1),
       TextButton.icon(
           onPressed: e.bloqueado ? null : widget.alCerrar,
-          icon: const Icon(Icons.close, size: 18),
+          icon: const IconoLili(Icons.close, size: 18),
           label: const Text('Cerrar proyecto')),
     ]);
   }
@@ -175,7 +176,7 @@ class _PanelProyectoState extends State<PanelProyecto> {
         color: e.activo == n ? AppColors.surface : null,
         padding: EdgeInsets.fromLTRB(12 + margen, 7, 12, 7),
         child: Row(children: [
-          Icon(Proteccion.esPrueba(n) ? Icons.rule : Icons.description_outlined,
+          IconoLili(Proteccion.esPrueba(n) ? Icons.rule : Icons.description_outlined,
               size: 16, color: AppColors.placeholder),
           const SizedBox(width: 8),
           Expanded(
@@ -251,7 +252,7 @@ class _PanelProyectoState extends State<PanelProyecto> {
           child: Padding(
             padding: EdgeInsets.fromLTRB(8 + n * 14, 6, 12, 6),
             child: Row(children: [
-              Icon(cerrada ? Icons.chevron_right : Icons.expand_more,
+              IconoLili(cerrada ? Icons.chevron_right : Icons.expand_more,
                   size: 18, color: AppColors.placeholder),
               const SizedBox(width: 4),
               Expanded(
@@ -310,7 +311,7 @@ class _PanelProyectoState extends State<PanelProyecto> {
               dense: true,
               visualDensity: VisualDensity.compact,
               contentPadding: const EdgeInsets.only(left: 28, right: 12),
-              leading: const Icon(Icons.link, size: 16),
+              leading: const IconoLili(Icons.link, size: 16),
               title: Text('$r', style: const TextStyle(fontSize: 12)),
               onTap: () => widget.abrir('$r'),
             ),

@@ -62,7 +62,7 @@ async function pdfOpen(bytes) {
 
 /// Página [index] (desde 0) como PNG. Escala 2 ≈ 150 ppp en A4: suficiente
 /// para tesseract sin disparar la memoria.
-async function pdfRenderPng(id, index) {
+async function pdfRenderPng(id, index, cita = "") {
   const doc = docs.get(id);
   if (!doc) throw new Error(`PDF ${id} no abierto`);
   const page = await doc.getPage(index + 1);
@@ -74,6 +74,23 @@ async function pdfRenderPng(id, index) {
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   await page.render({ canvasContext: ctx, viewport }).promise;
+  // Marca únicamente líneas que aparecen en el fragmento recuperado.
+  if (cita && page.rotate === 0) {
+    const normalizar = t => t.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
+    const texto = normalizar(cita);
+    const contenido = await page.getTextContent();
+    ctx.fillStyle = 'rgba(115, 115, 115, .29)';
+    ctx.globalCompositeOperation = 'multiply';
+    for (const it of contenido.items) {
+      if (!it.str || !it.transform || !it.width) continue;
+      const linea = normalizar(it.str);
+      if (linea.length < 12 || !texto.includes(linea)) continue;
+      const m = globalThis.pdfjsLib.Util.transform(viewport.transform, it.transform);
+      if (Math.abs(m[1]) > 0.01) continue;
+      const h = Math.hypot(m[2], m[3]);
+      ctx.fillRect(m[4]-2, m[5]-h*.86, it.width*viewport.scale+4, h*1.14);
+    }
+  }
   page.cleanup();
   const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'));
   canvas.width = canvas.height = 0; // liberar memoria del canvas
@@ -136,3 +153,36 @@ async function recognize(pngBytes) {
 }
 
 globalThis.vierordtOcr = { pdfOpen, pdfRenderPng, pdfPageWords, pdfClose, recognize };
+
+// Las copias no se mezclan con modelos ni usan nombres aportados por los documentos.
+async function originales(create) {
+  return (await navigator.storage.getDirectory()).getDirectoryHandle('lili-pdf', {create});
+}
+function clave(id) {
+  if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error('Identificador de PDF inválido');
+  return id;
+}
+globalThis.liliPdf = {
+  async guardar(bytes) {
+    const dir = await originales(true);
+    const id = crypto.randomUUID();
+    const f = await dir.getFileHandle(id, {create:true});
+    try {
+      const writer = await f.createWritable();
+      await writer.write(bytes);
+      await writer.close();
+      return id;
+    } catch (error) {
+      await dir.removeEntry(id).catch(()=>{});
+      throw error;
+    }
+  },
+  async leer(id) {
+    const f = await (await originales(false)).getFileHandle(clave(id));
+    return new Uint8Array(await (await f.getFile()).arrayBuffer());
+  },
+  async borrar(id) {
+    try { await (await originales(false)).removeEntry(clave(id)); }
+    catch (error) { if (error.name !== 'NotFoundError') throw error; }
+  },
+};

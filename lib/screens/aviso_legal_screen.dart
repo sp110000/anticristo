@@ -19,7 +19,7 @@ class AvisoLegalScreen extends StatelessWidget {
   static const _secciones = <(String, String)>[
     (
       'Titularidad',
-      'Intelligence, su código, su diseño y sus logotipos son propiedad de '
+      'LILI, su código, su diseño y sus logotipos son propiedad de '
           'Santiago Polo Ballesteros y están protegidos por la Ley 23 de 1982, '
           'la Decisión Andina 351 de 1993 y los tratados internacionales sobre '
           'derecho de autor. Todos los derechos reservados.'
@@ -34,7 +34,7 @@ class AvisoLegalScreen extends StatelessWidget {
     ),
     (
       'Privacidad',
-      'Intelligence funciona en tu dispositivo. Tus documentos, conversaciones y '
+      'LILI funciona en tu dispositivo. Tus documentos, conversaciones y '
           'modelos no se envían a ningún servidor y la aplicación no tiene '
           'telemetría. La única conexión es la descarga de los modelos que '
           'elijas.'
@@ -48,13 +48,13 @@ class AvisoLegalScreen extends StatelessWidget {
     ),
     (
       'Modelos de terceros',
-      'Los modelos del catálogo no forman parte de Intelligence: se descargan de '
+      'Los modelos del catálogo no forman parte de LILI: se descargan de '
           'Hugging Face y cada uno se rige por la licencia publicada en su '
           'página. Revísala si vas a usarlo con fines comerciales.'
     ),
     (
       'Componentes de terceros',
-      'Intelligence incluye software libre (llama.cpp, wllama, pdf.js, '
+      'LILI incluye software libre (llama.cpp, wllama, pdf.js, '
           'tesseract.js, Flutter y otros) bajo sus propias licencias, que se '
           'listan completas en «Licencias de terceros».'
     ),
@@ -80,7 +80,7 @@ class AvisoLegalScreen extends StatelessWidget {
                 color: AppColors.text, fontSize: 16, height: 1.55)),
             const SizedBox(height: 24),
           ],
-          Text('Intelligence v$kAppVersion',
+          Text('LILI v$kAppVersion',
               style: TextStyle(
                   color: AppColors.text,
                   fontSize: 16,

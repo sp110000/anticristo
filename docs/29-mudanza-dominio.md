@@ -1,4 +1,4 @@
-# Intelligence en producción
+# LILI en producción
 
 La dirección oficial es https://intelligence.historiasclinicas.net/ desde el 26 de diciembre de 2026. GitHub Pages despliega desde main en sp110000/anticristo. El nombre del repositorio y los identificadores internos se conservan por compatibilidad.
 
@@ -12,4 +12,4 @@ A partir de 1.14.0 el catálogo se solicita al dominio nuevo con respaldo en el 
 
 ## Comprobación tras publicar
 
-Verifica la ejecución de Pages, abre la web en una sesión limpia y comprueba la identidad de Intelligence, el menú de Code y la versión en Ajustes. Comprueba los instaladores con SHA256SUMS.txt de la misma versión.
+Verifica la ejecución de Pages, abre la web en una sesión limpia y comprueba la identidad de LILI, el menú de Code y la versión en Ajustes. Comprueba los instaladores con SHA256SUMS.txt de la misma versión.

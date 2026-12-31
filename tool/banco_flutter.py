@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Banco de Flutter: tres apps nuevas y tres cambios en proyectos que ya existen.
 
-  python3 tool/banco_flutter.py intelligence-code salida.json modelo.gguf [--tareas a,b]
+  python3 tool/banco_flutter.py lili-code salida.json modelo.gguf [--tareas a,b]
 
 Cada resultado se valida fuera del agente con `flutter analyze` (sin nada),
 `flutter test` (las pruebas del proyecto y las reservadas) y `flutter build web`.

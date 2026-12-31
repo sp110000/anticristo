@@ -8,6 +8,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../icono_lili.dart';
 
 import '../movimiento.dart';
 
@@ -19,10 +20,11 @@ import '../../services/code/mcp.dart';
 import '../../services/code/second_context_stub.dart'
     if (dart.library.io) '../../services/code/second_context.dart';
 import '../../services/model_manager.dart';
-import '../primeros_pasos.dart';
+
 import 'dialogo_mcp.dart';
 
 class PanelAgente extends StatefulWidget {
+  final bool amplio;
   final Estudio estudio;
   final TextEditingController tarea;
   final FocusNode foco;
@@ -33,6 +35,7 @@ class PanelAgente extends StatefulWidget {
   final Widget vacio;
   const PanelAgente(
       {super.key,
+      this.amplio=false,
       required this.estudio,
       required this.tarea,
       required this.foco,
@@ -124,7 +127,13 @@ class _PanelAgenteState extends State<PanelAgente> {
       });
     }
     return Column(children: [
-      _cabecera(),
+      if(widget.amplio) Padding(padding:const EdgeInsets.only(left:16,right:6),
+        child:Row(children:[
+          const Expanded(child:Text('Agente',style:TextStyle(fontSize:17,fontWeight:FontWeight.w500))),
+          Tooltip(message:e.modelos.fichaActiva?.nombre??e.modelos.activeModelName??'Sin modelo',
+            child:IconButton(tooltip:'Opciones del agente',onPressed:e.bloqueado?null:_opciones,
+              icon:const IconoLili(Icons.tune,size:18))),
+        ])) else _cabecera(),
       const Divider(height: 1),
       Expanded(
         child: SelectionArea(
@@ -133,7 +142,7 @@ class _PanelAgenteState extends State<PanelAgente> {
             padding: const EdgeInsets.all(12),
             children: [
                 if (e.mensajes.isEmpty) widget.vacio,
-                const PrepararIA(codigo: true),
+
               ..._mensajes(),
               if (e.ocupado) Entrada(child: ListenableBuilder(
                 listenable: e.progresoModelo,
@@ -147,13 +156,13 @@ class _PanelAgenteState extends State<PanelAgente> {
                 },
               )),
               if (!e.ocupado && e.interrumpida != null) _continuar(),
-              if (!e.ocupado && e.hayCambios && e.mensajes.isNotEmpty)
+              if (!e.ocupado && e.hayCambios && e.mensajes.isNotEmpty && !widget.amplio)
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
                       onPressed: widget.alVerCambios,
-                      icon: const Icon(Icons.difference_outlined, size: 18),
-                      label: Text('Revisar ${e.repo!.cambios.length} archivo(s)')),
+                      icon: const IconoLili(Icons.difference_outlined, size: 18),
+                      label: Text(e.repo!.cambios.length == 1 ? 'Revisar 1 archivo' : 'Revisar ${e.repo!.cambios.length} archivos')),
                 ),
               if (e.ocupado && e.comprobando) _adelanto(),
               if (!e.ocupado && e.faltan.isNotEmpty && e.hayCambios)
@@ -161,7 +170,7 @@ class _PanelAgenteState extends State<PanelAgente> {
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
                       onPressed: _ejemplo,
-                      icon: const Icon(Icons.fact_check_outlined, size: 18),
+                      icon: const IconoLili(Icons.fact_check_outlined, size: 18),
                       label: const Text('Comprobarlo con un ejemplo mío')),
                 ),
               if (!e.ocupado && e.pedidos.isNotEmpty)
@@ -169,14 +178,13 @@ class _PanelAgenteState extends State<PanelAgente> {
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
                       onPressed: e.permitirYRepetir,
-                      icon: const Icon(Icons.lock_open_outlined, size: 18),
+                      icon: const IconoLili(Icons.lock_open_outlined, size: 18),
                       label: Text('Permitir cambiar ${e.pedidos.join(', ')} y repetir')),
                 ),
             ],
           ),
         ),
       ),
-      const Divider(height: 1),
       _redactor(),
     ]);
   }
@@ -185,7 +193,7 @@ class _PanelAgenteState extends State<PanelAgente> {
     final m = e.modelos;
     final listo = m.isModelReady(ModelId.general);
     final estado = m.getState(ModelId.general);
-    final nombre = m.activeModelName;
+    final nombre = m.fichaActiva?.nombre ?? m.activeModelName;
     final sub = switch (estado) {
       ModelState.loading => 'Cargando el modelo…',
       ModelState.downloading =>
@@ -204,7 +212,7 @@ class _PanelAgenteState extends State<PanelAgente> {
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(11),
               color: listo ? AppColors.success.withValues(alpha: .12) : AppColors.surface),
-            child: Icon(Icons.memory, size: 20,
+            child: IconoLili(Icons.memory, size: 20,
               color: listo ? AppColors.success : AppColors.textMuted)),
           const SizedBox(width: 8),
           Expanded(
@@ -219,9 +227,9 @@ class _PanelAgenteState extends State<PanelAgente> {
           ),
           if (e.repo != null)
           IconButton(tooltip: 'Opciones del agente',
-            onPressed: e.bloqueado ? null : _opciones, icon: const Icon(Icons.tune, size: 20))
+            onPressed: e.bloqueado ? null : _opciones, icon: const IconoLili(Icons.tune, size: 20))
           else
-            Icon(Icons.expand_more, color: AppColors.placeholder),
+            IconoLili(Icons.expand_more, color: AppColors.placeholder),
         ]),
       ),
     );
@@ -257,7 +265,7 @@ class _PanelAgenteState extends State<PanelAgente> {
               title: const Text('Enseñar cada archivo que cambia'),
               value: e.seguir, onChanged: (v) => cambiar(() => e.seguir = v)),
             SwitchListTile(contentPadding: EdgeInsets.zero,
-              secondary: Icon(Icons.description_outlined, color: AppColors.textMuted, size: 21),
+              secondary: IconoLili(Icons.description_outlined, color: AppColors.textMuted, size: 21),
               title: const Text('Consultar mis documentos'),
               value: e.usarDocumentos, onChanged: (v) => cambiar(() => e.usarDocumentos = v)),
             SwitchListTile(contentPadding: EdgeInsets.zero,
@@ -320,18 +328,37 @@ class _PanelAgenteState extends State<PanelAgente> {
   /// Los pasos seguidos se agrupan en una sola fila plegable.
   List<Widget> _mensajes() {
     final out = <Widget>[];
+    final ultima=e.mensajes.lastIndexWhere((m)=>m.tipo==TipoMensaje.persona);
     for (var i = 0; i < e.mensajes.length; i++) {
+      if(i==ultima && i>0){
+        final anteriores=List<Widget>.of(out);
+        out..clear()..add(ExpansionTile(key:PageStorageKey('anteriores-$ultima'),dense:true,
+          title:const Text('Actividad anterior'),children:anteriores));
+      }
       final m = e.mensajes[i];
       switch (m.tipo) {
         case TipoMensaje.persona:
-          out.add(Container(
-            margin: const EdgeInsets.only(top: 12, bottom: 8),
+          out.add(Align(alignment:Alignment.centerRight,child:Container(
+            margin: const EdgeInsets.only(left:32, top: 12, bottom: 8),
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-                color: AppColors.surface, borderRadius: BorderRadius.circular(8)),
+                color: AppColors.userBubble, borderRadius: BorderRadius.circular(16)),
             child: Text(m.texto, style: const TextStyle(fontSize: 14)),
-          ));
+          )));
         case TipoMensaje.paso:
+          var fin=i;
+          while(fin+1<e.mensajes.length && e.mensajes[fin+1].tipo==TipoMensaje.paso){
+            fin++;
+          }
+          if(fin>i){
+            final pasos=e.mensajes.sublist(i,fin+1);
+            final avisos=pasos.where((p)=>p.titulo.startsWith('Rechazado')||p.titulo.startsWith('Sin aplicar')).length;
+            out.add(_plegable('${pasos.length} pasos${avisos==0?'':' · $avisos sin aplicar'}',
+              pasos.map((p)=>p.texto).join('\n\n'),Icons.list_alt,
+              avisos==0?AppColors.textMuted:AppColors.warning,false));
+            i=fin;
+            break;
+          }
           if (m.titulo.startsWith('Especialista · ')) {
             out.add(Entrada(child: _plegable(m.titulo,
               'Sugerencia de IA sin verificar.\n\n${m.texto.split('\n').skip(1).join('\n')}',
@@ -355,7 +382,7 @@ class _PanelAgenteState extends State<PanelAgente> {
             ]),
           )));
         case TipoMensaje.plan:
-          out.add(_plegable('Plan', m.texto, Icons.list_alt, AppColors.text, true));
+          out.add(_plegable('Plan', m.texto, Icons.list_alt, AppColors.text, false));
         case TipoMensaje.prueba:
           final ok = m.titulo.contains('OK');
           out.add(_plegable(
@@ -372,16 +399,31 @@ class _PanelAgenteState extends State<PanelAgente> {
         case TipoMensaje.error:
           out.add(Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Text(m.texto,
-                style: TextStyle(
-                    fontSize: 14,
-                    height: 1.45,
+            child: Text.rich(TextSpan(children:[
+              for(final parte in RegExp(r'`[^`\n]+`|[^`]+|`').allMatches(m.texto))
+                if(parte[0]!.startsWith('`') && parte[0]!.length>2)
+                  TextSpan(text:parte[0]!.substring(1,parte[0]!.length-1),
+                    style:TextStyle(fontFamily:'JetBrainsMono',fontSize:13,backgroundColor:AppColors.surfaceGrey))
+                else TextSpan(text:parte[0])
+            ]),style: TextStyle(
+                    fontSize: 15,
+                    height: 1.55,
                     color: switch (m.tipo) {
                       TipoMensaje.error => AppColors.danger,
                       TipoMensaje.aviso => AppColors.warning,
                       _ => AppColors.text,
                     })),
           ));
+      }
+    }
+    // Los detalles de ejecución siguen a un toque durante la revisión.
+    if(widget.amplio && !e.ocupado && ultima>=0 && e.mensajes.last.tipo==TipoMensaje.agente){
+      final ini=ultima==0?1:2;
+      if(out.length>ini+1){
+        final actividad=out.sublist(ini,out.length-1);
+        out.replaceRange(ini,out.length-1,[ExpansionTile(
+          key:PageStorageKey('pasos-$ultima'),dense:true,tilePadding:EdgeInsets.zero,
+          title:Text('Actividad',style:TextStyle(color:AppColors.muted,fontSize:13)),children:actividad)]);
       }
     }
     return out;
@@ -399,7 +441,7 @@ class _PanelAgenteState extends State<PanelAgente> {
           tilePadding: EdgeInsets.zero,
           childrenPadding: const EdgeInsets.only(left: 24, bottom: 8),
           expandedCrossAxisAlignment: CrossAxisAlignment.start,
-          leading: Icon(icono, size: 18, color: color),
+          leading: IconoLili(icono, size: 18, color: color),
           minTileHeight: 32,
           title: Text(titulo,
               style: TextStyle(fontSize: 13, color: color, fontWeight: FontWeight.w600)),
@@ -437,7 +479,7 @@ class _PanelAgenteState extends State<PanelAgente> {
           if (tecnico)
             IconButton(tooltip: _tecnico ? 'Ocultar registro técnico' : 'Ver registro técnico',
               onPressed: () => setState(() => _tecnico = !_tecnico),
-              icon: Icon(_tecnico ? Icons.expand_less : Icons.data_object, size: 19)),
+              icon: IconoLili(_tecnico ? Icons.expand_less : Icons.data_object, size: 19)),
         ]),
         if (e.primerFragmentoMs != null && e.parcial.isNotEmpty)
           Padding(padding: const EdgeInsets.only(left: 26),
@@ -563,41 +605,31 @@ class _PanelAgenteState extends State<PanelAgente> {
                 ),
             ]),
           ),
-        MarcoEntrada(child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Expanded(child: TextField(
-            controller: widget.tarea,
-            focusNode: widget.foco,
-            enabled: !e.ocupado,
-            minLines: 1,
-            maxLines: 6,
-            decoration: InputDecoration(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
-              filled: false,
-              enabledBorder: InputBorder.none,
-              disabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              hintText: e.repo == null ? 'Pregunta algo sobre programación' : 'Describe una tarea…'),
-          )),
-          IconButton.filled(
-            tooltip: e.ocupado ? 'Detener' : 'Ejecutar agente',
-            onPressed: e.ocupado ? e.detener : e.abriendo ? null : _enviar,
-            icon: AnimatedSwitcher(duration: ritmo(context),
-              child: Icon(e.ocupado ? Icons.stop_rounded : Icons.arrow_upward_rounded,
-                semanticLabel: e.ocupado ? 'Detener' : 'Ejecutar agente',
-                key: ValueKey(e.ocupado), size: 21))),
-        ])),
-        const SizedBox(height: 8),
-        Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-          DropdownButtonHideUnderline(
+        MarcoEntrada(child: Column(mainAxisSize:MainAxisSize.min,children:[
+          TextField(
+            controller: widget.tarea,focusNode: widget.foco,enabled: !e.ocupado,
+            minLines:MediaQuery.viewInsetsOf(context).bottom>0 ? 1 : 2,maxLines:5,
+            decoration: InputDecoration(contentPadding:const EdgeInsets.fromLTRB(12,12,12,6),
+              filled:false,enabledBorder:InputBorder.none,disabledBorder:InputBorder.none,
+              focusedBorder:InputBorder.none,hintText:e.repo==null?'Pregunta algo sobre programación':'Pide otro cambio…')),
+          Row(children:[
+            if(e.repo!=null)
+              IconButton(tooltip:'Mencionar archivo o carpeta',icon:const IconoLili(Icons.add),
+                onPressed:e.ocupado ? null : (){
+                  final t=widget.tarea;
+                  final pos=t.selection.isValid?t.selection.start:t.text.length;
+                  final nuevo=t.text.replaceRange(pos,pos,'@');
+                  t.value=TextEditingValue(text:nuevo,selection:TextSelection.collapsed(offset:pos+1));
+                  widget.foco.requestFocus();
+                }),
+            if(widget.amplio)const IconoLili(Icons.code,size:19,color:AppColors.orange),
+            const SizedBox(width:6),
+            Expanded(child:
+          Align(alignment:Alignment.centerLeft,child:DropdownButtonHideUnderline(
             child: DropdownButton<ModoCode>(
               value: e.modo,
-              isDense: true,
-              style: TextStyle(fontSize: 13, color: AppColors.text),
+              isDense:true,isExpanded:!widget.amplio,icon:const IconoLili(Icons.expand_more,size:17),
+              style: TextStyle(fontSize: 14, color: AppColors.teal),
               onChanged: e.ocupado
                   ? null
                   : (v) {
@@ -610,10 +642,18 @@ class _PanelAgenteState extends State<PanelAgente> {
                 DropdownMenuItem(value: ModoCode.programar, child: Text('Programar')),
               ],
             ),
-          ),
-          if (e.repo != null)
-            Text('@archivo o @carpeta/', style: TextStyle(fontSize: 12, color: AppColors.muted)),
-        ]),
+          ))),
+          IconButton.filled(
+            tooltip: e.ocupado ? 'Detener' : 'Ejecutar agente',
+            style:IconButton.styleFrom(backgroundColor:e.ocupado||widget.tarea.text.trim().isNotEmpty?AppColors.orange:AppColors.surfaceGrey,
+              foregroundColor:e.ocupado||widget.tarea.text.trim().isNotEmpty?AppColors.black:AppColors.muted),
+            onPressed: e.ocupado ? e.detener : e.abriendo ? null : _enviar,
+            icon: AnimatedSwitcher(duration: ritmo(context),
+              child: IconoLili(e.ocupado ? Icons.stop_rounded : Icons.arrow_upward_rounded,
+                semanticLabel: e.ocupado ? 'Detener' : 'Ejecutar agente',
+                key: ValueKey(e.ocupado), size: 21))),
+          ]),
+        ])),
       ]),
     );
   }

@@ -120,7 +120,7 @@ class DatabaseService {
       final path = doc.path;
 
       // 2. Eliminar el archivo físico si no es un recurso semilla (internal://).
-      //    En web es un no-op (no hay ficheros en disco); ver platform/file_ops.
+      //    En web también se retira la copia del PDF de OPFS.
       if (!path.startsWith('internal://')) {
         await deleteFileIfExists(path);
       }

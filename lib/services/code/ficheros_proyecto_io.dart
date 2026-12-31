@@ -44,12 +44,12 @@ Future<void> escribirFicheroProyecto(
   await f.writeAsString(contenido, flush: true);
 }
 
-/// Crea `Documentos/Intelligence/<nombre>` para un proyecto nuevo, sin pisar
+/// Crea `Documentos/LILI/<nombre>` para un proyecto nuevo, sin pisar
 /// ninguno que exista. `null` si aquí no se puede.
 Future<String?> carpetaNueva(String nombre) async {
   if (!ficherosProyectoDisponibles) return null;
   try {
-    final base = p.join((await carpetaDocumentos()).path, 'Intelligence');
+    final base = p.join((await carpetaDocumentos()).path, 'LILI');
     final limpio = nombre.replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1f]'), ' ').trim()
         .replaceAll(RegExp(r'^\.+|[. ]+$'), '');
     final n = limpio.isEmpty ? 'proyecto' : limpio;

@@ -145,8 +145,8 @@ void main() {
 
   test('lee la tarea que guardaba la 1.24.5', () {
     final clave = '${sha256.convert(utf8.encode('/p'))}'.substring(0, 24);
-    Directory('${datos.path}/intelligence-code').createSync();
-    final f = File('${datos.path}/intelligence-code/$clave.json')
+    Directory('${datos.path}/lili-code').createSync();
+    final f = File('${datos.path}/lili-code/$clave.json')
       ..writeAsStringSync(jsonEncode({
         'objetivo': 'Cambia viejo',
         'archivos': [

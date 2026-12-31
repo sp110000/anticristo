@@ -6,7 +6,7 @@
 // Responsabilidad ÚNICA: **rasterizar** páginas de un PDF a imagen (PNG), para
 // alimentar el OCR de páginas escaneadas. Interfaz web-safe; implementación
 // seleccionada por plataforma (`pdf_rasterizer_factory.dart`): nativa (pdfx) o
-// web (no soportada).
+// web (PDF.js).
 
 import 'dart:typed_data';
 
@@ -21,8 +21,9 @@ abstract class PdfRasterizer {
 
 /// Documento abierto para rasterización. Recuerda liberar con [close].
 abstract class RasterizedPdf {
+  int get paginas;
   /// Renderiza la página [pageIndex] (0-based) a PNG con fondo blanco, o `null`.
-  Future<Uint8List?> renderPagePng(int pageIndex);
+  Future<Uint8List?> renderPagePng(int pageIndex, {String cita = ''});
 
   Future<void> close();
 }

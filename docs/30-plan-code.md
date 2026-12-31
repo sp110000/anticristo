@@ -1,4 +1,4 @@
-# 30 · Plan: Intelligence Code frente a Codex y OpenCode
+# 30 · Plan: LILI Code frente a Codex y OpenCode
 
 Escrito el 30/12/2026 sobre la versión 1.24.5. Reúne todos los problemas de la revisión de ese
 día y el orden para resolverlos.
@@ -129,7 +129,7 @@ Se mide también cuántas veces el archivo correcto queda entre los 8 primeros. 
 
 | ID | Trabajo | Hecho cuando |
 |---|---|---|
-| T1 | `intelligence-code` sin argumentos abre una conversación con el modelo ya cargado, con el mismo `TareaCode` | Dos encargos seguidos cargan el modelo una vez y el segundo entiende «hazlo también en…» |
+| T1 | `lili-code` sin argumentos abre una conversación con el modelo ya cargado, con el mismo `TareaCode` | Dos encargos seguidos cargan el modelo una vez y el segundo entiende «hazlo también en…» |
 | T2 | Órdenes `/diff`, `/deshacer`, `/probar`, `/guardar`, `/plan`, `/modelo`, `/sesiones` | Cada una con su prueba, sin modelo |
 | T3 | Varias sesiones por proyecto, en la terminal y en la app, que hoy guarda una sola (`estudio.dart:1186`) | Se cierra, se vuelve y se elige; la sesión antigua se conserva |
 | T4 | Leer documentos y herramientas MCP desde la terminal, con el mismo permiso por llamada | Sin respuesta de la persona, no hay permiso |

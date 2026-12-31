@@ -19,7 +19,7 @@ class TemaApp extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> init() async {
     WidgetsBinding.instance.addObserver(this);
     final v = await readCatalogFile(_clave);
-    _modo = ThemeMode.values.asNameMap()[v?.trim()] ?? ThemeMode.system;
+    _modo = ThemeMode.values.asNameMap()[v?.trim()] ?? ThemeMode.dark;
     _aplicar();
   }
 

@@ -22,7 +22,6 @@ import 'enlace_section.dart';
 import '../services/internet/busqueda_internet.dart';
 import '../services/gpu/gpu_settings.dart';
 import 'imagenes_screen.dart';
-import '../services/tema_app.dart';
 import '../services/server/local_api_server.dart';
 import '../services/diagnostico/diagnostico_navegador.dart';
 import 'aviso_legal_screen.dart';
@@ -35,10 +34,9 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bg,
-      appBar: AppBar(title: const Row(children: [
-        LogoIntelligence(size: 36), SizedBox(width: 8),
-        Flexible(child: Text('Intelligence', style: TextStyle(fontSize: 20))),
-      ])),
+      appBar: AppBar(
+        leading: botonMenu(context) ?? const Center(child: LogoIntelligence(size: 36)),
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Center(child: ConstrainedBox(
@@ -55,8 +53,7 @@ class SettingsScreen extends StatelessWidget {
               ],
             )),
             const SizedBox(height: 16),
-            const _Apariencia(),
-            const SizedBox(height: 16),
+
             _fila(context, Icons.smart_toy_outlined, 'Mis modelos', const MisModelosScreen()),
             _fila(context, Icons.tune, 'Ajustes del motor', const MisModelosScreen(soloMotor: true)),
             _fila(context, Icons.download_outlined, 'Catálogo de modelos', const ModelManagementScreen()),
@@ -71,7 +68,7 @@ class SettingsScreen extends StatelessWidget {
             const _LegalSection(),
             const SizedBox(height: 22),
 
-            Center(child: Text('Intelligence v$kAppVersion', style: TextStyle(color: AppColors.muted))),
+            Center(child: Text('LILI v$kAppVersion', style: TextStyle(color: AppColors.muted))),
             Center(child: MarcaAutor(color: AppColors.muted)),
           ],
         ),
@@ -222,7 +219,7 @@ class _LegalSection extends StatelessWidget {
       child: Column(
         children: [
           fila(Icons.psychology_outlined, 'Memoria',
-              'Lo que Intelligence recuerda en todas las conversaciones', () {
+              'Lo que LILI recuerda en todas las conversaciones', () {
             Navigator.push(context,
                 MaterialPageRoute(builder: (_) => const MemoriaScreen()));
           }),
@@ -235,7 +232,7 @@ class _LegalSection extends StatelessWidget {
               'llama.cpp, wllama, pdf.js, tesseract.js, Flutter…', () {
             showLicensePage(
               context: context,
-              applicationName: 'Intelligence',
+              applicationName: 'LILI',
               applicationVersion: 'v$kAppVersion',
               applicationLegalese:
                   '© 2026 Santiago Polo Ballesteros. Todos los derechos reservados.',
@@ -254,46 +251,6 @@ class _LegalSection extends StatelessWidget {
     );
   }
 }
-
-class _Apariencia extends StatelessWidget {
-  const _Apariencia();
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: TemaApp.instance,
-        builder: (_, __) => SizedBox(
-          width: double.infinity,
-          child: SegmentedButton<ThemeMode>(
-            style: SegmentedButton.styleFrom(
-              selectedBackgroundColor: AppColors.orange,
-              selectedForegroundColor: AppColors.black,
-          backgroundColor: AppColors.surface,
-          side: BorderSide.none,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
-            ),
-            segments: const [
-              ButtonSegment(
-                  value: ThemeMode.system,
-                  icon: Icon(Icons.brightness_auto_outlined),
-                  label: Text('Sistema')),
-              ButtonSegment(
-                  value: ThemeMode.light,
-                  icon: Icon(Icons.light_mode_outlined),
-                  label: Text('Claro')),
-              ButtonSegment(
-                  value: ThemeMode.dark,
-                  icon: Icon(Icons.dark_mode_outlined),
-                  label: Text('Oscuro')),
-            ],
-            showSelectedIcon: false,
-            selected: {TemaApp.instance.modo},
-            onSelectionChanged: (s) => TemaApp.instance.cambiar(s.first),
-          ),
-        ),
-      );
-}
-
-
 
 /// «Usar GPU (experimental)». Se aplica al reiniciar la app (ver GpuSettings).
 class _InternetSection extends StatelessWidget {
@@ -331,16 +288,16 @@ class _GpuSection extends StatelessWidget {
         final String estado;
         if (gpu.crashedLastTime) {
           estado = 'La app se cerró la última vez que usó la GPU, así que se '
-              'ha desactivado. Intelligence usa el procesador.';
+              'ha desactivado. LILI usa el procesador.';
         } else if (gpu.activeThisRun && gpu.devices.isNotEmpty) {
           estado = ['${gpu.enProcesador ? 'Detectada' : 'En uso'}: ${gpu.devices}.', if (gpu.reparto case final r?) '$r.'].join(' ');
         } else if (gpu.activeThisRun) {
-          estado = 'No se detectó ninguna GPU compatible (Vulkan). Intelligence '
+          estado = 'No se detectó ninguna GPU compatible (Vulkan). LILI '
               'usa el procesador.';
         } else if (gpu.enabled) {
           estado = 'Se aplicará al reiniciar la app.';
         } else {
-          estado = 'Intelligence usa el procesador.';
+          estado = 'LILI usa el procesador.';
         }
         final pendiente = gpu.enabled != gpu.activeThisRun;
         return Container(
@@ -366,7 +323,7 @@ class _GpuSection extends StatelessWidget {
                 'Con una tarjeta gráfica compatible con Vulkan las respuestas '
                 'pueden ser varias veces más rápidas. Aún no se ha probado en '
                 'muchos equipos: si la app se cierra, se desactiva sola.'
-                '${pendiente ? ' Cierra y vuelve a abrir Intelligence para aplicar el cambio.' : ''}',
+                '${pendiente ? ' Cierra y vuelve a abrir LILI para aplicar el cambio.' : ''}',
                 style: TextStyle(
                     color: AppColors.textMuted, fontSize: 12, height: 1.5),
               ),

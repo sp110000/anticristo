@@ -49,7 +49,7 @@ class SesionesConsola {
             (Platform.isWindows
                 ? Platform.environment['APPDATA'] ?? '.'
                 : '${Platform.environment['HOME']}/.local/share'),
-        'intelligence-code');
+        'lili-code');
     final clave = '${sha256.convert(utf8.encode(root))}'.substring(0, 24);
     return SesionesConsola._(Directory(p.join(base, clave)), File(p.join(base, '$clave.json')));
   }

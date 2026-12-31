@@ -13,7 +13,7 @@ void main() {
     ('tableta', 820.0, 1180.0, 1.0),
     ('escritorio', 1920.0, 1080.0, 1.0),
   ]) {
-    testWidgets('los cuatro caminos funcionan en $nombre', (t) async {
+    testWidgets('los tres caminos funcionan en $nombre', (t) async {
       t.view.devicePixelRatio = 1;
       t.view.physicalSize = Size(ancho, alto);
       t.platformDispatcher.textScaleFactorTestValue = letra;
@@ -27,8 +27,8 @@ void main() {
                   web: true,
                   alProgramar: () => pulsados.add('p'),
                   alPreguntar: () => pulsados.add('q'),
-                  alDibujar: () => pulsados.add('d'),
-                  alInvestigar: () => pulsados.add('i')))));
+                  alInvestigar: () => pulsados.add('i'),
+                  alDibujar: () => pulsados.add('d')))));
       await t.pumpAndSettle();
       final acceso = find.byKey(const ValueKey('primer-mensaje'));
       await t.ensureVisible(acceso);
@@ -42,10 +42,24 @@ void main() {
       await t.pump();
       expect(pulsados.removeLast(), 'q');
       for (final x in ['Programar', 'Preguntar', 'Investigar', 'Dibujar']) {
-        await t.ensureVisible(find.text(x));
-        await t.tap(find.text(x));
+        final modo = find.byTooltip('Cambiar modo');
+        await t.ensureVisible(modo);
+        await t.tap(modo);
+        await t.pumpAndSettle();
+        await t.tap(find.text(x).last);
+        await t.pumpAndSettle();
+        expect(find.text('Mi pregunta'), findsOneWidget);
+        final enviar = find.byTooltip('Enviar mensaje');
+        await t.ensureVisible(enviar);
+        await t.tap(enviar);
+        await t.pumpAndSettle();
       }
       expect(pulsados, ['p', 'q', 'i', 'd']);
+      expect(find.text('Descargar IA (468 MB)'), findsNothing);
+      final selector = find.byKey(const ValueKey('selector-modelo'));
+      await t.ensureVisible(selector);
+      await t.tap(selector);
+      await t.pumpAndSettle();
       expect(find.text('Descargar IA (468 MB)'), findsOneWidget);
       expect(find.text('Descargar para Android'), findsOneWidget);
       expect(t.takeException(), isNull);

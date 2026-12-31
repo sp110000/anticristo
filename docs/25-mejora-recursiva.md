@@ -1,6 +1,6 @@
-# 25 · Mejora recursiva de Intelligence Code
+# 25 · Mejora recursiva de LILI Code
 
-Intelligence Code propone un cambio de su propio código, se mide con encargos que no ha
+LILI Code propone un cambio de su propio código, se mide con encargos que no ha
 visto y **una persona decide**. Nada se aplica, se sube ni se publica solo.
 
 ```sh

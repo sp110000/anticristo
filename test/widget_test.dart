@@ -21,6 +21,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:vierordt/screens/knowledge_screen.dart';
 import 'package:vierordt/main.dart';
+import 'package:vierordt/widgets/logo_intelligence.dart';
+import 'package:vierordt/models/source_citation.dart';
+import 'package:vierordt/screens/documento_screen.dart';
 import 'package:vierordt/services/database_service.dart';
 import 'package:vierordt/services/rag_service.dart';
 import 'package:vierordt/app_state.dart';
@@ -47,8 +50,7 @@ void main() {
     // resuelve a un directorio temporal, así los tests son herméticos y no
     // tocan datos reales.
     tempDir = await Directory.systemTemp.createTemp('vierordt_test_');
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('plugins.flutter.io/path_provider'),
       (call) async => tempDir.path,
     );
@@ -75,7 +77,7 @@ void main() {
     AppState.testMode = true;
   });
 
-  final preguntar = find.text('Preguntar');
+  final preguntar = find.byTooltip('Nuevo chat');
 
   Future<void> launchApp(WidgetTester tester) async {
     AppState.testMode = true;
@@ -103,8 +105,8 @@ void main() {
   testWidgets('Fuentes permite abrir el importador mientras Chat genera', (t) async {
     final estado = AppState()..isLoading = true;
     addTearDown(estado.dispose);
-    await t.pumpWidget(ChangeNotifierProvider.value(value: estado,
-      child: const MaterialApp(home: KnowledgeScreen())));
+    await t.pumpWidget(ChangeNotifierProvider.value(
+        value: estado, child: const MaterialApp(home: KnowledgeScreen())));
     await t.tap(find.text('Añadir documentos'));
     await t.pump();
     await t.pump(const Duration(milliseconds: 500));
@@ -130,8 +132,8 @@ void main() {
     AppState.testMode = true;
     final estado = _SinEscritura();
     addTearDown(estado.dispose);
-    await t.pumpWidget(ChangeNotifierProvider<AppState>.value(value: estado,
-      child: const MaterialApp(home: MainScreen())));
+    await t.pumpWidget(ChangeNotifierProvider<AppState>.value(
+        value: estado, child: const MaterialApp(home: MainScreen())));
     await t.pump();
     final campo = find.byKey(const ValueKey('primer-mensaje'));
     await t.ensureVisible(campo);
@@ -156,6 +158,7 @@ void main() {
     final campo = find.byKey(const ValueKey('primer-mensaje'));
     await t.ensureVisible(campo);
     await t.enterText(campo, 'jjj');
+    await t.pump();
     final boton = find.byTooltip('Enviar mensaje');
     await t.ensureVisible(boton);
     await t.tap(boton);
@@ -176,6 +179,13 @@ void main() {
     t.view.physicalSize = const Size(1280, 720);
     addTearDown(t.view.reset);
     await launchApp(t);
+    expect(find.text('LILI'), findsOneWidget);
+    expect(find.text('Biblioteca'), findsOneWidget);
+    expect(find.text('Centro de tareas'), findsOneWidget);
+    expect(find.text('Seleccionar proyecto'), findsOneWidget);
+    expect(find.text('Explorar inspiración'), findsOneWidget);
+    await t.tap(find.text('Más'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Code').first);
     await t.pumpAndSettle();
     final campo = find.byType(TextField).last;
@@ -191,32 +201,106 @@ void main() {
     expect(find.text('Explicame la pantalla code_screen.dart'), findsOneWidget);
   });
 
+  testWidgets('Una cita abre el lector junto al chat y se puede cerrar', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(1200, 680);
+    addTearDown(t.view.reset);
+    final estado = AppState();
+    addTearDown(estado.dispose);
+    await sembrarDocumento();
+    final doc = (await DatabaseService.instance.getDocuments()).single;
+    final cita = SourceCitation(
+        chunkId: 'chunk-prueba-1', documentId: doc.id, documentName: doc.name, content: '');
+    await t.pumpWidget(ChangeNotifierProvider.value(
+        value: estado,
+        child: MaterialApp(
+            home: Scaffold(
+                body: LectorCitas(
+                    child: Builder(
+                        builder: (ctx) => TextButton(
+                            onPressed: () => abrirCita(ctx, cita),
+                            child: const Text('Ver cita'))))))));
+    await t.tap(find.text('Ver cita'));
+    await t.pumpAndSettle();
+    expect(find.byType(DocumentoScreen), findsOneWidget);
+    expect(find.text('Ver cita'), findsOneWidget);
+    await t.tap(find.byTooltip('Cerrar fuente'));
+    await t.pumpAndSettle();
+    expect(find.byType(DocumentoScreen), findsNothing);
+  });
+
+  testWidgets('LILI conserva el borrador entre modos y lo entrega al agente sin enviarlo',
+      (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(1280, 720);
+    addTearDown(t.view.reset);
+    await launchApp(t);
+    final campo = find.byKey(const ValueKey('primer-mensaje'));
+    await t.enterText(campo, 'Revisa mi proyecto');
+    await t.tap(find.byTooltip('Cambiar modo'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Programar').last);
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(campo).controller!.text, 'Revisa mi proyecto');
+    await t.tap(find.byTooltip('Enviar mensaje'));
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(find.byType(TextField).last).controller!.text,
+        endsWith('Revisa mi proyecto'));
+    expect(find.byTooltip('Ejecutar agente'), findsOneWidget);
+    await t.tap(find.text('Nuevo chat'));
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(campo).controller!.text, isEmpty);
+    expect(await DatabaseService.instance.getConversations(), isEmpty);
+  });
+
   // ── V1: Smoke test ──────────────────────────────────────────
   testWidgets('V1 - App arranca y muestra pantalla principal', (tester) async {
     await launchApp(tester);
-    expect(find.text('Intelligence'), findsWidgets);
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.text('LILI'), findsOneWidget);
+    expect(find.byType(LogoIntelligence), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+  });
+
+  testWidgets('El robot abre el menú compartido en móvil y conserva el borrador', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(393, 830);
+    addTearDown(t.view.reset);
+    await launchApp(t);
+    await t.enterText(find.byType(TextField).first, 'Mi borrador');
+    for (final opcion in ['Biblioteca', 'Mi LILI', 'Nuevo chat']) {
+      await t.tap(find.byTooltip('Abrir menú'));
+      await t.pumpAndSettle();
+      expect(find.text('Centro de tareas'), findsOneWidget);
+      expect(find.descendant(of: find.byType(Drawer), matching: find.byType(LogoIntelligence)), findsNWidgets(2));
+      await t.tap(find.text(opcion).first);
+      await t.pumpAndSettle();
+      expect(find.byType(Drawer), findsNothing);
+      expect(find.byType(NavigationBar), findsNothing);
+    }
+    expect(find.text('Mi borrador'), findsOneWidget);
   });
 
   // ── V2: Crear conversación y navegar ────────────────────────
   testWidgets('V2 - Crear conversación y navegar', (tester) async {
     await launchApp(tester);
 
-    expect(find.text('¿Qué quieres hacer?'), findsOneWidget);
+    expect(find.text('Pregunta lo que quieras...'), findsOneWidget);
     await tester.tap(preguntar);
     await tester.pumpAndSettle();
 
     expect(find.byType(TextField), findsOneWidget);
+    expect(find.byType(LogoIntelligence), findsNothing);
 
     await tester.tap(find.byIcon(Icons.arrow_back_ios_rounded));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byTooltip('Buscar chats'));
+    await tester.pumpAndSettle();
     expect(find.text('Nueva conversación'), findsWidgets);
   });
 
   // ── V3: Enviar mensaje sin modelo: avisa, no simula ─────────
-  testWidgets('V3 - Sin modelo, el chat dice qué falta (no simula respuesta)',
-      (tester) async {
+  testWidgets('V3 - Sin modelo, el chat dice qué falta (no simula respuesta)', (tester) async {
     await launchApp(tester);
 
     await tester.tap(preguntar);
@@ -229,8 +313,7 @@ void main() {
       if (find.textContaining('No hay ningún modelo').evaluate().isNotEmpty) {
         break;
       }
-      await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pump(const Duration(milliseconds: 50));
     }
     await tester.pumpAndSettle();
@@ -242,8 +325,7 @@ void main() {
   // ── V4: RAG unitario ────────────────────────────────────────
   test('V4 - RAG recupera fragmentos de los documentos del usuario', () async {
     await sembrarDocumento();
-    final chunks = await RagService.instance
-        .retrieve('¿cómo funciona la fotosíntesis?', topK: 3);
+    final chunks = await RagService.instance.retrieve('¿cómo funciona la fotosíntesis?', topK: 3);
     expect(chunks.isNotEmpty, true);
     expect(chunks.first.content.toLowerCase(), contains('fotosíntesis'));
   });
@@ -257,11 +339,12 @@ void main() {
   });
 
   // ── V6: Ajustes → Gestión de modelos ────────────────────────
-  testWidgets('V6 - Ajustes y gestión de modelos se cargan sin errores',
-      (tester) async {
+  testWidgets('V6 - Ajustes y gestión de modelos se cargan sin errores', (tester) async {
     await launchApp(tester);
 
-    await tester.tap(find.text('Ajustes').last);
+    await tester.tap(find.byTooltip('Abrir menú'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mi LILI'));
     await tester.pumpAndSettle();
     expect(find.text('IA inactiva'), findsOneWidget);
     expect(find.text('Motor activo'), findsNothing);
@@ -284,8 +367,7 @@ void main() {
   });
 
   // ── V7: Contador de mensajes se actualiza ───────────────────
-  testWidgets('V7 - Contador de mensajes se actualiza tras enviar mensaje',
-      (tester) async {
+  testWidgets('V7 - Contador de mensajes se actualiza tras enviar mensaje', (tester) async {
     await launchApp(tester);
 
     await tester.tap(preguntar);
@@ -297,17 +379,17 @@ void main() {
       if (find.textContaining('No hay ningún modelo').evaluate().isNotEmpty) {
         break;
       }
-      await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pump(const Duration(milliseconds: 50));
     }
-    await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(Icons.arrow_back_ios_rounded));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byTooltip('Buscar chats'));
+    await tester.pumpAndSettle();
     expect(find.textContaining('Test de contador'), findsOneWidget);
     expect(find.text('2 mensajes'), findsOneWidget);
   });
@@ -315,19 +397,17 @@ void main() {
   // ── V8: FTS5 search ────────────────────────────────────────
   test('V8 - FTS5 encuentra fragmentos por palabra clave', () async {
     await sembrarDocumento();
-    final chunks = await DatabaseService.instance
-        .searchRelevantChunks('cloroplastos energía', topK: 1);
+    final chunks =
+        await DatabaseService.instance.searchRelevantChunks('cloroplastos energía', topK: 1);
     expect(chunks.isNotEmpty, isTrue);
     expect(chunks.first.content.toLowerCase(), contains('cloroplastos'));
   });
 
   // ── V9: Código importado se encuentra por nombre de función ─
-  test('V9 - código importado: se busca por nombre de función y fichero',
-      () async {
+  test('V9 - código importado: se busca por nombre de función y fichero', () async {
     final imp = codeDocumentFrom('proyecto', {
-      'lib/calculos.dart':
-          'int calcularIndiceMasa(double peso, double talla) {\n'
-              '  return (peso / (talla * talla)).round();\n}\n',
+      'lib/calculos.dart': 'int calcularIndiceMasa(double peso, double talla) {\n'
+          '  return (peso / (talla * talla)).round();\n}\n',
       'lib/otra.py': 'def saludar():\n    return "hola"\n',
       'imagen.bin': 'PNG\u0000\u0000binario',
     });

@@ -1,4 +1,4 @@
-# 27 · Cuerpo: Intelligence en robots, autos, drones y planeadores
+# 27 · Cuerpo: LILI en robots, autos, drones y planeadores
 
 > **Estado: apagado y solo en simulador.** El paquete `packages/anticristo_cuerpo` es
 > opcional: ni la app ni la release lo incluyen. Ninguna máquina real se ha movido con él.
@@ -7,7 +7,7 @@
 ## La idea en una frase
 
 El modelo escribe el plan. Un programa pequeño que no es IA decide si se puede hacer, una
-persona lo aprueba y el autopiloto de la máquina lo cumple. Si Intelligence se cae, la máquina se
+persona lo aprueba y el autopiloto de la máquina lo cumple. Si LILI se cae, la máquina se
 salva sola.
 
 Un modelo de lenguaje se equivoca, tarda y se deja engañar. Por eso nunca toca un motor: el
@@ -45,7 +45,7 @@ Persona ── aprueba ───►    ▼
 para x86-64. Está pensado para caber también en un microcontrolador, pero no se ha probado en
 ninguno. Quien manda no puede apagarlo ni cambiar sus límites en marcha.
 
-**Si Intelligence muere**, no hace falta que nadie avise:
+**Si LILI muere**, no hace falta que nadie avise:
 - Dron: vuelve y aterriza. Planeador: aterriza solo. Auto: se detiene
   (`lib/src/ardupilot.dart:238-246`).
 - Robot con ROS 2: `ros/vigia.py` corre a su lado y lo para a los 0,4 s de silencio.
@@ -55,7 +55,7 @@ escribe quien la construye. El modelo la lee, pero no puede cambiarla.
 
 ## Comparación con el estado del arte
 
-| Tema | Lo más avanzado hoy | Intelligence |
+| Tema | Lo más avanzado hoy | LILI |
 |---|---|---|
 | Reparto del trabajo | Gemini Robotics 1.5 separa un modelo que [razona y planifica de otro que mueve](https://deepmind.google/blog/gemini-robotics-15-brings-ai-agents-into-the-physical-world/) | Igual, con el autopiloto o ROS 2 en el lugar del segundo |
 | Seguridad | NVIDIA DRIVE AV lleva [la IA junto a una pila clásica de seguridad](https://blogs.nvidia.com/blog/drive-av-software-mercedes-benz-cla). La norma [ASTM F3269](https://store.astm.org/f3269-21.html) describe el mismo patrón | Mismo patrón: el guardián manda sobre el modelo |
@@ -129,7 +129,7 @@ bash guardian/compila.sh && dart pub get
 bash ensayo/ensayo.sh dron mision
 ```
 
-De una frase a un plan, con un modelo servido por Intelligence:
+De una frase a un plan, con un modelo servido por LILI:
 
 ```bash
 dart run bin/cuerpo.dart planea fichas/dron.json "Sube a 12 metros, ve 30 al norte y vuelve" --guarda plan.json
@@ -147,7 +147,7 @@ para que nadie lo suba sin que quede escrito quién y por qué. Todas las compro
 | Nivel | Qué se hace | Para pasar al siguiente |
 |---|---|---|
 | Simulador (hoy) | Todo virtual | Ensayos en verde con la ficha de la máquina real |
-| Sombra | Conduce una persona; Intelligence propone y se compara | Construirlo, y horas sin una propuesta peligrosa |
+| Sombra | Conduce una persona; LILI propone y se compara | Construirlo, y horas sin una propuesta peligrosa |
 | Banco | Máquina sujeta: sin hélices o con las ruedas en el aire | Paro, corte de radio y batería baja probados uno a uno |
 | Real | Recinto cerrado, con alguien al mando de emergencia | Permisos y análisis de riesgos firmados |
 

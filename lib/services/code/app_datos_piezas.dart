@@ -38,7 +38,7 @@ class PiezasApp {
 
   static String pubspec(String nombre) => '''
 name: ${RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(nombre) && !const {'test', 'flutter', 'dart', 'app'}.contains(nombre) ? nombre : 'mi_app'}
-description: App creada con Intelligence Code.
+description: App creada con LILI Code.
 publish_to: none
 version: 1.0.0+1
 

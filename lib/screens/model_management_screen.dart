@@ -96,7 +96,7 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
           children: [
             Row(children: [
               Icon(active ? Icons.check_circle : Icons.manage_search,
-                  color: active ? Colors.green : null),
+                  color: active ? AppColors.orange : null),
               const SizedBox(width: 8),
               const Expanded(
                 child: Text('Búsqueda por significado en documentos',
@@ -107,7 +107,7 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
             Text(active
                 ? 'Activa. Encuentra en tus documentos los fragmentos relacionados con '
                     'la pregunta aunque usen otras palabras.'
-                : 'Sin ella, Intelligence solo encuentra en tus documentos los fragmentos '
+                : 'Sin ella, LILI solo encuentra en tus documentos los fragmentos '
                     'que comparten palabras con la pregunta. Se descarga una sola '
                     'vez; después funciona sin conexión.'),
             opcion(EmbeddingModel.e5, 'Rápida, para cualquier equipo'),
@@ -189,7 +189,7 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
                   style: Theme.of(context)
                       .textTheme
                       .bodySmall
-                      ?.copyWith(color: Colors.orange.shade700),
+                      ?.copyWith(color: AppColors.orange),
                 ),
               ),
             const SizedBox(height: 16),
@@ -378,7 +378,7 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
         label = 'No Descargado';
         break;
       case ModelState.downloading:
-        color = Colors.blue;
+        color = AppColors.orange;
         label = 'Descargando';
         break;
       case ModelState.downloaded:
@@ -386,19 +386,19 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
         label = 'En Disco';
         break;
       case ModelState.loading:
-        color = Colors.orange;
+        color = AppColors.orange;
         label = 'Cargando';
         break;
       case ModelState.ready:
-        color = Colors.green;
+        color = AppColors.orange;
         label = 'Listo';
         break;
       case ModelState.unloading:
-        color = Colors.orange.shade200;
+        color = AppColors.orange;
         label = 'Descargando';
         break;
       case ModelState.error:
-        color = Colors.red;
+        color = AppColors.orange;
         label = 'Error';
         break;
     }
@@ -435,7 +435,7 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
                 await _modelManager.deleteModel(config.id);
                 if (mounted) setState(() {});
               },
-              style: TextButton.styleFrom(foregroundColor: Colors.red),
+              style: TextButton.styleFrom(foregroundColor: AppColors.orange),
               child: const Text('Eliminar'),
             ),
           const SizedBox(width: 8),
@@ -452,7 +452,7 @@ class _ModelManagementScreenState extends State<ModelManagementScreen> {
                 await _modelManager.deleteModel(config.id);
                 if (mounted) setState(() {});
               },
-              style: TextButton.styleFrom(foregroundColor: Colors.red),
+              style: TextButton.styleFrom(foregroundColor: AppColors.orange),
               child: const Text('Eliminar'),
             ),
           const SizedBox(width: 8),

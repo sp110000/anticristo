@@ -13,9 +13,10 @@ import '../services/database_service.dart';
 import '../services/documentos/citador.dart';
 import '../services/voz/voz.dart';
 import 'code_block.dart';
+import 'icono_lili.dart';
 import 'enlace.dart';
 import 'source_citations.dart';
-import 'logo_intelligence.dart';
+
 
 class MessageBubble extends StatelessWidget {
   final ChatMessage message;
@@ -56,16 +57,6 @@ class MessageBubble extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (!isUser && message.content.isNotEmpty)
-                        const Padding(
-                          padding: EdgeInsets.only(bottom: 10),
-                          child: Row(children: [
-                            LogoIntelligence(size: 30, animate: false, estado: EstadoCara.contenta),
-                            SizedBox(width: 8),
-                            Expanded(child: Text('Intelligence', style: TextStyle(
-                              fontWeight: FontWeight.w700, fontSize: 17))),
-                          ]),
-                        ),
                       if (message.content.isNotEmpty)
                         MarkdownBody(
                           data: message.content,
@@ -92,8 +83,8 @@ class MessageBubble extends StatelessWidget {
                             codeblockDecoration: const BoxDecoration(),
                             p: TextStyle(
                               color: AppColors.text,
-                              fontSize: 16,
-                              height: 1.6,
+                              fontSize: 15.5, letterSpacing:-.12,
+                              height: 1.55,
                             ),
                             strong: TextStyle(
                               fontWeight: FontWeight.bold,
@@ -112,9 +103,8 @@ class MessageBubble extends StatelessWidget {
                         ),
                       if (message.isStreaming && message.content.isEmpty)
                         Row(children: [
-                          const LogoIntelligence(
-                              size: 46, estado: EstadoCara.pensando),
-                          const SizedBox(width: 12),
+                          const SizedBox.square(dimension:16,child:CircularProgressIndicator(strokeWidth:2)),
+                          const SizedBox(width: 10),
                           Text('Pensando…',
                               style: TextStyle(
                                   color: AppColors.textMuted, fontSize: 15)),
@@ -152,7 +142,7 @@ class MessageBubble extends StatelessWidget {
                               iconSize: 17,
                               color:
                                   esta ? AppColors.orange : AppColors.textMuted,
-                              icon: Icon(esta
+                              icon: IconoLili(esta
                                   ? Icons.stop_circle_outlined
                                   : Icons.volume_up_outlined),
                               onPressed: () => esta
@@ -169,7 +159,7 @@ class MessageBubble extends StatelessWidget {
                         visualDensity: VisualDensity.compact,
                         iconSize: 16,
                         color: AppColors.textMuted,
-                        icon: const Icon(Icons.copy_rounded),
+                        icon: const IconoLili(Icons.copy_rounded),
                         onPressed: () {
                           Clipboard.setData(
                               ClipboardData(text: sinMarcas(message.content)));

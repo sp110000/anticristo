@@ -1,6 +1,6 @@
 # 00 · Visión general
 
-**Intelligence** es una app de IA que funciona en el dispositivo de la persona: programa,
+**LILI** es una app de IA que funciona en el dispositivo de la persona: programa,
 conversa e investiga con modelos abiertos en formato GGUF. Con el modelo descargado no
 necesita internet. Un solo código en Flutter para Android, web, Windows y Linux; macOS
 compila y se prueba en la CI, pero no se publica; iOS compila con otro motor y tampoco.
@@ -12,7 +12,7 @@ La versión está en `lib/app_version.dart`, y qué cambió en cada una, en `CHA
 | Parte | Qué es | Detalle |
 |---|---|---|
 | Chat | Conversación con el modelo, con memoria y herramientas exactas (cuentas, fechas) | `05` |
-| Code | Agente que edita un proyecto en una copia, lo prueba y espera a que la persona acepte. También como orden de terminal, `intelligence-code` | `anticristo-code.md`, `23` |
+| Code | Agente que edita un proyecto en una copia, lo prueba y espera a que la persona acepte. También como orden de terminal, `lili-code` | `anticristo-code.md`, `23` |
 | Fuentes | Preguntas sobre documentos propios, con citas que abren la página | `04` |
 | Internet | Búsqueda apagada por defecto; la persona aprueba cada texto que sale | `lib/services/internet/` |
 | Imágenes | Crear y retocar, en Windows y Linux | `31` |

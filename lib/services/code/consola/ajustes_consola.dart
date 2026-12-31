@@ -23,7 +23,7 @@ class AjustesConsola {
     final e = Platform.environment;
     final f = File(p.join(
         carpeta ?? e['XDG_CONFIG_HOME'] ?? (Platform.isWindows ? e['APPDATA'] ?? '.' : '${e['HOME']}/.config'),
-        'intelligence-code', 'ajustes.json'));
+        'lili-code', 'ajustes.json'));
     try {
       final j = jsonDecode(f.readAsStringSync()) as Map;
       return AjustesConsola._(f, j['modelo'] as String?, [

@@ -58,7 +58,7 @@ const archivos = {
       await p.waitForTimeout(600);
     };
 
-    await tocar(/^(?:Intelligence )?Code/);
+    await tocar(/^(?:LILI )?Code/);
     const selector = p.waitForEvent('filechooser');
     await tocar(/ZIP/);
     await (await selector).setFiles(path.join(dir, 'p.zip'));

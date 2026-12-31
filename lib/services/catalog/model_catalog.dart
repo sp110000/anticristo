@@ -42,7 +42,7 @@ class CatalogEntry {
   /// dispositivo; no tiene por qué coincidir con el tamaño.
   final int quality;
 
-  /// Lo mismo, pero para programar con Intelligence Code; 0 = no se recomienda
+  /// Lo mismo, pero para programar con LILI Code; 0 = no se recomienda
   /// para eso. Un modelo que conversa bien puede programar mal, y al revés.
   final int codigo;
 

@@ -17,7 +17,7 @@ Con `--dart-define=ANTICRISTO_ENLACE=true` al compilar. Sin instalar nada:
 2. Al acabar, descarga de esa misma página `anticristo-enlace-android` y
    `anticristo-enlace-windows` (o `-linux`).
 
-El de Android se llama «Intelligence (enlace)» y se instala al lado de la app normal, sin
+El de Android se llama «LILI (enlace)» y se instala al lado de la app normal, sin
 tocar sus datos. El de Windows y Linux comparte los modelos y las conversaciones con la app
 instalada: cierra una antes de abrir la otra.
 
@@ -85,7 +85,7 @@ ia.midominio.com {
 En la app: Ajustes → OTRO EQUIPO → **Añadir servidor propio**, `https://ia.midominio.com` y
 la clave. Solo se acepta `https` con un certificado válido.
 
-`intelligence-code serve` no vale para esto: es para programas del mismo equipo.
+`lili-code serve` no vale para esto: es para programas del mismo equipo.
 
 ## Pruebas sin aparatos
 

@@ -3,7 +3,7 @@
 //
 // lib/services/code/tarea_code.dart
 //
-// Motor de una tarea de Intelligence Code, el mismo para la interfaz y la CLI:
+// Motor de una tarea de LILI Code, el mismo para la interfaz y la CLI:
 // localiza los archivos, prepara el contexto, lanza los agentes sobre la copia
 // aislada y comprueba el resultado con código, no con la palabra del modelo.
 
@@ -1008,7 +1008,7 @@ class TareaCode extends _Nucleo
         // Que pasen las pruebas del proyecto no dice nada de lo que no cubren.
         duda = ok;
         ok = false;
-        evidencia.add('El encargo está sin comprobar: aquí Intelligence no sabe escribir '
+        evidencia.add('El encargo está sin comprobar: aquí LILI no sabe escribir '
             'pruebas propias. Revisa tú que hace todo lo que has pedido.');
         faltan = [_objetivo];
       } else if (sinProbar.isNotEmpty || casosContraste == 0) {

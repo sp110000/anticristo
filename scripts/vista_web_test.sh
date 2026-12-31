@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Vista previa de Intelligence Code en Chromium: aislamiento, módulos y consola.
+# Vista previa de LILI Code en Chromium: aislamiento, módulos y consola.
 # Requisitos: dart, node y `playwright` con Chromium.
 set -euo pipefail
 cd "$(dirname "$0")/.."

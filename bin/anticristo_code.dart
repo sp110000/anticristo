@@ -31,40 +31,40 @@ import 'package:vierordt/services/seguridad/informe.dart';
 import 'package:vierordt_llm/vierordt_llm.dart';
 
 const usage = '''
-Intelligence Code $kAppVersion
-intelligence-code [modelo.gguf | carpeta]         (conversación con el proyecto en
+LILI Code $kAppVersion
+lili-code [modelo.gguf | carpeta]         (conversación con el proyecto en
     el que estás; el modelo se carga una vez y se recuerda. Dentro, /ayuda)
 
 Órdenes sueltas, para guiones:
-intelligence-code test
-intelligence-code seguridad                       (busca fallos de seguridad, los
+lili-code test
+lili-code seguridad                       (busca fallos de seguridad, los
     demuestra y revisa las dependencias; sin modelo. Sale con 1 si confirma alguno)
-intelligence-code probe <modelo.gguf>
-intelligence-code parallel <modelo.gguf> <objetivo>
+lili-code probe <modelo.gguf>
+lili-code parallel <modelo.gguf> <objetivo>
 ANTICRISTO_TEMPLATE admite chatml, llama3, gemma, mistral, qwen4, phi3, deepseek, deepseek4,
 zephyr, falcon y plain.
-intelligence-code map <ruta>
-intelligence-code search <texto>
-intelligence-code git <status|log|diff>
-intelligence-code ask <modelo.gguf> <objetivo>
-intelligence-code repair <modelo.gguf> <objetivo>
-intelligence-code team <modelo.gguf> <objetivo>
-intelligence-code task <modelo.gguf> <objetivo>   (como la app: planifica, crea
+lili-code map <ruta>
+lili-code search <texto>
+lili-code git <status|log|diff>
+lili-code ask <modelo.gguf> <objetivo>
+lili-code repair <modelo.gguf> <objetivo>
+lili-code team <modelo.gguf> <objetivo>
+lili-code task <modelo.gguf> <objetivo>   (como la app: planifica, crea
     archivos y pruebas, prueba, corrige y comprueba el resultado)
     Sale con 0 si está verificado, 3 si las pruebas pasan pero falta comprobar el
     encargo, 2 si no hay cambio que sirva, 1 si hay un error y 130 si lo paras.
-intelligence-code plan <modelo.gguf> <objetivo>   (solo lee)
+lili-code plan <modelo.gguf> <objetivo>   (solo lee)
     En lugar de un modelo puedes dar una carpeta con varios: elige según la
     dificultad y la memoria libre, y si no lo resuelve prueba con el siguiente.
     Nunca abre dos a la vez.
-intelligence-code memoria                         (lo que recuerda de este proyecto)
-intelligence-code memoria prefiere|decide|pendiente <texto>
-intelligence-code memoria borrar
-intelligence-code compilar                        (compila la app Flutter entera)
+lili-code memoria                         (lo que recuerda de este proyecto)
+lili-code memoria prefiere|decide|pendiente <texto>
+lili-code memoria borrar
+lili-code compilar                        (compila la app Flutter entera)
 
-intelligence-code resume <modelo.gguf>            (sigue la última tarea
+lili-code resume <modelo.gguf>            (sigue la última tarea
     interrumpida de este proyecto, también con otro modelo)
-intelligence-code serve <modelo.gguf> [puerto]    (API compatible con OpenAI, solo
+lili-code serve <modelo.gguf> [puerto]    (API compatible con OpenAI, solo
     para este equipo; la clave sale en pantalla o se fija con ANTICRISTO_TOKEN)
 
 --patch <archivo>   guarda el parche revisable sin tocar el proyecto
@@ -416,7 +416,7 @@ Future<void> run(List<String> original) async {
         // Se conserva hasta que se guarde o la persona lo descarte.
         if (!cancelled) sesion.interrumpida = null;
         anotarSesion();
-        if (cancelled) report('Interrumpida. Sigue con: intelligence-code resume <modelo.gguf>');
+        if (cancelled) report('Interrumpida. Sigue con: lili-code resume <modelo.gguf>');
       }
     } else if (action == 'parallel') {
       await second.open(motor.ruta, motor.plantilla);
@@ -492,7 +492,7 @@ Future<void> run(List<String> original) async {
       report('Las pruebas pasan, pero el encargo no está comprobado del todo. Revísalo tú.');
     }
     if (!stdin.hasTerminal || !stdout.hasTerminal) {
-      if (action == 'task') report('Para revisarlo y guardarlo: intelligence-code y /sesiones 1');
+      if (action == 'task') report('Para revisarlo y guardarlo: lili-code y /sesiones 1');
       return;
     }
     final borrados = [for (final c in repo.cambios) if (c.tipo == TipoCambio.borrado) c.ruta];
@@ -504,12 +504,12 @@ Future<void> run(List<String> original) async {
       sesiones.borrar(sesion);
       return;
     }
-    if (answer != 'GUARDAR') return report('Sigue ahí: intelligence-code y /sesiones 1');
+    if (answer != 'GUARDAR') return report('Sigue ahí: lili-code y /sesiones 1');
     try {
       final (:ajenos, escrito: _) = await guardarCopia(repo, comprobado: true, alTraer: () {});
       if (ajenos.isNotEmpty) report('Habían cambiado fuera y ya están al día: ${ajenos.join(', ')}');
     } catch (_) {
-      report('No se ha guardado, pero no se pierde: intelligence-code y /sesiones 1');
+      report('No se ha guardado, pero no se pierde: lili-code y /sesiones 1');
       rethrow;
     }
     sesiones.borrar(sesion);

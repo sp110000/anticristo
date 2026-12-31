@@ -2,6 +2,7 @@
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 
 import 'package:flutter/material.dart';
+import '../widgets/icono_lili.dart';
 
 import '../widgets/movimiento.dart';
 import '../widgets/logo_intelligence.dart';
@@ -37,20 +38,17 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
 
+    final gesto = state.isImportingDocument ? EstadoCara.pensando : EstadoCara.espera;
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        title: Row(children: [
-          LogoIntelligence(size: 36, estado: state.isImportingDocument
-              ? EstadoCara.pensando : EstadoCara.espera),
-          const SizedBox(width: 8),
-          const Flexible(child: Text('Intelligence', style: TextStyle(fontSize: 20))),
-        ]),
+        leading: botonMenu(context, estado: gesto) ??
+            Center(child: LogoIntelligence(size: 36, estado: gesto)),
         actions: [
-          IconButton(tooltip: 'Añadir', icon: const Icon(Icons.note_add_outlined),
+          IconButton(tooltip: 'Añadir', icon: const IconoLili(Icons.note_add_outlined),
             onPressed: state.isImportingDocument ? null : () => _elegirImportacion(state)),
           IconButton(
-            icon: const Icon(Icons.refresh_rounded),
+            icon: const IconoLili(Icons.refresh_rounded),
             onPressed: () => state.loadDocuments(),
           ),
         ],
@@ -66,7 +64,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
                     crossAxisAlignment: WrapCrossAlignment.center, children: [
                       const Text('Fuentes', style: TextStyle(fontSize: 31,
                         letterSpacing: -1, fontWeight: FontWeight.w700)),
-                      FilledButton.icon(icon: const Icon(Icons.add, size: 18),
+                      FilledButton.icon(icon: const IconoLili(Icons.add, size: 18),
                         label: const Text('Nuevo cuaderno'),
                         onPressed: () => _nuevoCuaderno(state)),
                     ])),
@@ -96,14 +94,14 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.upload_file_rounded),
+              leading: const IconoLili(Icons.upload_file_rounded),
               title: const Text('Documentos'),
               subtitle: const Text('PDF, Word, Excel, PowerPoint, libros, '
                   'páginas web, correos, imágenes… Puedes elegir varios'),
               onTap: () => Navigator.pop(ctx, 'documentos'),
             ),
             ListTile(
-              leading: const Icon(Icons.code_rounded),
+              leading: const IconoLili(Icons.code_rounded),
               title: const Text('Ficheros de código'),
               subtitle:
                   const Text('Elige uno o varios para preguntar sobre ellos'),
@@ -111,7 +109,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
             ),
             if (state.supportsCodeFolders)
               ListTile(
-                leading: const Icon(Icons.folder_open_rounded),
+                leading: const IconoLili(Icons.folder_open_rounded),
                 title: const Text('Carpeta de un proyecto'),
                 subtitle: const Text(
                     'Todo su código (sin dependencias ni compilados)'),
@@ -138,7 +136,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
       return Center(child: SingleChildScrollView(
         padding: const EdgeInsets.all(26),
         child: Column(children: [
-          Icon(Icons.folder_open_rounded, size: 62, color: AppColors.text),
+          IconoLili(Icons.folder_open_rounded, size: 62, color: AppColors.text),
           const SizedBox(height: 16),
           const Text('Tu biblioteca', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 25)),
           const SizedBox(height: 8),
@@ -151,7 +149,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
           ),
           const SizedBox(height: 20),
           OutlinedButton.icon(onPressed: state.isImportingDocument ? null : () => _elegirImportacion(state),
-            icon: const Icon(Icons.add), label: const Text('Añadir documentos')),
+            icon: const IconoLili(Icons.add), label: const Text('Añadir documentos')),
         ]),
       ));
     }
@@ -178,10 +176,10 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
                 final c = carpetas[i];
                 return ListTile(
                   shape: Border(bottom: BorderSide(color: AppColors.line)),
-                  leading: const Icon(Icons.folder_outlined, size: 29),
+                  leading: const IconoLili(Icons.folder_outlined, size: 29),
                   title: Text(c.nombre, style: const TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: Text(c.fuentes.length == 1 ? '1 archivo' : '${c.fuentes.length} archivos'),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: const IconoLili(Icons.chevron_right),
                   onTap: () => _abrirCuaderno(c.id));
               });
           }),
@@ -215,12 +213,12 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
         decoration: InputDecoration(
           hintText: 'Buscar fuentes…',
           hintStyle: TextStyle(color: AppColors.textMuted, fontSize: 14),
-          prefixIcon: Icon(Icons.search_rounded,
+          prefixIcon: IconoLili(Icons.search_rounded,
               color: AppColors.textMuted, size: 20),
           suffixIcon: _query.isEmpty
               ? null
               : IconButton(
-                  icon: Icon(Icons.close_rounded,
+                  icon: IconoLili(Icons.close_rounded,
                       color: AppColors.textMuted, size: 18),
                   onPressed: () {
                     _searchController.clear();
@@ -271,7 +269,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
         ),
         trailing: IconButton(
           tooltip: 'Eliminar documento',
-          icon: Icon(Icons.delete_outline_rounded, color: AppColors.muted),
+          icon: IconoLili(Icons.delete_outline_rounded, color: AppColors.muted),
           onPressed: () => _confirmDelete(context, doc),
         ),
       ),
@@ -295,7 +293,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.library_add_rounded,
+                const IconoLili(Icons.library_add_rounded,
                     color: AppColors.orange, size: 40),
                 const SizedBox(height: 14),
                 Text('Añadiendo a tus fuentes',

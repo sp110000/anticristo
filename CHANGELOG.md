@@ -7,6 +7,15 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.26.0]
+
+### LILI
+- La app pasa a llamarse **LILI**, en todas las plataformas. La orden de terminal es `lili-code`; las anteriores desaparecen.
+- Diseño nuevo, solo en oscuro y sin colores: menú lateral también en el móvil, un solo inicio para preguntar, programar, investigar y dibujar, iconos propios y letra Inter.
+- Code: la revisión de cambios se acepta o descarta entera desde una barra, y las herramientas del proyecto están en un menú.
+- Las citas se abren junto al chat en su documento.
+- Los proyectos nuevos se crean en `Documentos/LILI`.
+
 ## [1.25.0] - 2026-12-31
 
 ### Code

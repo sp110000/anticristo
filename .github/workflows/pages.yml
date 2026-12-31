@@ -1,4 +1,4 @@
-# Publica Intelligence web en https://intelligence.historiasclinicas.net (GitHub Pages)
+# Publica LILI web en https://intelligence.historiasclinicas.net (GitHub Pages)
 # en cada push a main y a mano. Va en su PROPIO subdominio, no dentro de
 # historiasclinicas.net: así el navegador lo trata como otro sitio y no puede
 # tocar el almacenamiento del consultorio (docs/09, S1).

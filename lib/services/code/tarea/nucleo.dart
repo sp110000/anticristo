@@ -31,7 +31,7 @@ Set<String> _definiciones(String t) => {
 final _doc = RegExp(r'\.(md|txt|rst|adoc)$', caseSensitive: false);
 
 const _base = """
-Eres Intelligence Code, un programador que trabaja en la copia local de un proyecto.
+Eres LILI Code, un programador que trabaja en la copia local de un proyecto.
 Respondes con acciones. Cada acción es un objeto JSON en una línea; el código va debajo, en bloques.
 
 Crear un archivo, o reescribir entero uno corto:

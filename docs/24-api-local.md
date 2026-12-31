@@ -1,12 +1,12 @@
 # API local
 
-Intelligence puede prestar su modelo a otros programas del mismo equipo (Cline, Continue,
+LILI puede prestar su modelo a otros programas del mismo equipo (Cline, Continue,
 OpenCode o cualquiera que hable con la API de OpenAI). Está apagada hasta que la activas.
 
 | Dónde | Cómo se abre |
 | --- | --- |
 | App de escritorio | Ajustes → servidor local. Usa el modelo cargado en la app |
-| Terminal (Linux) | `intelligence-code serve <modelo.gguf> [puerto]` |
+| Terminal (Linux) | `lili-code serve <modelo.gguf> [puerto]` |
 
 - Dirección: `http://127.0.0.1:8765/v1`
 - Clave: la que enseña Ajustes o la terminal (`ANTICRISTO_TOKEN` la fija)
@@ -24,7 +24,7 @@ quedarse sin sitio.
   `max_tokens` y `max_completion_tokens`.
 - Dos peticiones a la vez esperan su turno. Si el programa se desconecta, el modelo para.
 
-**Las herramientas las ejecuta el programa conectado**, con sus permisos. Intelligence solo
+**Las herramientas las ejecuta el programa conectado**, con sus permisos. LILI solo
 devuelve lo que pide el modelo.
 
 ## Cada modelo, en su formato
@@ -64,7 +64,7 @@ model_context_window = 16384
 web_search = "disabled"
 
 [model_providers.intelligence]
-name = "Intelligence"
+name = "LILI"
 base_url = "http://127.0.0.1:8765/v1"
 env_key = "INTELLIGENCE_TOKEN"
 wire_api = "responses"

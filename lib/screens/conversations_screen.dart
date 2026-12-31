@@ -2,12 +2,15 @@
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 //
 // lib/screens/conversations_screen.dart
+import '../widgets/logo_intelligence.dart';
+import '../widgets/icono_lili.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../app_colors.dart';
 import '../widgets/primeros_pasos.dart';
-import '../widgets/logo_intelligence.dart';
+import '../widgets/inicio_acciones.dart';
+
 import '../app_state.dart';
 
 import '../models/conversation.dart';
@@ -15,8 +18,9 @@ import 'imagenes_screen.dart';
 
 class ConversationsScreen extends StatefulWidget {
   final void Function(String, {bool buscar}) onOpenChat;
-  final void Function(String, String)? alEnviar;
-  final VoidCallback alProgramar, alInvestigar;
+  final void Function(String, String, {required bool buscar, required bool investigar})? alEnviar;
+  final ValueChanged<String> alProgramar;
+  final VoidCallback alInvestigar;
 
   const ConversationsScreen(
       {super.key,
@@ -26,14 +30,36 @@ class ConversationsScreen extends StatefulWidget {
       required this.alInvestigar});
 
   @override
-  State<ConversationsScreen> createState() => _ConversationsScreenState();
+  State<ConversationsScreen> createState() => ConversationsScreenState();
 }
 
-class _ConversationsScreenState extends State<ConversationsScreen> {
+class ConversationsScreenState extends State<ConversationsScreen> {
   final _entrada = TextEditingController();
+  final _inicio=GlobalKey<PrimerosPasosState>();
+  void sugerir(String nombre){
+    mostrarHistorial(false);
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(mounted)_inicio.currentState?.sugerir(nombre);
+    });
+  }
   bool _creando = false;
   final _searchController = TextEditingController();
   String _query = '';
+
+  bool _historial = false;
+
+  void mostrarHistorial(bool visible) {
+    setState(() {
+      _historial = visible;
+      _query = '';
+      _searchController.clear();
+    });
+  }
+
+  void _codigo() {
+    widget.alProgramar(_entrada.text.trim());
+    _entrada.clear();
+  }
 
   @override
   void dispose() {
@@ -45,74 +71,56 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final items = _filteredSorted(state);
-    final mostrarTitulo = state.conversations.isNotEmpty &&
-
-        MediaQuery.viewInsetsOf(context).bottom == 0 &&
-        MediaQuery.sizeOf(context).height >= 600 &&
-        MediaQuery.textScalerOf(context).scale(14) <= 20;
-
+    final ancho = MediaQuery.sizeOf(context).width >= 900;
+    final items = _historial ? _filteredSorted(state) : const <Conversation>[];
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        // En el ordenador, el logo ya está en el menú lateral.
-        title: MediaQuery.sizeOf(context).width >= 900
-            ? const Text('Conversaciones')
-            : const Row(children: [
-                LogoIntelligence(size: 36),
-                SizedBox(width: 8),
-                Flexible(child: Text('Intelligence', style: TextStyle(fontSize: 20))),
-        ]),
+        toolbarHeight:ancho&&!_historial?36:56,
+        leading: _historial ? BackButton(onPressed: () => mostrarHistorial(false)) : botonMenu(context),
+        title: _historial ? const Text('Buscar chats') : null,
         actions: [
-          if (MediaQuery.sizeOf(context).width < 900) ...[
+          if (!ancho && !_historial)
             IconButton(
-              tooltip: 'Chat nuevo',
-              icon: const Icon(Icons.edit_square, size: 20),
-              onPressed: () => _newChat(context),
-            ),
-            const SizedBox(width: 10),
-          ],
+                tooltip: 'Buscar chats',
+                icon: const IconoLili(Icons.search),
+                onPressed: () => mostrarHistorial(true)),
+          if (_historial || !ancho)
+            IconButton(
+                tooltip: 'Nuevo chat',
+                icon: const IconoLili(Icons.edit_square),
+                onPressed: () => _historial ? mostrarHistorial(false) : _newChat(context)),
+          if (ancho && !_historial) accionesEscritorio(context),
         ],
       ),
-      body: state.conversations.isEmpty
+      body: !_historial
           ? PrimerosPasos(
-              alProgramar: widget.alProgramar,
+              key:_inicio,
+              alProgramar: _codigo,
               entrada: _entrada,
+              alAnadir: widget.alInvestigar,
               alDibujar: creadorImagenes == null
                   ? null
                   : () => abrirImagenes(context, encargo: _entrada.text.trim()),
               alPreguntar: () => _newChat(context, enviar: true),
               alInvestigar: () => _investigar(context))
-          : Align(alignment: Alignment.topCenter, child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 800),
-              child: Column(
-              children: [
-
-                if (mostrarTitulo)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 4, 14, 8),
-                    child: Row(children: [
-                      const Expanded(child: Text('Chat',
-                    style: TextStyle(fontSize: 34, letterSpacing: -1.2, fontWeight: FontWeight.w700))),
-                      FilledButton.icon(
-                        onPressed: () => _newChat(context),
-                        icon: const Icon(Icons.add, size: 18),
-                        label: const Text('Chat nuevo'),
+          : Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 800),
+                  child: Column(
+                    children: [
+                      _buildSearchField(),
+                      Expanded(
+                        child: items.isEmpty
+                            ? Center(
+                                child: Text('Sin resultados',
+                                    style: TextStyle(color: AppColors.textMuted)),
+                              )
+                            : _buildList(context, state, items),
                       ),
-                    ]),
-                  ),
-                _buildSearchField(),
-                const PrepararIA(),
-                Expanded(
-                  child: items.isEmpty
-                      ? Center(
-                          child: Text('Sin resultados',
-                              style: TextStyle(color: AppColors.textMuted)),
-                        )
-                      : _buildList(context, state, items),
-                ),
-              ],
-            ))),
+                    ],
+                  ))),
     );
   }
 
@@ -137,18 +145,17 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
       child: TextField(
         controller: _searchController,
+        autofocus: true,
         onChanged: (v) => setState(() => _query = v),
         style: TextStyle(color: AppColors.text, fontSize: 14),
         decoration: InputDecoration(
           hintText: 'Buscar conversaciones…',
           hintStyle: TextStyle(color: AppColors.textMuted, fontSize: 14),
-          prefixIcon: Icon(Icons.search_rounded,
-              color: AppColors.textMuted, size: 20),
+          prefixIcon: Icon(Icons.search_rounded, color: AppColors.textMuted, size: 20),
           suffixIcon: _query.isEmpty
               ? null
               : IconButton(
-                  icon: Icon(Icons.close_rounded,
-                      color: AppColors.textMuted, size: 18),
+                  icon: Icon(Icons.close_rounded, color: AppColors.textMuted, size: 18),
                   onPressed: () {
                     _searchController.clear();
                     setState(() => _query = '');
@@ -156,8 +163,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                 ),
           filled: true,
           fillColor: AppColors.surface,
-          contentPadding:
-              const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
+          contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
             borderSide: BorderSide.none,
@@ -171,8 +177,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
     );
   }
 
-  Widget _buildList(
-      BuildContext context, AppState state, List<Conversation> items) {
+  Widget _buildList(BuildContext context, AppState state, List<Conversation> items) {
     final hoy = DateTime.now();
     final ayer = DateTime(hoy.year, hoy.month, hoy.day - 1);
     String grupo(Conversation c) {
@@ -182,10 +187,12 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
       if (DateUtils.isSameDay(fecha, ayer)) return 'Ayer';
       return 'Anteriores';
     }
+
     return ListView.separated(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       itemCount: items.length,
-      separatorBuilder: (_, __) => Divider(height: 1, indent: 12, endIndent: 12, color: AppColors.line),
+      separatorBuilder: (_, __) =>
+          Divider(height: 1, indent: 12, endIndent: 12, color: AppColors.line),
       itemBuilder: (_, i) {
         final conv = items[i];
         final encabezado = grupo(conv);
@@ -196,15 +203,15 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
             if (i == 0 || encabezado != grupo(items[i - 1]))
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 14, 12, 4),
-                child: Text(encabezado, style: TextStyle(
-                    color: AppColors.muted, fontWeight: FontWeight.w600)),
+                child: Text(encabezado,
+                    style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600)),
               ),
             _ConvTile(
-          conversation: conv,
-          isFavorite: state.isFavorite(conv.id),
-          onTap: () => widget.onOpenChat(conv.id),
-          onDelete: () => state.deleteConversation(conv.id),
-          onLongPress: () => _showActions(context, state, conv),
+              conversation: conv,
+              isFavorite: state.isFavorite(conv.id),
+              onTap: () => widget.onOpenChat(conv.id),
+              onDelete: () => state.deleteConversation(conv.id),
+              onLongPress: () => _showActions(context, state, conv),
             ),
           ],
         );
@@ -225,11 +232,9 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: Icon(
-                  isFav ? Icons.star_rounded : Icons.star_border_rounded,
+              leading: Icon(isFav ? Icons.star_rounded : Icons.star_border_rounded,
                   color: AppColors.orange),
-              title: Text(
-                  isFav ? 'Quitar de favoritos' : 'Marcar como favorito',
+              title: Text(isFav ? 'Quitar de favoritos' : 'Marcar como favorito',
                   style: TextStyle(color: AppColors.text)),
               onTap: () {
                 Navigator.pop(ctx);
@@ -238,18 +243,15 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.edit_rounded, color: AppColors.orange),
-              title: Text('Renombrar',
-                  style: TextStyle(color: AppColors.text)),
+              title: Text('Renombrar', style: TextStyle(color: AppColors.text)),
               onTap: () {
                 Navigator.pop(ctx);
                 _showRenameDialog(context, state, conv);
               },
             ),
             ListTile(
-              leading: Icon(Icons.delete_outline_rounded,
-                  color: AppColors.danger),
-              title: Text('Eliminar',
-                  style: TextStyle(color: AppColors.danger)),
+              leading: Icon(Icons.delete_outline_rounded, color: AppColors.danger),
+              title: Text('Eliminar', style: TextStyle(color: AppColors.danger)),
               onTap: () {
                 Navigator.pop(ctx);
                 state.deleteConversation(conv.id);
@@ -262,15 +264,13 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
     );
   }
 
-  void _showRenameDialog(
-      BuildContext context, AppState state, Conversation conv) {
+  void _showRenameDialog(BuildContext context, AppState state, Conversation conv) {
     final controller = TextEditingController(text: conv.title);
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface2,
-        title: Text('Renombrar conversación',
-            style: TextStyle(color: AppColors.text)),
+        title: Text('Renombrar conversación', style: TextStyle(color: AppColors.text)),
         content: TextField(
           controller: controller,
           autofocus: true,
@@ -283,8 +283,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text('Cancelar',
-                style: TextStyle(color: AppColors.textMuted)),
+            child: Text('Cancelar', style: TextStyle(color: AppColors.textMuted)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.orange),
@@ -292,8 +291,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
               state.renameConversation(conv.id, controller.text);
               Navigator.pop(ctx);
             },
-            child: const Text('Guardar',
-                style: TextStyle(color: AppColors.onOrange)),
+            child: const Text('Guardar', style: TextStyle(color: AppColors.onOrange)),
           ),
         ],
       ),
@@ -317,10 +315,15 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
               ]),
             ));
     if (internet == null || !context.mounted) return;
-    internet ? _newChat(context, buscar: true) : widget.alInvestigar();
+    if (!internet && context.read<AppState>().documents.isEmpty) {
+      widget.alInvestigar();
+      return;
+    }
+    await _newChat(context, buscar: internet, enviar: true, investigar: !internet);
   }
 
-  Future<void> _newChat(BuildContext context, {bool buscar = false, bool enviar = false}) async {
+  Future<void> _newChat(BuildContext context,
+      {bool buscar = false, bool enviar = false, bool investigar = false}) async {
     if (_creando) return;
     final state = context.read<AppState>();
     final texto = enviar ? _entrada.text.trim() : '';
@@ -329,15 +332,15 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
       final conv = await state.newConversation();
       if (!mounted) return;
       if (texto.isNotEmpty && widget.alEnviar != null) {
-        widget.alEnviar!(conv.id, texto);
+        widget.alEnviar!(conv.id, texto, buscar: buscar, investigar: investigar);
         _entrada.clear();
       } else {
         widget.onOpenChat(conv.id, buscar: buscar);
       }
     } catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo abrir el chat (${error.runtimeType}). Inténtalo de nuevo.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('No se pudo abrir el chat (${error.runtimeType}). Inténtalo de nuevo.')));
       }
     } finally {
       _creando = false;
@@ -372,8 +375,7 @@ class _ConvTile extends StatelessWidget {
           color: AppColors.danger.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(12),
         ),
-        child:
-            Icon(Icons.delete_outline_rounded, color: AppColors.danger),
+        child: Icon(Icons.delete_outline_rounded, color: AppColors.danger),
       ),
       onDismissed: (_) => onDelete(),
       child: InkWell(
@@ -382,25 +384,23 @@ class _ConvTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-
           child: Row(
             children: [
-              if (isFavorite) Padding(padding: const EdgeInsets.only(right: 8),
-                child: Icon(Icons.star_rounded, color: AppColors.teal, size: 18)),
+              if (isFavorite)
+                Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: Icon(Icons.star_rounded, color: AppColors.teal, size: 18)),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-
                         Expanded(
                           child: Text(
                             conversation.title,
                             style: TextStyle(
-                                color: AppColors.text,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 16),
+                                color: AppColors.text, fontWeight: FontWeight.w600, fontSize: 16),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -410,16 +410,14 @@ class _ConvTile extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       '${conversation.messageCount} mensajes',
-                      style: TextStyle(
-                          color: AppColors.textMuted, fontSize: 12),
+                      style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                     ),
                   ],
                 ),
               ),
               Text(
                 _formatTime(conversation.updatedAt),
-                style:
-                    TextStyle(color: AppColors.textMuted, fontSize: 11),
+                style: TextStyle(color: AppColors.textMuted, fontSize: 11),
               ),
               IconButton(
                 tooltip: 'Opciones de conversación',
@@ -437,7 +435,9 @@ class _ConvTile extends StatelessWidget {
     final local = dt.toLocal();
     final now = DateTime.now();
     return DateFormat(DateUtils.isSameDay(local, now) ||
-        DateUtils.isSameDay(local, DateTime(now.year, now.month, now.day - 1))
-        ? 'HH:mm' : 'dd/MM').format(local);
+                DateUtils.isSameDay(local, DateTime(now.year, now.month, now.day - 1))
+            ? 'HH:mm'
+            : 'dd/MM')
+        .format(local);
   }
 }

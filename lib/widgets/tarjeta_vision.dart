@@ -54,7 +54,7 @@ class _TarjetaVisionState extends State<TarjetaVision> {
             children: [
               Row(children: [
                 Icon(activo ? Icons.check_circle : Icons.image_search,
-                    color: activo ? Colors.green : null),
+                    color: activo ? Colors.white : null),
                 const SizedBox(width: 8),
                 const Expanded(
                   child: Text('Leer imágenes',

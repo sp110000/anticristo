@@ -84,7 +84,7 @@ cualquiera de los dos, se re-indexa.
 buscar con los nombres que encuentra, hasta 4 pasos. **Guías** (`guias.dart`): resumen,
 preguntas frecuentes, cronología… por partes si no cabe.
 
-**Intelligence Code** consulta los documentos si se activa «Consultar mis documentos»
+**LILI Code** consulta los documentos si se activa «Consultar mis documentos»
 (apagado por defecto): recibe los fragmentos de la tarea y, al preguntar o planificar,
 puede pedir más con la acción `document`.
 
