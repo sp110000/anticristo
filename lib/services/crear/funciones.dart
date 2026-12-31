@@ -304,6 +304,13 @@ int comparaValores(Object? a, Object? b) {
   return textoDe(a).toLowerCase().compareTo(textoDe(b).toLowerCase());
 }
 
+/// «pan*» y «?a» valen como comodines; «~*» es un asterisco.
+String _comodines(String s) => s.replaceAllMapped(
+    RegExp(r'~([*?~])|([*?])|[^*?~]+|~', dotAll: true),
+    (m) => m[2] != null
+        ? (m[2] == '*' ? '.*' : '.')
+        : RegExp.escape(m[1] ?? m[0]!));
+
 bool Function(Object?) criterio(Object? c) {
   final m =
       RegExp(r'^(<=|>=|<>|<|>|=)?(.*)$', dotAll: true).firstMatch(textoDe(c))!;
@@ -328,11 +335,8 @@ bool Function(Object?) criterio(Object? c) {
     };
   }
   final llano = resto.toLowerCase();
-  // «pan*» y «?a» valen como comodines.
   final patron = resto.contains(RegExp('[*?]'))
-      ? RegExp(
-          '^${RegExp.escape(llano).replaceAll(r'\*', '.*').replaceAll(r'\?', '.')}\$',
-          dotAll: true)
+      ? RegExp('^${_comodines(llano)}\$', dotAll: true)
       : null;
   return (v) {
     if (v is ErrorHoja) return false;
@@ -525,7 +529,7 @@ class _Llamada {
   }
 
   Set<int> _festivos(int i) =>
-      i < args.length ? {for (final d in deRango(i)) d.floor()} : const {};
+      i < args.length ? {for (final d in numeros(i)) d.floor()} : const {};
 
   static double _enMeses(DateTime d, int meses, {bool fin = false}) {
     final m = DateTime.utc(d.year, d.month + meses + 1, 0);
@@ -891,7 +895,9 @@ class _Llamada {
         }
         final a = ent(2, 1) - 1;
         if (a < 0 || a > s.length) return ErrorHoja.valor;
-        final i = s.indexOf(q, a);
+        final i = nombre == 'FIND'
+            ? s.indexOf(q, a)
+            : s.indexOf(RegExp(_comodines(q), dotAll: true), a);
         return i < 0 ? ErrorHoja.valor : i + 1.0;
       case 'TEXT':
         final v = uno(0), n = numeroDe(v);

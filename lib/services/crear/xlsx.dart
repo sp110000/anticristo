@@ -191,7 +191,8 @@ Uint8List guardaXlsx(Libro libro) {
         fila.write(switch (v) {
           double d => '<c $donde>$fx<v>$d</v></c>',
           bool x => '<c $donde t="b">$fx<v>${x ? 1 : 0}</v></c>',
-          ErrorHoja() when nodo != null => '<c $donde>$fx</c>',
+          ErrorHoja() when nodo != null =>
+            '<c $donde t="e">$fx<v>${v.clave}</v></c>',
           _ when nodo != null =>
             '<c $donde t="str">$fx<v>${Ooxml.texto('$v')}</v></c>',
           _ =>
@@ -618,12 +619,18 @@ Libro abreXlsx(Uint8List bytes, String nombre) {
           if (fx.at('t') == 'shared') {
             final si = fx.at('si') ?? '';
             if (formula.isNotEmpty) {
-              compartidas[si] = (formula, f, c);
-            } else if (compartidas[si] case (final t, final f0, final c0)?) {
-              formula = Hoja.lleva('=$t', f - f0, c - c0).substring(1);
+              compartidas[si] = (
+                Nodo.lee(formula, ingles: true)?.escrita(ingles: false) ?? '',
+                f,
+                c
+              );
+            } else if (compartidas[si] case (final t, final f0, final c0)?
+                when t.isNotEmpty) {
+              formula = Nodo.lee(Hoja.lleva('=$t', f - f0, c - c0))!
+                  .escrita(ingles: true);
             }
           }
-          final nodo = formula.isEmpty ? null : Nodo.lee(formula);
+          final nodo = formula.isEmpty ? null : Nodo.lee(formula, ingles: true);
           if (nodo != null && fx.at('t') != 'array') {
             texto = '=${nodo.escrita(ingles: false)}';
           } else {
@@ -691,7 +698,7 @@ Libro abreXlsx(Uint8List bytes, String nombre) {
             .firstOrNull;
         final fx = [
           for (final t in e.hijos('formula'))
-            switch (Nodo.lee(t.innerText)) {
+            switch (Nodo.lee(t.innerText, ingles: true)) {
               Fijo(v: final String s) => s,
               Fijo(v: final double d) => escribirNumero(d),
               final n? => '=${n.escrita(ingles: false)}',
@@ -724,7 +731,7 @@ Libro abreXlsx(Uint8List bytes, String nombre) {
     for (final d
         in x.dentro('dataValidation').where((e) => e.at('type') == 'list')) {
       final t = d.hijo('formula1')?.innerText ?? '';
-      final op = switch (Nodo.lee(t)) {
+      final op = switch (Nodo.lee(t, ingles: true)) {
         Fijo(v: final String s) => s.split(',').map((s) => s.trim()).toList(),
         Rango(:final a, :final b) when a.hoja == null => [
             for (final (f, c)
@@ -878,7 +885,7 @@ Libro abreXlsx(Uint8List bytes, String nombre) {
     List<(String?, String?, String?)> refs, String hoja) {
   Zona? lee(String? s) {
     if (s == null) return null;
-    final n = Nodo.lee(s);
+    final n = Nodo.lee(s, ingles: true);
     final h = switch (n) { Ref r => r.hoja, Rango r => r.a.hoja, _ => null };
     if (h != null && h.toLowerCase() != hoja.toLowerCase()) return null;
     return switch (n) {

@@ -13,14 +13,17 @@ import 'funciones.dart';
 
 class ErrorHoja {
   final String texto;
-  const ErrorHoja(this.texto);
-  static const division = ErrorHoja('#¡DIV/0!'),
-      valor = ErrorHoja('#¡VALOR!'),
-      ref = ErrorHoja('#¡REF!');
-  static const ciclo = ErrorHoja('#CICLO'),
-      num = ErrorHoja('#¡NUM!'),
-      nd = ErrorHoja('#N/D'),
-      formula = ErrorHoja('#FÓRMULA');
+
+  /// Como se guarda en el archivo.
+  final String clave;
+  const ErrorHoja(this.texto, this.clave);
+  static const division = ErrorHoja('#¡DIV/0!', '#DIV/0!'),
+      valor = ErrorHoja('#¡VALOR!', '#VALUE!'),
+      ref = ErrorHoja('#¡REF!', '#REF!');
+  static const ciclo = ErrorHoja('#CICLO', '#REF!'),
+      num = ErrorHoja('#¡NUM!', '#NUM!'),
+      nd = ErrorHoja('#N/D', '#N/A'),
+      formula = ErrorHoja('#FÓRMULA', '#NAME?');
   @override
   String toString() => texto;
 }
@@ -101,10 +104,12 @@ abstract class Nodo {
   Nodo cambia(Nodo Function(Nodo) f) => f(this);
   Iterable<Nodo> get dentro => [this];
 
-  /// Lee una fórmula, con o sin «=». `null` si no se entiende.
-  static Nodo? lee(String s) {
+  /// Lee una fórmula, con o sin «=». `null` si no se entiende. Con [ingles],
+  /// como va en el archivo: la coma siempre separa.
+  static Nodo? lee(String s, {bool ingles = false}) {
     try {
-      final l = _Lectura(s.trim().replaceFirst(RegExp('^='), ''));
+      final l =
+          _Lectura(s.trim().replaceFirst(RegExp('^='), ''), ingles: ingles);
       final n = l.expresion();
       l.blanco();
       return l.i == l.s.length ? n : null;
@@ -253,11 +258,11 @@ class Cuenta extends Nodo {
     if (x is ErrorHoja) return x;
     if (y is ErrorHoja) return y;
     if (op == '&') return textoDe(x) + textoDe(y);
-    final n = numeroDe(x), m = numeroDe(y);
     if (const {'=', '<>', '<', '>', '<=', '>='}.contains(op)) {
-      final c = n != null && m != null
-          ? n.compareTo(m)
-          : textoDe(x).toLowerCase().compareTo(textoDe(y).toLowerCase());
+      // Una celda vacía vale 0 junto a un número, y nada junto a un texto.
+      Object? frente(Object? v, Object? otro) =>
+          v ?? switch (otro) { String _ => '', bool _ => false, _ => 0.0 };
+      final c = comparaValores(frente(x, y), frente(y, x));
       return switch (op) {
         '=' => c == 0,
         '<>' => c != 0,
@@ -267,6 +272,7 @@ class Cuenta extends Nodo {
         _ => c >= 0
       };
     }
+    final n = numeroDe(x), m = numeroDe(y);
     if (n == null || m == null) return ErrorHoja.valor;
     if (op == '/' && m == 0) return ErrorHoja.division;
     final r = switch (op) {
@@ -313,11 +319,28 @@ class Funcion extends Nodo {
 class _Lectura {
   final String s;
   int i = 0;
+  final bool ingles;
   int _enFuncion = 0;
   var _hondo = 0;
-  late final _puntoYComa = s.contains(';');
-  _Lectura(this.s) {
+  late final _comaDecimal = !ingles && _esDecimal();
+  _Lectura(this.s, {this.ingles = false}) {
     if (s.length > 8000) throw const FormatException();
+  }
+
+  /// Si la coma que va entre dos cifras, dentro de una función, es decimal:
+  /// `RAIZ(2,5)`. No lo es si en la fórmula hay otra que separa o un nombre inglés.
+  bool _esDecimal() {
+    final t = s.replaceAll(RegExp('"[^"]*"|\'[^\']*\''), '_');
+    if (t.contains(';')) return true;
+    for (final m in RegExp(r'([A-Za-z][A-Za-z0-9.]*)\s*\(').allMatches(t)) {
+      final n = m[1]!.toUpperCase();
+      if (funciones[n] case final f? when f.es != n && aIngles[n] == null) {
+        return false;
+      }
+    }
+    return !t
+        .replaceAll(RegExp(r'(?<![\w$.,])\d+,\d+(?![\w.,])'), '')
+        .contains(',');
   }
 
   void blanco() {
@@ -430,8 +453,8 @@ class _Lectura {
     // Lo que deja una fila borrada.
     if (_casa(RegExp('#¡?REF!')) != null) return const Fijo(ErrorHoja.ref);
     if (_casa(RegExp('#N/[AD]')) != null) return const Fijo(ErrorHoja.nd);
-    // Dentro de una función, la coma separa; fuera, o si se separa con «;», es decimal.
-    final coma = _enFuncion == 0 || _puntoYComa;
+    // Fuera de una función, la coma solo puede ser decimal.
+    final coma = _enFuncion == 0 ? !ingles : _comaDecimal;
     if (_casa(RegExp(coma ? r'\d+(?:[.,]\d+)?' : r'\d+(?:\.\d+)?'))
         case final m?) {
       return Fijo(double.parse(m[0]!.replaceFirst(',', '.')));
