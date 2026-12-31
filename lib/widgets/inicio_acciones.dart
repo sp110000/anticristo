@@ -10,14 +10,15 @@ import '../services/platform/descargas.dart';
 import 'code/dialogo_mcp.dart';
 import 'icono_lili.dart';
 
-const ideasInicio = <String, String>{
-  'Documento': '',
-  'Hoja de cálculo': '',
-  '3D Make': '',
-  'Diapositivas': '',
-  'Investigación profunda': '',
-  'Crear app': '',
-  'Documentación': 'Redacta una guía con ejemplos de uso para ',
+/// Lo que se puede empezar desde el inicio, en orden.
+const ideasInicio = <String, ({IconData icono, String pista})>{
+  'Documento': (icono: Icons.notes, pista: ''),
+  'Hoja de cálculo': (icono: Icons.table_chart_outlined, pista: ''),
+  'Diapositivas': (icono: Icons.slideshow, pista: ''),
+  '3D Make': (icono: Icons.view_in_ar, pista: ''),
+  'Investigación profunda': (icono: Icons.biotech, pista: ''),
+  'Crear app': (icono: Icons.build_outlined, pista: ''),
+  'Documentación': (icono: Icons.description_outlined, pista: 'Redacta una guía con ejemplos de uso para '),
 };
 
 void descargaInicio(BuildContext context) {

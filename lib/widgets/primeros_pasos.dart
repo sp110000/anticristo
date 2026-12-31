@@ -80,7 +80,7 @@ class PrimerosPasosState extends State<PrimerosPasos> {
     for (final que in Creacion.values) {
       if (nombre == que.nombre) return abrirCreacion(context, que);
     }
-    final pista = ideasInicio[nombre] ?? '';
+    final pista = ideasInicio[nombre]?.pista ?? '';
     if (pista.isNotEmpty && entrada.text.isEmpty) {
       entrada.value = TextEditingValue(
           text: pista,
@@ -343,8 +343,8 @@ class PrimerosPasosState extends State<PrimerosPasos> {
                                             controller: _fila,
                                             scrollDirection: Axis.horizontal,
                                             children: [
-                                          for (final (i, nombre)
-                                              in ideasInicio.keys.indexed)
+                                          for (final MapEntry(key: nombre, value: idea)
+                                              in ideasInicio.entries)
                                             Padding(
                                                 padding: const EdgeInsets.only(
                                                     right: 7),
@@ -363,14 +363,7 @@ class PrimerosPasosState extends State<PrimerosPasos> {
                                                     onPressed: () =>
                                                         sugerir(nombre),
                                                     icon: IconoLili(
-                                                        const [
-                                                          Icons.view_in_ar,
-                                                          Icons.slideshow,
-                                                          Icons.biotech,
-                                                          Icons.build_outlined,
-                                                          Icons
-                                                              .description_outlined
-                                                        ][i],
+                                                        idea.icono,
                                                         size: 16),
                                                     label: Text(nombre)))
                                         ])),
