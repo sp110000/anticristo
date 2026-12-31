@@ -331,6 +331,8 @@ class _CampoEscrituraState extends State<CampoEscritura> {
             alignment: Alignment.topLeft,
             child: Opacity(
               opacity: 0,
+              // Sin esto, con lector de pantalla no hay dónde escribir.
+              alwaysIncludeSemantics: true,
               child: TextField(
                   key: const ValueKey('escritura'),
                   controller: _c,
@@ -339,8 +341,10 @@ class _CampoEscrituraState extends State<CampoEscritura> {
                   showCursor: false,
                   enableInteractiveSelection: false,
                   scrollPhysics: const NeverScrollableScrollPhysics(),
-                  // Tan pequeña que el cursor de verdad queda debajo del que se dibuja.
-                  style: const TextStyle(fontSize: .1, height: 1),
+                  // Tan pequeña que el cursor de verdad queda debajo del que se dibuja. Sin
+                  // la separación entre letras del tema: con ella el ancho saldría negativo.
+                  style: const TextStyle(
+                      fontSize: .1, height: 1, letterSpacing: 0),
                   decoration: InputDecoration(
                       isCollapsed: true,
                       filled: false,

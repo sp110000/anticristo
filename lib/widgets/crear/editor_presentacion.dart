@@ -1213,10 +1213,7 @@ class EditorPresentacionState extends State<EditorPresentacion> {
     ]));
   }
 
-  void _presenta() => unawaited(Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-          fullscreenDialog: true, builder: (_) => Pase(_p, desde: _i))));
+  void _presenta() => unawaited(presentar(context, _p, _i));
 
   // ─────────────────────────────── Menús ───────────────────────────────
 

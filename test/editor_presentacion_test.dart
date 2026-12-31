@@ -113,6 +113,15 @@ void main() {
     final titulo = p.laminas[0].piezas[0];
     await toca(t, e.puntoDe(titulo.x + titulo.w / 2, titulo.y + titulo.h / 2));
     expect(e.edicion, isNotNull);
+    // En el navegador con lector de pantalla se escribe en este nodo.
+    expect(
+        t
+            .getSemantics(find.descendant(
+                of: find.byKey(const ValueKey('escritura')),
+                matching: find.byType(EditableText)))
+            .flagsCollection
+            .isTextField,
+        isTrue);
     t.testTextInput.enterText('Los volcanes');
     await t.pump();
     expect(p.laminas[0].titulo, 'Los volcanes');
@@ -205,6 +214,25 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
+  testWidgets('un submenú abierto al pasar el ratón no se cierra al pulsarlo',
+      (t) async {
+    await monta(t, Presentacion.vacia());
+    await t.tap(find.text('Insertar'));
+    await t.pumpAndSettle();
+    final g = await t.createGesture(kind: raton);
+    await g.addPointer(location: const Offset(900, 700));
+    await g.moveTo(t.getCenter(find.text('Forma').last));
+    await t.pumpAndSettle();
+    expect(find.text('Elipse'), findsOneWidget);
+    await g.down(t.getCenter(find.text('Forma').last));
+    await g.up();
+    await t.pumpAndSettle();
+    await t.tap(find.text('Elipse'));
+    await t.pumpAndSettle();
+    expect(p.laminas[0].piezas.last.forma, FormaPieza.elipse);
+    expect(find.text('Elipse'), findsNothing);
+  });
+
   testWidgets('presentar: por toques, salta las ocultas y transita', (t) async {
     await t.pumpWidget(MaterialApp(
         home: Pase(Presentacion([
@@ -241,6 +269,26 @@ void main() {
     await t.pump();
     expect(find.text('10 / 10'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('presentar tapa también lo que hay fuera del navegador interior',
+      (t) async {
+    await t.pumpWidget(MaterialApp(
+        home: Row(children: [
+      const Text('Menú'),
+      Expanded(
+          child: Navigator(
+              onGenerateRoute: (_) => MaterialPageRoute<void>(
+                  builder: (c) => TextButton(
+                      onPressed: () => presentar(c, Presentacion.vacia(), 0),
+                      child: const Text('Ya')))))
+    ])));
+    await t.tap(find.text('Ya'));
+    await t.pumpAndSettle();
+    expect(find.text('Menú').hitTestable(), findsNothing);
+    await t.tap(find.byTooltip('Cerrar'));
+    await t.pumpAndSettle();
+    expect(find.text('Ya').hitTestable(), findsOneWidget);
   });
 
   testWidgets('cabe en un teléfono, también tumbado y con teclado', (t) async {

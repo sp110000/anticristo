@@ -64,6 +64,11 @@ class Pase extends StatefulWidget {
   State<Pase> createState() => _PaseState();
 }
 
+/// Encima de todo, también del menú lateral, que tiene su propio navegador.
+Future<void> presentar(BuildContext context, Presentacion p, int desde) =>
+    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
+        fullscreenDialog: true, builder: (_) => Pase(p, desde: desde)));
+
 class _PaseState extends State<Pase> with TickerProviderStateMixin {
   Presentacion get _p => widget.presentacion;
   late int _i = widget.desde;
@@ -83,11 +88,14 @@ class _PaseState extends State<Pase> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    unawaited(
+        SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
     _programa();
   }
 
   @override
   void dispose() {
+    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     _solo?.cancel();
     _reloj?.cancel();
     _cambio.dispose();

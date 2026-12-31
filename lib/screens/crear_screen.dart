@@ -428,11 +428,6 @@ class _CrearScreenState extends State<CrearScreen> {
         false;
   }
 
-  void _presentar(Presentacion p, int i) => Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-          fullscreenDialog: true, builder: (_) => Pase(p, desde: i)));
-
   Widget _acciones() {
     final libre = !_creando;
     final obra = _obra;
@@ -477,7 +472,7 @@ class _CrearScreenState extends State<CrearScreen> {
               child: Row(spacing: 8, children: [
                 if (obra is Presentacion) ...[
                   FilledButton(
-                      onPressed: () => _presentar(obra, 0),
+                      onPressed: () => presentar(context, obra, 0),
                       child: const Text('Presentar')),
                   OutlinedButton(
                       onPressed: guardar, child: Text(formatos.first.boton)),

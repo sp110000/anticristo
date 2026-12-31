@@ -33,7 +33,7 @@ class Menus extends StatelessWidget {
   static List<Widget> _de(List<Orden> o) => [
         for (final x in o)
           if (x.dentro != null)
-            SubmenuButton(menuChildren: _de(x.dentro!), child: Text(x.texto))
+            _Submenu(x.texto, _de(x.dentro!))
           else if (x.texto.isEmpty)
             const Divider(height: 8)
           else
@@ -64,6 +64,32 @@ class Menus extends StatelessWidget {
                     child: Text(n)),
             ]),
       );
+}
+
+/// Se abre al pasar el ratón; pulsar entonces lo deja abierto, en vez de cerrarlo.
+class _Submenu extends StatefulWidget {
+  final String texto;
+  final List<Widget> hijos;
+  const _Submenu(this.texto, this.hijos);
+  @override
+  State<_Submenu> createState() => _SubmenuState();
+}
+
+class _SubmenuState extends State<_Submenu> {
+  final _menu = MenuController();
+  @override
+  Widget build(BuildContext context) =>
+      Stack(fit: StackFit.passthrough, children: [
+        SubmenuButton(
+            controller: _menu,
+            menuChildren: widget.hijos,
+            child: Text(widget.texto)),
+        Positioned.fill(
+            child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                excludeFromSemantics: true,
+                onTap: _menu.open)),
+      ]);
 }
 
 /// La fila de botones. En una pantalla estrecha se desliza.

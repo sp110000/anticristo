@@ -12,6 +12,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - **Diapositivas:** se editan sobre la lámina: mover, agrandar, girar, agrupar y alinear textos, imágenes, formas, líneas, dibujos, tablas y gráficos. Nueve temas, siete diseños, fondos, transiciones y animaciones. Se abren archivos `.pptx` y se presentan con notas, tiempo y avance automático.
 - **Documentos:** página real con márgenes, encabezado y pie, índice, imágenes, tablas, gráficos, letras, colores y estilos. Al abrir un `.docx` se conserva mucho más, y se avisa de lo que no.
 - **Hojas de cálculo:** más de 150 funciones, varias hojas, fechas, formato, filtros, ordenar, listas para elegir, color según el valor y gráficos. Hasta 20.000 filas por hoja.
+- En el navegador se puede escribir también con un lector de pantalla.
 
 ### Code
 - LILI Code no da por «verificado» un cambio si dejó sin resolver una de sus propias comprobaciones.
