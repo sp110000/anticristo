@@ -231,7 +231,7 @@ if __name__ == '__main__':
     if a.bajar:
         bajar()
     elif a.comprobar:
-        comprobar(shutil.which(a.cli) or str(Path(a.cli).resolve()))
+        comprobar(str(Path(shutil.which(a.cli) or a.cli).resolve()))
     else:
         nombres = a.tareas.split(',')
         banco_code.TAREAS = {n: tarea(n) for n in nombres}
