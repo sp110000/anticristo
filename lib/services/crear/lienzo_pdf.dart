@@ -108,7 +108,8 @@ class LienzoPdf extends Lienzo {
         ? null
         : PdfPen(_c(borde),
             width: grueso,
-            dashStyle: aRayas ? PdfDashStyle.dash : PdfDashStyle.solid);
+            dashStyle: aRayas ? PdfDashStyle.custom : PdfDashStyle.solid);
+    if (aRayas) pluma?.dashPattern = [4, 3];
     _opaco(opaco, () {
       if (p.length == 2) {
         if (pluma != null) {
@@ -127,6 +128,38 @@ class LienzoPdf extends Lienzo {
           pen: pluma,
           brush: relleno == null ? null : PdfSolidBrush(_c(relleno)));
     });
+  }
+
+  /// En bandas: cada una tapa el resto, así que entre ellas no queda raya.
+  @override
+  void degradado(List<Punto> p, int a, int b, double grados,
+      {double opaco = 1}) {
+    if (opaco < 1 || p.length < 3) {
+      return super.degradado(p, a, b, grados, opaco: opaco);
+    }
+    final (d, h) = Lienzo.extremos(p, grados);
+    final vx = h.$1 - d.$1, vy = h.$2 - d.$2;
+    final s = _g.save();
+    final path = PdfPath();
+    for (var i = 1; i < p.length; i++) {
+      path.addLine(
+          ui.Offset(p[i - 1].$1, p[i - 1].$2), ui.Offset(p[i].$1, p[i].$2));
+    }
+    path.closeFigure();
+    _g.setClip(path: path);
+    poligono(p, relleno: a);
+    const n = 96;
+    // Perpendicular al degradado y larga de sobra.
+    final largo = 4000 / math.max(1, math.sqrt(vx * vx + vy * vy));
+    final px = -vy * largo, py = vx * largo;
+    for (var i = 1; i < n; i++) {
+      final x = d.$1 + vx * i / n, y = d.$2 + vy * i / n;
+      poligono([
+        (x + px, y + py), (x - px, y - py), //
+        (h.$1 + vx - px, h.$2 + vy - py), (h.$1 + vx + px, h.$2 + vy + py)
+      ], relleno: mezcla(a, b, i / (n - 1)));
+    }
+    _g.restore(s);
   }
 
   @override

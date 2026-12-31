@@ -25,6 +25,26 @@ abstract class Lienzo {
       bool aRayas = false,
       double opaco = 1});
 
+  /// De [a] a [b] en la dirección [grados]: 0, a la derecha; 90, hacia abajo.
+  void degradado(List<Punto> p, int a, int b, double grados,
+          {double opaco = 1}) =>
+      poligono(p, relleno: mezcla(a, b, .5), opaco: opaco);
+
+  /// Los dos extremos de un degradado que cubre [p].
+  static (Punto, Punto) extremos(List<Punto> p, double grados) {
+    var x0 = double.infinity, y0 = x0, x1 = -x0, y1 = -x0;
+    for (final (x, y) in p) {
+      x0 = math.min(x0, x);
+      x1 = math.max(x1, x);
+      y0 = math.min(y0, y);
+      y1 = math.max(y1, y);
+    }
+    final a = grados * math.pi / 180, c = math.cos(a), s = math.sin(a);
+    final r = ((x1 - x0) * c.abs() + (y1 - y0) * s.abs()) / 2;
+    final cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    return ((cx - r * c, cy - r * s), (cx + r * c, cy + r * s));
+  }
+
   /// [y] es la parte de arriba de la línea.
   void texto(String t, double x, double y, Letra l);
   double ancho(String t, Letra l);

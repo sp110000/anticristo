@@ -142,6 +142,18 @@ class LienzoPantalla extends Lienzo {
   }
 
   @override
+  void degradado(List<Punto> p, int a, int b, double grados,
+      {double opaco = 1}) {
+    if (p.isEmpty) return;
+    final (d, h) = Lienzo.extremos(p, grados);
+    c.drawPath(
+        Path()..addPolygon([for (final (x, y) in p) Offset(x, y)], true),
+        Paint()
+          ..shader = ui.Gradient.linear(Offset(d.$1, d.$2), Offset(h.$1, h.$2),
+              [colorDe(a, opaco), colorDe(b, opaco)]));
+  }
+
+  @override
   void texto(String t, double x, double y, Letra l) {
     if (t.isEmpty) return;
     final p = _pinta(t, l);

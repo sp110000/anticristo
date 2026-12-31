@@ -318,7 +318,7 @@ ${GramaticaCode.pienso}
   @override
   List<Formato> get formatos => [
         (extension: 'docx', boton: 'Guardar', bytes: docx),
-        (extension: 'pdf', boton: 'Guardar PDF', bytes: pdf),
+        (extension: 'pdf', boton: 'Guardar en PDF', bytes: pdf),
         (
           extension: 'md',
           boton: 'Guardar Markdown',

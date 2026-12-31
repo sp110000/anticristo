@@ -7,6 +7,13 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Crear
+- **Documentos**, **Hojas de cálculo** y **Diapositivas** son ahora editores completos, con menús, botones, atajos, deshacer y rehacer. Los tres guardan también en PDF, igual que se ven, y funcionan sin conexión en el equipo, el teléfono y el navegador.
+- **Diapositivas:** se editan sobre la lámina: mover, agrandar, girar, agrupar y alinear textos, imágenes, formas, líneas, dibujos, tablas y gráficos. Nueve temas, siete diseños, fondos, transiciones y animaciones. Se abren archivos `.pptx` y se presentan con notas, tiempo y avance automático.
+- **Documentos:** página real con márgenes, encabezado y pie, índice, imágenes, tablas, gráficos, letras, colores y estilos. Al abrir un `.docx` se conserva mucho más, y se avisa de lo que no.
+- **Hojas de cálculo:** más de 150 funciones, varias hojas, fechas, formato, filtros, ordenar, listas para elegir, color según el valor y gráficos. Hasta 20.000 filas por hoja.
+
+### Code
 - LILI Code no da por «verificado» un cambio si dejó sin resolver una de sus propias comprobaciones.
 
 ## [1.27.0] - 2026-12-31

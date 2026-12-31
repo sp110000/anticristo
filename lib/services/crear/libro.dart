@@ -269,7 +269,7 @@ class Libro extends Obra {
   @override
   List<Formato> get formatos => [
         (extension: 'xlsx', boton: 'Guardar', bytes: xlsx),
-        (extension: 'pdf', boton: 'Guardar PDF', bytes: pdf),
+        (extension: 'pdf', boton: 'Guardar en PDF', bytes: pdf),
         (extension: 'csv', boton: 'Guardar CSV', bytes: csv),
       ];
 

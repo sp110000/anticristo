@@ -8,7 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lili/services/chat_template.dart';
 import 'package:lili/services/crear/escena3d.dart';
-import 'package:lili/services/crear/presentacion.dart';
+import 'package:lili/services/crear/presentacion.dart' show Presentacion;
 import 'package:lili/services/prompt_builder.dart';
 import 'package:lili_llm/lili_llm.dart';
 import 'package:xml/xml.dart';
@@ -31,19 +31,20 @@ void main() {
       () {
     final p = Presentacion.leer(guion)!;
     expect(p.guion, guion);
-    expect(p.laminas.first.puntos, ['Salida de magma', '«A» & <b>']);
+    expect(p.laminas.map((l) => l.titulo), ['Los volcanes', 'Qué son', 'Tipos']);
+    expect(p.laminas[1].puntos, ['Salida de magma', '«A» & <b>']);
     expect(Presentacion.leer('título: X'), isNull);
     expect(
         Presentacion.leer('título: X\nlámina: Y\n- uno\n- do')!
             .laminas
-            .single
+            .last
             .puntos,
         ['uno', 'do']);
     // Sin gramática (iOS) un modelo escribe a su manera.
     final libre = Presentacion.leer(
         '## Título: **X**\n**Lámina 1:** Y\n* uno\n**Notas:** ya')!;
     expect(
-        (libre.titulo, libre.laminas.single.titulo, libre.laminas.single.notas),
+        (libre.titulo, libre.laminas.last.titulo, libre.laminas.last.notas),
         ('X', 'Y', 'ya'));
   });
 

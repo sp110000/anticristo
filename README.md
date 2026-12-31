@@ -58,9 +58,9 @@ Conversa con el modelo. Las conversaciones se guardan en tu dispositivo.
 
 ### Crear
 
-- **Documentos** y **Hojas de cálculo:** LILI los escribe o empiezas en blanco,
-  y los editas tú. Abren y guardan `.docx` y `.xlsx`.
-- **Diapositivas:** láminas con las notas de lo que dirás. Se presentan ahí mismo y se guardan en `.pptx`.
+- **Documentos**, **Hojas de cálculo** y **Diapositivas:** LILI los escribe, o empiezas en blanco o
+  abres un archivo, y los editas tú con todo a mano: letras, tablas, imágenes, gráficos, fórmulas,
+  formas y animaciones. Abren y guardan `.docx`, `.xlsx` y `.pptx`, y guardan en PDF.
 - **3D Make:** objetos sencillos hechos con piezas, para Blender o para imprimir.
 
 Qué hacen y qué no: [Crear](docs/32-crear.md).

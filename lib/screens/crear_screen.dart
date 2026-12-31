@@ -28,6 +28,8 @@ import '../services/ruta_local.dart';
 import '../services/uso_modelo.dart';
 import '../widgets/crear/editor_documento.dart';
 import '../widgets/crear/editor_hoja.dart';
+import '../widgets/crear/editor_presentacion.dart';
+import '../widgets/crear/pase.dart';
 import '../widgets/crear/lienzo_pantalla.dart';
 import '../widgets/icono_lili.dart';
 import '../widgets/pedir_texto.dart';
@@ -56,7 +58,7 @@ enum Creacion {
       'Diapositivas',
       Icons.slideshow,
       'Los volcanes, para una clase de 10 años',
-      'Di de qué va y LILI escribe las láminas y lo que dirás en cada una. Se guarda en un archivo .pptx.',
+      'Di de qué va y LILI escribe las láminas y lo que dirás en cada una. También puedes empezar en blanco o abrir un archivo .pptx. Se guarda en .pptx.',
       Presentacion.instrucciones,
       Presentacion.leer),
   objeto(
@@ -84,6 +86,7 @@ enum Creacion {
   Obra Function()? get vacia => switch (this) {
         documento => Documento.vacio,
         hoja => Libro.vacio,
+        presentacion => Presentacion.vacia,
         _ => null
       };
   Map<String, Apertura>? get abre => switch (this) {
@@ -93,6 +96,7 @@ enum Creacion {
             'txt': Documento.deTexto
           },
         hoja => {'xlsx': Libro.abrir, 'csv': Libro.deCsv, 'tsv': Libro.deCsv},
+        presentacion => {'pptx': Presentacion.abrir},
         _ => null
       };
 }
@@ -150,6 +154,7 @@ class _CrearScreenState extends State<CrearScreen> {
   @override
   void initState() {
     super.initState();
+    _focoEncargo.addListener(() => setState(() {}));
     // Lo medido con otra letra no vale: se vuelve a medir al llegar las nuestras.
     unawaited(Letras.asegura().then((_) {
       LienzoPantalla.olvida();
@@ -426,7 +431,7 @@ class _CrearScreenState extends State<CrearScreen> {
   void _presentar(Presentacion p, int i) => Navigator.push(
       context,
       MaterialPageRoute<void>(
-          fullscreenDialog: true, builder: (_) => _Pase(p, i)));
+          fullscreenDialog: true, builder: (_) => Pase(p, desde: i)));
 
   Widget _acciones() {
     final libre = !_creando;
@@ -463,40 +468,41 @@ class _CrearScreenState extends State<CrearScreen> {
         alTocar: () => setState(() => _pon(null, _obra))
       ),
     ];
-    return Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          if (obra is Presentacion)
-            FilledButton(
-                onPressed: () => _presentar(obra, 0),
-                child: const Text('Presentar')),
-          obra is Presentacion
-              ? OutlinedButton(
-                  onPressed: libre ? () => _guardar(formatos.first) : null,
-                  child: Text(formatos.first.boton))
-              : FilledButton(
-                  onPressed: libre ? () => _guardar(formatos.first) : null,
-                  child: Text(formatos.first.boton)),
-          IconButton(
-              tooltip: 'Deshacer',
-              onPressed: libre && _previas.isNotEmpty ? _deshacer : null,
-              icon: const IconoLili(Icons.undo, size: 20)),
-          IconButton(
-              tooltip: 'Rehacer',
-              onPressed: libre && _siguientes.isNotEmpty ? _rehacer : null,
-              icon: const IconoLili(Icons.redo, size: 20)),
-          PopupMenuButton<VoidCallback>(
-              tooltip: 'Más acciones',
-              enabled: libre,
-              icon: const IconoLili(Icons.more_horiz),
-              onSelected: (f) => f(),
-              itemBuilder: (_) => [
-                    for (final o in otras)
-                      PopupMenuItem(value: o.alTocar, child: Text(o.texto))
-                  ]),
-        ]);
+    final guardar = libre ? () => _guardar(formatos.first) : null;
+    // En una línea también con letra grande: el alto es para la obra.
+    return Row(children: [
+      Expanded(
+          child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(spacing: 8, children: [
+                if (obra is Presentacion) ...[
+                  FilledButton(
+                      onPressed: () => _presentar(obra, 0),
+                      child: const Text('Presentar')),
+                  OutlinedButton(
+                      onPressed: guardar, child: Text(formatos.first.boton)),
+                ] else
+                  FilledButton(
+                      onPressed: guardar, child: Text(formatos.first.boton)),
+              ]))),
+      IconButton(
+          tooltip: 'Deshacer',
+          onPressed: libre && _previas.isNotEmpty ? _deshacer : null,
+          icon: const IconoLili(Icons.undo, size: 20)),
+      IconButton(
+          tooltip: 'Rehacer',
+          onPressed: libre && _siguientes.isNotEmpty ? _rehacer : null,
+          icon: const IconoLili(Icons.redo, size: 20)),
+      PopupMenuButton<VoidCallback>(
+          tooltip: 'Más acciones',
+          enabled: libre,
+          icon: const IconoLili(Icons.more_horiz),
+          onSelected: (f) => f(),
+          itemBuilder: (_) => [
+                for (final o in otras)
+                  PopupMenuItem(value: o.alTocar, child: Text(o.texto))
+              ]),
+    ]);
   }
 
   Widget _vista(double alto) => switch (_obra) {
@@ -517,23 +523,11 @@ class _CrearScreenState extends State<CrearScreen> {
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: AppColors.line)),
             child: Vista3D(escena: e)),
-        final Presentacion p => GridView.extent(
-              maxCrossAxisExtent: 430,
-              childAspectRatio: 16 / 9,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              children: [
-                for (var i = 0; i <= p.laminas.length; i++)
-                  Semantics(
-                    button: true,
-                    label: 'Lámina ${i + 1}',
-                    child: InkWell(
-                        onTap: () => _presentar(p, i),
-                        child: LaminaVista(p, i)),
-                  ),
-              ]),
+        final Presentacion p => EditorPresentacion(
+            presentacion: p,
+            alCambiar: _creando ? null : _editada,
+            deshacer: _previas.isEmpty ? null : _deshacer,
+            rehacer: _siguientes.isEmpty ? null : _rehacer),
         _ => const SizedBox(),
       };
 
@@ -552,8 +546,9 @@ class _CrearScreenState extends State<CrearScreen> {
           body: SafeArea(
             child: LayoutBuilder(builder: (context, hueco) {
               // El documento y la hoja llenan la pantalla y se mueven por dentro.
-              final pagina = _obra is Documento || _obra is Libro;
-              final ancho = _obra is Libro ? 1400 : 860;
+              final pagina =
+                  _obra is Documento || _obra is Libro || _obra is Presentacion;
+              final ancho = pagina && _obra is! Documento ? 1400 : 860;
               final lado = EdgeInsets.symmetric(
                   horizontal: math.max(16, (hueco.maxWidth - ancho) / 2));
               final nota = _conIA && _obra != null
@@ -596,253 +591,81 @@ class _CrearScreenState extends State<CrearScreen> {
                                       child: nota),
                               ])),
                 // Siempre a la vista, para poder parar o pedir cambios sin buscarlo.
-                ConstrainedBox(
-                    constraints:
-                        BoxConstraints(maxHeight: hueco.maxHeight * .5),
-                    child: SingleChildScrollView(
-                        padding: lado.copyWith(top: 8, bottom: 12),
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              TextField(
-                                  key: const ValueKey('encargo'),
-                                  controller: _encargo,
-                                  enabled: !_creando,
-                                  minLines: 1,
-                                  maxLines: 5,
-                                  maxLength: 2000,
-                                  decoration: InputDecoration(
-                                      counterText: '',
-                                      labelText: _obra == null
-                                          ? 'Qué quieres crear'
-                                          : 'Qué quieres cambiar',
-                                      hintText: _obra == null
-                                          ? widget.que.pista
-                                          : null)),
-                              const SizedBox(height: 12),
-                              if (_aviso case final a?)
-                                Padding(
-                                    padding: const EdgeInsets.only(bottom: 12),
-                                    child: Text(a,
-                                        style: TextStyle(
-                                            color: AppColors.danger,
-                                            fontWeight: FontWeight.w600))),
-                              if (_creando) ...[
-                                const LinearProgressIndicator(),
-                                Align(
-                                    alignment: Alignment.centerRight,
-                                    child: TextButton(
-                                        onPressed: _parar,
-                                        child: const Text('Parar'))),
-                              ] else
-                                Wrap(spacing: 8, children: [
-                                  ListenableBuilder(
-                                      listenable: _encargo,
-                                      builder: (_, __) => FilledButton(
-                                          onPressed:
-                                              _encargo.text.trim().isEmpty
-                                                  ? null
-                                                  : _crear,
-                                          child: Text(_obra == null
-                                              ? 'Crear'
-                                              : 'Cambiar'))),
-                                  if (widget.escritor == null)
+                // Con el teclado del teléfono abierto y escribiendo en la obra, sobra.
+                if (!pagina ||
+                    _creando ||
+                    _focoEncargo.hasFocus ||
+                    View.of(context).viewInsets.bottom == 0)
+                  ConstrainedBox(
+                      constraints:
+                          BoxConstraints(maxHeight: hueco.maxHeight * .5),
+                      child: SingleChildScrollView(
+                          padding: lado.copyWith(top: 8, bottom: 12),
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                TextField(
+                                    key: const ValueKey('encargo'),
+                                    controller: _encargo,
+                                    focusNode: _focoEncargo,
+                                    enabled: !_creando,
+                                    minLines: 1,
+                                    maxLines: 5,
+                                    maxLength: 2000,
+                                    decoration: InputDecoration(
+                                        counterText: '',
+                                        labelText: _obra == null
+                                            ? 'Qué quieres crear'
+                                            : 'Qué quieres cambiar',
+                                        hintText: _obra == null
+                                            ? widget.que.pista
+                                            : null)),
+                                const SizedBox(height: 12),
+                                if (_aviso case final a?)
+                                  Padding(
+                                      padding:
+                                          const EdgeInsets.only(bottom: 12),
+                                      child: Text(a,
+                                          style: TextStyle(
+                                              color: AppColors.danger,
+                                              fontWeight: FontWeight.w600))),
+                                if (_creando) ...[
+                                  const LinearProgressIndicator(),
+                                  Align(
+                                      alignment: Alignment.centerRight,
+                                      child: TextButton(
+                                          onPressed: _parar,
+                                          child: const Text('Parar'))),
+                                ] else
+                                  Wrap(spacing: 8, children: [
                                     ListenableBuilder(
-                                        listenable: ModelManager.instance,
-                                        builder: (_, __) => _hayModelo
-                                            ? const SizedBox()
-                                            : OutlinedButton(
-                                                onPressed: () => Navigator.push(
-                                                    context,
-                                                    MaterialPageRoute<void>(
-                                                        builder: (_) =>
-                                                            const MisModelosScreen())),
-                                                child: const Text(
-                                                    'Elegir modelo'))),
-                                ]),
-                            ]))),
+                                        listenable: _encargo,
+                                        builder: (_, __) => FilledButton(
+                                            onPressed:
+                                                _encargo.text.trim().isEmpty
+                                                    ? null
+                                                    : _crear,
+                                            child: Text(_obra == null
+                                                ? 'Crear'
+                                                : 'Cambiar'))),
+                                    if (widget.escritor == null)
+                                      ListenableBuilder(
+                                          listenable: ModelManager.instance,
+                                          builder: (_, __) => _hayModelo
+                                              ? const SizedBox()
+                                              : OutlinedButton(
+                                                  onPressed: () => Navigator.push(
+                                                      context,
+                                                      MaterialPageRoute<void>(
+                                                          builder: (_) =>
+                                                              const MisModelosScreen())),
+                                                  child: const Text(
+                                                      'Elegir modelo'))),
+                                  ]),
+                              ]))),
               ]);
             }),
           ),
         ),
       );
-}
-
-/// Una lámina a cualquier tamaño: se dibuja a 960 × 540 y se escala. La 0 es la portada.
-class LaminaVista extends StatelessWidget {
-  final Presentacion presentacion;
-  final int cual;
-  const LaminaVista(this.presentacion, this.cual, {super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final l = cual == 0 ? null : presentacion.laminas[cual - 1];
-    const tinta = Color(0xFF111111);
-    return FittedBox(
-      child: Container(
-        width: 960,
-        height: 540,
-        color: Colors.white,
-        padding: const EdgeInsets.fromLTRB(66, 40, 66, 36),
-        child: MediaQuery.withNoTextScaling(
-          child: l == null
-              ? Center(
-                  child: Text(presentacion.titulo,
-                      textAlign: TextAlign.center,
-                      maxLines: 5,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          color: tinta,
-                          fontSize: 56,
-                          height: 1.15,
-                          fontWeight: FontWeight.w700)))
-              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(l.titulo,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          color: tinta,
-                          fontSize: 38,
-                          height: 1.15,
-                          fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 24),
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (_, c) => FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.topLeft,
-                        child: SizedBox(
-                          width: c.maxWidth,
-                          child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                for (final p in l.puntos)
-                                  Padding(
-                                    padding: const EdgeInsets.only(bottom: 14),
-                                    child: Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          const Text('•  ',
-                                              style: TextStyle(
-                                                  color: tinta,
-                                                  fontSize: 26,
-                                                  height: 1.3)),
-                                          Expanded(
-                                              child: Text(p,
-                                                  style: const TextStyle(
-                                                      color: tinta,
-                                                      fontSize: 26,
-                                                      height: 1.3))),
-                                        ]),
-                                  ),
-                              ]),
-                        ),
-                      ),
-                    ),
-                  ),
-                ]),
-        ),
-      ),
-    );
-  }
-}
-
-/// A pantalla completa: toque, flechas o espacio para avanzar.
-class _Pase extends StatefulWidget {
-  final Presentacion presentacion;
-  final int desde;
-  const _Pase(this.presentacion, this.desde);
-
-  @override
-  State<_Pase> createState() => _PaseState();
-}
-
-class _PaseState extends State<_Pase> {
-  late int _i = widget.desde;
-  bool _notas = false;
-
-  void _ir(int n) => setState(
-      () => _i = (_i + n).clamp(0, widget.presentacion.laminas.length));
-
-  @override
-  Widget build(BuildContext context) {
-    final l = _i == 0 ? null : widget.presentacion.laminas[_i - 1];
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: CallbackShortcuts(
-        bindings: {
-          for (final k in [
-            LogicalKeyboardKey.arrowRight,
-            LogicalKeyboardKey.space,
-            LogicalKeyboardKey.pageDown
-          ])
-            SingleActivator(k): () => _ir(1),
-          for (final k in [
-            LogicalKeyboardKey.arrowLeft,
-            LogicalKeyboardKey.pageUp
-          ])
-            SingleActivator(k): () => _ir(-1),
-          const SingleActivator(LogicalKeyboardKey.escape): () =>
-              Navigator.maybePop(context),
-        },
-        child: Focus(
-          autofocus: true,
-          child: SafeArea(
-            child: Column(children: [
-              Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => _ir(1),
-                  onHorizontalDragEnd: (d) =>
-                      _ir((d.primaryVelocity ?? 0) > 0 ? -1 : 1),
-                  child: SizedBox.expand(
-                      child: LaminaVista(widget.presentacion, _i)),
-                ),
-              ),
-              if (_notas)
-                Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Text(
-                        (l?.notas ?? '').isEmpty
-                            ? 'Sin notas en esta lámina.'
-                            : l!.notas,
-                        style: const TextStyle(
-                            color: Colors.white, fontSize: 15))),
-              Row(children: [
-                IconButton(
-                    tooltip: 'Cerrar',
-                    color: Colors.white,
-                    onPressed: () => Navigator.pop(context),
-                    icon: const IconoLili(Icons.close)),
-                Expanded(
-                    child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton(
-                            onPressed: () => setState(() => _notas = !_notas),
-                            child: Text(_notas ? 'Ocultar notas' : 'Notas',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(color: Colors.white))))),
-                IconButton(
-                    tooltip: 'Anterior',
-                    color: Colors.white,
-                    onPressed: _i == 0 ? null : () => _ir(-1),
-                    icon: const IconoLili(Icons.chevron_left)),
-                Text('${_i + 1} / ${widget.presentacion.laminas.length + 1}',
-                    style: const TextStyle(color: Colors.white)),
-                IconButton(
-                    tooltip: 'Siguiente',
-                    color: Colors.white,
-                    onPressed: _i == widget.presentacion.laminas.length
-                        ? null
-                        : () => _ir(1),
-                    icon: const IconoLili(Icons.chevron_right)),
-              ]),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
 }

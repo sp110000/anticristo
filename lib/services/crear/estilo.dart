@@ -116,6 +116,19 @@ class Letra {
       altura: altura,
       enlace: enlace);
 
+  /// Lo que esta letra dice distinto de [b]: `sobre` al revés.
+  Letra menos(Letra b) => Letra(
+      negrita: esNegrita == b.esNegrita ? null : esNegrita,
+      cursiva: cursiva && !b.cursiva,
+      subrayado: subrayado && !b.subrayado,
+      tachado: tachado && !b.tachado,
+      color: color == b.color ? null : color ?? 0x111111,
+      resalte: resalte,
+      familia: familia == b.familia ? null : familia,
+      cuerpo: cuerpo == b.cuerpo ? null : cuerpo,
+      altura: altura,
+      enlace: enlace);
+
   List<Object?> get _todo => [
         negrita, cursiva, subrayado, tachado, color, resalte, familia,
         cuerpo, //

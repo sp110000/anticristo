@@ -28,6 +28,7 @@ const _componentes = <(String, String)>[
   ('Inter', 'assets/fonts/OFL-Inter.txt'),
   ('Instrument Sans', 'assets/fonts/OFL-InstrumentSans.txt'),
   ('Roboto', 'assets/fonts/LICENSE-Roboto.txt'),
+  ('Carlito y Liberation', 'assets/letras/OFL.txt'),
   ('JetBrains Mono', 'assets/fonts/OFL-JetBrainsMono.txt'),
 ];
 

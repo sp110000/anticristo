@@ -342,7 +342,7 @@ Uint8List guardaDocx(Documento d) {
 
 /// El índice con sus páginas ya puestas; otro programa puede actualizarlo.
 String _indice(Documento d) {
-  final m = d.maqueta(const _Mide());
+  final m = d.maqueta(const Aproximado());
   final t = [
     for (final (i, p) in d.parrafos.indexed)
       if ((p.tipo.nivel ?? 0) > 0 && !p.rico.esVacio)
@@ -364,8 +364,8 @@ String _indice(Documento d) {
 }
 
 /// Para saber en qué página cae cada título sin una pantalla: anchuras aproximadas.
-class _Mide extends Lienzo {
-  const _Mide();
+class Aproximado extends Lienzo {
+  const Aproximado();
   @override
   double ancho(String t, Letra l) =>
       t.length * (l.cuerpo ?? Lienzo.cuerpoBase) * (l.esNegrita ? .52 : .49);
@@ -805,20 +805,8 @@ Documento abreDocx(Uint8List bytes, String nombre) {
     return (Rico(t), antes, despues, indice);
   }
 
-  /// Lo que la letra tiene de más respecto a la de su tipo de párrafo.
-  Letra resta(Letra l, Letra b) => Letra(
-      negrita: l.esNegrita == b.esNegrita ? null : l.esNegrita,
-      cursiva: l.cursiva && !b.cursiva,
-      subrayado: l.subrayado,
-      tachado: l.tachado,
-      color: l.color == b.color ? null : l.color ?? 0x111111,
-      resalte: l.resalte,
-      familia: l.familia == b.familia ? null : l.familia,
-      cuerpo: l.cuerpo == b.cuerpo ? null : l.cuerpo,
-      altura: l.altura,
-      enlace: l.enlace);
   Rico quita(Rico r, Letra b) =>
-      Rico([for (final t in r.tramos) Tramo(t.t, resta(t.letra, b))]);
+      Rico([for (final t in r.tramos) Tramo(t.t, t.letra.menos(b))]);
 
   void bloques(XmlElement de) {
     for (final e in de.childElements) {

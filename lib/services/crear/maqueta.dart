@@ -69,6 +69,7 @@ class Maqueta {
   // Lo ya medido de cada párrafo y cada celda: al teclear solo se mide el que cambia.
   static final _hecho = Expando<Medido>();
   static int _version = 0;
+  static int get version => _version;
   static void olvida() => _version++;
   static final _con = Expando<int>();
 
