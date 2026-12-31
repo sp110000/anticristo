@@ -39,13 +39,12 @@ Los datos no cambian nunca por dentro: cada cambio es una obra nueva y deshacer 
 - Varias hojas, formato de celda, celdas unidas, bordes, color según el valor, listas para elegir, notas, ordenar, filtrar,
   inmovilizar, esconder, filas y columnas enteras (`A:A`, `2:5`) y nueve tipos de gráfico.
 - Al abrir un `.xlsx`, una fórmula que no sabemos calcular se queda con el valor que tenía, y se avisa.
-  Una hoja llega a 1.048.576 filas y 16.384 columnas (hasta `XFD`), lo que admite el archivo.
+  Una hoja mide 20.000 filas y 256 columnas (`maxFilasHoja`, `maxColumnasHoja`), por decisión del propietario. El almacén
+  aguanta el máximo del formato (1.048.576 × 16.384, probado): si hace falta más, basta con subir esas dos cifras.
 - **Cómo se guarda** (`rejilla.dart`): los textos, solo donde los hay y en bloques de 1.024 filas; formatos, listas, anchos, altos
   y filas escondidas, por tramos iguales. Dar formato a una columna entera cuesta lo mismo que a una celda, y cada cambio
   comparte con la hoja anterior todo lo que no toca. No recorras `Zona.celdas` de algo que pueda ser una columna entera:
   `Hoja.escritas` da solo lo que tiene algo. Prueba: `test/hoja_grande_test.dart`; con `HOJA_TIEMPOS=1` enseña lo que tarda.
-- Con un millón de filas y tres columnas, en el contenedor: abrir 6,5 s, guardar 7,9 s, sumar una columna entera 1,1 s la
-  primera vez y 0,5 s tras cada cambio. En Chromium, abrir unos 13 s. Mientras abre o guarda, la pantalla espera.
 - No tiene tablas dinámicas, macros ni imágenes dentro de la hoja.
 
 ## Documentos

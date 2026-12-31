@@ -96,7 +96,7 @@ class EditorHojaState extends State<EditorHoja> {
   Sitios get _y => _hoja.sitiosFilas;
 
   /// Hasta dónde deja mover la barra, en puntos de la hoja. Crece al acercarse: con
-  /// un millón de filas desde el principio, un dedo de barra serían miles.
+  /// todas las filas desde el principio, un dedo de barra serían miles.
   double _finX = 0, _finY = 0;
 
   Libro get _libro => widget.libro;

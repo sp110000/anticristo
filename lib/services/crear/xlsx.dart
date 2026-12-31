@@ -813,7 +813,7 @@ void _escribeCeldas(
 
 String _ancho(double w) => ((w - 5) / 7).toStringAsFixed(2);
 
-/// La hoja sin sus celdas, que van aparte: un millón de filas no cabe en memoria como árbol.
+/// La hoja sin sus celdas, que van aparte: una hoja llena no cabe en memoria como árbol.
 (XmlElement?, String) _sinDatos(String t) {
   var datos = '';
   final m = RegExp(r'<((?:\w+:)?)sheetData(?:\s[^>]*)?(/?)>').firstMatch(t);

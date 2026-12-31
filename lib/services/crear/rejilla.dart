@@ -3,7 +3,7 @@
 //
 // lib/services/crear/rejilla.dart
 //
-// Cómo se guarda una hoja de más de un millón de filas sin que pese: los textos, solo
+// Cómo se guarda una hoja grande sin que pese: los textos, solo
 // donde los hay ([Celdas]); lo que se repite, por tramos ([Tramos] y [Capa]). Nada
 // cambia en su sitio: cada cambio da otra hoja que comparte con la anterior lo que no
 // se ha tocado, y así deshacer no cuesta memoria.
@@ -612,7 +612,7 @@ class Zona {
   Zona dentroDe(Zona o) => Zona(math.max(f1, o.f1), math.max(c1, o.c1),
       math.min(f2, o.f2), math.min(c2, o.c2));
 
-  /// Una a una. Una columna entera son más de un millón: para lo escrito, `Hoja.escritas`.
+  /// Una a una. Una columna entera son muchas: para lo escrito, `Hoja.escritas`.
   Iterable<(int, int)> get celdas sync* {
     for (var f = f1; f <= f2; f++) {
       for (var c = c1; c <= c2; c++) {
@@ -631,13 +631,16 @@ class Zona {
       : deFilas && !deColumnas
           ? '${f1 + 1}:${f2 + 1}'
           : texto;
+
+  /// Una zona escrita, recortada a la hoja. `null` si no es una o cae fuera.
   static Zona? lee(String s) {
     final n = Nodo.lee(s.replaceAll(r'$', ''));
-    return switch (n) {
+    final z = switch (n) {
       Ref r => Zona.celda(r.fila, r.columna),
       Rango r => Zona.entre(r.a.fila, r.a.columna, r.b.fila, r.b.columna),
       _ => null
     };
+    return z != null && z.toca(toda) ? z.dentroDe(toda) : null;
   }
 
   @override

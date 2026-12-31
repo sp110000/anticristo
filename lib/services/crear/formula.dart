@@ -28,8 +28,12 @@ class ErrorHoja {
   String toString() => texto;
 }
 
-/// Hasta XFD1048576, lo que admite el archivo.
-const maxFilasHoja = 1048576, maxColumnasHoja = 16384;
+/// Lo que mide una hoja.
+const maxFilasHoja = 20000, maxColumnasHoja = 256;
+
+/// Lo que puede citar un archivo. Más allá de la hoja no hay nada, pero una fórmula
+/// que lo nombra se entiende: `A1:A1048576` es la columna entera.
+const maxFilasArchivo = 1048576, maxColumnasArchivo = 16384;
 
 String letraColumna(int c) {
   var r = '';
@@ -206,7 +210,7 @@ class Rango extends Nodo {
       a.columna == 0 &&
       b.columna == maxColumnasHoja - 1;
 
-  /// Todos, por filas. Las filas vacías del final no van: en «A:A» serían un millón.
+  /// Todos, por filas. Las filas vacías del final no van: en «A:A» son casi todas.
   List<Object?> valores(Lector celda) {
     final r = <Object?>[];
     final f1 = math.min(fila + alto, celda.hasta(a.hoja).$1) - 1;
@@ -460,7 +464,7 @@ class _Lectura {
     final m = _casa(_ref);
     if (m == null) return null;
     final f = int.parse(m[4]!) - 1, c = columnaDe(m[2]!);
-    if (f >= maxFilasHoja || c >= maxColumnasHoja) {
+    if (f >= maxFilasArchivo || c >= maxColumnasArchivo) {
       i = antes;
       return null;
     }
@@ -517,7 +521,15 @@ class _Lectura {
       if (!_hay(':')) return a.deHoja(h);
       final b = _referencia();
       if (b == null) throw const FormatException();
-      return Rango(a.deHoja(h), b.deHoja(h));
+      // Hasta la última fila o columna del archivo: es la fila o la columna entera.
+      final abajo = a.fila == 0 && b.fila == maxFilasArchivo - 1,
+          lado = a.columna == 0 && b.columna == maxColumnasArchivo - 1;
+      Ref r(Ref x, bool fin) => Ref(abajo && fin ? maxFilasHoja - 1 : x.fila,
+          lado && fin ? maxColumnasHoja - 1 : x.columna,
+          filaFija: abajo || x.filaFija,
+          columnaFija: lado || x.columnaFija,
+          hoja: h);
+      return Rango(r(a, false), r(b, true));
     }
     // «A:C», columnas enteras.
     if (_casa(RegExp(r'(\$?)([A-Za-z]{1,3}):(\$?)([A-Za-z]{1,3})(?![\w(.])'))

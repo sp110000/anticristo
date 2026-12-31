@@ -49,12 +49,12 @@ void main() {
       await tecla(LogicalKeyboardKey.arrowDown, ctrl: true);
       expect(e().seleccion.texto, 'A100');
       await tecla(LogicalKeyboardKey.arrowDown, ctrl: true);
-      expect(e().seleccion.texto, 'A1048576');
+      expect(e().seleccion.texto, 'A20000');
       await tecla(LogicalKeyboardKey.arrowRight, ctrl: true);
-      expect(e().seleccion.texto, 'XFD1048576');
+      expect(e().seleccion.texto, 'IV20000');
       // Está a la vista: se toca, y se escribe.
       await toca(e().centroDe(maxFilasHoja - 2, maxColumnasHoja - 1));
-      expect(e().seleccion.texto, 'XFD1048575');
+      expect(e().seleccion.texto, 'IV19999');
       await t.enterText(find.byKey(const ValueKey('celda')), '=SUMA(A:A)');
       await tecla(LogicalKeyboardKey.arrowDown);
       expect(libro.hoja.valor(maxFilasHoja - 2, maxColumnasHoja - 1), 5050.0);
