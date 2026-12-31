@@ -1,0 +1,27 @@
+[package]
+name = "lili_pdf_nucleo"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+hayro = "=0.10.0"
+hayro-interpret = "=0.10.0"
+hayro-syntax = "=0.10.0"
+hayro-cmap = "=0.1.2"
+kurbo = "0.13"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = "debuginfo"
+# `unwind`: un fallo dentro del lector se convierte en un error, no cierra la app.
+panic = "unwind"
+
+# Copia con un añadido: vendor/hayro-font/LILI.md.
+[patch.crates-io]
+hayro-font = { path = "vendor/hayro-font" }

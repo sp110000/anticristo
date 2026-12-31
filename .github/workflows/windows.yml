@@ -62,6 +62,7 @@ jobs:
         env:
           VLLM_VULKAN: '1' # módulo ggml-vulkan (se usa solo si el usuario activa la GPU)
           VLLM_IMAGENES: '1' # lili_imagen.dll (crear imágenes)
+          LILI_PDF_OBLIGATORIO: '1' # lector de PDF: exige Rust
           VLLM_EP_BASE: 'C:/vk' # rutas cortas para vulkan-shaders-gen (MAX_PATH)
           CMAKE_POLICY_VERSION_MINIMUM: '3.5'
         run: flutter build windows --release
@@ -73,6 +74,7 @@ jobs:
           Get-ChildItem $out
           if (-not (Test-Path "$out/lili_llm.dll")) { throw "Falta lili_llm.dll en el bundle" }
           if (-not (Test-Path "$out/lili_imagen.dll")) { throw "Falta lili_imagen.dll en el bundle" }
+          if (-not (Test-Path "$out/lili_pdf.dll")) { throw "Falta lili_pdf.dll en el bundle" }
           # Todo dentro de una carpeta «lili» (igual que la release).
           Copy-Item -Recurse $out "lili"
           Compress-Archive -Path "lili" -DestinationPath lili-windows-x64.zip

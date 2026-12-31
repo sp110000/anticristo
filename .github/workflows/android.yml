@@ -42,6 +42,8 @@ jobs:
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" > /dev/null
       - run: flutter pub get --enforce-lockfile
       - run: flutter build apk --release --target-platform android-arm64
+        env:
+          LILI_PDF_OBLIGATORIO: '1' # sin Rust, el fallo se ve aquí y no en el teléfono
       - uses: actions/upload-artifact@v4
         with:
           name: apk-de-prueba

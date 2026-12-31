@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Compila LILI para macOS (Apple Silicon) con su motor: llama.cpp con Metal y
-# QuickJS. Hace falta un Mac con Xcode, CMake y el Flutter de CLAUDE.md.
+# QuickJS. Hace falta un Mac con Xcode, CMake, Rust y el Flutter de CLAUDE.md.
 #
 #   bash scripts/build_macos.sh          → build/macos/lili-macos-arm64.zip
 #
@@ -18,11 +18,14 @@ cmake -S packages/lili_llm/src -B build/motor "${opciones[@]}" \
 cmake --build build/motor --target lili_llm ggml-metal-lib -j "$(sysctl -n hw.ncpu)"
 cmake -S packages/lili_js/src -B build/js "${opciones[@]}"
 cmake --build build/js --target lili_js -j "$(sysctl -n hw.ncpu)"
+# Lector de PDF: necesita Rust (https://rustup.rs).
+LILI_PDF_OBLIGATORIO=1 cmake -S packages/lili_pdf/src -B build/pdf "${opciones[@]}"
+cmake --build build/pdf --target lili_pdf
 [ "${1:-}" = solo-motor ] && exit 0
 
 flutter build macos --release
 app=$(ls -d build/macos/Build/Products/Release/*.app)
-for l in build/motor/liblili_llm.dylib build/js/liblili_js.dylib; do
+for l in build/motor/liblili_llm.dylib build/js/liblili_js.dylib build/pdf/liblili_pdf.dylib; do
   cp "$l" "$app/Contents/Frameworks/"
   # Nada de rutas del equipo donde se compiló.
   install_name_tool -id "@rpath/$(basename "$l")" "$app/Contents/Frameworks/$(basename "$l")"

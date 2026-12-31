@@ -45,9 +45,16 @@ jobs:
           cmake -S packages/lili_js/src -B /tmp/js -DCMAKE_BUILD_TYPE=Release
           cmake --build /tmp/js -j 3
           test -s /tmp/js/liblili_js.so
+      - name: Lector de PDF (Rust)
+        run: |
+          cargo test --release --locked --lib --manifest-path packages/lili_pdf/rust/Cargo.toml --target-dir /tmp/pdf-pruebas
+          LILI_PDF_OBLIGATORIO=1 cmake -S packages/lili_pdf/src -B /tmp/pdf -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/pdf
+          test -s /tmp/pdf/liblili_pdf.so
       - run: flutter test
         env:
           LILI_JS_LIB: /tmp/js/liblili_js.so
+          LILI_PDF_LIB: /tmp/pdf/liblili_pdf.so
 
   web:
     name: Web y motor (e2e)

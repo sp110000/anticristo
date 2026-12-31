@@ -16,6 +16,8 @@ Los textos completos están en assets/licencias/ y en la aplicación
   · OpenCode (partes) ........... MIT          (c) 2025 opencode
   · Visual Studio Code (partes) .. MIT          (c) Microsoft Corporation
   · stable-diffusion.cpp ......... MIT          (c) 2023 leejet
+  · hayro (lector de PDF) ........ MIT          (c) Laurenz Stampfl
+    y sus dependencias en Rust:  ver assets/licencias/lili_pdf.txt
   · Instrument Sans .............. SIL OFL 1.1
   · Roboto ....................... Apache 2.0   (c) Google LLC
   · Flutter y paquetes de pub .... BSD-3, MIT, Apache 2.0 (ver la app)

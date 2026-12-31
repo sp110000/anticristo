@@ -22,6 +22,7 @@ const _componentes = <(String, String)>[
   ('multilingual-e5-small', 'assets/licencias/multilingual-e5-small.txt'),
   ('OpenCode (edición y parches)', 'assets/licencias/opencode.txt'),
   ('Visual Studio Code (diferencias, fusión y búsqueda)', 'assets/licencias/vscode.txt'),
+  ('Lector de PDF (hayro y otros)', 'assets/licencias/lili_pdf.txt'),
   ('stable-diffusion.cpp', 'assets/licencias/stable-diffusion.cpp.txt'),
   ('Vulnerabilidades conocidas (OSV)', 'assets/licencias/osv.txt'),
   ('Inter', 'assets/fonts/OFL-Inter.txt'),

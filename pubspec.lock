@@ -525,6 +525,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  lili_pdf:
+    dependency: "direct main"
+    description:
+      path: "packages/lili_pdf"
+      relative: true
+    source: path
+    version: "0.1.0"
   lints:
     dependency: transitive
     description:

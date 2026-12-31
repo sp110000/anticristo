@@ -10,6 +10,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Comprobar un modelo recién descargado es unas diez veces más rápido y ya no se hace en el hilo de la pantalla.
 - Documentos: la búsqueda por significado abre y compara antes, y los vectores ocupan cinco veces menos. La base se convierte sola al abrir la app.
 - Hojas de cálculo: las hojas largas con sumas acumuladas se calculan más de diez veces antes.
+- Documentos, en las apps de Android, Windows, macOS y Linux: los PDF se leen unas doce veces más rápido y con menos fallos. Abre muchos que antes daban error y acierta más con acentos, fórmulas, árabe, hebreo, texto girado y formularios rellenos. En Linux ya se ven las páginas y se leen los escaneados en cualquier formato.
 - La firma bajo Ajustes es ahora «Hecho con ☕ por @sp110000», con la misma taza.
 
 ## [1.26.1] - 2026-12-31

@@ -34,6 +34,7 @@ simulador (`27`).
 | Leer imágenes | PaddleOCR-VL en GGUF, opcional; si no, ML Kit en Android e iOS y Tesseract en la web |
 | Crear imágenes | stable-diffusion.cpp sobre el mismo ggml |
 | JavaScript aislado | QuickJS (`packages/lili_js`) |
+| Lectura de PDF | `packages/lili_pdf` (Rust); pdf.js en web; syncfusion en iOS |
 
 Las versiones exactas están en `pubspec.lock`, que se versiona.
 

@@ -10,6 +10,7 @@ list(APPEND FLUTTER_FFI_PLUGIN_LIST
   jni
   lili_js
   lili_llm
+  lili_pdf
 )
 
 set(PLUGIN_BUNDLED_LIBRARIES)

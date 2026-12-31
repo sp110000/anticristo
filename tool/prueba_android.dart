@@ -8,9 +8,11 @@
 //   flutter build apk --release -t tool/prueba_android.dart
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:lili_js/lili_js.dart';
+import 'package:lili_pdf/lili_pdf.dart';
 import 'package:flutter/widgets.dart';
 import 'package:lili/main.dart' as app;
 import 'package:lili/services/llm_engine.dart';
@@ -20,6 +22,15 @@ import 'package:lili/services/storage/model_file_ref.dart';
 import 'package:lili/services/uso_modelo.dart';
 
 const _modelo = '/data/local/tmp/m.gguf';
+
+// Sin tabla de referencias: el lector la reconstruye.
+const _pdf = '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n'
+    '2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n'
+    '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Contents 4 0 R'
+    '/Resources<</Font<</F 5 0 R>>>>>>endobj\n'
+    '4 0 obj<</Length 40>>stream\nBT /F 12 Tf 20 100 Td (Hola LILI) Tj ET   \nendstream endobj\n'
+    '5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n'
+    'trailer<</Root 1 0 R>>\n%%EOF';
 
 // ignore: avoid_print
 void _di(String que) => print('PRUEBA $que');
@@ -31,6 +42,10 @@ Future<void> main() async {
   try {
     await Future<void>.delayed(const Duration(seconds: 5));
     _di('js ${versionJs()}');
+    if (!lectorPdfDisponible) throw StateError('falta el lector de PDF');
+    final hoja = (await leerPdf(ascii.encode(_pdf))).single;
+    _di('pdf ${hoja.textos}');
+    if (hoja.textos.join(' ') != 'Hola LILI') throw StateError('el PDF se lee mal');
     final m = ModelManager.instance;
     await m.importAndLoadModel(ModelFileRef(
         token: _modelo, fileName: 'm.gguf', sizeBytes: await File(_modelo).length()));

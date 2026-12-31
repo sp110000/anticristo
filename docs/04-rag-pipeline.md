@@ -32,6 +32,10 @@ flowchart LR
 Todos devuelven bloques (`bloque.dart`) con su página o lugar. `pdf_imagenes.dart`
 saca las imágenes de un PDF sin rasterizarlo.
 
+Las palabras de un PDF, con su posición, cuerpo y negrita, las da `lib/services/pdf/`:
+`packages/lili_pdf` (Rust) en Android, Windows, Linux y macOS; pdf.js en web; syncfusion en
+iOS y de reserva. Por qué ese lector: `docs/33-rendimiento.md`.
+
 ### Imágenes y páginas escaneadas
 
 `ProcesadorDocumentos.lectorImagenes` decide quién las lee:
@@ -98,6 +102,8 @@ página (`documento_screen.dart`).
 
 - Una página escaneada que mezcla texto y tabla se lee como texto: se pierden las
   columnas de la tabla.
-- PDF con imágenes CCITT, JBIG2 o JPEG 2000: solo se leen donde hay rasterizador (no
-  en Linux).
+- PDF con imágenes CCITT, JBIG2 o JPEG 2000: se dibuja la página entera y se lee como
+  escaneada. En Linux la dibuja `lili_pdf`; en las demás, `pdfx`.
+- En árabe y hebreo cada palabra sale bien, pero las de un renglón van de izquierda a
+  derecha (`pdf_maquetacion.dart` las ordena por posición). Para buscar no importa.
 - `.doc`, `.xls` y `.ppt` antiguos: se pide guardarlos en el formato nuevo.

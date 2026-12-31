@@ -11,6 +11,7 @@ on:
       - 'macos/**'
       - 'packages/lili_llm/**'
       - 'packages/lili_js/**'
+      - 'packages/lili_pdf/**'
       - 'scripts/build_macos.sh'
       - '.github/workflows/macos.yml'
 permissions:
@@ -40,12 +41,13 @@ jobs:
         env:
           LILI_LLM_LIB: ${{ github.workspace }}/build/motor/liblili_llm.dylib
           LILI_JS_LIB: ${{ github.workspace }}/build/js/liblili_js.dylib
+          LILI_PDF_LIB: ${{ github.workspace }}/build/pdf/liblili_pdf.dylib
           LILI_TEST_MODEL: /tmp/m.gguf
         run: |
           # Los programas de la GPU se buscan en la app o junto al ejecutable.
           cp build/motor/bin/default.metallib "$(dirname "$(find "$FLUTTER_ROOT" -name flutter_tester -type f | head -1)")/"
           flutter test packages/lili_llm/test/llama_e2e_test.dart packages/lili_llm/test/candidatos_e2e_test.dart test/llama_cpp_engine_test.dart packages/lili_llm/test/huella_test.dart \
-            test/device_info_test.dart test/js_local_test.dart
+            test/device_info_test.dart test/js_local_test.dart test/documentos/lector_pdf_test.dart
           LILI_GPU_TRAZA=1 LILI_TEST_GPU=debil flutter test packages/lili_llm/test/gpu_e2e_test.dart
       - name: Compilar la app
         run: bash scripts/build_macos.sh

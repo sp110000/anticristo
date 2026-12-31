@@ -8,6 +8,7 @@ Cada fichero empieza con un comentario que dice para qué sirve; aquí solo va e
 | `bin/lili_code.dart` | La orden `lili-code` |
 | `packages/lili_llm/` | Motor nativo: llama.cpp (sin tocar), nuestra capa en C++ y su puente a Dart. También imágenes |
 | `packages/lili_js/` | QuickJS para ejecutar JavaScript aislado |
+| `packages/lili_pdf/` | Lector de PDF en Rust |
 | `packages/lili_cuerpo/` | Robots y vehículos en simulador, fuera de la app |
 | `third_party/fllama/` | Motor de iOS, con un arreglo nuestro |
 | `web/` | Página, wllama, pdf.js, lector de imágenes y herramientas de Code para el navegador |
