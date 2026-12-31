@@ -57,8 +57,12 @@ class Zona {
   }
 
   @override
-  bool operator ==(Object o) =>
-      o is Zona && f1 == o.f1 && c1 == o.c1 && f2 == o.f2 && c2 == o.c2;
+  bool operator ==(Object other) =>
+      other is Zona &&
+      f1 == other.f1 &&
+      c1 == other.c1 &&
+      f2 == other.f2 &&
+      c2 == other.c2;
   @override
   int get hashCode => Object.hash(f1, c1, f2, c2);
 }
@@ -118,9 +122,9 @@ class FormatoCelda {
         colorBorde
       ];
   @override
-  bool operator ==(Object o) {
-    if (o is! FormatoCelda) return false;
-    final a = _todo, b = o._todo;
+  bool operator ==(Object other) {
+    if (other is! FormatoCelda) return false;
+    final a = _todo, b = other._todo;
     for (var i = 0; i < a.length; i++) {
       if (a[i] != b[i]) return false;
     }
@@ -833,6 +837,14 @@ ${GramaticaCode.pienso}
       uniones.where((z) => z.tiene(f, c)).firstOrNull;
 
   /// Los datos de un gráfico de esta hoja.
+  late final _tapadas = () {
+    final v = filasVistas.toSet();
+    return {
+      for (var f = 0; f < filas; f++)
+        if (!v.contains(f)) f
+    };
+  }();
+
   Grafico graficoDe(GraficoHoja g) {
     final z = g.datos, t = g.enFilas;
     // (a, b): a recorre las categorías; b, las series.
@@ -845,14 +857,20 @@ ${GramaticaCode.pienso}
     }
 
     final a0 = a1 + (g.cabecera ? 1 : 0), b0 = b1 + (g.categorias ? 1 : 0);
+    // Lo escondido o filtrado no cuenta.
+    final fuera = t ? columnasOcultas : _tapadas;
+    final cuales = [
+      for (var a = a0; a <= a2; a++)
+        if (!fuera.contains(a)) a
+    ];
     return g.estilo.con(categorias: [
-      for (var a = a0; a <= a2; a++) g.categorias ? ve(a, b1) : '${a - a0 + 1}'
+      for (final a in cuales) g.categorias ? ve(a, b1) : '${a - a0 + 1}'
     ], series: [
       for (var b = b0; b <= b2; b++)
         Serie(
             g.cabecera && ve(a1, b).isNotEmpty ? ve(a1, b) : 'Serie ${b - b0 + 1}',
             [
-              for (var a = a0; a <= a2; a++)
+              for (final a in cuales)
                 switch (valor(en(a, b).$1, en(a, b).$2)) { double d => d, _ => null }
             ],
             b - b0 < g.estilo.series.length ? g.estilo.series[b - b0].color : null)
@@ -874,8 +892,10 @@ ${GramaticaCode.pienso}
     return (n * 7.6 + 22).clamp(88.0, 300.0);
   }
 
+  late final _conFormato = {for (final k in formatos.keys) k ~/ maxColumnasHoja};
   double altoDe(int f) {
     if (altos[f] case final a?) return a;
+    if (!_conFormato.contains(f)) return 28;
     var r = 28.0;
     for (var c = 0; c < columnas; c++) {
       final fo = formatos[clave(f, c)];

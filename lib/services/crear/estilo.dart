@@ -119,9 +119,9 @@ class Letra {
         altura, enlace
       ];
   @override
-  bool operator ==(Object o) {
-    if (o is! Letra) return false;
-    final a = _todo, b = o._todo;
+  bool operator ==(Object other) {
+    if (other is! Letra) return false;
+    final a = _todo, b = other._todo;
     for (var i = 0; i < a.length; i++) {
       if (a[i] != b[i]) return false;
     }

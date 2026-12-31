@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lili/screens/crear_screen.dart';
 import 'package:lili/services/crear/documento.dart';
+import 'package:lili/services/crear/hoja.dart';
 import 'package:lili/widgets/crear/editor_documento.dart';
 import 'package:lili/widgets/crear/editor_hoja.dart';
 import 'package:lili/widgets/inicio_acciones.dart';
@@ -122,10 +124,37 @@ void main() {
       (t) async {
     await monta(
         t, Creacion.hoja, () => const Stream.empty(), const Size(1100, 800));
+    String? portapapeles;
+    t.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (m) async {
+      if (m.method == 'Clipboard.setData') {
+        portapapeles = (m.arguments as Map)['text'] as String;
+      }
+      return m.method == 'Clipboard.getData' ? {'text': portapapeles} : null;
+    });
+    addTearDown(() => t.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null));
     await t.tap(find.text('Empezar en blanco'));
     await t.pump();
-    final barra = find.descendant(
-        of: find.byType(EditorHoja), matching: find.byType(TextField));
+    final barra = find.byKey(const ValueKey('celda'));
+    EditorHojaState e() => t.state(find.byType(EditorHoja));
+    Hoja h() => t.widget<EditorHoja>(find.byType(EditorHoja)).hoja;
+    Future<void> toca(int f, int c) async {
+      await t.tapAt(e().centroDe(f, c), kind: PointerDeviceKind.mouse);
+      await t.pump(const Duration(milliseconds: 400));
+    }
+
+    Future<void> tecla(LogicalKeyboardKey k,
+        {bool ctrl = false, bool may = false}) async {
+      if (ctrl) await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      if (may) await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await t.sendKeyEvent(k);
+      if (may) await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      if (ctrl) await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await t.pump();
+      await t.pump();
+    }
+
     Future<void> pon(String x) async {
       await t.enterText(barra, x);
       await t.testTextInput.receiveAction(TextInputAction.done);
@@ -133,30 +162,65 @@ void main() {
       await t.pump();
     }
 
-    await t.tap(find.bySemanticsLabel('B1: vacía'));
-    await t.pump();
+    await toca(0, 1);
     for (final x in ['Precio', '2,50 €', '4 €']) {
       await pon(x);
     }
     // Tocar una celda mientras se escribe una fórmula pone su nombre.
     await t.enterText(barra, '=B2+');
-    await t.tap(find.bySemanticsLabel('B3: 4 €'));
-    await t.pump();
+    await toca(2, 1);
     expect(t.widget<TextField>(barra).controller!.text, '=B2+B3');
-    await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await t.testTextInput.receiveAction(TextInputAction.done);
     await t.pump();
     await t.pump();
-    expect(find.text('6,50 €'), findsOneWidget);
-    await t.tap(find.bySemanticsLabel('B2: 2,50 €'));
+    expect(h().visto(3, 1), '6,50 €');
+    // Elegir varias con el teclado: el pie dice cuánto suman, y la negrita va a todas.
+    await toca(1, 1);
+    await tecla(LogicalKeyboardKey.arrowDown, may: true);
+    expect(e().seleccion.texto, 'B2:B3');
+    expect(find.textContaining('Suma: 6,50 €'), findsOneWidget);
+    await t.tap(find.byTooltip('Negrita'));
     await t.pump();
-    await t.tap(find.byTooltip('Filas y columnas'));
+    expect(h().formato(2, 1).letra.esNegrita, isTrue);
+    await tecla(LogicalKeyboardKey.keyC, ctrl: true);
+    await toca(1, 2);
+    await tecla(LogicalKeyboardKey.keyV, ctrl: true);
     await t.pumpAndSettle();
-    await t.tap(find.text('Borrar esta fila'));
+    expect(h().visto(2, 2), '4 €');
+    // Lo copiado en otro programa entra en sus celdas.
+    portapapeles = 'a\tb\n1\t2\n';
+    await toca(5, 0);
+    await tecla(LogicalKeyboardKey.keyV, ctrl: true);
     await t.pumpAndSettle();
-    expect(find.text('#¡REF!'), findsOneWidget);
+    expect(h().valor(6, 1), 2.0);
+    await toca(2, 2);
+    await tecla(LogicalKeyboardKey.delete);
+    expect(h().visto(2, 2), '');
+    // Quitar una fila que se usa.
+    await toca(1, 1);
+    await t.tap(find.text('Editar'));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Borrar las filas elegidas'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Borrar las filas elegidas'));
+    await t.pumpAndSettle();
+    expect(h().visto(2, 1), '#¡REF!');
     await t.tap(find.byTooltip('Deshacer'));
     await t.pump();
-    expect(find.text('6,50 €'), findsOneWidget);
+    expect(h().visto(3, 1), '6,50 €');
+    await t.tap(find.byTooltip('Rehacer'));
+    await t.pump();
+    expect(h().visto(2, 1), '#¡REF!');
+    // Arrastrar elige; otra hoja, y volver.
+    final g = await t.startGesture(e().centroDe(0, 0),
+        kind: PointerDeviceKind.mouse);
+    await g.moveTo(e().centroDe(3, 2));
+    await g.up();
+    await t.pump();
+    expect(e().seleccion.texto, 'A1:C4');
+    await t.tap(find.byTooltip('Hoja nueva'));
+    await t.pump();
+    expect(h().usada, isNull);
     expect(t.takeException(), isNull);
   });
 

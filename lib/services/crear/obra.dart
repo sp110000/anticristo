@@ -6,6 +6,7 @@
 // Lo que se crea en LILI: un guion de texto que escribe el modelo y edita la
 // persona, y los archivos en que se guarda.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -15,7 +16,7 @@ import 'package:archive/archive.dart';
 typedef Formato = ({
   String extension,
   String boton,
-  Uint8List Function() bytes
+  FutureOr<Uint8List> Function() bytes
 });
 
 abstract class Obra {

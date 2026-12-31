@@ -486,6 +486,139 @@ class _Trazo extends CustomPainter {
       case Icons.troubleshoot_outlined:
         aro(12, 12, 9);
         linea([6, 12, 9, 12, 11, 8 - t, 13.5, 16 + t, 15, 12, 18, 12]);
+      case Icons.format_align_left ||
+            Icons.format_align_center ||
+            Icons.format_align_right ||
+            Icons.format_align_justify:
+        for (final (i, y) in const [5.0, 9.7, 14.4, 19.0].indexed) {
+          final w = tipo == Icons.format_align_justify || i.isEven ? 16.0 : 10 + 2 * t;
+          final x = tipo == Icons.format_align_left
+              ? 4.0
+              : tipo == Icons.format_align_right
+                  ? 20 - w
+                  : 12 - w / 2;
+          linea([x, y, x + w, y]);
+        }
+      case Icons.format_list_bulleted || Icons.format_list_numbered:
+        for (final (i, y) in const [6.0, 12.0, 18.0].indexed) {
+          if (tipo == Icons.format_list_bulleted) {
+            aro(5, y, 1.1);
+          } else {
+            linea(i == 0 ? [4, y - 1, 5.2, y - 2, 5.2, y + 2] : [3.8, y - 2, 6, y - 2, 4, y + 2, 6.2, y + 2]);
+          }
+          linea([10, y, 20 + t, y]);
+        }
+      case Icons.format_indent_increase || Icons.format_indent_decrease:
+        linea([4, 5, 20, 5]);
+        linea([12, 10, 20, 10]);
+        linea([12, 14, 20, 14]);
+        linea([4, 19, 20, 19]);
+        final d = tipo == Icons.format_indent_increase;
+        linea(d ? [4 + t, 9, 8 + t, 12, 4 + t, 15] : [8 - t, 9, 4 - t, 12, 8 - t, 15]);
+      case Icons.format_line_spacing:
+        linea([3, 7 - t, 5.5, 4 - t, 8, 7 - t]);
+        linea([5.5, 4 - t, 5.5, 20 + t]);
+        linea([3, 17 + t, 5.5, 20 + t, 8, 17 + t]);
+        for (final y in const [6.0, 12.0, 18.0]) {
+          linea([12, y, 21, y]);
+        }
+      case Icons.format_color_fill:
+        girar(-.2);
+        linea([11, 3, 18, 10, 10, 18, 3, 11, 11, 3]);
+        linea([3, 11, 18, 10]);
+        linea([20.5, 14, 19.5, 17 + t, 21.5, 17 + t, 20.5, 14]);
+      case Icons.border_all:
+        caja(4, 4, 16, 16, 1);
+        linea([12, 4, 12, 20]);
+        linea([4, 12, 20, 12]);
+      case Icons.call_merge:
+        caja(3, 5, 18, 14, 1);
+        linea([6, 12, 10 + t, 12]);
+        linea([8 + t, 10, 10 + t, 12, 8 + t, 14]);
+        linea([18, 12, 14 - t, 12]);
+        linea([16 - t, 10, 14 - t, 12, 16 - t, 14]);
+      case Icons.wrap_text:
+        linea([4, 6, 20, 6]);
+        linea([4, 18, 9, 18]);
+        c.drawPath(
+            Path()
+              ..moveTo(4, 12)
+              ..lineTo(17, 12)
+              ..cubicTo(22, 12, 22, 18, 17, 18)
+              ..lineTo(13 - t, 18),
+            p);
+        linea([15 - t, 15.5, 12.5 - t, 18, 15 - t, 20.5]);
+      case Icons.filter_alt_outlined:
+        linea([4, 5, 20, 5, 14, 12.5, 14, 19 + t, 10, 17, 10, 12.5, 4, 5]);
+      case Icons.sort_by_alpha || Icons.sort:
+        for (final (i, y) in const [6.0, 12.0, 18.0].indexed) {
+          linea([4, y, 14 - i * 4, y]);
+        }
+        linea([18, 5, 18, 19 + t]);
+        linea([15.5, 16 + t, 18, 19 + t, 20.5, 16 + t]);
+      case Icons.insert_chart_outlined || Icons.bar_chart:
+        linea([4, 4, 4, 20, 21, 20]);
+        caja(7.5, 12 - t, 3, 8 + t, .5);
+        caja(12.5, 7, 3, 13, .5);
+        caja(17.5, 10 - 2 * t, 3, 10 + 2 * t, .5);
+      case Icons.functions:
+        linea([18, 7, 18, 4, 6, 4, 13 + t, 12, 6, 20, 18, 20, 18, 17]);
+      case Icons.picture_as_pdf_outlined || Icons.print_outlined:
+        linea([7, 9, 7, 3, 17, 3, 17, 9]);
+        caja(3, 9, 18, 8, 2);
+        caja(7, 14, 10, 7 + t, .5);
+      case Icons.category_outlined:
+        aro(7.5, 16.5, 4);
+        caja(13.5, 13, 7, 7, 1);
+        linea([12, 3 - t, 16.5, 10, 7.5, 10, 12, 3 - t]);
+      case Icons.text_fields:
+        linea([4, 7, 4, 4, 20, 4, 20, 7]);
+        linea([12, 4, 12, 20]);
+        linea([9 - t, 20, 15 + t, 20]);
+      case Icons.content_cut:
+        girar(.2);
+        aro(6.5, 18, 2.5);
+        aro(17.5, 18, 2.5);
+        linea([8, 16, 16.5, 3]);
+        linea([16, 16, 7.5, 3]);
+      case Icons.content_paste:
+        caja(4, 5, 16, 16, 2);
+        caja(8, 2.5 - t, 8, 5, 1.5);
+        linea([8, 12, 16, 12]);
+        linea([8, 16, 13, 16]);
+      case Icons.flip_to_front || Icons.flip_to_back:
+        final f = tipo == Icons.flip_to_front;
+        caja(f ? 9 - t : 3, f ? 9 - t : 3, 12, 12, 1);
+        linea(f ? [6, 15, 3, 15, 3, 3, 15, 3, 15, 6] : [18, 9, 21, 9, 21, 21, 9, 21, 9, 18]);
+      case Icons.border_outer || Icons.crop_square:
+        caja(4, 4, 16, 16, 1);
+      case Icons.palette_outlined:
+        aro(12, 12, 9);
+        aro(8, 10, 1.1 + t * .3);
+        aro(12, 7.5, 1.1 + t * .3);
+        aro(16, 10, 1.1 + t * .3);
+        aro(15, 16, 2);
+      case Icons.horizontal_rule || Icons.remove:
+        linea([4 - t, 12, 20 + t, 12]);
+      case Icons.insert_page_break:
+        linea([5, 9, 5, 3, 19, 3, 19, 9]);
+        linea([5, 15, 5, 21, 19, 21, 19, 15]);
+        for (final x in const [3.0, 9.0, 15.0]) {
+          linea([x, 12, x + 4, 12]);
+        }
+      case Icons.sticky_note_2_outlined:
+        linea([4, 4, 20, 4, 20, 14, 14, 20, 4, 20, 4, 4]);
+        linea([20, 14, 14, 14, 14, 20]);
+        linea([8, 9, 16 - t, 9]);
+      case Icons.zoom_in:
+        aro(10, 10, 7);
+        linea([15.2, 15.2, 21, 21]);
+        linea([7, 10, 13, 10]);
+        linea([10, 7 - t, 10, 13 + t]);
+      case Icons.animation:
+        caja(9 + t, 5, 12, 10, 1);
+        linea([6, 8, 6, 18, 18, 18]);
+        linea([3, 11, 3, 21, 15, 21]);
       default:
         linea([5, 21, 5, 3, 14, 3, 19, 8, 19, 21, 5, 21]);
         linea([14, 3, 14, 8, 19, 8]);

@@ -10,7 +10,9 @@ import 'dart:typed_data';
 
 import 'formula.dart';
 import 'hoja.dart';
+import 'lienzo_pdf.dart';
 import 'obra.dart';
+import 'pinta_hoja.dart';
 import 'xlsx.dart';
 
 class Libro extends Obra {
@@ -93,7 +95,7 @@ class Libro extends Obra {
       filas.add(fila);
     }
     if (filas.length > maxFilasHoja || filas.any((f) => f.length > maxColumnasHoja)) {
-      throw FormatException(
+      throw const FormatException(
           'La hoja es demasiado grande: el máximo son $maxFilasHoja filas y $maxColumnasHoja columnas.');
     }
     return Libro([Hoja(nombre, filas)], titulo: nombre);
@@ -247,8 +249,13 @@ class Libro extends Obra {
   @override
   List<Formato> get formatos => [
         (extension: 'xlsx', boton: 'Guardar', bytes: xlsx),
+        (extension: 'pdf', boton: 'Guardar PDF', bytes: pdf),
         (extension: 'csv', boton: 'Guardar CSV', bytes: csv),
       ];
+
+  /// Todas las hojas, cada una en sus páginas.
+  Future<Uint8List> pdf() =>
+      hacePdf([for (final h in hojas) ...PintaHoja.paginas(h)], titulo: titulo);
 
   Uint8List xlsx() => guardaXlsx(this);
 

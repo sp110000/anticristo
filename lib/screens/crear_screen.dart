@@ -17,6 +17,8 @@ import '../app_colors.dart';
 import '../services/crear/documento.dart';
 import '../services/crear/escena3d.dart';
 import '../services/crear/hoja.dart';
+import '../services/crear/letras.dart';
+import '../services/crear/libro.dart';
 import '../services/crear/obra.dart';
 import '../services/crear/presentacion.dart';
 import '../services/generation_coordinator.dart';
@@ -26,6 +28,7 @@ import '../services/ruta_local.dart';
 import '../services/uso_modelo.dart';
 import '../widgets/crear/editor_documento.dart';
 import '../widgets/crear/editor_hoja.dart';
+import '../widgets/crear/lienzo_pantalla.dart';
 import '../widgets/icono_lili.dart';
 import '../widgets/pedir_texto.dart';
 import '../widgets/vista_3d.dart';
@@ -46,9 +49,9 @@ enum Creacion {
       'Hojas de cálculo',
       Icons.table_chart_outlined,
       'Gastos de una casa al mes, con el total',
-      'Di qué quieres llevar y LILI hace la tabla con sus fórmulas. También puedes empezar en blanco o abrir un archivo .xlsx, y se guarda en ese formato.',
+      'Di qué quieres llevar y LILI hace la tabla con sus fórmulas. También puedes empezar en blanco o abrir un archivo .xlsx o .csv. Se guarda en .xlsx.',
       Hoja.instrucciones,
-      Hoja.leer),
+      Libro.leer),
   presentacion(
       'Diapositivas',
       Icons.slideshow,
@@ -80,12 +83,12 @@ enum Creacion {
   /// Los que se editan sobre la propia página se pueden empezar en blanco y abrir.
   Obra Function()? get vacia => switch (this) {
         documento => Documento.vacio,
-        hoja => Hoja.vacia,
+        hoja => Libro.vacio,
         _ => null
       };
-  (String, Apertura)? get abre => switch (this) {
-        documento => ('docx', Documento.abrir),
-        hoja => ('xlsx', Hoja.abrir),
+  Map<String, Apertura>? get abre => switch (this) {
+        documento => {'docx': Documento.abrir},
+        hoja => {'xlsx': Libro.abrir, 'csv': Libro.deCsv, 'tsv': Libro.deCsv},
         _ => null
       };
 }
@@ -127,7 +130,8 @@ class _CrearScreenState extends State<CrearScreen> {
 
   /// Lo que había antes de pedir el cambio en marcha.
   Obra? _base;
-  final _previas = <Obra?>[];
+  final _previas = <Obra?>[], _siguientes = <Obra?>[];
+  final _focoEncargo = FocusNode();
   DateTime _ultimaCopia = DateTime(0);
   bool _sinGuardar = false, _conIA = false;
   String? _aviso;
@@ -140,7 +144,18 @@ class _CrearScreenState extends State<CrearScreen> {
       ].contains(ModelManager.instance.getState(ModelId.general));
 
   @override
+  void initState() {
+    super.initState();
+    // Lo medido con otra letra no vale: se vuelve a medir al llegar las nuestras.
+    unawaited(Letras.asegura().then((_) {
+      LienzoPantalla.olvida();
+      if (mounted) setState(() {});
+    }, onError: (Object _) {}));
+  }
+
+  @override
   void dispose() {
+    _focoEncargo.dispose();
     unawaited(_oye?.cancel());
     _soltar();
     _encargo.dispose();
@@ -154,6 +169,7 @@ class _CrearScreenState extends State<CrearScreen> {
 
   void _pon(Obra? nueva, Obra? antes) {
     _previas.add(antes);
+    _siguientes.clear();
     if (_previas.length > 100) _previas.removeAt(0);
     _ultimaCopia = DateTime(0);
     _obra = nueva;
@@ -172,14 +188,18 @@ class _CrearScreenState extends State<CrearScreen> {
         if (!tecleo || ahora.difference(_ultimaCopia).inMilliseconds > 1200) {
           _previas.add(antes);
         }
+        _siguientes.clear();
         if (_previas.length > 100) _previas.removeAt(0);
         _ultimaCopia = ahora;
         _obra = nueva;
         _sinGuardar = true;
       });
 
-  void _deshacer() => setState(() {
-        _obra = _previas.removeLast();
+  void _deshacer() => _vuelve(_previas, _siguientes);
+  void _rehacer() => _vuelve(_siguientes, _previas);
+  void _vuelve(List<Obra?> de, List<Obra?> a) => setState(() {
+        a.add(_obra);
+        _obra = de.removeLast();
         _ultimaCopia = DateTime(0);
         _sinGuardar = _obra != null;
         _aviso = null;
@@ -215,7 +235,8 @@ class _CrearScreenState extends State<CrearScreen> {
       _soltar();
       if (!mounted) return;
       setState(() {
-        final nueva = error == null ? widget.que.leer('$out') : null;
+        final leida = error == null ? widget.que.leer('$out') : null;
+        final nueva = leida == null ? null : antes?.tras(leida) ?? leida;
         if (nueva == null || uso.truncated && antes != null) {
           _obra = antes;
           _aviso = error != null
@@ -280,7 +301,7 @@ class _CrearScreenState extends State<CrearScreen> {
   }
 
   Future<void> _abrir() async {
-    final (extension, lee) = widget.que.abre!;
+    final abre = widget.que.abre!;
     if (!await _seguro()) return;
     if (!mounted) return;
     try {
@@ -288,7 +309,7 @@ class _CrearScreenState extends State<CrearScreen> {
           selector: () async {
             final f = (await FilePicker.pickFiles(
                     type: FileType.custom,
-                    allowedExtensions: [extension],
+                    allowedExtensions: [...abre.keys],
                     withData: true))
                 ?.files
                 .single;
@@ -297,8 +318,13 @@ class _CrearScreenState extends State<CrearScreen> {
           porRuta: (r) async =>
               (r.split(RegExp(r'[/\\]')).last, await leerRuta(r)),
           titulo: 'Abrir',
-          pista: '/home/usuario/archivo.$extension');
+          pista: '/home/usuario/archivo.${abre.keys.first}');
       if (r == null || !mounted) return;
+      final lee = abre[r.$1.split('.').last.toLowerCase()];
+      if (lee == null) {
+        throw FormatException(
+            'aquí se abren archivos .${abre.keys.join(', .')}');
+      }
       final obra = lee(r.$2, r.$1.replaceFirst(RegExp(r'\.[^.]+$'), ''));
       setState(() {
         _pon(obra, _obra);
@@ -354,7 +380,8 @@ class _CrearScreenState extends State<CrearScreen> {
     final nombre =
         '${limpio.isEmpty ? 'LILI' : limpio.substring(0, math.min(60, limpio.length)).trim()}.${f.extension}';
     try {
-      final datos = f.bytes();
+      final datos = await f.bytes();
+      if (!mounted) return;
       final ruta = await elegirOEscribir<String>(context,
           selector: () => FilePicker.saveFile(
               dialogTitle: 'Guardar', fileName: nombre, bytes: datos),
@@ -460,6 +487,10 @@ class _CrearScreenState extends State<CrearScreen> {
               tooltip: 'Deshacer',
               onPressed: libre && _previas.isNotEmpty ? _deshacer : null,
               icon: const IconoLili(Icons.undo, size: 20)),
+          IconButton(
+              tooltip: 'Rehacer',
+              onPressed: libre && _siguientes.isNotEmpty ? _rehacer : null,
+              icon: const IconoLili(Icons.redo, size: 20)),
           PopupMenuButton<VoidCallback>(
               tooltip: 'Más acciones',
               enabled: libre,
@@ -475,8 +506,11 @@ class _CrearScreenState extends State<CrearScreen> {
   Widget _vista(double alto) => switch (_obra) {
         final Documento d =>
           EditorDocumento(documento: d, alCambiar: _creando ? null : _editada),
-        final Hoja h =>
-          EditorHoja(hoja: h, alCambiar: _creando ? null : _editada),
+        final Libro l => EditorHoja(
+            libro: l,
+            alCambiar: _creando ? null : _editada,
+            deshacer: _previas.isEmpty ? null : _deshacer,
+            rehacer: _siguientes.isEmpty ? null : _rehacer),
         final Escena3D e => Container(
             height: math.min(460, alto * .6),
             decoration: BoxDecoration(
@@ -519,8 +553,8 @@ class _CrearScreenState extends State<CrearScreen> {
           body: SafeArea(
             child: LayoutBuilder(builder: (context, hueco) {
               // El documento y la hoja llenan la pantalla y se mueven por dentro.
-              final pagina = _obra is Documento || _obra is Hoja;
-              final ancho = _obra is Hoja ? 1400 : 860;
+              final pagina = _obra is Documento || _obra is Libro;
+              final ancho = _obra is Libro ? 1400 : 860;
               final lado = EdgeInsets.symmetric(
                   horizontal: math.max(16, (hueco.maxWidth - ancho) / 2));
               final nota = _conIA && _obra != null

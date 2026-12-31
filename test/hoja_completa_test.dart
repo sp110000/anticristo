@@ -190,7 +190,7 @@ void main() {
   });
 
   test('todo vuelve igual del archivo', () {
-    final azul = const FormatoCelda(
+    const azul = FormatoCelda(
         letra: Letra(negrita: true, cursiva: true, subrayado: true, tachado: true, color: 0x1565C0, familia: 'Arial', cuerpo: 16),
         fondo: 0xFFF3E0, alinea: Alinea.centro, vertical: 0, ajusta: true, numero: '#,##0.00 "€"', bordes: 15, grosor: 2, colorBorde: 0xC62828);
     final x = h([
