@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 
 import '../documentos/claves.dart';
 import '../vector_math.dart';
+import 'cifrado.dart';
 import 'connection/connection.dart';
 import 'tables.dart';
 import 'daos.dart';
@@ -41,6 +42,8 @@ class AppDatabase extends _$AppDatabase {
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+        // Lo que se borra o se cambia no se queda en el archivo.
+        beforeOpen: (_) => customStatement('PRAGMA secure_delete = ON'),
         onCreate: (m) async {
           await m.createAll();
           await _createKnowledgeFts();

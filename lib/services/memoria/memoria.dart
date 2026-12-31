@@ -15,6 +15,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../boveda/boveda.dart';
 import '../catalog/catalog_persistence.dart';
 
 class Recuerdo {
@@ -38,14 +39,22 @@ class Memoria extends ChangeNotifier {
   List<Recuerdo> _lista = [];
   bool _cargada = false;
 
+  /// Lo guardado está cifrado y el sistema no da la clave: no se pisa.
+  bool _intocable = false;
+
   List<Recuerdo> get recuerdos => List.unmodifiable(_lista);
 
   Future<void> cargar() async {
     if (_cargada) return;
     _cargada = true;
     try {
-      final s = await readCatalogFile(_clave);
+      final b = Boveda.instance;
+      await b.abre();
+      final guardado = await readCatalogFile(_clave);
+      _intocable = b.protege(guardado);
+      final s = guardado == null ? null : b.abreTexto(guardado);
       if (s != null) {
+        if (b.cifra && !Boveda.cifrado(guardado!)) await writeCatalogFile(_clave, b.cierra(s));
         _lista = [
           for (final m in (jsonDecode(s) as List).cast<Map>())
             Recuerdo('${m['texto']}',
@@ -73,8 +82,10 @@ class Memoria extends ChangeNotifier {
   }
 
   Future<void> _guardar() async {
-    await writeCatalogFile(
-        _clave, jsonEncode([for (final r in _lista) r.toJson()]));
+    if (!_intocable) {
+      await writeCatalogFile(_clave,
+          Boveda.instance.cierra(jsonEncode([for (final r in _lista) r.toJson()])));
+    }
     notifyListeners();
   }
 

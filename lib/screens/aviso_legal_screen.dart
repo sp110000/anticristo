@@ -34,8 +34,9 @@ class AvisoLegalScreen extends StatelessWidget {
       'Privacidad',
       'LILI funciona en tu dispositivo. Tus documentos, conversaciones y '
           'modelos no se envían a ningún servidor y la aplicación no tiene '
-          'telemetría. La única conexión es la descarga de los modelos que '
-          'elijas.'
+          'telemetría. Las conversaciones se guardan cifradas. LILI solo se '
+          'conecta para descargar los modelos que elijas y para las búsquedas '
+          'en internet que apruebes.'
     ),
     (
       'Contenido generado por IA',

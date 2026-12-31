@@ -24,6 +24,9 @@ import 'widgets/logo_lili.dart';
 
 import 'legal/licencias_terceros.dart';
 
+import 'services/boveda/boveda.dart';
+import 'services/boveda/custodia_app.dart';
+import 'services/code/almacen_sesion.dart';
 import 'services/database_service.dart';
 import 'services/diagnostico/diagnostico_navegador.dart';
 import 'services/diagnostics.dart';
@@ -74,6 +77,7 @@ void main() {
       ]);
     }
 
+    Boveda.instance.custodia = custodiaDeLaApp;
     runApp(LiliApp(databaseService: DatabaseService.instance));
   }, (error, stack) {
     Logger('CRASH')
@@ -327,6 +331,7 @@ class LiliApp extends StatelessWidget {
       create: (_) async {
         try {
           await databaseService.initialize();
+          unawaited(AlmacenSesion.cifraLoQueHaya());
         } catch (error) {
           debugPrint('Base local no disponible: ${error.runtimeType}');
         }

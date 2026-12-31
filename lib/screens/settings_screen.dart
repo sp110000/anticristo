@@ -32,6 +32,7 @@ import 'imagenes_screen.dart';
 import '../services/server/local_api_server.dart';
 import '../services/diagnostico/diagnostico_navegador.dart';
 import 'aviso_legal_screen.dart';
+import 'cifrado_screen.dart';
 import 'memoria_screen.dart';
 import 'diagnostico_navegador_screen.dart';
 
@@ -113,6 +114,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               texto: 'LILI trabaja sin conexión. Solo busca fuera si lo activas aquí, y te pide permiso cada vez.',
               children: [_InternetSection()])),
           _fila(Icons.psychology_outlined, 'Memoria', const MemoriaScreen(), 'Lo que recuerda en todas las conversaciones'),
+          _fila(Icons.lock_outline, 'Cifrado', const CifradoScreen(), 'Cómo se guardan tus conversaciones'),
         ]),
         GrupoPanel(titulo: 'Acerca de', children: [
           _fila(Icons.shield_outlined, 'Aviso legal y licencia', const AvisoLegalScreen()),

@@ -15,6 +15,8 @@ import 'package:lili_js/lili_js.dart';
 import 'package:lili_pdf/lili_pdf.dart';
 import 'package:flutter/widgets.dart';
 import 'package:lili/main.dart' as app;
+import 'package:lili/services/boveda/boveda.dart';
+import 'package:lili/services/boveda/custodia_app.dart';
 import 'package:lili/services/llm_engine.dart';
 import 'package:lili/services/model_manager.dart';
 import 'package:lili/services/platform/trabajo_en_curso.dart';
@@ -42,6 +44,12 @@ Future<void> main() async {
   try {
     await Future<void>.delayed(const Duration(seconds: 5));
     _di('js ${versionJs()}');
+    final (k1, g) = await custodiaDeLaApp();
+    final (k2, _) = await custodiaDeLaApp();
+    _di('clave ${g.name} ${Boveda.instance.guarda.name}');
+    if (g != Guarda.sistema || base64.encode(k1) != base64.encode(k2) || !Boveda.instance.cifra) {
+      throw StateError('el almacén de claves no guarda la de las conversaciones');
+    }
     if (!lectorPdfDisponible) throw StateError('falta el lector de PDF');
     final hoja = (await leerPdf(ascii.encode(_pdf))).single;
     _di('pdf ${hoja.textos}');

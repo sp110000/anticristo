@@ -121,6 +121,7 @@ function conBase(nombre, modo, accion) {
     };
   });
 }
+const claves=()=>almacen('readonly',s=>s.getAllKeys());
 const leer=async clave=>(await almacen('readonly',s=>s.get(clave))) ?? null;
 const escribir=async (clave,texto)=>{
   await almacen('readwrite',s=>texto==null ? s.delete(clave) : s.put(texto,clave));
@@ -152,4 +153,4 @@ function cerrarVista(marco) {
   marco.src = 'about:blank';
 }
 
-globalThis.liliWorkspace={montarVista,cerrarVista,leer,escribir,guardar,open,test,download,stop:()=>cancel?.()};
+globalThis.liliWorkspace={montarVista,cerrarVista,claves,leer,escribir,guardar,open,test,download,stop:()=>cancel?.()};

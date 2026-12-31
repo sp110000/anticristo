@@ -12,6 +12,8 @@ import '../models/conversation.dart';
 import '../models/cuaderno.dart';
 import '../models/message.dart';
 import '../models/knowledge_chunk.dart';
+import 'boveda/boveda.dart';
+import 'database/cifrado.dart';
 import 'platform/file_ops.dart';
 import 'vector_math.dart';
 import 'ranking_util.dart';
@@ -53,10 +55,23 @@ class DatabaseService {
       _initialization ??= _initializeOnce(base);
 
   Future<void> _initializeOnce(drift.AppDatabase? base) async {
+    await Boveda.instance.abre();
     _db = base ?? drift.AppDatabase();
     // Fuerza la apertura de la base y la ejecución de las migraciones.
     await _db.initialize();
+    await cifraPendiente();
     _lista = true;
+  }
+
+  /// Cifra lo que aún esté en claro. Que falle no impide usar la app: se lee igual y
+  /// se vuelve a intentar la próxima vez.
+  Future<void> cifraPendiente() async {
+    try {
+      final n = await cifraLoQueHaya(_db);
+      if (n > 0) _log.info('Conversaciones cifradas: $n filas');
+    } catch (e, s) {
+      _log.warning('No se han podido cifrar las conversaciones anteriores', e, s);
+    }
   }
 
   // Mantiene la instancia de la DB de Drift para tests si es necesario.

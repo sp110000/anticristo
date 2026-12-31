@@ -7,6 +7,12 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Privacidad
+- **Las conversaciones se guardan cifradas**, y también las sesiones de Code (en la app y en la terminal) y lo que LILI recuerda. Las que ya tenías se cifran solas al abrir la app, y se borran del archivo los restos de los chats eliminados.
+- La clave la guarda el sistema: el almacén de claves de Android, la sesión de Windows, el llavero de Linux o el navegador. En un Linux sin llavero va en un archivo que solo puede leer tu usuario.
+- **Mi LILI → Ajustes → Cifrado** dice cómo están guardadas. Si el sistema no da la clave, LILI avisa ahí, sigue funcionando y no borra nada.
+- Los documentos que importas para consultarlos no se cifran.
+
 ## [1.28.0] - 2026-12-31
 
 ### Crear

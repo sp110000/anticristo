@@ -3,10 +3,12 @@
 
 import 'package:drift/drift.dart';
 
+import 'cifrado.dart';
+
 @DataClassName('ConversationEntry')
 class Conversations extends Table {
   TextColumn get id => text()();
-  TextColumn get title => text()();
+  TextColumn get title => text().map(const TextoCifrado())();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
   IntColumn get messageCount => integer().withDefault(const Constant(0))();
@@ -23,9 +25,10 @@ class Messages extends Table {
   TextColumn get id => text()();
   TextColumn get conversationId => text().references(Conversations, #id)();
   TextColumn get role => text()();
-  TextColumn get content => text()();
+  TextColumn get content => text().map(const TextoCifrado())();
   DateTimeColumn get timestamp => dateTime()();
-  TextColumn get sources => text().nullable()();
+  TextColumn get sources =>
+      text().map(const TextoCifrado('[]')).nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -95,8 +98,8 @@ class CuadernoDocumentos extends Table {
 class AuditLogs extends Table {
   TextColumn get id => text()();
   TextColumn get messageId => text().references(Messages, #id)();
-  TextColumn get userQuery => text()();
-  TextColumn get aiResponse => text()();
+  TextColumn get userQuery => text().map(const TextoCifrado())();
+  TextColumn get aiResponse => text().map(const TextoCifrado())();
   TextColumn get modelUsed => text()();
   TextColumn get ragChunksIds => text().nullable()();
   DateTimeColumn get timestamp => dateTime()();

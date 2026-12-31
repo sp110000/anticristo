@@ -56,6 +56,7 @@ Además del bundle de Flutter, `build/web` incluye estos assets, todos necesario
 | `wllama_glue.js` | puente a wllama | no hay inferencia |
 | `wllama/esm/index.js` | wllama (ESM, vendorizado) | idem |
 | `wllama/esm/wasm/wllama.wasm` | llama.cpp compilado a WASM (7,3 MB) | idem |
+| `boveda.js` | la clave que cifra las conversaciones | se guardan sin cifrar |
 | `sqlite3.wasm` | motor SQLite para el navegador | no hay base de datos |
 | `drift_worker.js` | worker precompilado de drift | idem |
 | `canvaskit/canvaskit.wasm` | renderizador de Flutter | **la app no pinta nada** |

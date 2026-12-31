@@ -213,6 +213,7 @@ Future<void> _conversar(String? pedido, {required bool gpu, required bool conMem
     return m;
   }
 
+  await SesionesConsola.abreBoveda();
   final consola = Consola(repo, SesionesConsola(Directory.current.resolveSymbolicLinksSync()),
       (t) => stdout.writeln(plain(t)), abrir,
       servidores: ajustes.servidores, conMemoria: conMemoria)
@@ -346,6 +347,7 @@ Future<void> run(List<String> original) async {
   }
   final readOnly = action == 'ask' || action == 'plan';
   if (!readOnly && !(action == 'task' ? repo.puedeProbar || MemoryRepo.sinEmpezar(files) : repo.canTest)) throw StateError('Falta una suite compatible');
+  await SesionesConsola.abreBoveda();
   final sesiones = SesionesConsola(Directory.current.resolveSymbolicLinksSync());
   final consola = Consola(repo, sesiones, report, (_) => throw StateError('sin uso'));
   if (continuar && !consola.abrirInterrumpida()) {

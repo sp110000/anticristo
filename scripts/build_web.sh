@@ -56,6 +56,7 @@ sed 's/^Copyright .*/Copyright The Noto Project Authors (https:\/\/github.com\/n
 # navegador se queje del tipo MIME, no de que el fichero no esté).
 faltan=0
 for f in \
+  build/web/boveda.js \
   build/web/code_workspace.js \
   build/web/code_worker.js \
   build/web/fuentes/notosansjp \

@@ -9,22 +9,15 @@ external JSPromise<JSString?> _leer(JSString clave);
 @JS('liliWorkspace.escribir')
 external JSPromise<JSBoolean> _escribir(JSString clave, JSString? texto);
 
-class AlmacenSesion {
-  const AlmacenSesion();
+@JS('liliWorkspace.claves')
+external JSPromise<JSArray<JSString>> _claves();
 
-  Future<String?> leer(String clave) async {
-    try {
-      return (await _leer(clave.toJS).toDart)?.toDart;
-    } catch (_) {
-      return null;
-    }
-  }
+class SitioSesion {
+  const SitioSesion();
 
-  Future<bool> escribir(String clave, String? texto) async {
-    try {
-      return (await _escribir(clave.toJS, texto?.toJS).toDart).toDart;
-    } catch (_) {
-      return false;
-    }
-  }
+  Future<List<String>> claves() async =>
+      [for (final k in (await _claves().toDart).toDart) k.toDart];
+  Future<String?> leer(String clave) async => (await _leer(clave.toJS).toDart)?.toDart;
+  Future<void> escribir(String clave, String? texto) async =>
+      await _escribir(clave.toJS, texto?.toJS).toDart;
 }

@@ -14,11 +14,11 @@ class $ConversationsTable extends Conversations
   late final GeneratedColumn<String> id = GeneratedColumn<String>(
       'id', aliasedName, false,
       type: DriftSqlType.string, requiredDuringInsert: true);
-  static const VerificationMeta _titleMeta = const VerificationMeta('title');
   @override
-  late final GeneratedColumn<String> title = GeneratedColumn<String>(
-      'title', aliasedName, false,
-      type: DriftSqlType.string, requiredDuringInsert: true);
+  late final GeneratedColumnWithTypeConverter<String, String> title =
+      GeneratedColumn<String>('title', aliasedName, false,
+              type: DriftSqlType.string, requiredDuringInsert: true)
+          .withConverter<String>($ConversationsTable.$convertertitle);
   static const VerificationMeta _createdAtMeta =
       const VerificationMeta('createdAt');
   @override
@@ -63,12 +63,6 @@ class $ConversationsTable extends Conversations
     } else if (isInserting) {
       context.missing(_idMeta);
     }
-    if (data.containsKey('title')) {
-      context.handle(
-          _titleMeta, title.isAcceptableOrUnknown(data['title']!, _titleMeta));
-    } else if (isInserting) {
-      context.missing(_titleMeta);
-    }
     if (data.containsKey('created_at')) {
       context.handle(_createdAtMeta,
           createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
@@ -104,8 +98,9 @@ class $ConversationsTable extends Conversations
     return ConversationEntry(
       id: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
-      title: attachedDatabase.typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}title'])!,
+      title: $ConversationsTable.$convertertitle.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}title'])!),
       createdAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
       updatedAt: attachedDatabase.typeMapping
@@ -121,6 +116,8 @@ class $ConversationsTable extends Conversations
   $ConversationsTable createAlias(String alias) {
     return $ConversationsTable(attachedDatabase, alias);
   }
+
+  static TypeConverter<String, String> $convertertitle = const TextoCifrado();
 }
 
 class ConversationEntry extends DataClass
@@ -144,7 +141,10 @@ class ConversationEntry extends DataClass
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
-    map['title'] = Variable<String>(title);
+    {
+      map['title'] =
+          Variable<String>($ConversationsTable.$convertertitle.toSql(title));
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     map['message_count'] = Variable<int>(messageCount);
@@ -324,7 +324,8 @@ class ConversationsCompanion extends UpdateCompanion<ConversationEntry> {
       map['id'] = Variable<String>(id.value);
     }
     if (title.present) {
-      map['title'] = Variable<String>(title.value);
+      map['title'] = Variable<String>(
+          $ConversationsTable.$convertertitle.toSql(title.value));
     }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
@@ -384,24 +385,22 @@ class $MessagesTable extends Messages
   late final GeneratedColumn<String> role = GeneratedColumn<String>(
       'role', aliasedName, false,
       type: DriftSqlType.string, requiredDuringInsert: true);
-  static const VerificationMeta _contentMeta =
-      const VerificationMeta('content');
   @override
-  late final GeneratedColumn<String> content = GeneratedColumn<String>(
-      'content', aliasedName, false,
-      type: DriftSqlType.string, requiredDuringInsert: true);
+  late final GeneratedColumnWithTypeConverter<String, String> content =
+      GeneratedColumn<String>('content', aliasedName, false,
+              type: DriftSqlType.string, requiredDuringInsert: true)
+          .withConverter<String>($MessagesTable.$convertercontent);
   static const VerificationMeta _timestampMeta =
       const VerificationMeta('timestamp');
   @override
   late final GeneratedColumn<DateTime> timestamp = GeneratedColumn<DateTime>(
       'timestamp', aliasedName, false,
       type: DriftSqlType.dateTime, requiredDuringInsert: true);
-  static const VerificationMeta _sourcesMeta =
-      const VerificationMeta('sources');
   @override
-  late final GeneratedColumn<String> sources = GeneratedColumn<String>(
-      'sources', aliasedName, true,
-      type: DriftSqlType.string, requiredDuringInsert: false);
+  late final GeneratedColumnWithTypeConverter<String?, String> sources =
+      GeneratedColumn<String>('sources', aliasedName, true,
+              type: DriftSqlType.string, requiredDuringInsert: false)
+          .withConverter<String?>($MessagesTable.$convertersourcesn);
   @override
   List<GeneratedColumn> get $columns =>
       [id, conversationId, role, content, timestamp, sources];
@@ -434,21 +433,11 @@ class $MessagesTable extends Messages
     } else if (isInserting) {
       context.missing(_roleMeta);
     }
-    if (data.containsKey('content')) {
-      context.handle(_contentMeta,
-          content.isAcceptableOrUnknown(data['content']!, _contentMeta));
-    } else if (isInserting) {
-      context.missing(_contentMeta);
-    }
     if (data.containsKey('timestamp')) {
       context.handle(_timestampMeta,
           timestamp.isAcceptableOrUnknown(data['timestamp']!, _timestampMeta));
     } else if (isInserting) {
       context.missing(_timestampMeta);
-    }
-    if (data.containsKey('sources')) {
-      context.handle(_sourcesMeta,
-          sources.isAcceptableOrUnknown(data['sources']!, _sourcesMeta));
     }
     return context;
   }
@@ -465,12 +454,14 @@ class $MessagesTable extends Messages
           DriftSqlType.string, data['${effectivePrefix}conversation_id'])!,
       role: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}role'])!,
-      content: attachedDatabase.typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}content'])!,
+      content: $MessagesTable.$convertercontent.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}content'])!),
       timestamp: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}timestamp'])!,
-      sources: attachedDatabase.typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}sources']),
+      sources: $MessagesTable.$convertersourcesn.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}sources'])),
     );
   }
 
@@ -478,6 +469,12 @@ class $MessagesTable extends Messages
   $MessagesTable createAlias(String alias) {
     return $MessagesTable(attachedDatabase, alias);
   }
+
+  static TypeConverter<String, String> $convertercontent = const TextoCifrado();
+  static TypeConverter<String, String> $convertersources =
+      const TextoCifrado('[]');
+  static TypeConverter<String?, String?> $convertersourcesn =
+      NullAwareTypeConverter.wrap($convertersources);
 }
 
 class MessageEntry extends DataClass implements Insertable<MessageEntry> {
@@ -500,10 +497,14 @@ class MessageEntry extends DataClass implements Insertable<MessageEntry> {
     map['id'] = Variable<String>(id);
     map['conversation_id'] = Variable<String>(conversationId);
     map['role'] = Variable<String>(role);
-    map['content'] = Variable<String>(content);
+    {
+      map['content'] =
+          Variable<String>($MessagesTable.$convertercontent.toSql(content));
+    }
     map['timestamp'] = Variable<DateTime>(timestamp);
     if (!nullToAbsent || sources != null) {
-      map['sources'] = Variable<String>(sources);
+      map['sources'] =
+          Variable<String>($MessagesTable.$convertersourcesn.toSql(sources));
     }
     return map;
   }
@@ -684,13 +685,15 @@ class MessagesCompanion extends UpdateCompanion<MessageEntry> {
       map['role'] = Variable<String>(role.value);
     }
     if (content.present) {
-      map['content'] = Variable<String>(content.value);
+      map['content'] = Variable<String>(
+          $MessagesTable.$convertercontent.toSql(content.value));
     }
     if (timestamp.present) {
       map['timestamp'] = Variable<DateTime>(timestamp.value);
     }
     if (sources.present) {
-      map['sources'] = Variable<String>(sources.value);
+      map['sources'] = Variable<String>(
+          $MessagesTable.$convertersourcesn.toSql(sources.value));
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -2099,18 +2102,16 @@ class $AuditLogsTable extends AuditLogs
       requiredDuringInsert: true,
       defaultConstraints:
           GeneratedColumn.constraintIsAlways('REFERENCES messages (id)'));
-  static const VerificationMeta _userQueryMeta =
-      const VerificationMeta('userQuery');
   @override
-  late final GeneratedColumn<String> userQuery = GeneratedColumn<String>(
-      'user_query', aliasedName, false,
-      type: DriftSqlType.string, requiredDuringInsert: true);
-  static const VerificationMeta _aiResponseMeta =
-      const VerificationMeta('aiResponse');
+  late final GeneratedColumnWithTypeConverter<String, String> userQuery =
+      GeneratedColumn<String>('user_query', aliasedName, false,
+              type: DriftSqlType.string, requiredDuringInsert: true)
+          .withConverter<String>($AuditLogsTable.$converteruserQuery);
   @override
-  late final GeneratedColumn<String> aiResponse = GeneratedColumn<String>(
-      'ai_response', aliasedName, false,
-      type: DriftSqlType.string, requiredDuringInsert: true);
+  late final GeneratedColumnWithTypeConverter<String, String> aiResponse =
+      GeneratedColumn<String>('ai_response', aliasedName, false,
+              type: DriftSqlType.string, requiredDuringInsert: true)
+          .withConverter<String>($AuditLogsTable.$converteraiResponse);
   static const VerificationMeta _modelUsedMeta =
       const VerificationMeta('modelUsed');
   @override
@@ -2160,20 +2161,6 @@ class $AuditLogsTable extends AuditLogs
     } else if (isInserting) {
       context.missing(_messageIdMeta);
     }
-    if (data.containsKey('user_query')) {
-      context.handle(_userQueryMeta,
-          userQuery.isAcceptableOrUnknown(data['user_query']!, _userQueryMeta));
-    } else if (isInserting) {
-      context.missing(_userQueryMeta);
-    }
-    if (data.containsKey('ai_response')) {
-      context.handle(
-          _aiResponseMeta,
-          aiResponse.isAcceptableOrUnknown(
-              data['ai_response']!, _aiResponseMeta));
-    } else if (isInserting) {
-      context.missing(_aiResponseMeta);
-    }
     if (data.containsKey('model_used')) {
       context.handle(_modelUsedMeta,
           modelUsed.isAcceptableOrUnknown(data['model_used']!, _modelUsedMeta));
@@ -2205,10 +2192,12 @@ class $AuditLogsTable extends AuditLogs
           .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
       messageId: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}message_id'])!,
-      userQuery: attachedDatabase.typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}user_query'])!,
-      aiResponse: attachedDatabase.typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}ai_response'])!,
+      userQuery: $AuditLogsTable.$converteruserQuery.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}user_query'])!),
+      aiResponse: $AuditLogsTable.$converteraiResponse.fromSql(attachedDatabase
+          .typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}ai_response'])!),
       modelUsed: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}model_used'])!,
       ragChunksIds: attachedDatabase.typeMapping
@@ -2222,6 +2211,11 @@ class $AuditLogsTable extends AuditLogs
   $AuditLogsTable createAlias(String alias) {
     return $AuditLogsTable(attachedDatabase, alias);
   }
+
+  static TypeConverter<String, String> $converteruserQuery =
+      const TextoCifrado();
+  static TypeConverter<String, String> $converteraiResponse =
+      const TextoCifrado();
 }
 
 class AuditLogEntry extends DataClass implements Insertable<AuditLogEntry> {
@@ -2245,8 +2239,14 @@ class AuditLogEntry extends DataClass implements Insertable<AuditLogEntry> {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
     map['message_id'] = Variable<String>(messageId);
-    map['user_query'] = Variable<String>(userQuery);
-    map['ai_response'] = Variable<String>(aiResponse);
+    {
+      map['user_query'] = Variable<String>(
+          $AuditLogsTable.$converteruserQuery.toSql(userQuery));
+    }
+    {
+      map['ai_response'] = Variable<String>(
+          $AuditLogsTable.$converteraiResponse.toSql(aiResponse));
+    }
     map['model_used'] = Variable<String>(modelUsed);
     if (!nullToAbsent || ragChunksIds != null) {
       map['rag_chunks_ids'] = Variable<String>(ragChunksIds);
@@ -2446,10 +2446,12 @@ class AuditLogsCompanion extends UpdateCompanion<AuditLogEntry> {
       map['message_id'] = Variable<String>(messageId.value);
     }
     if (userQuery.present) {
-      map['user_query'] = Variable<String>(userQuery.value);
+      map['user_query'] = Variable<String>(
+          $AuditLogsTable.$converteruserQuery.toSql(userQuery.value));
     }
     if (aiResponse.present) {
-      map['ai_response'] = Variable<String>(aiResponse.value);
+      map['ai_response'] = Variable<String>(
+          $AuditLogsTable.$converteraiResponse.toSql(aiResponse.value));
     }
     if (modelUsed.present) {
       map['model_used'] = Variable<String>(modelUsed.value);
@@ -2567,8 +2569,10 @@ class $$ConversationsTableFilterComposer
   ColumnFilters<String> get id => $composableBuilder(
       column: $table.id, builder: (column) => ColumnFilters(column));
 
-  ColumnFilters<String> get title => $composableBuilder(
-      column: $table.title, builder: (column) => ColumnFilters(column));
+  ColumnWithTypeConverterFilters<String, String, String> get title =>
+      $composableBuilder(
+          column: $table.title,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnFilters(column));
@@ -2645,7 +2649,7 @@ class $$ConversationsTableAnnotationComposer
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
-  GeneratedColumn<String> get title =>
+  GeneratedColumnWithTypeConverter<String, String> get title =>
       $composableBuilder(column: $table.title, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
@@ -2854,14 +2858,18 @@ class $$MessagesTableFilterComposer
   ColumnFilters<String> get role => $composableBuilder(
       column: $table.role, builder: (column) => ColumnFilters(column));
 
-  ColumnFilters<String> get content => $composableBuilder(
-      column: $table.content, builder: (column) => ColumnFilters(column));
+  ColumnWithTypeConverterFilters<String, String, String> get content =>
+      $composableBuilder(
+          column: $table.content,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
 
   ColumnFilters<DateTime> get timestamp => $composableBuilder(
       column: $table.timestamp, builder: (column) => ColumnFilters(column));
 
-  ColumnFilters<String> get sources => $composableBuilder(
-      column: $table.sources, builder: (column) => ColumnFilters(column));
+  ColumnWithTypeConverterFilters<String?, String, String> get sources =>
+      $composableBuilder(
+          column: $table.sources,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
 
   $$ConversationsTableFilterComposer get conversationId {
     final $$ConversationsTableFilterComposer composer = $composerBuilder(
@@ -2965,13 +2973,13 @@ class $$MessagesTableAnnotationComposer
   GeneratedColumn<String> get role =>
       $composableBuilder(column: $table.role, builder: (column) => column);
 
-  GeneratedColumn<String> get content =>
+  GeneratedColumnWithTypeConverter<String, String> get content =>
       $composableBuilder(column: $table.content, builder: (column) => column);
 
   GeneratedColumn<DateTime> get timestamp =>
       $composableBuilder(column: $table.timestamp, builder: (column) => column);
 
-  GeneratedColumn<String> get sources =>
+  GeneratedColumnWithTypeConverter<String?, String> get sources =>
       $composableBuilder(column: $table.sources, builder: (column) => column);
 
   $$ConversationsTableAnnotationComposer get conversationId {
@@ -4455,11 +4463,15 @@ class $$AuditLogsTableFilterComposer
   ColumnFilters<String> get id => $composableBuilder(
       column: $table.id, builder: (column) => ColumnFilters(column));
 
-  ColumnFilters<String> get userQuery => $composableBuilder(
-      column: $table.userQuery, builder: (column) => ColumnFilters(column));
+  ColumnWithTypeConverterFilters<String, String, String> get userQuery =>
+      $composableBuilder(
+          column: $table.userQuery,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
 
-  ColumnFilters<String> get aiResponse => $composableBuilder(
-      column: $table.aiResponse, builder: (column) => ColumnFilters(column));
+  ColumnWithTypeConverterFilters<String, String, String> get aiResponse =>
+      $composableBuilder(
+          column: $table.aiResponse,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
 
   ColumnFilters<String> get modelUsed => $composableBuilder(
       column: $table.modelUsed, builder: (column) => ColumnFilters(column));
@@ -4552,11 +4564,12 @@ class $$AuditLogsTableAnnotationComposer
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
-  GeneratedColumn<String> get userQuery =>
+  GeneratedColumnWithTypeConverter<String, String> get userQuery =>
       $composableBuilder(column: $table.userQuery, builder: (column) => column);
 
-  GeneratedColumn<String> get aiResponse => $composableBuilder(
-      column: $table.aiResponse, builder: (column) => column);
+  GeneratedColumnWithTypeConverter<String, String> get aiResponse =>
+      $composableBuilder(
+          column: $table.aiResponse, builder: (column) => column);
 
   GeneratedColumn<String> get modelUsed =>
       $composableBuilder(column: $table.modelUsed, builder: (column) => column);

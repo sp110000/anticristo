@@ -4,7 +4,7 @@
 // lib/services/code/consola/sesiones.dart
 //
 // Conversaciones de la terminal, una carpeta por proyecto y fuera de él. Solo las
-// puede leer quien las creó (0600).
+// puede leer quien las creó (0600), y van cifradas (services/boveda).
 
 import 'dart:convert';
 import 'dart:io';
@@ -12,6 +12,8 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
+import '../../boveda/boveda.dart';
+import '../../boveda/custodia_sistema.dart';
 import '../copia_guardada.dart';
 import '../repository.dart';
 
@@ -43,13 +45,21 @@ class SesionesConsola {
   final File _antigua;
   SesionesConsola._(this.carpeta, this._antigua);
 
-  factory SesionesConsola(String root, {String? datos}) {
-    final base = p.join(
+  /// Quien guarda la clave de lo hablado en la terminal.
+  static Future<void> abreBoveda() {
+    Boveda.instance.custodia ??= CustodiaSistema(Directory(_base(null)), 'LILI Code').clave;
+    return Boveda.instance.abre();
+  }
+
+  static String _base(String? datos) => p.join(
         datos ?? Platform.environment['XDG_DATA_HOME'] ??
             (Platform.isWindows
                 ? Platform.environment['APPDATA'] ?? '.'
                 : '${Platform.environment['HOME']}/.local/share'),
         'lili-code');
+
+  factory SesionesConsola(String root, {String? datos}) {
+    final base = _base(datos);
     final clave = '${sha256.convert(utf8.encode(root))}'.substring(0, 24);
     return SesionesConsola._(Directory(p.join(base, clave)), File(p.join(base, '$clave.json')));
   }
@@ -63,8 +73,7 @@ class SesionesConsola {
       ..copia = CopiaGuardada.de(repo);
     carpeta.createSync(recursive: true);
     if (!Platform.isWindows) Process.runSync('chmod', ['700', carpeta.path]);
-    final tmp = File(p.join(carpeta.path, '${s.id}.tmp'))
-      ..writeAsStringSync(jsonEncode({
+    _escribe(File(p.join(carpeta.path, '${s.id}.json')), jsonEncode({
         'v': 2,
         'titulo': s.titulo,
         'fecha': s.fecha.toIso8601String(),
@@ -73,10 +82,27 @@ class SesionesConsola {
           for (final (yo, t) in s.dicho.length > 200 ? s.dicho.sublist(s.dicho.length - 200) : s.dicho) [yo, t]
         ],
         'copia': s.copia,
-      }), flush: true);
-    if (!Platform.isWindows) Process.runSync('chmod', ['600', tmp.path]);
-    tmp.renameSync(p.join(carpeta.path, '${s.id}.json'));
+      }));
     _podar(s.id);
+  }
+
+  static void _escribe(File f, String texto) {
+    final tmp = File('${p.withoutExtension(f.path)}.tmp')
+      ..writeAsStringSync(Boveda.instance.cierra(texto), flush: true);
+    if (!Platform.isWindows) Process.runSync('chmod', ['600', tmp.path]);
+    tmp.renameSync(f.path);
+  }
+
+  /// Lo que dice [f], cifrado o no. Si estaba en claro, se queda cifrado.
+  static Map<String, dynamic> _lee(File f) {
+    final guardado = f.readAsStringSync(), texto = Boveda.instance.abreTexto(guardado);
+    final j = jsonDecode(texto!) as Map<String, dynamic>;
+    if (Boveda.instance.cifra && !Boveda.cifrado(guardado)) {
+      final fecha = f.lastModifiedSync(); // la da la de las antiguas
+      _escribe(f, texto);
+      f.setLastModifiedSync(fecha);
+    }
+    return j;
   }
 
   /// Quedan las 30 últimas. Una con cambios sin guardar no se borra nunca sola.
@@ -108,7 +134,7 @@ class SesionesConsola {
 
   SesionConsola? _leer(File f) {
     try {
-      final j = jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;
+      final j = _lee(f);
       return SesionConsola(p.basenameWithoutExtension(f.path),
           titulo: '${j['titulo'] ?? ''}',
           fecha: DateTime.tryParse('${j['fecha']}') ?? f.lastModifiedSync(),
@@ -123,7 +149,7 @@ class SesionesConsola {
   /// La única tarea que guardaba la versión 1.24.5.
   SesionConsola? _leerAntigua() {
     try {
-      final j = jsonDecode(_antigua.readAsStringSync()) as Map;
+      final j = _lee(_antigua);
       final filas = (j['archivos'] as List).cast<List>();
       return SesionConsola('anterior',
           titulo: '${j['objetivo']}',

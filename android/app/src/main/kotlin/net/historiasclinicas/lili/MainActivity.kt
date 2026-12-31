@@ -11,6 +11,7 @@ class MainActivity: FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         flutterEngine.platformViewsController.registry.registerViewFactory(
             "lili/vista", VistaFactory(flutterEngine.dartExecutor.binaryMessenger))
+        Boveda(flutterEngine.dartExecutor.binaryMessenger)
         Trabajo(this, flutterEngine.dartExecutor.binaryMessenger)
         compartir = Compartir(this, flutterEngine.dartExecutor.binaryMessenger)
             .also { it.recibir(intent) }

@@ -151,3 +151,35 @@ Puntos de escritura relevantes:
 - `saveMessage` recalcula `messageCount` de la conversación por conteo real (`database_service.dart:192-204`).
 - `saveChunk` actualiza `chunkCount` del documento (`database_service.dart:300-310`).
 - `deleteDocument` borra chunks (FK) y, si el `path` no es `internal://`, intenta borrar el fichero físico (`database_service.dart:160-184`).
+
+## Cifrado
+
+Se cifra el **contenido** de lo hablado: `Conversations.title`, `Messages.content` y `sources`, `AuditLogs.userQuery` y
+`aiResponse`. Fuera de la base, las sesiones de Code (`almacen_sesion.dart`), las de la terminal (`consola/sesiones.dart`)
+y la memoria (`memoria.json`). Quedan a la vista fechas, número de mensajes y de quién es cada uno.
+
+- **Cómo:** XChaCha20-Poly1305 (`package:cryptography`), en `lib/services/boveda/boveda.dart`. Un texto cifrado empieza por
+  `lili1:`. En la base lo hace un `TypeConverter` (`database/cifrado.dart`): en Dart siempre es texto. Con SQL a mano sobre
+  esas columnas se obtiene lo cifrado, y no se puede buscar en ellas.
+- **La clave:** una por instalación, la guarda el sistema (`custodia_sistema.dart`, `custodia_app_web.dart`, `Boveda.kt`).
+  `clave.json`, en la carpeta de datos, dice dónde está:
+
+  | Dónde | Quién la guarda |
+  |---|---|
+  | Android | Almacén de claves; en `clave.json` va cifrada con una que no sale de él |
+  | Windows | DPAPI, igual, con la sesión del usuario |
+  | Linux | Llavero (libsecret). Si no hay, `clave.json` con permiso solo para el usuario |
+  | macOS, iOS | Llavero del sistema |
+  | Web | IndexedDB, cifrada con una `CryptoKey` que no se puede exportar (`web/boveda.js`) |
+
+- **De qué protege:** de quien copie los archivos o el disco. No de quien ya usa la sesión abierta de la persona, ni, en
+  web, de quien tenga su perfil del navegador.
+- **Si el sistema no da la clave** no se crea otra: se escribe en claro, se dice en Ajustes → Cifrado, lo cifrado no se pisa
+  y al volver la clave se cifra lo pendiente. Crear otra solo lo decide la persona.
+- **Lo anterior** se cifra al abrir (`cifraLoQueHaya`), sin cambio de esquema. Después se borran los restos del archivo.
+  ⚠️ No uses `VACUUM`: cambia los `rowid` y rompe el índice de los documentos.
+- **No se cifran** los documentos importados ni su índice: el buscador (FTS5) lee el texto. Harían falta un SQLite cifrado
+  en las cinco plataformas; en web, `sqlite3mc` es experimental.
+- ⚠️ El ChaCha20-Poly1305 de `pointycastle` 4.0.0 (`process`) no coincide con OpenSSL: no lo uses.
+- **Pruebas:** `test/boveda_test.dart` (con `LILI_LLAVERO=1`, contra el llavero de verdad: la CI lo hace en Windows y macOS),
+  `test/cifrado_db_test.dart` y, para Android, `tool/prueba_android.dart` en el emulador.

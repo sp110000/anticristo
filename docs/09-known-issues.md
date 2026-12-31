@@ -15,7 +15,6 @@
 |----|----------|--------|-----------|
 | S2 | Instaladores sin firmar (SmartScreen y Android avisan; el usuario no puede comprobar el origen) | Confirmado (`release.yml`) | 🟡 Media |
 | S3 | **Android no se actualiza encima:** cada release va firmada con la clave de depuración de su máquina de CI. Medido: v1.3.10, v1.3.11, v1.5.0 y v1.6.0 llevan cuatro certificados distintos. Hay que desinstalar, y eso borra los datos | Confirmado. `release.yml` y `build.gradle` ya usan una clave propia si existen los secretos `ANDROID_KEYSTORE_BASE64` y `ANDROID_KEYSTORE_PASSWORD`; falta que el propietario los cree (`docs/23`) | 🔴 Alta |
-| F15 | `AuditLogs` guarda preguntas, respuestas y fragmentos **sin cifrar** (`services/database/tables.dart:61`) | Confirmado por lectura | 🟡 Media |
 | D1 | macOS: sin publicar ni probar en el Mac de una persona. Los Mac con Intel no tienen app | El motor (`packages/lili_llm`) genera en la CI (`macos.yml`), solo en Apple Silicon y en el procesador: la GPU virtual de esas máquinas no puede con los pesos, así que Metal con un modelo entero está sin probar | 🟡 Media |
 | V1 | **Sin verificar en un equipo real:** tarjetas gráficas (Vulkan y Metal), voz en Android y Windows, tarea larga en Android con la app en segundo plano, y Safari y Firefox | Requiere dispositivo | 🟡 Media |
 | V2 | Leer y crear imágenes solo se ha probado en la CI y en Linux, sin tarjeta gráfica | Requiere dispositivo | 🟡 Media |
@@ -25,6 +24,7 @@
 
 | ID | Resolución |
 |----|------------|
+| F15 | Las conversaciones, su registro, las sesiones de Code y la memoria se guardan cifrados (`docs/03` «Cifrado»). Los documentos importados y su índice, no |
 | S1 | La web tiene dominio propio y CSP propia. Comprobado en la página publicada el 31/12/2026 |
 | T1, T2, T3 | Enrutado de tokens, reserva del contexto y watchdogs: corregidos y verificados por ejecución |
 | T5 | Memoria conversacional (`PromptBuilder`) |
@@ -216,7 +216,7 @@ Corregido con `TokenBus`; ver `docs/14-informe-timeout-generacion.md` §3.1 y
 
 </details>
 
-### 🟡 F15 · PHI sin cifrar — *Confirmado por lectura*
+### F15 · Conversaciones sin cifrar — *Resuelto* (`docs/03` «Cifrado»)
 `AuditLogs` guarda consulta y respuesta clínicas en SQLite sin cifrado.
 - **Archivos:** `services/database/tables.dart:56-67`, `app_state.dart:324-340`.
 

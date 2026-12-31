@@ -72,6 +72,7 @@ con un modelo aparte de 5,1 GB. Sin tarjeta gráfica, cada imagen tarda minutos.
 
 ## Privacidad
 
+Tus conversaciones se guardan cifradas en el dispositivo. Los documentos que importas, no.
 Sin cuentas ni telemetría. La app solo usa internet para descargar modelos, para
 consultar el catálogo cuando lo pides y para las búsquedas que apruebas.
 
