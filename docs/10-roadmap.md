@@ -9,17 +9,20 @@ Lo hecho está en `CHANGELOG.md`; los fallos abiertos, en `09-known-issues.md`.
 | Clave de firma de Android | Sin ella, cada versión obliga a desinstalar la anterior y se pierden los datos (S3) |
 | Certificado para Windows | Quita el aviso de SmartScreen (S2) |
 | Probar en equipos reales | Tarjetas gráficas, voz, teléfono en segundo plano y Mac (V1, D1) |
+| Abrir los archivos creados con Microsoft Office | Aquí solo se han probado con LibreOffice (`32`) |
 | Publicar en macOS | Pide una cuenta de desarrollador de Apple |
 
 ## Siguiente trabajo
 
-1. **Code con modelos pequeños.** Menos tiempo cuando el modelo repite la misma respuesta, y
+1. **Code con archivos largos y modelos pequeños.** Cambiar solo la función afectada en vez del archivo.
+   Con fallos reales de bibliotecas ajenas resuelve 1 de 36, igual que OpenCode (`23`). Además, menos tiempo cuando el modelo repite la misma respuesta, y
    comprobar también cambios en varios archivos (V4 de `30`). Medido antes y después.
 2. **Terminal en Windows y macOS.** Editar y revisar primero; ejecutar pruebas solo donde el
    aislamiento esté comprobado.
 3. **iOS.** Pasar de `fllama` a `vierordt_llm` para tener los mismos modelos y herramientas.
 4. **Cifrar la base de datos** (F15), sin que perder la clave signifique perder las conversaciones.
-5. **Dividir** `Estudio`, `AppState` y `ModelManager` cuando se vaya a trabajar en ellos.
+5. **Hojas y Documentos** (`32`): varias hojas, gráficos y ordenar; imágenes en los documentos.
+6. **Dividir** `Estudio`, `AppState` y `ModelManager` cuando se vaya a trabajar en ellos.
 
 ## Decidido que no, por ahora
 

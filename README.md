@@ -1,6 +1,6 @@
 # LILI
 
-IA que funciona en tu propio dispositivo, para programar, preguntar e investigar.
+IA que funciona en tu propio dispositivo, para programar, preguntar, investigar y crear.
 Usa modelos abiertos en formato GGUF. Una vez descargado el modelo, no necesita
 internet y nada sale de tu equipo.
 
@@ -56,6 +56,15 @@ Conversa con el modelo. Las conversaciones se guardan en tu dispositivo.
   cita de dónde sale y la cita abre esa página.
 - **En internet:** Wikipedia, artículos científicos (OpenAlex) y Stack Overflow. Está
   apagado por defecto y apruebas cada búsqueda viendo el texto exacto que sale.
+
+### Crear
+
+- **Documentos** y **Hojas:** nuestro procesador de textos y nuestra hoja de cálculo. LILI los
+  escribe o empiezas en blanco, los editas tú, y abren y guardan Word y Excel.
+- **Diapositivas:** láminas con las notas de lo que dirás. Se presentan ahí mismo y se guardan en PowerPoint.
+- **3D Make:** objetos sencillos hechos con piezas, para Blender o para imprimir.
+
+Qué hacen y qué no: [Crear](docs/32-crear.md).
 
 ### Dibujar
 
