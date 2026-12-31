@@ -125,6 +125,18 @@ class Contraste {
         RegExp(r'''('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")|\s+(?:end\b)?'''), (m) => m[1] ?? '');
   }
 
+  /// ¿Hay una prueba del proyecto con los mismos datos y otro resultado?
+  static bool refutado(String caso, String ruta, String suite) {
+    final h = huecoEsperado(caso, ruta);
+    if (h == null) return false;
+    String sin((String, String, String) x) => datos('${x.$1}____${x.$3}', ruta);
+    for (final p in casos('```\n$suite\n```', ruta, suite)) {
+      final o = huecoEsperado(p, ruta);
+      if (o != null && sin(o) == sin(h) && !mismoValor(o.$2, h.$2)) return true;
+    }
+    return false;
+  }
+
   static final _incompleto =
       RegExp(r'^(?:con|cuando|para|en caso)\b|^\S+$', caseSensitive: false);
 

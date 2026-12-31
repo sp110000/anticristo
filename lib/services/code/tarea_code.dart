@@ -176,6 +176,9 @@ class _Exigencia {
   /// Su caso es un ejemplo del encargo, no una opinión del modelo.
   bool deLaPersona = false;
 
+  /// Casos que el código no cumplía y que no se supo arreglar.
+  final Set<String> objeciones = {};
+
   /// Casos suyos en los que el modelo no se pone de acuerdo sobre el resultado.
   final Set<String> discutidos = {};
 
@@ -721,8 +724,8 @@ class TareaCode extends _Nucleo
             final t = await _probar();
             if (stopped()) break;
             if (!t.passed) {
-              // Cumplir el caso rompe las pruebas del proyecto: se contradicen y
-              // el que está mal es el caso.
+              // Cumplir el caso rompe las pruebas del proyecto: quizá el que
+              // está mal es el caso.
               for (final e in _exigencias!) {
                 final c = e.caso;
                 if (c == null || !dudas.any((d) => d.caso == Contraste.cuerpo(c, _rutaCasos))) {
@@ -736,7 +739,14 @@ class TareaCode extends _Nucleo
                 if (cumple) {
                   e.caso = null;
                   _contrastado = null;
-                  log('Encargo · descartado un caso que contradice las pruebas del proyecto.');
+                  final suite = _files.contents(_suiteCasos);
+                  if (Contraste.refutado(c, _rutaCasos, suite)) {
+                    log('Encargo · descartado un caso que contradice las pruebas del proyecto.');
+                  } else {
+                    // Puede que el malo fuera el arreglo: la objeción se guarda.
+                    e.objeciones.add(c);
+                    log('Encargo · un caso queda sin resolver: al cumplirlo se rompen las pruebas del proyecto.');
+                  }
                 }
               }
               _restaurar(antesDeDudar);

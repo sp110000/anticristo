@@ -89,6 +89,7 @@ mixin _Contraste on _Archivos {
     if (fallan.isEmpty) await _exigirConcretos(base);
     if (fallan.isEmpty) fallan.addAll(await _conMutantes(base));
     if (fallan.isEmpty) await _oirPegas(base);
+    if (fallan.isEmpty) await _oirObjeciones(base);
     log('Encargo · demostrado $casosContraste de ${_exigencias!.length}');
     return fallan;
   }
@@ -333,6 +334,19 @@ mixin _Contraste on _Archivos {
       ..removeAll({...Mutantes.usa(e.olvido!), ...Mutantes.usa(repo.original(n))});
     return propio.isNotEmpty &&
         propio.intersection(Mutantes.usa(_files.contents(n))).isEmpty;
+  }
+
+  /// Un caso que se dejó de lado porque su arreglo rompía otra prueba sigue en pie
+  /// mientras el programa no lo cumpla: que después salga bien otro no lo contesta.
+  Future<void> _oirObjeciones(Map<String, String> base) async {
+    for (final e in _exigencias!) {
+      for (final c in e.objeciones) {
+        if (!e.probada || stopped()) break;
+        if ((await _probarCaso(base, e, '', c)).passed) continue;
+        log('Encargo · sigue sin cumplirse: ${Contraste.cuerpo(c, _rutaCasos)}');
+        e.probada = e.distingue = false;
+      }
+    }
   }
 
   /// Resultados del modelo que contradicen al programa y se tomaron por errores

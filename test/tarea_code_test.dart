@@ -501,6 +501,51 @@ void main() {
       });
     }
 
+    // Lo que pasó con go-intervalos: la prueba buena se descartó porque el modelo no
+    // supo arreglar el código, y luego valió la contraria.
+    for (final sabe in [false, true]) {
+      test('una prueba que no se supo cumplir ${sabe ? 'no estorba si al final se cumple' : 'no se olvida'}', () async {
+        String prog(String solapa, String dura) => js('const solapa = (a, b) => $solapa;\n'
+            'const duracion = (a) => $dura;\nmodule.exports = { solapa, duracion };');
+        const cruzado = 'a.fin + a.ini';
+        final repo = MemoryRepo({
+          'src/i.js': prog('a.ini < b.fin || b.ini < a.fin', 'a.ini - a.fin').replaceAll(_f, '').trimLeft(),
+          'test/i.test.js': "const test = require('node:test');\nconst assert = require('node:assert/strict');\n"
+              "const { solapa, duracion } = require('../src/i');\n"
+              "test('solapa', () => {\n  assert.ok(!solapa({ ini: 1, fin: 3 }, { ini: 5, fin: 8 }));\n"
+              "  assert.ok(solapa({ ini: 1, fin: 6 }, { ini: 5, fin: 8 }));\n});\n"
+              "test('dura', () => {\n  assert.equal(duracion({ ini: 2, fin: 6 }), 4);\n});\n",
+        });
+        String caso(String nombre, String que) => js("const { solapa, duracion } = require('../src/i');\n"
+            "test('$nombre', () => {\n  $que\n});");
+        const borde = 'solapa({ ini: 1, fin: 3 }, { ini: 3, fin: 8 })';
+        const conIgual = 'a.ini <= b.fin && b.ini <= a.fin', bien = 'a.ini < b.fin && b.ini < a.fin';
+        var acciones = 0, casos = 0;
+        final log = <String>[];
+        final res = await TareaCode(repo, const ContextPolicy(8192), (s, x, {maxTokens, temperatura}) async {
+          if (s == Contraste.sistema) {
+            if (x.contains('encargo: «La duración')) return caso('d', 'assert.equal(duracion({ ini: 3, fin: 9 }), 6);');
+            return casos++ == 0 ? caso('borde', 'assert.ok(!$borde);') : caso('otra', sabe ? 'assert.ok(!$borde);' : 'assert.ok($borde);');
+          }
+          if (s == Contraste.sistemaOlvido) {
+            if (x.contains('UN solo fallo')) return x.contains('esto: «La') ? prog(bien, cruzado) : prog(bien, 'a.fin - a.ini');
+            return prog('a.ini < b.fin || b.ini < a.fin', 'a.ini - a.fin');
+          }
+          if (s == Contraste.sistemaCuenta) return 'VALOR: 6';
+          return switch (acciones++) {
+            0 => 'plan',
+            1 => '{"tool":"write","file":"src/i.js"}\n${prog(conIgual, 'a.fin - a.ini')}',
+            2 => '{"tool":"write","file":"src/i.js"}\n${prog(sabe ? bien : 'a.ini <= b.ini && b.fin <= a.fin', 'a.fin - a.ini')}',
+            _ => '{"final":"hecho"}',
+          };
+        }, log.add, () => false)
+            .ejecutar('Dos intervalos se solapan solo si cada uno empieza antes de que acabe el otro. La duración es fin menos inicio.', ModoCode.programar);
+        final t = log.join('\n');
+        expect(t.contains('queda sin resolver'), !sabe, reason: t);
+        expect(res.verificado, sabe, reason: t);
+      });
+    }
+
     test('un programa que lo hace todo mal no demuestra ninguna exigencia', () async {
       final otro = js("const s = require('../src/suma');\ntest('suma', () => a.equal(s(5, 1), 6));");
       final nada = js('module.exports = () => {\n  return null;\n};');

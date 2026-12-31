@@ -120,7 +120,11 @@ frases el texto de la 1.25.0, así que el agente es el mismo y no se ha vuelto a
 donde el modelo habla con ella (modo de consulta) dice LILI.
 
 El falso (`go-intervalos`, Qwen2.5) sale de la comprobación, que es igual en la 1.25.0: descartó un caso del
-encargo y dio por demostrado el resto. Queda pendiente.
+encargo y dio por demostrado el resto. **Corregido**: la prueba buena se descartó porque el modelo no supo
+arreglar el código sin romper otra. Ahora un caso solo se descarta si una prueba del proyecto usa los mismos datos y espera
+otra cosa; si no, la exigencia queda sin demostrar hasta que se cumpla. En los 248 encargos de las pasadas `52905011496`
+de los que se conserva el registro, ese descarte solo se dio en el falso. En Go los cambios mecánicos que ninguna prueba nota siguen sin mirarse a fondo:
+sus pruebas no tienen un valor esperado que se pueda aislar.
 
 ### Comparación con OpenCode, 30-12-2026
 
@@ -392,8 +396,7 @@ enseñar y cambiar solo la función afectada, sin que el modelo tenga que devolv
 3. Reconocer más código correcto sin volver a dar falsos. Es lo que más falta: la mayoría
    de las soluciones buenas se quedan en duda. Escribir otra solución desde cero ante una
    duda no compensó: 29 % más de tiempo y ninguna mejora.
-4. El falso «verificado» de `go-intervalos`: si la corrección descarta un caso del encargo, no puede contar
-   como demostrado sin otro que lo sustituya. Y probar instrucciones sin ningún nombre, midiendo.
+4. Probar instrucciones sin ningún nombre, midiendo.
 5. Que el concurso de propuestas gaste menos cuando el modelo repite la misma respuesta.
 6. Ejecutar pruebas desde la terminal en Windows y macOS.
 

@@ -7,6 +7,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+- LILI Code no da por «verificado» un cambio si dejó sin resolver una de sus propias comprobaciones.
+
 ## [1.27.0] - 2026-12-31
 
 - Comprobar un modelo recién descargado es unas diez veces más rápido y ya no se hace en el hilo de la pantalla.
