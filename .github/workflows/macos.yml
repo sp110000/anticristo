@@ -58,7 +58,7 @@ jobs:
           vmmap "$p" | grep -E "libvierordt_llm|default.metallib" | head -4
           log show --last 1m --style compact --predicate "processID == $p" > /tmp/app.log
           kill "$p"
-          # La pantalla de inicio es blanca. Una ventana negra es que la interfaz está parada.
+          # El diseño es oscuro: si la interfaz está parada no hay letras, que son lo único claro.
           python3 - <<'PY'
           import struct
           d = open('/tmp/app.bmp', 'rb').read()
@@ -69,9 +69,9 @@ jobs:
           alto = abs(alto)
           pts = [sum(d[ini + y * fila + x * bpp // 8:][:3]) / 3 for y in range(alto // 4, alto * 3 // 4, 7)
                  for x in range(ancho // 4, ancho * 3 // 4, 7)]
-          media = sum(pts) / len(pts)
-          print('claridad media en el centro:', round(media))
-          assert media > 150, 'la ventana está negra'
+          claros = sum(p > 150 for p in pts) / len(pts)
+          print(f'puntos claros en el centro: {claros:.2%}')  # con el inicio a la vista, 1,7 %
+          assert claros > .005, 'la ventana está negra'
           PY
       - uses: actions/upload-artifact@v4
         if: always()
