@@ -265,7 +265,8 @@ class Hoja {
     return Hoja._(
         titulo,
         [
-          for (final f in filas.isEmpty ? [<String>[]] : filas.take(maxFilasHoja))
+          for (final f
+              in filas.isEmpty ? [<String>[]] : filas.take(maxFilasHoja))
             [for (var c = 0; c < n; c++) c < f.length ? f[c].trim() : '']
         ],
         avisos: avisos);
@@ -506,7 +507,8 @@ ${GramaticaCode.pienso}
       for (var c = 0; c < h.columnas; c++) c: FormatoCelda.cabecera,
       for (var f = datos.length + 1; f < h.filas; f++)
         for (var c = 0; c < h.columnas; c++)
-          clave(f, c): const FormatoCelda(letra: Letra(negrita: true), bordes: 1)
+          clave(f, c):
+              const FormatoCelda(letra: Letra(negrita: true), bordes: 1)
     });
   }
 
@@ -707,7 +709,8 @@ ${GramaticaCode.pienso}
               '',
           Rango r => de(r.a),
           Entre e => de(e.n),
-          Cuenta(:final op, :final a, :final b) when op == '+' || op == '-' => () {
+          Cuenta(:final op, :final a, :final b) when op == '+' || op == '-' =>
+            () {
               final x = de(a), y = de(b);
               if (op == '-' && y.isNotEmpty) {
                 // Entre dos horas hay horas; entre dos fechas, días.
@@ -717,8 +720,14 @@ ${GramaticaCode.pienso}
             }(),
           Funcion(:final nombre, :final args) => fechaDeFuncion[nombre] ??
               switch (nombre) {
-                'MIN' || 'MAX' || 'LARGE' || 'SMALL' || 'INDEX' => de(args.first),
-                'SUM' when de(args.first).startsWith(RegExp(r'\[?h')) => '[h]:mm',
+                'MIN' ||
+                'MAX' ||
+                'LARGE' ||
+                'SMALL' ||
+                'INDEX' =>
+                  de(args.first),
+                'SUM' when de(args.first).startsWith(RegExp(r'\[?h')) =>
+                  '[h]:mm',
                 'IFERROR' => de(args.first),
                 'IF' when args.length > 1 => de(args[1]),
                 'XLOOKUP' when args.length > 2 => de(args[2]),
@@ -775,9 +784,8 @@ ${GramaticaCode.pienso}
       case Regla.escala:
         if (v is! double) return null;
         final (a, b) = _resumen.putIfAbsent(i, () {
-          final n = [
-            for (final (f, c) in k.zona.celdas) valor(f, c)
-          ].whereType<double>();
+          final n = [for (final (f, c) in k.zona.celdas) valor(f, c)]
+              .whereType<double>();
           return n.isEmpty
               ? (0.0, 0.0)
               : (n.reduce(math.min), n.reduce(math.max));
@@ -868,31 +876,44 @@ ${GramaticaCode.pienso}
     ], series: [
       for (var b = b0; b <= b2; b++)
         Serie(
-            g.cabecera && ve(a1, b).isNotEmpty ? ve(a1, b) : 'Serie ${b - b0 + 1}',
+            g.cabecera && ve(a1, b).isNotEmpty
+                ? ve(a1, b)
+                : 'Serie ${b - b0 + 1}',
             [
               for (final a in cuales)
-                switch (valor(en(a, b).$1, en(a, b).$2)) { double d => d, _ => null }
+                switch (valor(en(a, b).$1, en(a, b).$2)) {
+                  double d => d,
+                  _ => null
+                }
             ],
-            b - b0 < g.estilo.series.length ? g.estilo.series[b - b0].color : null)
+            b - b0 < g.estilo.series.length
+                ? g.estilo.series[b - b0].color
+                : null)
     ]);
   }
 
   // ── Tamaños, en puntos de pantalla ──
 
-  double anchoDe(int c) =>
-      anchos[c] ?? (_medidos[c] ??= _mide(c));
+  double anchoDe(int c) => anchos[c] ?? (_medidos[c] ??= _mide(c));
   late final _medidos = <int, double>{};
   double _mide(int c) {
     var n = 0.0;
     for (var f = 0; f < math.min(filas, 200); f++) {
       if (celdas[f][c].isEmpty || unionDe(f, c) != null) continue;
       final fo = formato(f, c);
-      n = math.max(n, visto(f, c).length * (fo.letra.cuerpo ?? 11) / 11 * (fo.letra.esNegrita ? 1.08 : 1));
+      n = math.max(
+          n,
+          visto(f, c).length *
+              (fo.letra.cuerpo ?? 11) /
+              11 *
+              (fo.letra.esNegrita ? 1.08 : 1));
     }
     return (n * 7.6 + 22).clamp(88.0, 300.0);
   }
 
-  late final _conFormato = {for (final k in formatos.keys) k ~/ maxColumnasHoja};
+  late final _conFormato = {
+    for (final k in formatos.keys) k ~/ maxColumnasHoja
+  };
   double altoDe(int f) {
     if (altos[f] case final a?) return a;
     if (!_conFormato.contains(f)) return 28;
@@ -905,7 +926,9 @@ ${GramaticaCode.pienso}
       var n = 1;
       if (fo.ajusta) {
         final caben = math.max(1, (anchoDe(c) - 12) / (cuerpo * .7));
-        n = visto(f, c).split('\n').fold(0, (a, l) => a + math.max(1, (l.length / caben).ceil()));
+        n = visto(f, c)
+            .split('\n')
+            .fold(0, (a, l) => a + math.max(1, (l.length / caben).ceil()));
       }
       r = math.max(r, linea * n + 8);
     }
@@ -922,11 +945,14 @@ ${GramaticaCode.pienso}
     final n = leerNumero(t);
     if (n == null) return '';
     final d = RegExp(r',(\d+)\D*$').firstMatch(t)?[1]?.length ??
-        RegExp(r'\.(\d{1,2}|\d{4,})\D*$').firstMatch(t)?[1]?.length ?? 0;
+        RegExp(r'\.(\d{1,2}|\d{4,})\D*$').firstMatch(t)?[1]?.length ??
+        0;
     final decimales = d == 0 ? '' : '.${'0' * d}';
     if (u == '%') return '0$decimales\\ %';
     if (u.isNotEmpty) return '#,##0${d == 0 ? '' : decimales}\\ "$u"';
-    return RegExp(r'\d\.\d{3}(\D|$)').hasMatch(t) && n.valor.abs() >= 1000 ? '#,##0$decimales' : '';
+    return RegExp(r'\d\.\d{3}(\D|$)').hasMatch(t) && n.valor.abs() >= 1000
+        ? '#,##0$decimales'
+        : '';
   }
 
   // ─────────────────────────────── Cambios ───────────────────────────────
@@ -1010,20 +1036,24 @@ ${GramaticaCode.pienso}
 
   Hoja une(Zona z) {
     if (z.unica) return this;
-    final otras = [for (final u in uniones) if (!u.toca(z)) u];
+    final otras = [
+      for (final u in uniones)
+        if (!u.toca(z)) u
+    ];
     // Se queda lo primero que haya escrito.
     final primera = z.celdas
         .where((k) => k.$1 < filas && k.$2 < columnas)
         .map((k) => celdas[k.$1][k.$2])
         .where((t) => t.isNotEmpty)
         .firstOrNull;
-    return borra(z)
-        .escribeVarias({(z.f1, z.c1): primera ?? ''})
-        .con(uniones: [...otras, z]);
+    return borra(z).escribeVarias({(z.f1, z.c1): primera ?? ''}).con(
+        uniones: [...otras, z]);
   }
 
-  Hoja separa(Zona z) =>
-      con(uniones: [for (final u in uniones) if (!u.toca(z)) u]);
+  Hoja separa(Zona z) => con(uniones: [
+        for (final u in uniones)
+          if (!u.toca(z)) u
+      ]);
 
   /// Una fórmula llevada [df] filas y [dc] columnas más allá, como al copiar.
   static String lleva(String t, int df, int dc) {
@@ -1058,7 +1088,9 @@ ${GramaticaCode.pienso}
         celdas[i + 1].any((t) => t.isNotEmpty)) {
       i++;
     }
-    return i == f ? this : rellena(Zona.celda(f, c), Zona(f, c, i, c), serie: false);
+    return i == f
+        ? this
+        : rellena(Zona.celda(f, c), Zona(f, c, i, c), serie: false);
   }
 
   Recorte recorta(Zona z, {bool cortado = false}) {
@@ -1087,7 +1119,8 @@ ${GramaticaCode.pienso}
     }
     final a = gira ? r.celdas.first.length : r.celdas.length;
     final b = gira ? r.celdas.length : r.celdas.first.length;
-    final alto = z.alto % a == 0 ? z.alto : a, ancho = z.ancho % b == 0 ? z.ancho : b;
+    final alto = z.alto % a == 0 ? z.alto : a,
+        ancho = z.ancho % b == 0 ? z.ancho : b;
     final textos = <(int, int), String>{};
     final m = {...h.formatos};
     for (var i = 0; i < alto; i++) {
@@ -1130,7 +1163,8 @@ ${GramaticaCode.pienso}
     final m = {...formatos};
     final n = abajo ? de.alto : de.ancho;
     for (var k = 0; k < (abajo ? de.ancho : de.alto); k++) {
-      (int, int) sitio(int i) => abajo ? (hasta.f1 + i, de.c1 + k) : (de.f1 + k, hasta.c1 + i);
+      (int, int) sitio(int i) =>
+          abajo ? (hasta.f1 + i, de.c1 + k) : (de.f1 + k, hasta.c1 + i);
       final antes = abajo ? de.f1 - hasta.f1 : de.c1 - hasta.c1;
       final base = [
         for (var i = 0; i < n; i++)
@@ -1157,7 +1191,11 @@ ${GramaticaCode.pienso}
     if (b.any((t) => t.isEmpty || t.startsWith('='))) return null;
     final fechas = [for (final t in b) leerFecha(t)];
     if (fechas.every((x) => x != null)) {
-      final paso = b.length > 1 ? fechas[1]!.valor - fechas[0]!.valor : fechas[0]!.valor < 1 ? 1 / 24 : 1.0;
+      final paso = b.length > 1
+          ? fechas[1]!.valor - fechas[0]!.valor
+          : fechas[0]!.valor < 1
+              ? 1 / 24
+              : 1.0;
       return (i) => conFormato(fechas[0]!.valor + paso * i, fechas[0]!.unidad)!;
     }
     final n = [for (final t in b) leerNumero(t)];
@@ -1188,13 +1226,15 @@ ${GramaticaCode.pienso}
     if (m.every((x) => x != null && x[1] == m.first![1])) {
       final a = int.parse(m.first![2]!), largo = m.first![2]!.length;
       final paso = b.length > 1 ? int.parse(m[1]![2]!) - a : 1;
-      return (i) => '${m.first![1]}${'${math.max(0, a + paso * i)}'.padLeft(largo, '0')}';
+      return (i) =>
+          '${m.first![1]}${'${math.max(0, a + paso * i)}'.padLeft(largo, '0')}';
     }
     return null;
   }
 
   /// Ordena las filas de [z] por esas columnas. Cada fila se mueve con su formato.
-  Hoja ordena(Zona z, List<(int columna, bool sube)> por, {bool cabecera = true}) {
+  Hoja ordena(Zona z, List<(int columna, bool sube)> por,
+      {bool cabecera = true}) {
     final f0 = z.f1 + (cabecera ? 1 : 0), f2 = math.min(z.f2, filas - 1);
     final orden = [for (var f = f0; f <= f2; f++) f];
     orden.sort((a, b) {
@@ -1229,8 +1269,12 @@ ${GramaticaCode.pienso}
   Hoja sinRepetidas(Zona z, {bool cabecera = true}) {
     final vistas = <String>{};
     var h = this;
-    for (var f = z.f1 + (cabecera ? 1 : 0), quitadas = 0; f <= math.min(z.f2, filas - 1); f++) {
-      final k = [for (var c = z.c1; c <= math.min(z.c2, columnas - 1); c++) visto(f, c)].join('\u0000');
+    for (var f = z.f1 + (cabecera ? 1 : 0), quitadas = 0;
+        f <= math.min(z.f2, filas - 1);
+        f++) {
+      final k = [
+        for (var c = z.c1; c <= math.min(z.c2, columnas - 1); c++) visto(f, c)
+      ].join('\u0000');
       if (!vistas.add(k)) {
         h = h.quita(true, f - quitadas, 1);
         quitadas++;
@@ -1257,19 +1301,30 @@ ${GramaticaCode.pienso}
       if (x is Ref && suya(x)) {
         final v = de(x);
         if (cuanto > 0) return v >= en ? a(x, v + cuanto) : x;
-        return v < en ? x : v < fin ? rota : a(x, v + cuanto);
+        return v < en
+            ? x
+            : v < fin
+                ? rota
+                : a(x, v + cuanto);
       }
       if (x is Rango && suya(x.a)) {
         final i = de(x.a), j = de(x.b);
         if (cuanto > 0) {
           // Una fila nueva justo debajo de lo que se suma también se suma.
           final crece = j >= en || (alarga && j == en - 1 && j > i);
-          return Rango(a(x.a, i >= en ? i + cuanto : i),
-              a(x.b, crece ? j + cuanto : j));
+          return Rango(
+              a(x.a, i >= en ? i + cuanto : i), a(x.b, crece ? j + cuanto : j));
         }
         if (i >= en && j < fin) return rota;
-        return Rango(a(x.a, i < en ? i : math.max(en, i + cuanto)),
-            a(x.b, j < en ? j : j < fin ? en - 1 : j + cuanto));
+        return Rango(
+            a(x.a, i < en ? i : math.max(en, i + cuanto)),
+            a(
+                x.b,
+                j < en
+                    ? j
+                    : j < fin
+                        ? en - 1
+                        : j + cuanto));
       }
       return x;
     }).escrita(ingles: false)}';
@@ -1286,12 +1341,18 @@ ${GramaticaCode.pienso}
 
   Zona? _zonaTras(Zona z, bool filas, int en, int cuanto) {
     (int, int)? tramo(int a, int b) {
-      if (cuanto > 0) return (a >= en ? a + cuanto : a, b >= en ? b + cuanto : b);
+      if (cuanto > 0) {
+        return (a >= en ? a + cuanto : a, b >= en ? b + cuanto : b);
+      }
       final fin = en - cuanto;
       if (a >= en && b < fin) return null;
       return (
         a < en ? a : math.max(en, a + cuanto),
-        b < en ? b : b < fin ? en - 1 : b + cuanto
+        b < en
+            ? b
+            : b < fin
+                ? en - 1
+                : b + cuanto
       );
     }
 
@@ -1303,7 +1364,12 @@ ${GramaticaCode.pienso}
   Hoja _cambiado(List<List<String>> r, bool deFilas, int en, int cuanto) {
     Map<int, T> porCelda<T>(Map<int, T> m) => {
           for (final e in m.entries)
-            if (_pasa(deFilas ? e.key ~/ maxColumnasHoja : e.key % maxColumnasHoja, en, cuanto)
+            if (_pasa(
+                    deFilas
+                        ? e.key ~/ maxColumnasHoja
+                        : e.key % maxColumnasHoja,
+                    en,
+                    cuanto)
                 case final v?)
               deFilas
                   ? clave(v, e.key % maxColumnasHoja)
@@ -1313,11 +1379,14 @@ ${GramaticaCode.pienso}
           for (final e in m.entries)
             if (_pasa(e.key, en, cuanto) case final v?) v: e.value
         };
-    Set<int> sueltas(Set<int> s) =>
-        {for (final x in s) if (_pasa(x, en, cuanto) case final v?) v};
+    Set<int> sueltas(Set<int> s) => {
+          for (final x in s)
+            if (_pasa(x, en, cuanto) case final v?) v
+        };
     Zona? z(Zona? x) => x == null ? null : _zonaTras(x, deFilas, en, cuanto);
     final fijas = deFilas ? filasFijas : columnasFijas;
-    final int nuevas = en < fijas ? math.max(0, fijas + math.max(cuanto, en - fijas)) : fijas;
+    final int nuevas =
+        en < fijas ? math.max(0, fijas + math.max(cuanto, en - fijas)) : fijas;
     return con(
         celdas: r,
         formatos: porCelda(formatos),
@@ -1341,13 +1410,16 @@ ${GramaticaCode.pienso}
         ],
         condiciones: [
           for (final k in condiciones)
-            if (z(k.zona) case final v?) Condicion(v, k.regla, k.a, k.b, k.color)
+            if (z(k.zona) case final v?)
+              Condicion(v, k.regla, k.a, k.b, k.color)
         ]);
   }
 
   /// Pone [cuantas] filas (o columnas) vacías en [en].
   Hoja pone(bool deFilas, int en, [int cuantas = 1]) {
-    if (deFilas ? filas + cuantas > maxFilasHoja : columnas + cuantas > maxColumnasHoja) {
+    if (deFilas
+        ? filas + cuantas > maxFilasHoja
+        : columnas + cuantas > maxColumnasHoja) {
       return this;
     }
     final r = [
@@ -1355,7 +1427,10 @@ ${GramaticaCode.pienso}
         [for (final c in f) mueve(c, deFilas, en, cuantas, alarga: deFilas)]
     ];
     if (deFilas) {
-      r.insertAll(en, [for (var i = 0; i < cuantas; i++) List.filled(columnas, '', growable: true)]);
+      r.insertAll(en, [
+        for (var i = 0; i < cuantas; i++)
+          List.filled(columnas, '', growable: true)
+      ]);
       // Las columnas calculadas siguen calculándose en la fila nueva.
       for (var c = 0; en >= 2 && c < columnas; c++) {
         final n = nodo(en - 1, c);
@@ -1400,7 +1475,8 @@ ${GramaticaCode.pienso}
         if (!deFilas || i < en || i >= en + cuantas)
           [
             for (final (j, t) in r.indexed)
-              if (deFilas || j < en || j >= en + cuantas) mueve(t, deFilas, en, -cuantas)
+              if (deFilas || j < en || j >= en + cuantas)
+                mueve(t, deFilas, en, -cuantas)
           ]
     ], deFilas, en, -cuantas);
   }

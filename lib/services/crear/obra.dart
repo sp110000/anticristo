@@ -61,8 +61,75 @@ abstract final class Ooxml {
     if (b[0] == 0xFF && b[1] == 0xD8) return 'jpeg';
     if (b[0] == 0x47 && b[1] == 0x49 && b[2] == 0x46) return 'gif';
     if (b[0] == 0x42 && b[1] == 0x4D) return 'bmp';
-    if (b[0] == 0x52 && b[1] == 0x49 && b[8] == 0x57 && b[9] == 0x45) return 'webp';
+    if (b[0] == 0x52 && b[1] == 0x49 && b[8] == 0x57 && b[9] == 0x45) {
+      return 'webp';
+    }
     return null;
+  }
+
+  /// Ancho y alto de una imagen, por su cabecera.
+  static (int, int)? medidas(Uint8List b) {
+    final d = ByteData.sublistView(b);
+    try {
+      switch (extension(b)) {
+        case 'png':
+          return (d.getUint32(16), d.getUint32(20));
+        case 'gif':
+          return (d.getUint16(6, Endian.little), d.getUint16(8, Endian.little));
+        case 'bmp':
+          return (
+            d.getInt32(18, Endian.little),
+            d.getInt32(22, Endian.little).abs()
+          );
+        case 'webp':
+          final t = String.fromCharCodes(b, 12, 16);
+          if (t == 'VP8X') {
+            int tres(int i) => b[i] | b[i + 1] << 8 | b[i + 2] << 16;
+            return (tres(24) + 1, tres(27) + 1);
+          }
+          if (t == 'VP8L') {
+            final v = d.getUint32(21, Endian.little);
+            return ((v & 0x3FFF) + 1, (v >> 14 & 0x3FFF) + 1);
+          }
+          return (
+            d.getUint16(26, Endian.little) & 0x3FFF,
+            d.getUint16(28, Endian.little) & 0x3FFF
+          );
+        case 'jpeg':
+          var i = 2, giro = false;
+          while (i + 9 < b.length) {
+            if (b[i] != 0xFF) return null;
+            final m = b[i + 1];
+            if (m == 0xFF) {
+              i++;
+              continue;
+            }
+            final n = d.getUint16(i + 2);
+            if (m == 0xE1) giro = _girada(b, i + 4, n - 2);
+            if (m >= 0xC0 && m <= 0xCF && m != 0xC4 && m != 0xC8 && m != 0xCC) {
+              final h = d.getUint16(i + 5), w = d.getUint16(i + 7);
+              return giro ? (h, w) : (w, h);
+            }
+            i += 2 + n;
+          }
+      }
+    } on RangeError {
+      // Cortada: no se puede usar.
+    }
+    return null;
+  }
+
+  /// Las fotos de un teléfono pueden venir tumbadas con una nota que lo dice.
+  static bool _girada(Uint8List b, int i, int n) {
+    if (n < 16 || String.fromCharCodes(b, i, i + 4) != 'Exif') return false;
+    final d = ByteData.sublistView(b, i + 6, i + n);
+    final e = d.getUint8(0) == 0x49 ? Endian.little : Endian.big;
+    final t = d.getUint32(4, e), cuantas = d.getUint16(t, e);
+    for (var k = 0; k < cuantas; k++) {
+      final p = t + 2 + k * 12;
+      if (d.getUint16(p, e) == 0x0112) return d.getUint16(p + 8, e) >= 5;
+    }
+    return false;
   }
 
   /// Empaqueta [f] (ruta → XML o bytes) con el tipo que diga [tipo].

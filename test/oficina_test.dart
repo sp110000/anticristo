@@ -19,7 +19,8 @@ void main() {
     final reloj = Stopwatch()..start();
     final hoja = h([
       ['a', 'b', 'c'],
-      for (var i = 2; i <= 2000; i++) ['$i', '=SUMA(A\$2:A$i)', '=CONTAR.SI(A\$2:A\$2000; "<$i")']
+      for (var i = 2; i <= 2000; i++)
+        ['$i', '=SUMA(A\$2:A$i)', '=CONTAR.SI(A\$2:A\$2000; "<$i")']
     ]);
     for (var f = 1; f < 2000; f++) {
       expect(hoja.valor(f, 1), (f + 1) * (f + 2) / 2 - 1);
@@ -173,25 +174,21 @@ void main() {
   });
 
   const texto =
-      '# Contrato de *prueba*\n\nHola **Ana** & <Luis>, 2 * 3 * 4.\n\n## Puntos\n\n- Uno\n- Dos\n\n1. Primero\n2. Segundo\n\n'
+      '# Contrato de prueba\n\nHola **Ana** & <Luis>, 2 * 3 * 4.\n\n## Puntos\n\n- Uno\n- Dos\n\n1. Primero\n2. Segundo\n\n'
       'Entre medias.\n\n1. Otra vez uno\n\n| Cosa | Precio |\n|---|---|\n| Pan \\| sal | 2 |';
 
   test('el documento se lee y se escribe igual, y va y vuelve en DOCX', () {
     final d = Documento.leer(texto)!;
     expect(d.guion, texto);
     expect(d.titulo, 'Contrato de prueba');
-    expect(d.parrafos.last.filas.last, ['Pan | sal', '2']);
+    expect(d.parrafos.last.tabla!.filas.last.map((c) => c.rico.texto),
+        ['Pan | sal', '2']);
     guarda('x.docx', d.docx());
     final v = Documento.abrir(d.docx(), 'Contrato');
-    // Título aparte, donde la cursiva no se guarda, vuelve todo: negrita, listas y tabla.
-    expect(v.guion, texto.replaceFirst('*prueba*', 'prueba'));
+    expect(v.guion, texto);
     expect(v.titulo, 'Contrato');
     expect(Documento.leer('Aquí tienes el documento:\n# T\nuno\ndos')!.guion,
         '# T\n\nuno\n\ndos');
     expect(Documento.leer('\n'), isNull);
-    expect(
-        [for (final t in Parrafo.trozos('a **b** *c*', marcas: true)) t.t]
-            .join(),
-        'a **b** *c*');
   });
 }

@@ -21,7 +21,8 @@ class Orden {
   final List<Orden>? dentro;
   final bool activa;
   final MenuSerializableShortcut? atajo;
-  const Orden(this.texto, this.alTocar, {this.dentro, this.activa = false, this.atajo});
+  const Orden(this.texto, this.alTocar,
+      {this.dentro, this.activa = false, this.atajo});
   const Orden.raya() : this('', null);
 }
 
@@ -96,7 +97,8 @@ class Boton extends StatelessWidget {
       visualDensity: VisualDensity.compact,
       style: IconButton.styleFrom(
           backgroundColor: activo ? AppColors.lineStrong : null,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
       onPressed: alTocar,
       icon: letra == null
           ? IconoLili(icono!, size: 19)
@@ -113,20 +115,36 @@ class Boton extends StatelessWidget {
 List<Widget> botonesLetra(
         {required Letra letra, required ValueChanged<Letra>? alCambiar}) =>
     [
-      Boton('Negrita',
-          alCambiar == null ? null : () => alCambiar(letra.con(negrita: letra.esNegrita ? null : true)),
+      Boton(
+          'Negrita',
+          alCambiar == null
+              ? null
+              : () =>
+                  alCambiar(letra.con(negrita: letra.esNegrita ? null : true)),
           letra: 'N',
           activo: letra.esNegrita,
           estilo: const TextStyle(fontWeight: FontWeight.w800)),
-      Boton('Cursiva', alCambiar == null ? null : () => alCambiar(letra.con(cursiva: !letra.cursiva)),
+      Boton(
+          'Cursiva',
+          alCambiar == null
+              ? null
+              : () => alCambiar(letra.con(cursiva: !letra.cursiva)),
           letra: 'K',
           activo: letra.cursiva,
           estilo: const TextStyle(fontStyle: FontStyle.italic)),
-      Boton('Subrayado', alCambiar == null ? null : () => alCambiar(letra.con(subrayado: !letra.subrayado)),
+      Boton(
+          'Subrayado',
+          alCambiar == null
+              ? null
+              : () => alCambiar(letra.con(subrayado: !letra.subrayado)),
           letra: 'S',
           activo: letra.subrayado,
           estilo: const TextStyle(decoration: TextDecoration.underline)),
-      Boton('Tachado', alCambiar == null ? null : () => alCambiar(letra.con(tachado: !letra.tachado)),
+      Boton(
+          'Tachado',
+          alCambiar == null
+              ? null
+              : () => alCambiar(letra.con(tachado: !letra.tachado)),
           letra: 'T',
           activo: letra.tachado,
           estilo: const TextStyle(decoration: TextDecoration.lineThrough)),
@@ -193,8 +211,8 @@ class SelectorFamilia extends StatelessWidget {
         [for (final x in familias) (x.archivo, x.nombre)],
         alElegir,
         actual: f.archivo,
-        pinta: (v, t) =>
-            Text(t, style: TextStyle(fontFamily: Letras.enPantalla(v), fontSize: 16)));
+        pinta: (v, t) => Text(t,
+            style: TextStyle(fontFamily: Letras.enPantalla(v), fontSize: 16)));
   }
 }
 
@@ -202,7 +220,27 @@ class SelectorCuerpo extends StatelessWidget {
   final double cuerpo;
   final ValueChanged<double>? alElegir;
   const SelectorCuerpo(this.cuerpo, this.alElegir, {super.key});
-  static const cuerpos = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 40, 48, 54, 60, 72, 96];
+  static const cuerpos = [
+    8,
+    9,
+    10,
+    11,
+    12,
+    14,
+    16,
+    18,
+    20,
+    24,
+    28,
+    32,
+    36,
+    40,
+    48,
+    54,
+    60,
+    72,
+    96
+  ];
   @override
   Widget build(BuildContext context) => Desplegable<double>(
       'Tamaño de letra',
@@ -230,7 +268,8 @@ class SelectorColor extends StatelessWidget {
       onPressed: alElegir == null
           ? null
           : () async {
-              final r = await elegirColor(context, ayuda, color, ninguno: ninguno);
+              final r =
+                  await elegirColor(context, ayuda, color, ninguno: ninguno);
               if (r != null) alElegir!(r.$1);
             },
       icon: SizedBox(
@@ -241,13 +280,18 @@ class SelectorColor extends StatelessWidget {
                 ? IconoLili(icono!, size: 17)
                 : Text(letra!,
                     textScaler: TextScaler.noScaling,
-                    style: const TextStyle(fontSize: 15, height: 1.1, fontWeight: FontWeight.w600)),
+                    style: const TextStyle(
+                        fontSize: 15,
+                        height: 1.1,
+                        fontWeight: FontWeight.w600)),
             const SizedBox(height: 2),
             Container(
                 height: 3.5,
                 decoration: BoxDecoration(
                     color: color == null ? null : colorDe(color!),
-                    border: color == null ? Border.all(color: AppColors.muted, width: .8) : null)),
+                    border: color == null
+                        ? Border.all(color: AppColors.muted, width: .8)
+                        : null)),
           ])));
 }
 
@@ -279,7 +323,9 @@ Future<(int?,)?> elegirColor(BuildContext context, String titulo, int? actual,
                                       color: colorDe(x),
                                       borderRadius: BorderRadius.circular(6),
                                       border: Border.all(
-                                          color: x == actual ? AppColors.text : AppColors.lineStrong,
+                                          color: x == actual
+                                              ? AppColors.text
+                                              : AppColors.lineStrong,
                                           width: x == actual ? 3 : 1)))),
                         ),
                     ]),
@@ -288,10 +334,14 @@ Future<(int?,)?> elegirColor(BuildContext context, String titulo, int? actual,
                         controller: c,
                         maxLength: 6,
                         inputFormatters: [
-                          FilteringTextInputFormatter.allow(RegExp('[0-9a-fA-F]'))
+                          FilteringTextInputFormatter.allow(
+                              RegExp('[0-9a-fA-F]'))
                         ],
                         decoration: const InputDecoration(
-                            labelText: 'Otro color', prefixText: '#', hintText: '1565C0', counterText: ''),
+                            labelText: 'Otro color',
+                            prefixText: '#',
+                            hintText: '1565C0',
+                            counterText: ''),
                         onSubmitted: (t) {
                           if (deHex(t) case final x?) Navigator.pop(ctx, (x,));
                         }),
@@ -334,7 +384,8 @@ Future<List<String>?> pedirVarios(BuildContext context, String titulo,
                       if (nota != null)
                         Padding(
                             padding: const EdgeInsets.only(bottom: 12),
-                            child: Text(nota, style: TextStyle(color: AppColors.muted))),
+                            child: Text(nota,
+                                style: TextStyle(color: AppColors.muted))),
                       for (final (i, (e, _)) in campos.indexed)
                         Padding(
                             padding: const EdgeInsets.only(top: 6, bottom: 6),
@@ -344,10 +395,13 @@ Future<List<String>?> pedirVarios(BuildContext context, String titulo,
                                 minLines: 1,
                                 maxLines: lineas,
                                 decoration: InputDecoration(labelText: e),
-                                onSubmitted: lineas > 1 ? null : (_) => acepta())),
+                                onSubmitted:
+                                    lineas > 1 ? null : (_) => acepta())),
                     ]))),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Cancelar')),
               FilledButton(onPressed: acepta, child: Text(boton)),
             ]);
       });

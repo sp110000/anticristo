@@ -52,8 +52,8 @@ class Libro extends Obra {
     if (s.contains('\uFFFD')) s = latin1.decode(bytes);
     s = s.replaceFirst('\uFEFF', '');
     final primera = s.split('\n').first;
-    final sep = [';', '\t', ',']
-        .reduce((a, b) => a.allMatches(primera).length >= b.allMatches(primera).length ? a : b);
+    final sep = [';', '\t', ','].reduce((a, b) =>
+        a.allMatches(primera).length >= b.allMatches(primera).length ? a : b);
     final filas = <List<String>>[];
     var fila = <String>[];
     final b = StringBuffer();
@@ -94,7 +94,8 @@ class Libro extends Obra {
       celda();
       filas.add(fila);
     }
-    if (filas.length > maxFilasHoja || filas.any((f) => f.length > maxColumnasHoja)) {
+    if (filas.length > maxFilasHoja ||
+        filas.any((f) => f.length > maxColumnasHoja)) {
       throw const FormatException(
           'La hoja es demasiado grande: el máximo son $maxFilasHoja filas y $maxColumnasHoja columnas.');
     }
@@ -117,23 +118,26 @@ class Libro extends Obra {
   Obra tras(Obra nueva) {
     if (nueva is! Libro) return nueva;
     final n = nueva.hoja, a = hoja;
-    final misma = n.columnas == a.columnas || n.celdas.first.join() == a.celdas.first.join();
+    final misma = n.columnas == a.columnas ||
+        n.celdas.first.join() == a.celdas.first.join();
     return conHoja(n.con(
-        titulo: hojas.length > 1 ? a.titulo : n.titulo,
-        anchos: misma ? a.anchos : null,
-        formatos: misma && n.filas == a.filas ? a.formatos : null,
-        graficos: misma ? a.graficos : null,
-        colorPestana: a.colorPestana))._con(avisos: nueva.avisos);
+            titulo: hojas.length > 1 ? a.titulo : n.titulo,
+            anchos: misma ? a.anchos : null,
+            formatos: misma && n.filas == a.filas ? a.formatos : null,
+            graficos: misma ? a.graficos : null,
+            colorPestana: a.colorPestana))
+        ._con(avisos: nueva.avisos);
   }
 
   Libro _con({List<Hoja>? hojas, int? actual, List<String>? avisos}) =>
       Libro(hojas ?? this.hojas,
-          actual: actual ?? this.actual, titulo: _titulo, avisos: avisos ?? const []);
+          actual: actual ?? this.actual,
+          titulo: _titulo,
+          avisos: avisos ?? const []);
 
   Libro ver(int i) => _con(actual: i);
-  Libro conHoja(Hoja h) => _con(hojas: [
-        for (final (i, x) in hojas.indexed) i == actual ? h : x
-      ]);
+  Libro conHoja(Hoja h) =>
+      _con(hojas: [for (final (i, x) in hojas.indexed) i == actual ? h : x]);
 
   /// Un nombre que no esté cogido y que admita el archivo.
   String _libre(String n, [int? salvo]) {
@@ -141,25 +145,33 @@ class Libro extends Obra {
     if (base.isEmpty) base = 'Hoja';
     if (base.length > 28) base = base.substring(0, 28).trim();
     var r = base;
-    for (var i = 2; hojas.indexed.any((e) => e.$1 != salvo && e.$2.titulo.toLowerCase() == r.toLowerCase()); i++) {
+    for (var i = 2;
+        hojas.indexed.any((e) =>
+            e.$1 != salvo && e.$2.titulo.toLowerCase() == r.toLowerCase());
+        i++) {
       r = '$base $i';
     }
     return r;
   }
 
-  Libro anade() => _con(hojas: [
-        ...hojas,
-        Hoja.vacia(_libre('Hoja ${hojas.length + 1}'))
-      ], actual: hojas.length);
+  Libro anade() => _con(
+      hojas: [...hojas, Hoja.vacia(_libre('Hoja ${hojas.length + 1}'))],
+      actual: hojas.length);
   Libro duplica() => _con(
-      hojas: [...hojas]..insert(actual + 1, hoja.con(titulo: _libre(hoja.titulo))),
+      hojas: [...hojas]
+        ..insert(actual + 1, hoja.con(titulo: _libre(hoja.titulo))),
       actual: actual + 1);
   Libro quita() {
     if (hojas.length < 2) return this;
     final fuera = hoja.titulo;
     return _con(hojas: [
       for (final (i, h) in hojas.indexed)
-        if (i != actual) _sigue(h, (r) => r.hoja?.toLowerCase() == fuera.toLowerCase() ? const Fijo(ErrorHoja.ref) : r)
+        if (i != actual)
+          _sigue(
+              h,
+              (r) => r.hoja?.toLowerCase() == fuera.toLowerCase()
+                  ? const Fijo(ErrorHoja.ref)
+                  : r)
     ], actual: actual == 0 ? 0 : actual - 1);
   }
 
@@ -176,13 +188,18 @@ class Libro extends Obra {
     final antes = hoja.titulo, r = _libre(n, actual);
     return _con(hojas: [
       for (final (i, h) in hojas.indexed)
-        _sigue(i == actual ? h.con(titulo: r) : h,
-            (x) => x.hoja?.toLowerCase() == antes.toLowerCase() ? x.deHoja(r) : x)
+        _sigue(
+            i == actual ? h.con(titulo: r) : h,
+            (x) =>
+                x.hoja?.toLowerCase() == antes.toLowerCase() ? x.deHoja(r) : x)
     ]);
   }
 
   static Hoja _sigue(Hoja h, Nodo Function(Ref) f) {
-    if (!h.celdas.any((r) => r.any((t) => t.startsWith('=') && t.contains('!')))) return h;
+    if (!h.celdas
+        .any((r) => r.any((t) => t.startsWith('=') && t.contains('!')))) {
+      return h;
+    }
     return h.con(celdas: [
       for (final r in h.celdas)
         [
@@ -206,14 +223,17 @@ class Libro extends Obra {
 
   /// Pone o quita filas o columnas en la hoja actual; las fórmulas de todas la siguen.
   Libro lineas(bool filas, int en, int cuantas) {
-    final nueva = cuantas > 0 ? hoja.pone(filas, en, cuantas) : hoja.quita(filas, en, -cuantas);
+    final nueva = cuantas > 0
+        ? hoja.pone(filas, en, cuantas)
+        : hoja.quita(filas, en, -cuantas);
     if (identical(nueva, hoja)) return this;
     final n = hoja.titulo;
     return _con(hojas: [
       for (final (i, h) in hojas.indexed)
         if (i == actual)
           nueva
-        else if (!h.celdas.any((r) => r.any((t) => t.startsWith('=') && t.contains('!'))))
+        else if (!h.celdas
+            .any((r) => r.any((t) => t.startsWith('=') && t.contains('!'))))
           h
         else
           h.con(celdas: [
@@ -266,7 +286,8 @@ class Libro extends Obra {
     final u = hoja.usada;
     final filas = [
       for (var f = 0; f <= (u?.f2 ?? 0); f++)
-        [for (var c = 0; c <= (u?.c2 ?? 0); c++) campo(hoja.visto(f, c))].join(';')
+        [for (var c = 0; c <= (u?.c2 ?? 0); c++) campo(hoja.visto(f, c))]
+            .join(';')
     ];
     // Con la marca del principio, se sabe que es UTF-8.
     return utf8.encode('\uFEFF${filas.join('\r\n')}\r\n');

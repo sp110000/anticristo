@@ -39,7 +39,11 @@ abstract class Lienzo {
   static double altoLinea(Letra l) => (l.cuerpo ?? cuerpoBase) * 1.22;
 
   void rect(double x, double y, double w, double h,
-          {int? relleno, int? borde, double grueso = 1, double radio = 0, double opaco = 1}) =>
+          {int? relleno,
+          int? borde,
+          double grueso = 1,
+          double radio = 0,
+          double opaco = 1}) =>
       poligono(
           radio <= 0
               ? [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
@@ -89,8 +93,12 @@ abstract class Lienzo {
           )
       ];
 
-  static List<Punto> redondeado(double x, double y, double w, double h, double r,
-      {bool arriba = true, bool abajo = true, bool izquierda = true, bool derecha = true}) {
+  static List<Punto> redondeado(
+      double x, double y, double w, double h, double r,
+      {bool arriba = true,
+      bool abajo = true,
+      bool izquierda = true,
+      bool derecha = true}) {
     r = math.min(r, math.min(w, h) / 2);
     final p = <Punto>[];
     void esquina(double cx, double cy, int cuarto, bool redonda, Punto pico) {
@@ -111,15 +119,61 @@ abstract class Lienzo {
 
 // ───────────────────── Párrafos con formato en un ancho dado ─────────────────────
 
-typedef Trozo = ({String t, Letra letra, double x, double ancho});
+/// [desde]: en qué letra del texto empieza.
+typedef Trozo = ({String t, Letra letra, double x, double ancho, int desde});
 
 class Linea {
   final List<Trozo> trozos;
   final double ancho, alto;
 
+  /// De qué letra a cuál del texto. El espacio del final no cuenta en [ancho].
+  final int desde, hasta;
+
   /// La última de su párrafo: no se justifica.
   final bool ultima;
-  const Linea(this.trozos, this.ancho, this.alto, this.ultima);
+  const Linea(
+      this.trozos, this.ancho, this.alto, this.desde, this.hasta, this.ultima);
+
+  /// Cuánto se corre cada espacio al justificar en [w].
+  double _hueco(double w) {
+    if (ultima || w <= ancho) return 0;
+    // Los del final no cuentan: la línea acaba en la última palabra.
+    final t = trozos.map((t) => t.t).join().trimRight();
+    final n = ' '.allMatches(t).length;
+    return n == 0 ? 0 : (w - ancho) / n;
+  }
+
+  double _sangra(double w, Alinea a) => switch (a) {
+        Alinea.centro => (w - ancho) / 2,
+        Alinea.derecha => w - ancho,
+        _ => 0.0
+      };
+
+  /// Dónde cae la letra [i], contando desde el borde izquierdo del hueco de ancho [w].
+  double xDe(Lienzo l, int i, double w, Alinea a) {
+    final h = a == Alinea.justificado ? _hueco(w) : 0.0;
+    var x = trozos.isEmpty ? 0.0 : trozos.first.x, corre = 0.0;
+    for (final t in trozos) {
+      final n = (i - t.desde).clamp(0, t.t.length);
+      final parte = t.t.substring(0, n);
+      if (h > 0) corre += h * ' '.allMatches(parte).length;
+      x = t.x + (n == t.t.length ? t.ancho : l.ancho(parte, t.letra));
+      if (n < t.t.length) break;
+    }
+    return _sangra(w, a) + x + corre;
+  }
+
+  /// La letra que hay en [x].
+  int letraEn(Lienzo l, double x, double w, Alinea a) {
+    var n = desde, m = hasta;
+    while (n < m) {
+      final k = (n + m + 1) ~/ 2;
+      xDe(l, k, w, a) <= x ? n = k : m = k - 1;
+    }
+    if (n >= hasta) return hasta;
+    // La más cercana de las dos.
+    return x - xDe(l, n, w, a) > xDe(l, n + 1, w, a) - x ? n + 1 : n;
+  }
 }
 
 /// Reparte [r] en líneas de [ancho]. [base]: la letra de lo que no dice otra cosa.
@@ -127,90 +181,103 @@ List<Linea> reparte(Lienzo l, Rico r, double ancho, Letra base,
     {double primera = 0, double interlinea = 1}) {
   final out = <Linea>[];
   var trozos = <Trozo>[];
-  var x = primera, alto = 0.0;
-  void cierra(bool ultima) {
-    while (trozos.length > 1 && trozos.last.t.trim().isEmpty) {
-      x = trozos.last.x;
-      trozos.removeLast();
+  var x = primera, alto = 0.0, empieza = 0;
+  void cierra(bool ultima, int hasta) {
+    // El espacio del final no empuja: se queda fuera del ancho.
+    var fin = x;
+    for (final t in trozos.reversed) {
+      final u = t.t.trimRight();
+      if (u.isEmpty && t.t != '\t') {
+        fin = t.x;
+        continue;
+      }
+      if (u.length < t.t.length && t.t != '\t') fin = t.x + l.ancho(u, t.letra);
+      break;
     }
-    if (trozos.isNotEmpty && trozos.last.t.endsWith(' ')) {
-      final u = trozos.removeLast();
-      final t = u.t.trimRight(), w = l.ancho(t, u.letra);
-      trozos.add((t: t, letra: u.letra, x: u.x, ancho: w));
-      x = u.x + w;
-    }
-    out.add(Linea(trozos, x,
-        (alto == 0 ? Lienzo.altoLinea(base) : alto) * interlinea, ultima));
+    out.add(Linea(
+        trozos,
+        fin,
+        (alto == 0 ? Lienzo.altoLinea(base) : alto) * interlinea,
+        empieza,
+        hasta,
+        ultima));
     trozos = [];
     x = 0;
     alto = 0;
+    empieza = hasta;
   }
 
-  void pon(String t, Letra le) {
-    final w = l.ancho(t, le);
-    if (trozos.isNotEmpty && identical(trozos.last.letra, le)) {
-      final u = trozos.removeLast();
-      trozos.add((t: u.t + t, letra: le, x: u.x, ancho: u.ancho + w));
+  void pon(String t, Letra le, int desde) {
+    final w = t == '\t' ? 36 - x % 36 : l.ancho(t, le);
+    final u = trozos.lastOrNull;
+    if (u != null && identical(u.letra, le) && u.t != '\t' && t != '\t') {
+      trozos.last =
+          (t: u.t + t, letra: le, x: u.x, ancho: u.ancho + w, desde: u.desde);
     } else {
-      trozos.add((t: t, letra: le, x: x, ancho: w));
+      trozos.add((t: t, letra: le, x: x, ancho: w, desde: desde));
     }
     x += w;
     alto = math.max(alto, Lienzo.altoLinea(le));
   }
 
   // Una palabra puede cambiar de letra a medias: se parte entera o nada.
-  var palabra = <(String, Letra)>[];
+  var palabra = <(String, Letra, int)>[];
   void vuelca() {
     if (palabra.isEmpty) return;
     final w = palabra.fold(0.0, (s, p) => s + l.ancho(p.$1, p.$2));
-    if (x + w > ancho && trozos.isNotEmpty) cierra(false);
+    if (x + w > ancho && trozos.isNotEmpty) cierra(false, palabra.first.$3);
     if (w <= ancho) {
-      for (final (t, le) in palabra) {
-        pon(t, le);
+      for (final (t, le, d) in palabra) {
+        pon(t, le, d);
       }
     } else {
       // Más larga que la línea: por donde toque.
-      for (final (t, le) in palabra) {
+      for (final (t, le, d) in palabra) {
         final b = StringBuffer();
+        var i = d;
         for (final c in t.runes.map(String.fromCharCode)) {
-          if (x + l.ancho('$b$c', le) > ancho && (b.isNotEmpty || trozos.isNotEmpty)) {
-            if (b.isNotEmpty) pon('$b', le);
-            cierra(false);
+          if (x + l.ancho('$b$c', le) > ancho &&
+              (b.isNotEmpty || trozos.isNotEmpty)) {
+            if (b.isNotEmpty) pon('$b', le, i);
+            i += b.length;
+            cierra(false, i);
             b.clear();
           }
           b.write(c);
         }
-        if (b.isNotEmpty) pon('$b', le);
+        if (b.isNotEmpty) pon('$b', le, i);
       }
     }
     palabra = [];
   }
 
+  var i = 0;
   for (final t in r.tramos) {
-    var le = t.letra.sobre(base);
-    if (le.altura != 0) le = le.con(cuerpo: (le.cuerpo ?? Lienzo.cuerpoBase));
-    for (final m in RegExp(r'\n|[^\S\n]+|[^\s]+').allMatches(t.t)) {
-      final s = m[0]!;
+    final le = t.letra.sobre(base);
+    for (final m in RegExp(r'\n|\t|[^\S\n\t]+|[^\s]+').allMatches(t.t)) {
+      final s = m[0]!, d = i + m.start;
       if (s == '\n') {
         vuelca();
-        cierra(true);
+        cierra(true, d);
+        empieza = d + 1;
       } else if (s.trim().isEmpty) {
         vuelca();
-        pon(s.replaceAll('\t', '    '), le);
+        pon(s, le, d);
       } else {
-        palabra.add((s, le));
+        palabra.add((s, le, d));
       }
     }
+    i += t.t.length;
   }
   vuelca();
-  cierra(true);
+  cierra(true, i);
   return out;
 }
 
 double altoDe(List<Linea> l) => l.fold(0.0, (a, b) => a + b.alto);
 
-void dibujaLineas(Lienzo l, List<Linea> lineas, double x, double y, double ancho,
-    Alinea alinea) {
+void dibujaLineas(Lienzo l, List<Linea> lineas, double x, double y,
+    double ancho, Alinea alinea) {
   for (final li in lineas) {
     dibujaLinea(l, li, x, y, ancho, alinea);
     y += li.alto;
@@ -219,32 +286,26 @@ void dibujaLineas(Lienzo l, List<Linea> lineas, double x, double y, double ancho
 
 void dibujaLinea(
     Lienzo l, Linea li, double x, double y, double ancho, Alinea alinea) {
-  final sobra = ancho - li.ancho;
-  final dx = switch (alinea) {
-    Alinea.centro => sobra / 2,
-    Alinea.derecha => sobra,
-    _ => 0.0
-  };
-  final justifica = alinea == Alinea.justificado && !li.ultima && sobra > 0;
-  final huecos = justifica
-      ? li.trozos.fold(0, (n, t) => n + ' '.allMatches(t.t).length)
-      : 0;
+  final dx = li._sangra(ancho, alinea);
+  final hueco = alinea == Alinea.justificado ? li._hueco(ancho) : 0.0;
   var corre = 0.0;
   for (final t in li.trozos) {
+    if (t.t == '\t') continue;
     // Sobre la misma línea de base aunque el tamaño cambie.
     final baja = (li.alto - Lienzo.altoLinea(t.letra)) * .8;
-    if (huecos == 0) {
+    if (hueco == 0) {
       l.texto(t.t, x + dx + t.x, y + baja, t.letra);
       continue;
     }
     var px = x + t.x + corre;
     for (final m in RegExp(r' |[^ ]+').allMatches(t.t)) {
+      final w = l.ancho(m[0]!, t.letra);
       if (m[0] == ' ') {
-        px += l.ancho(' ', t.letra) + sobra / huecos;
-        corre += sobra / huecos;
+        px += w + hueco;
+        corre += hueco;
       } else {
         l.texto(m[0]!, px, y + baja, t.letra);
-        px += l.ancho(m[0]!, t.letra);
+        px += w;
       }
     }
   }

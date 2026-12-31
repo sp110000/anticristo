@@ -61,7 +61,11 @@ DateTime fechaDe(double serie) =>
   final h = n(7), min = n(8), seg = n(9) ?? 0;
   if (min != null && (min > 59 || seg > 59)) return null;
   final hora = h == null ? 0.0 : (h * 3600 + min! * 60 + seg) / 86400;
-  if (ano == null) return h == null ? null : (valor: hora, unidad: h > 23 ? '[h]:mm' : 'hh:mm');
+  if (ano == null) {
+    return h == null
+        ? null
+        : (valor: hora, unidad: h > 23 ? '[h]:mm' : 'hh:mm');
+  }
   final d = DateTime.utc(ano, mes!, dia!);
   // «31/02» no existe: es texto.
   if (d.month != mes || d.day != dia || ano < 1900) return null;
@@ -75,12 +79,14 @@ DateTime fechaDe(double serie) =>
 bool esFormatoFecha(String codigo) =>
     codigo != '@' &&
     codigo
-        .replaceAll(RegExp(r'"[^"]*"|\\.|\[(?!h|m|s)[^\]]*\]', caseSensitive: false), '')
+        .replaceAll(
+            RegExp(r'"[^"]*"|\\.|\[(?!h|m|s)[^\]]*\]', caseSensitive: false),
+            '')
         .contains(RegExp('[dyhs]|m(?!l)', caseSensitive: false)) &&
     !codigo.contains(RegExp('[0#]'));
 
-String _miles(String entero) => entero.replaceAllMapped(
-    RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.');
+String _miles(String entero) =>
+    entero.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => '.');
 
 String _fecha(double v, String codigo) {
   final d = fechaDe(v);
@@ -130,7 +136,8 @@ String _fecha(double v, String codigo) {
               .skip(i + 1)
               .where((x) => x[5] != null || x[3] != null)
               .firstOrNull;
-          if (trasHora || (luego?[5] ?? luego?[3] ?? '').toLowerCase().startsWith('s')) {
+          if (trasHora ||
+              (luego?[5] ?? luego?[3] ?? '').toLowerCase().startsWith('s')) {
             b.write(n == 1 ? d.minute : dos(d.minute));
             trasHora = false;
           } else {
@@ -159,7 +166,8 @@ String? conFormato(double v, String codigo) {
   }
   // «[$€-C0A]» es la moneda con su país.
   final partes = codigo
-      .replaceAllMapped(RegExp(r'\[\$([^\]-]*)(?:-[^\]]*)?\]'), (m) => '"${m[1]}"')
+      .replaceAllMapped(
+          RegExp(r'\[\$([^\]-]*)(?:-[^\]]*)?\]'), (m) => '"${m[1]}"')
       .split(';');
   var usa = partes.first, signo = v < 0 ? '-' : '';
   if (v < 0 && partes.length > 1) {
@@ -171,12 +179,14 @@ String? conFormato(double v, String codigo) {
   usa = usa.replaceAll(RegExp(r'\[[^\]]*\]'), '');
   // El molde del número y lo que va delante y detrás.
   final m = RegExp(r'[#0?][#0?,.]*(?:E[+-]0+)?').firstMatch(
-      usa.replaceAllMapped(RegExp(r'"[^"]*"|\\.'), (x) => '\u0001' * x[0]!.length));
-  String fijo(String s) => s
-      .replaceAllMapped(RegExp(r'"([^"]*)"|\\(.)|_.|\*.'), (x) => x[1] ?? x[2] ?? ' ');
+      usa.replaceAllMapped(
+          RegExp(r'"[^"]*"|\\.'), (x) => '\u0001' * x[0]!.length));
+  String fijo(String s) => s.replaceAllMapped(
+      RegExp(r'"([^"]*)"|\\(.)|_.|\*.'), (x) => x[1] ?? x[2] ?? ' ');
   if (m == null) return fijo(usa);
   final molde = m[0]!;
-  final delante = fijo(usa.substring(0, m.start)), detras = fijo(usa.substring(m.end));
+  final delante = fijo(usa.substring(0, m.start)),
+      detras = fijo(usa.substring(m.end));
   var n = v.abs();
   if (usa.replaceAll(RegExp(r'"[^"]*"|\\.'), '').contains('%')) n *= 100;
   final cientifico = RegExp(r'^(.*)E([+-])(0+)$').firstMatch(molde);
@@ -195,7 +205,9 @@ String? conFormato(double v, String codigo) {
   final dec = decimales.replaceAll(',', '').length;
   // 1,005 en binario es 1,00499999…
   n = double.parse(n.toStringAsPrecision(15));
-  final escritos = n >= 1e20 ? n.toString().split('.') : n.toStringAsFixed(dec.clamp(0, 20)).split('.');
+  final escritos = n >= 1e20
+      ? n.toString().split('.')
+      : n.toStringAsFixed(dec.clamp(0, 20)).split('.');
   var e = escritos[0];
   final minimo = '0'.allMatches(entero).length;
   if (e == '0' && minimo == 0) e = '';
@@ -214,7 +226,9 @@ String? conFormato(double v, String codigo) {
 /// ¿Pide el formato que los negativos salgan en rojo?
 bool enRojo(double v, String codigo) {
   final p = codigo.split(';');
-  return v < 0 && p.length > 1 && RegExp(r'\[(red|rojo)\]', caseSensitive: false).hasMatch(p[1]);
+  return v < 0 &&
+      p.length > 1 &&
+      RegExp(r'\[(red|rojo)\]', caseSensitive: false).hasMatch(p[1]);
 }
 
 /// El mismo formato con más o menos decimales.
@@ -234,10 +248,13 @@ String conDecimales(String codigo, int cuantos) {
 /// Un formato escrito a la española, `dd/mm/aaaa` o `#.##0,00`, como código del archivo.
 String codigoDe(String s) {
   final c = s.replaceAll(RegExp('a', caseSensitive: false), 'y');
-  if (RegExp(r'^[dmyhs/: \-.\[\]]+$', caseSensitive: false).hasMatch(c)) return c;
+  if (RegExp(r'^[dmyhs/: \-.\[\]]+$', caseSensitive: false).hasMatch(c)) {
+    return c;
+  }
   final coma = s.lastIndexOf(','), punto = s.lastIndexOf('.');
-  final espanol = coma > punto && !RegExp(r'^,0{3}|^,##0').hasMatch(s.substring(coma)) ||
-      punto >= 0 && coma < 0 && s.startsWith('#.##0');
+  final espanol =
+      coma > punto && !RegExp(r'^,0{3}|^,##0').hasMatch(s.substring(coma)) ||
+          punto >= 0 && coma < 0 && s.startsWith('#.##0');
   if (!espanol) return s;
   return s
       .replaceAll('.', '\u0001')

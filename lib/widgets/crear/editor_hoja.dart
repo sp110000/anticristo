@@ -33,7 +33,18 @@ import 'lienzo_pantalla.dart';
 
 const _raya = PintaHoja.raya, _marca = 0x257DE0;
 
-enum _Arrastre { nada, celdas, columnas, filas, ancho, alto, relleno, grafico, tamano, formula }
+enum _Arrastre {
+  nada,
+  celdas,
+  columnas,
+  filas,
+  ancho,
+  alto,
+  relleno,
+  grafico,
+  tamano,
+  formula
+}
 
 class EditorHoja extends StatefulWidget {
   final Libro libro;
@@ -41,7 +52,12 @@ class EditorHoja extends StatefulWidget {
   /// `null` mientras escribe el modelo.
   final ValueChanged<Libro>? alCambiar;
   final VoidCallback? deshacer, rehacer;
-  const EditorHoja({super.key, required this.libro, this.alCambiar, this.deshacer, this.rehacer});
+  const EditorHoja(
+      {super.key,
+      required this.libro,
+      this.alCambiar,
+      this.deshacer,
+      this.rehacer});
 
   Hoja get hoja => libro.hoja;
   @override
@@ -90,7 +106,8 @@ class EditorHojaState extends State<EditorHoja> {
   /// Lo elegido, sin pasar de lo que hay en la hoja.
   Zona get _enHoja {
     final z = seleccion;
-    return Zona(z.f1, z.c1, math.min(z.f2, _hoja.filas - 1), math.min(z.c2, _hoja.columnas - 1));
+    return Zona(z.f1, z.c1, math.min(z.f2, _hoja.filas - 1),
+        math.min(z.c2, _hoja.columnas - 1));
   }
 
   @override
@@ -136,7 +153,8 @@ class EditorHojaState extends State<EditorHoja> {
     final t = _hoja.celdas[_f][_c];
     if (_barra.text != t || !_sucio) {
       _barra.value = TextEditingValue(
-          text: t, selection: TextSelection(baseOffset: 0, extentOffset: t.length));
+          text: t,
+          selection: TextSelection(baseOffset: 0, extentOffset: t.length));
     }
     _sucio = _dentro = false;
   }
@@ -153,8 +171,10 @@ class EditorHojaState extends State<EditorHoja> {
     // Escrito con su moneda o su fecha en una celda que tenía otro formato: manda lo escrito.
     final u = leerNumero(t)?.unidad ?? '';
     final f = h.formato(_f, _c);
-    if (f.numero.isNotEmpty && f.numero != '@' &&
-        (u.isNotEmpty && !f.numero.contains(u) || leerFecha(t) != null && !esFormatoFecha(f.numero))) {
+    if (f.numero.isNotEmpty &&
+        f.numero != '@' &&
+        (u.isNotEmpty && !f.numero.contains(u) ||
+            leerFecha(t) != null && !esFormatoFecha(f.numero))) {
       h = h.formatea(Zona.celda(_f, _c), (x) => x.con(numero: ''));
     }
     return _libro.conHoja(h);
@@ -224,15 +244,21 @@ class EditorHojaState extends State<EditorHoja> {
 
     final h = _hoja;
     if (f >= h.filasFijas) {
-      lleva(_abajo, _y.inicio(f) * _zoom, _y.fin(f) * _zoom + _cabeza, _y.desde[_fijasF] * _zoom);
+      lleva(_abajo, _y.inicio(f) * _zoom, _y.fin(f) * _zoom + _cabeza,
+          _y.desde[_fijasF] * _zoom);
     }
     if (c >= h.columnasFijas) {
-      lleva(_lado, _x.inicio(c) * _zoom, _x.fin(c) * _zoom + _margen, _x.desde[_fijasC] * _zoom);
+      lleva(_lado, _x.inicio(c) * _zoom, _x.fin(c) * _zoom + _margen,
+          _x.desde[_fijasC] * _zoom);
     }
   }
 
-  int get _fijasF => _hoja.filasFijas == 0 ? 0 : _y.cuales.where((f) => f < _hoja.filasFijas).length;
-  int get _fijasC => _hoja.columnasFijas == 0 ? 0 : _x.cuales.where((c) => c < _hoja.columnasFijas).length;
+  int get _fijasF => _hoja.filasFijas == 0
+      ? 0
+      : _y.cuales.where((f) => f < _hoja.filasFijas).length;
+  int get _fijasC => _hoja.columnasFijas == 0
+      ? 0
+      : _x.cuales.where((c) => c < _hoja.columnasFijas).length;
 
   /// Una celda más allá, saltando las escondidas y las unidas.
   void _paso(int df, int dc, {bool extiende = false, bool salta = false}) {
@@ -243,20 +269,28 @@ class EditorHojaState extends State<EditorHoja> {
       if (dc > 0) c = u.c2;
     }
     bool llena(int f, int c) => _hoja.celdas[f][c].isNotEmpty;
-    int otra(Sitios s, int i, int d) => s.cuales[(s.de(i) + d).clamp(0, s.cuales.length - 1)];
+    int otra(Sitios s, int i, int d) =>
+        s.cuales[(s.de(i) + d).clamp(0, s.cuales.length - 1)];
     var nf = df == 0 ? f : otra(_y, f, df), nc = dc == 0 ? c : otra(_x, c, dc);
     if (salta) {
       // Hasta el borde del bloque, como con Ctrl en cualquier hoja.
       final busca = !llena(f, c) || !llena(nf, nc);
       while (true) {
-        final sf = df == 0 ? nf : otra(_y, nf, df), sc = dc == 0 ? nc : otra(_x, nc, dc);
-        if (sf == nf && sc == nc || (busca ? llena(nf, nc) : !llena(sf, sc))) break;
+        final sf = df == 0 ? nf : otra(_y, nf, df),
+            sc = dc == 0 ? nc : otra(_x, nc, dc);
+        if (sf == nf && sc == nc || (busca ? llena(nf, nc) : !llena(sf, sc))) {
+          break;
+        }
         nf = sf;
         nc = sc;
       }
     }
     // Al llegar al final, la hoja crece.
-    if (df > 0 && nf == f && _edita && !extiende && _hoja.filas < maxFilasHoja) {
+    if (df > 0 &&
+        nf == f &&
+        _edita &&
+        !extiende &&
+        _hoja.filas < maxFilasHoja) {
       _con((h) => h.escribeVarias({(h.filas, 0): ''}));
       nf = f + 1;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -285,15 +319,22 @@ class EditorHojaState extends State<EditorHoja> {
 
     final cambia = _edita && !_dentro;
     final si = switch (k) {
-      LogicalKeyboardKey.arrowDown => hecho(() => _paso(1, 0, extiende: may, salta: ctrl)),
-      LogicalKeyboardKey.arrowUp => hecho(() => _paso(-1, 0, extiende: may, salta: ctrl)),
-      LogicalKeyboardKey.arrowRight when !_dentro => hecho(() => _paso(0, 1, extiende: may, salta: ctrl)),
-      LogicalKeyboardKey.arrowLeft when !_dentro => hecho(() => _paso(0, -1, extiende: may, salta: ctrl)),
+      LogicalKeyboardKey.arrowDown =>
+        hecho(() => _paso(1, 0, extiende: may, salta: ctrl)),
+      LogicalKeyboardKey.arrowUp =>
+        hecho(() => _paso(-1, 0, extiende: may, salta: ctrl)),
+      LogicalKeyboardKey.arrowRight when !_dentro =>
+        hecho(() => _paso(0, 1, extiende: may, salta: ctrl)),
+      LogicalKeyboardKey.arrowLeft when !_dentro =>
+        hecho(() => _paso(0, -1, extiende: may, salta: ctrl)),
       LogicalKeyboardKey.tab => hecho(() => _paso(0, may ? -1 : 1)),
-      LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter when may => hecho(() => _paso(-1, 0)),
+      LogicalKeyboardKey.enter ||
+      LogicalKeyboardKey.numpadEnter when may =>
+        hecho(() => _paso(-1, 0)),
       LogicalKeyboardKey.pageDown => hecho(() => _va(_f + 20, _c)),
       LogicalKeyboardKey.pageUp => hecho(() => _va(_f - 20, _c)),
-      LogicalKeyboardKey.home when !_dentro => hecho(() => _va(ctrl ? 0 : _f, 0, extiende: may)),
+      LogicalKeyboardKey.home when !_dentro =>
+        hecho(() => _va(ctrl ? 0 : _f, 0, extiende: may)),
       LogicalKeyboardKey.end when !_dentro && ctrl => hecho(() {
           final u = _hoja.usada;
           _va(u?.f2 ?? 0, u?.c2 ?? 0, extiende: may);
@@ -307,19 +348,29 @@ class EditorHojaState extends State<EditorHoja> {
           });
           _lee();
         }),
-      LogicalKeyboardKey.delete || LogicalKeyboardKey.backspace when cambia && !_sucio => hecho(_borra),
+      LogicalKeyboardKey.delete ||
+      LogicalKeyboardKey.backspace when cambia && !_sucio =>
+        hecho(_borra),
       LogicalKeyboardKey.keyC when ctrl && !_dentro => hecho(copia),
-      LogicalKeyboardKey.keyX when ctrl && cambia => hecho(() => copia(cortando: true)),
+      LogicalKeyboardKey.keyX when ctrl && cambia =>
+        hecho(() => copia(cortando: true)),
       LogicalKeyboardKey.keyV when ctrl && cambia => hecho(pega),
       LogicalKeyboardKey.keyA when ctrl && !_dentro => hecho(_todo),
-      LogicalKeyboardKey.keyD when ctrl && cambia => hecho(() => _rellena(true)),
-      LogicalKeyboardKey.keyR when ctrl && cambia => hecho(() => _rellena(false)),
+      LogicalKeyboardKey.keyD when ctrl && cambia =>
+        hecho(() => _rellena(true)),
+      LogicalKeyboardKey.keyR when ctrl && cambia =>
+        hecho(() => _rellena(false)),
       LogicalKeyboardKey.keyF when ctrl => hecho(() => unawaited(_busca())),
-      LogicalKeyboardKey.keyZ when ctrl && !_sucio => hecho(() => (may ? widget.rehacer : widget.deshacer)?.call()),
-      LogicalKeyboardKey.keyY when ctrl && !_sucio => hecho(() => widget.rehacer?.call()),
-      LogicalKeyboardKey.keyB when ctrl && cambia => hecho(() => _letra((l, si) => l.con(negrita: si ? true : null), (l) => l.esNegrita)),
-      LogicalKeyboardKey.keyI when ctrl && cambia => hecho(() => _letra((l, si) => l.con(cursiva: si), (l) => l.cursiva)),
-      LogicalKeyboardKey.keyU when ctrl && cambia => hecho(() => _letra((l, si) => l.con(subrayado: si), (l) => l.subrayado)),
+      LogicalKeyboardKey.keyZ when ctrl && !_sucio =>
+        hecho(() => (may ? widget.rehacer : widget.deshacer)?.call()),
+      LogicalKeyboardKey.keyY when ctrl && !_sucio =>
+        hecho(() => widget.rehacer?.call()),
+      LogicalKeyboardKey.keyB when ctrl && cambia => hecho(() => _letra(
+          (l, si) => l.con(negrita: si ? true : null), (l) => l.esNegrita)),
+      LogicalKeyboardKey.keyI when ctrl && cambia =>
+        hecho(() => _letra((l, si) => l.con(cursiva: si), (l) => l.cursiva)),
+      LogicalKeyboardKey.keyU when ctrl && cambia => hecho(
+          () => _letra((l, si) => l.con(subrayado: si), (l) => l.subrayado)),
       _ => false
     };
     return si ? KeyEventResult.handled : KeyEventResult.ignored;
@@ -378,14 +429,17 @@ class EditorHojaState extends State<EditorHoja> {
     if (!mounted) return;
     final r = _copiado;
     // Si en el portapapeles hay otra cosa, se ha copiado después en otro programa.
-    final suyo = r != null && (t == null || t.replaceAll('\r\n', '\n') == _textoCopiado);
+    final suyo =
+        r != null && (t == null || t.replaceAll('\r\n', '\n') == _textoCopiado);
     if (suyo) {
       final z = seleccion;
       _con((h) => h.pega(r, z, que: que, gira: gira));
       setState(() {
         if (z.unica) {
-          _f2 = math.min(_f + (gira ? r.zona.ancho : r.zona.alto) - 1, _hoja.filas - 1);
-          _c2 = math.min(_c + (gira ? r.zona.alto : r.zona.ancho) - 1, _hoja.columnas - 1);
+          _f2 = math.min(
+              _f + (gira ? r.zona.ancho : r.zona.alto) - 1, _hoja.filas - 1);
+          _c2 = math.min(
+              _c + (gira ? r.zona.alto : r.zona.ancho) - 1, _hoja.columnas - 1);
         }
         if (r.cortado) _copiado = null;
       });
@@ -397,7 +451,10 @@ class EditorHojaState extends State<EditorHoja> {
   void _rellena(bool abajo) {
     final z = _enHoja;
     if (abajo ? z.alto > 1 : z.ancho > 1) {
-      _con((h) => h.rellena(abajo ? Zona(z.f1, z.c1, z.f1, z.c2) : Zona(z.f1, z.c1, z.f2, z.c1), z, serie: false));
+      _con((h) => h.rellena(
+          abajo ? Zona(z.f1, z.c1, z.f1, z.c2) : Zona(z.f1, z.c1, z.f2, z.c1),
+          z,
+          serie: false));
     } else if (abajo) {
       _con((h) => h.copiaAbajo(_f, _c));
     }
@@ -419,7 +476,8 @@ class EditorHojaState extends State<EditorHoja> {
         var t = h;
         if (columna) {
           // Si lo último elegido está vacío, el total va ahí.
-          final vacia = [for (var c = z.c1; c <= z.c2; c++) h.celdas[z.f2][c]].every((x) => x.isEmpty);
+          final vacia = [for (var c = z.c1; c <= z.c2; c++) h.celdas[z.f2][c]]
+              .every((x) => x.isEmpty);
           final f = vacia ? z.f2 : z.f2 + 1, hasta = vacia ? z.f2 - 1 : z.f2;
           for (var c = z.c1; c <= z.c2; c++) {
             t = t.escribe(f, c, '=$es(${Zona(z.f1, c, hasta, c).texto})');
@@ -433,23 +491,31 @@ class EditorHojaState extends State<EditorHoja> {
       while (numero(f, _c)) {
         f--;
       }
-      if (f < _f - 1) return h.escribe(_f, _c, '=$es(${Zona(f + 1, _c, _f - 1, _c).texto})');
+      if (f < _f - 1) {
+        return h.escribe(_f, _c, '=$es(${Zona(f + 1, _c, _f - 1, _c).texto})');
+      }
       var c = _c - 1;
       while (numero(_f, c)) {
         c--;
       }
-      return c < _c - 1 ? h.escribe(_f, _c, '=$es(${Zona(_f, c + 1, _f, _c - 1).texto})') : h;
+      return c < _c - 1
+          ? h.escribe(_f, _c, '=$es(${Zona(_f, c + 1, _f, _c - 1).texto})')
+          : h;
     });
     // Sin nada que sumar cerca, se deja la fórmula empezada.
     if (z.unica && _hoja.celdas[_f][_c].isEmpty) {
       final v = _hoja.valor(_f - 1, _c), l = _hoja.valor(_f, _c - 1);
-      if (v is! double && l is! double) _empieza('=$es()', _barra.text.length + es.length + 2);
+      if (v is! double && l is! double) {
+        _empieza('=$es()', _barra.text.length + es.length + 2);
+      }
     }
   }
 
   void _empieza(String t, int cursor) {
     setState(() => _sucio = _dentro = true);
-    _barra.value = TextEditingValue(text: t, selection: TextSelection.collapsed(offset: math.min(cursor, t.length)));
+    _barra.value = TextEditingValue(
+        text: t,
+        selection: TextSelection.collapsed(offset: math.min(cursor, t.length)));
     _foco.requestFocus();
   }
 
@@ -457,14 +523,23 @@ class EditorHojaState extends State<EditorHoja> {
   Zona get _tabla {
     if (!_enHoja.unica) return _enHoja;
     final h = _hoja;
-    bool llena(int f, int c) => f >= 0 && c >= 0 && f < h.filas && c < h.columnas && h.celdas[f][c].isNotEmpty;
+    bool llena(int f, int c) =>
+        f >= 0 &&
+        c >= 0 &&
+        f < h.filas &&
+        c < h.columnas &&
+        h.celdas[f][c].isNotEmpty;
     var z = Zona.celda(_f, _c);
     for (var crece = true; crece;) {
       crece = false;
-      final n = Zona(math.max(0, z.f1 - 1), math.max(0, z.c1 - 1), math.min(h.filas - 1, z.f2 + 1), math.min(h.columnas - 1, z.c2 + 1));
-      bool fila(int f) => [for (var c = n.c1; c <= n.c2; c++) c].any((c) => llena(f, c));
-      bool col(int c) => [for (var f = n.f1; f <= n.f2; f++) f].any((f) => llena(f, c));
-      final m = Zona(fila(n.f1) ? n.f1 : z.f1, col(n.c1) ? n.c1 : z.c1, fila(n.f2) ? n.f2 : z.f2, col(n.c2) ? n.c2 : z.c2);
+      final n = Zona(math.max(0, z.f1 - 1), math.max(0, z.c1 - 1),
+          math.min(h.filas - 1, z.f2 + 1), math.min(h.columnas - 1, z.c2 + 1));
+      bool fila(int f) =>
+          [for (var c = n.c1; c <= n.c2; c++) c].any((c) => llena(f, c));
+      bool col(int c) =>
+          [for (var f = n.f1; f <= n.f2; f++) f].any((f) => llena(f, c));
+      final m = Zona(fila(n.f1) ? n.f1 : z.f1, col(n.c1) ? n.c1 : z.c1,
+          fila(n.f2) ? n.f2 : z.f2, col(n.c2) ? n.c2 : z.c2);
       if (m != z) {
         z = m;
         crece = true;
@@ -476,8 +551,10 @@ class EditorHojaState extends State<EditorHoja> {
   /// ¿Es la primera fila un encabezado? Texto arriba y algún número debajo.
   bool _tieneCabecera(Zona z) =>
       z.alto > 1 &&
-      [for (var c = z.c1; c <= z.c2; c++) _hoja.valor(z.f1, c)].every((v) => v is! double) &&
-      ([for (var c = z.c1; c <= z.c2; c++) _hoja.valor(z.f1 + 1, c)].any((v) => v is double) ||
+      [for (var c = z.c1; c <= z.c2; c++) _hoja.valor(z.f1, c)]
+          .every((v) => v is! double) &&
+      ([for (var c = z.c1; c <= z.c2; c++) _hoja.valor(z.f1 + 1, c)]
+              .any((v) => v is double) ||
           _hoja.formato(z.f1, z.c1).letra.esNegrita);
 
   void _ordena(bool sube) {
@@ -497,52 +574,72 @@ class EditorHojaState extends State<EditorHoja> {
                     content: SizedBox(
                         width: 380,
                         child: SingleChildScrollView(
-                          child: Column(mainAxisSize: MainAxisSize.min, children: [
-                          for (final (i, (c, s)) in por.indexed)
-                            Row(children: [
-                              Expanded(
-                                  child: DropdownButton<int>(
-                                      isExpanded: true,
-                                      value: c,
-                                      items: [
-                                        for (var k = z.c1; k <= z.c2; k++)
-                                          DropdownMenuItem(
-                                              value: k,
-                                              child: Text(
-                                                  cabecera && _hoja.visto(z.f1, k).isNotEmpty
-                                                      ? _hoja.visto(z.f1, k)
-                                                      : 'Columna ${letraColumna(k)}',
-                                                  overflow: TextOverflow.ellipsis))
-                                      ],
-                                      onChanged: (v) => pon(() => por[i] = (v!, s)))),
-                              TextButton(
-                                  onPressed: () => pon(() => por[i] = (c, !s)),
-                                  child: Text(s ? 'De menor a mayor' : 'De mayor a menor')),
-                            ]),
-                          Row(children: [
-                            if (por.length < 3)
-                              TextButton(
-                                  onPressed: () => pon(() => por.add((z.c1, true))),
-                                  child: const Text('Añadir otra columna')),
-                            if (por.length > 1)
-                              TextButton(
-                                  onPressed: () => pon(por.removeLast), child: const Text('Quitar')),
-                          ]),
-                          CheckboxListTile(
-                              contentPadding: EdgeInsets.zero,
-                              title: const Text('La primera fila es la cabecera'),
-                              value: cabecera,
-                              onChanged: (v) => pon(() => cabecera = v!)),
-                        ]))),
+                            child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                              for (final (i, (c, s)) in por.indexed)
+                                Row(children: [
+                                  Expanded(
+                                      child: DropdownButton<int>(
+                                          isExpanded: true,
+                                          value: c,
+                                          items: [
+                                            for (var k = z.c1; k <= z.c2; k++)
+                                              DropdownMenuItem(
+                                                  value: k,
+                                                  child: Text(
+                                                      cabecera &&
+                                                              _hoja
+                                                                  .visto(
+                                                                      z.f1, k)
+                                                                  .isNotEmpty
+                                                          ? _hoja.visto(z.f1, k)
+                                                          : 'Columna ${letraColumna(k)}',
+                                                      overflow: TextOverflow
+                                                          .ellipsis))
+                                          ],
+                                          onChanged: (v) =>
+                                              pon(() => por[i] = (v!, s)))),
+                                  TextButton(
+                                      onPressed: () =>
+                                          pon(() => por[i] = (c, !s)),
+                                      child: Text(s
+                                          ? 'De menor a mayor'
+                                          : 'De mayor a menor')),
+                                ]),
+                              Row(children: [
+                                if (por.length < 3)
+                                  TextButton(
+                                      onPressed: () =>
+                                          pon(() => por.add((z.c1, true))),
+                                      child: const Text('Añadir otra columna')),
+                                if (por.length > 1)
+                                  TextButton(
+                                      onPressed: () => pon(por.removeLast),
+                                      child: const Text('Quitar')),
+                              ]),
+                              CheckboxListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  title: const Text(
+                                      'La primera fila es la cabecera'),
+                                  value: cabecera,
+                                  onChanged: (v) => pon(() => cabecera = v!)),
+                            ]))),
                     actions: [
-                      TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-                      FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Ordenar')),
+                      TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: const Text('Cancelar')),
+                      FilledButton(
+                          onPressed: () => Navigator.pop(ctx, true),
+                          child: const Text('Ordenar')),
                     ])));
     if (r == true) _con((h) => h.ordena(z, por, cabecera: cabecera));
   }
 
   void _filtra() {
-    if (_hoja.filtro != null) return _con((h) => h.con(filtro: null, filtrados: const {}));
+    if (_hoja.filtro != null) {
+      return _con((h) => h.con(filtro: null, filtrados: const {}));
+    }
     final z = _tabla;
     if (z.alto < 2) return _aviso('Ponte en una tabla para filtrarla.');
     _con((h) => h.con(filtro: z, filtrados: const {}));
@@ -551,15 +648,20 @@ class EditorHojaState extends State<EditorHoja> {
   Future<void> _filtraColumna(int c) async {
     final z = _hoja.filtro!;
     final valores = {
-      for (var f = z.f1 + 1; f <= math.min(z.f2, _hoja.filas - 1); f++) _hoja.visto(f, c): _hoja.valor(f, c)
+      for (var f = z.f1 + 1; f <= math.min(z.f2, _hoja.filas - 1); f++)
+        _hoja.visto(f, c): _hoja.valor(f, c)
     };
-    final orden = valores.keys.toList()..sort((a, b) => comparaValores(valores[a], valores[b]));
+    final orden = valores.keys.toList()
+      ..sort((a, b) => comparaValores(valores[a], valores[b]));
     final fuera = {...?_hoja.filtrados[c]};
     var busca = '';
     final r = await showDialog<bool>(
         context: context,
         builder: (ctx) => StatefulBuilder(builder: (ctx, pon) {
-              final v = [for (final o in orden) if (o.toLowerCase().contains(busca)) o];
+              final v = [
+                for (final o in orden)
+                  if (o.toLowerCase().contains(busca)) o
+              ];
               return AlertDialog(
                   title: Text('Filtrar ${_hoja.visto(z.f1, c)}'),
                   content: SizedBox(
@@ -567,25 +669,39 @@ class EditorHojaState extends State<EditorHoja> {
                       height: 380,
                       child: Column(children: [
                         TextField(
-                            decoration: const InputDecoration(labelText: 'Buscar', isDense: true),
-                            onChanged: (t) => pon(() => busca = t.toLowerCase())),
+                            decoration: const InputDecoration(
+                                labelText: 'Buscar', isDense: true),
+                            onChanged: (t) =>
+                                pon(() => busca = t.toLowerCase())),
                         Row(children: [
-                          TextButton(onPressed: () => pon(() => fuera.removeAll(v)), child: const Text('Todos')),
-                          TextButton(onPressed: () => pon(() => fuera.addAll(v)), child: const Text('Ninguno')),
+                          TextButton(
+                              onPressed: () => pon(() => fuera.removeAll(v)),
+                              child: const Text('Todos')),
+                          TextButton(
+                              onPressed: () => pon(() => fuera.addAll(v)),
+                              child: const Text('Ninguno')),
                         ]),
                         Expanded(
                             child: ListView.builder(
                                 itemCount: v.length,
                                 itemBuilder: (_, i) => CheckboxListTile(
                                     dense: true,
-                                    controlAffinity: ListTileControlAffinity.leading,
-                                    title: Text(v[i].isEmpty ? '(vacías)' : v[i]),
+                                    controlAffinity:
+                                        ListTileControlAffinity.leading,
+                                    title:
+                                        Text(v[i].isEmpty ? '(vacías)' : v[i]),
                                     value: !fuera.contains(v[i]),
-                                    onChanged: (x) => pon(() => x! ? fuera.remove(v[i]) : fuera.add(v[i]))))),
+                                    onChanged: (x) => pon(() => x!
+                                        ? fuera.remove(v[i])
+                                        : fuera.add(v[i]))))),
                       ])),
                   actions: [
-                    TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-                    FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Aplicar')),
+                    TextButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: const Text('Cancelar')),
+                    FilledButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: const Text('Aplicar')),
                   ]);
             }));
     if (r != true) return;
@@ -609,46 +725,81 @@ class EditorHojaState extends State<EditorHoja> {
                     content: SizedBox(
                         width: 360,
                         child: SingleChildScrollView(
-                          child: Column(mainAxisSize: MainAxisSize.min, children: [
-                          DropdownButton<Regla>(
-                              isExpanded: true,
-                              value: regla,
-                              items: [for (final x in Regla.values) DropdownMenuItem(value: x, child: Text(x.nombre))],
-                              onChanged: (v) => pon(() => regla = v!)),
-                          if (regla != Regla.repetido && regla != Regla.escala)
-                            TextField(controller: a, decoration: const InputDecoration(labelText: 'Valor')),
-                          if (regla == Regla.entre)
-                            TextField(controller: b, decoration: const InputDecoration(labelText: 'Y')),
-                          const SizedBox(height: 12),
-                          Row(children: [
-                            const Text('Color'),
-                            const SizedBox(width: 12),
-                            InkWell(
-                                onTap: () async {
-                                  final c = await elegirColor(ctx, 'Color', color, ninguno: null);
-                                  if (c?.$1 case final x?) pon(() => color = x);
-                                },
-                                child: Container(
-                                    width: 60, height: 32,
-                                    decoration: BoxDecoration(color: colorDe(color), border: Border.all(color: AppColors.lineStrong)))),
-                          ]),
-                        ]))),
+                            child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                              DropdownButton<Regla>(
+                                  isExpanded: true,
+                                  value: regla,
+                                  items: [
+                                    for (final x in Regla.values)
+                                      DropdownMenuItem(
+                                          value: x, child: Text(x.nombre))
+                                  ],
+                                  onChanged: (v) => pon(() => regla = v!)),
+                              if (regla != Regla.repetido &&
+                                  regla != Regla.escala)
+                                TextField(
+                                    controller: a,
+                                    decoration: const InputDecoration(
+                                        labelText: 'Valor')),
+                              if (regla == Regla.entre)
+                                TextField(
+                                    controller: b,
+                                    decoration:
+                                        const InputDecoration(labelText: 'Y')),
+                              const SizedBox(height: 12),
+                              Row(children: [
+                                const Text('Color'),
+                                const SizedBox(width: 12),
+                                InkWell(
+                                    onTap: () async {
+                                      final c = await elegirColor(
+                                          ctx, 'Color', color,
+                                          ninguno: null);
+                                      if (c?.$1 case final x?) {
+                                        pon(() => color = x);
+                                      }
+                                    },
+                                    child: Container(
+                                        width: 60,
+                                        height: 32,
+                                        decoration: BoxDecoration(
+                                            color: colorDe(color),
+                                            border: Border.all(
+                                                color: AppColors.lineStrong)))),
+                              ]),
+                            ]))),
                     actions: [
                       if (_hoja.condiciones.any((k) => k.zona.toca(z)))
-                        TextButton(onPressed: () => Navigator.pop(ctx, 'quita'), child: const Text('Quitar las que hay')),
-                      TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-                      FilledButton(onPressed: () => Navigator.pop(ctx, 'pon'), child: const Text('Aplicar')),
+                        TextButton(
+                            onPressed: () => Navigator.pop(ctx, 'quita'),
+                            child: const Text('Quitar las que hay')),
+                      TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: const Text('Cancelar')),
+                      FilledButton(
+                          onPressed: () => Navigator.pop(ctx, 'pon'),
+                          child: const Text('Aplicar')),
                     ])));
     if (r == 'quita') {
-      _con((h) => h.con(condiciones: [for (final k in h.condiciones) if (!k.zona.toca(z)) k]));
+      _con((h) => h.con(condiciones: [
+            for (final k in h.condiciones)
+              if (!k.zona.toca(z)) k
+          ]));
     } else if (r == 'pon') {
-      _con((h) => h.con(condiciones: [...h.condiciones, Condicion(z, regla, a.text.trim(), b.text.trim(), color)]));
+      _con((h) => h.con(condiciones: [
+            ...h.condiciones,
+            Condicion(z, regla, a.text.trim(), b.text.trim(), color)
+          ]));
     }
   }
 
   Future<void> _nota() async {
     final k = Hoja.clave(_f, _c);
-    final r = await pedirVarios(context, 'Nota en ${letraColumna(_c)}${_f + 1}', [('Nota', _hoja.notas[k] ?? '')], lineas: 6);
+    final r = await pedirVarios(context, 'Nota en ${letraColumna(_c)}${_f + 1}',
+        [('Nota', _hoja.notas[k] ?? '')],
+        lineas: 6);
     if (r == null) return;
     _con((h) {
       final m = {...h.notas};
@@ -659,11 +810,23 @@ class EditorHojaState extends State<EditorHoja> {
 
   Future<void> _opciones() async {
     final z = _enHoja;
-    final r = await pedirVarios(context, 'Lista para elegir en ${z.texto}',
-        [('Opciones, una por línea', (_hoja.listas[Hoja.clave(_f, _c)] ?? const []).join('\n'))],
-        lineas: 8, nota: 'En esas celdas se podrá elegir una. Déjalo vacío para quitar la lista.');
+    final r = await pedirVarios(
+        context,
+        'Lista para elegir en ${z.texto}',
+        [
+          (
+            'Opciones, una por línea',
+            (_hoja.listas[Hoja.clave(_f, _c)] ?? const []).join('\n')
+          )
+        ],
+        lineas: 8,
+        nota:
+            'En esas celdas se podrá elegir una. Déjalo vacío para quitar la lista.');
     if (r == null) return;
-    final op = [for (final l in r[0].split('\n')) if (l.trim().isNotEmpty) l.trim()];
+    final op = [
+      for (final l in r[0].split('\n'))
+        if (l.trim().isNotEmpty) l.trim()
+    ];
     _con((h) {
       final m = {...h.listas};
       for (final (f, c) in z.celdas) {
@@ -681,7 +844,11 @@ class EditorHojaState extends State<EditorHoja> {
               final q = busca.toUpperCase();
               final v = [
                 for (final e in funciones.entries)
-                  if (q.isEmpty || e.value.es.contains(q) || e.key.contains(q) || e.value.ayuda.toUpperCase().contains(q)) e
+                  if (q.isEmpty ||
+                      e.value.es.contains(q) ||
+                      e.key.contains(q) ||
+                      e.value.ayuda.toUpperCase().contains(q))
+                    e
               ];
               return AlertDialog(
                   title: const Text('Insertar función'),
@@ -691,7 +858,10 @@ class EditorHojaState extends State<EditorHoja> {
                       child: Column(children: [
                         TextField(
                             autofocus: true,
-                            decoration: const InputDecoration(labelText: 'Buscar', hintText: 'media, fecha, buscar…', isDense: true),
+                            decoration: const InputDecoration(
+                                labelText: 'Buscar',
+                                hintText: 'media, fecha, buscar…',
+                                isDense: true),
                             onChanged: (t) => pon(() => busca = t)),
                         const SizedBox(height: 8),
                         Expanded(
@@ -699,22 +869,36 @@ class EditorHojaState extends State<EditorHoja> {
                                 itemCount: v.length,
                                 itemBuilder: (_, i) {
                                   final d = v[i].value;
-                                  final nuevo = i == 0 || v[i - 1].value.grupo != d.grupo;
-                                  return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                    if (nuevo)
-                                      Padding(
-                                          padding: const EdgeInsets.only(top: 10, bottom: 2),
-                                          child: Text(d.grupo, style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600))),
-                                    ListTile(
-                                        dense: true,
-                                        contentPadding: EdgeInsets.zero,
-                                        title: Text('${d.es}(${d.uso})'),
-                                        subtitle: Text(d.ayuda),
-                                        onTap: () => Navigator.pop(ctx, d.es)),
-                                  ]);
+                                  final nuevo =
+                                      i == 0 || v[i - 1].value.grupo != d.grupo;
+                                  return Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        if (nuevo)
+                                          Padding(
+                                              padding: const EdgeInsets.only(
+                                                  top: 10, bottom: 2),
+                                              child: Text(d.grupo,
+                                                  style: TextStyle(
+                                                      color: AppColors.muted,
+                                                      fontWeight:
+                                                          FontWeight.w600))),
+                                        ListTile(
+                                            dense: true,
+                                            contentPadding: EdgeInsets.zero,
+                                            title: Text('${d.es}(${d.uso})'),
+                                            subtitle: Text(d.ayuda),
+                                            onTap: () =>
+                                                Navigator.pop(ctx, d.es)),
+                                      ]);
                                 })),
                       ])),
-                  actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar'))]);
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: const Text('Cancelar'))
+                  ]);
             }));
     if (e == null || !mounted) return;
     final t = _barra.text;
@@ -726,7 +910,9 @@ class EditorHojaState extends State<EditorHoja> {
   }
 
   void _pontexto(String que) {
-    final s = _barra.selection.isValid ? _barra.selection : TextSelection.collapsed(offset: _barra.text.length);
+    final s = _barra.selection.isValid
+        ? _barra.selection
+        : TextSelection.collapsed(offset: _barra.text.length);
     _barra.value = TextEditingValue(
         text: _barra.text.replaceRange(s.start, s.end, que),
         selection: TextSelection.collapsed(offset: s.start + que.length));
@@ -740,12 +926,18 @@ class EditorHojaState extends State<EditorHoja> {
     if (z.unica || num.every((v) => v is! double)) {
       return _aviso('Elige primero las celdas con los números.');
     }
-    final x = math.max(20.0, _lado.hasClients ? _lado.offset / _zoom + 60 : 60.0);
-    final y = math.max(20.0, _abajo.hasClients ? _abajo.offset / _zoom + 60 : 60.0);
+    final x =
+        math.max(20.0, _lado.hasClients ? _lado.offset / _zoom + 60 : 60.0);
+    final y =
+        math.max(20.0, _abajo.hasClients ? _abajo.offset / _zoom + 60 : 60.0);
     final g = await editarGraficoHoja(
-        context, _hoja,
+        context,
+        _hoja,
         GraficoHoja(z, const Grafico(TipoGrafico.columnas, [], []),
-            cabecera: _tieneCabecera(z), categorias: num.first is! double, x: math.max(x, math.min(_x.fin(z.c2) + 24, x + 300)), y: y));
+            cabecera: _tieneCabecera(z),
+            categorias: num.first is! double,
+            x: math.max(x, math.min(_x.fin(z.c2) + 24, x + 300)),
+            y: y));
     if (g == null) return;
     _con((h) => h.con(graficos: [...h.graficos, g]));
     setState(() => _grafico = _hoja.graficos.length);
@@ -765,10 +957,15 @@ class EditorHojaState extends State<EditorHoja> {
               void siguiente() {
                 final q = que.text.toLowerCase();
                 if (q.isEmpty) return;
-                final h = _hoja, n = h.filas * h.columnas, i0 = _f * h.columnas + _c;
+                final h = _hoja,
+                    n = h.filas * h.columnas,
+                    i0 = _f * h.columnas + _c;
                 for (var k = 1; k <= n; k++) {
-                  final i = (i0 + k) % n, f = i ~/ h.columnas, c = i % h.columnas;
-                  if (h.visto(f, c).toLowerCase().contains(q) || h.celdas[f][c].toLowerCase().contains(q)) {
+                  final i = (i0 + k) % n,
+                      f = i ~/ h.columnas,
+                      c = i % h.columnas;
+                  if (h.visto(f, c).toLowerCase().contains(q) ||
+                      h.celdas[f][c].toLowerCase().contains(q)) {
                     return _va(f, c, foco: false);
                   }
                 }
@@ -780,9 +977,17 @@ class EditorHojaState extends State<EditorHoja> {
                   content: SizedBox(
                       width: 360,
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        TextField(controller: que, autofocus: true, decoration: const InputDecoration(labelText: 'Buscar'), onSubmitted: (_) => siguiente()),
+                        TextField(
+                            controller: que,
+                            autofocus: true,
+                            decoration:
+                                const InputDecoration(labelText: 'Buscar'),
+                            onSubmitted: (_) => siguiente()),
                         if (_edita) ...[
-                          TextField(controller: por, decoration: const InputDecoration(labelText: 'Cambiar por')),
+                          TextField(
+                              controller: por,
+                              decoration: const InputDecoration(
+                                  labelText: 'Cambiar por')),
                           if (_libro.hojas.length > 1)
                             CheckboxListTile(
                                 contentPadding: EdgeInsets.zero,
@@ -792,28 +997,41 @@ class EditorHojaState extends State<EditorHoja> {
                         ],
                       ])),
                   actions: [
-                    TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cerrar')),
+                    TextButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: const Text('Cerrar')),
                     if (_edita)
                       TextButton(
                           onPressed: () {
                             var n = 0;
                             _conLibro((l) {
-                              final r = l.reemplaza(que.text, por.text, soloHoja: !todas);
+                              final r = l.reemplaza(que.text, por.text,
+                                  soloHoja: !todas);
                               n = r.cuantas;
                               return r.libro;
                             });
-                            _aviso(n == 0 ? 'No está «${que.text}».' : 'Cambiado $n veces.');
+                            _aviso(n == 0
+                                ? 'No está «${que.text}».'
+                                : 'Cambiado $n veces.');
                           },
                           child: const Text('Cambiar todo')),
-                    FilledButton(onPressed: siguiente, child: const Text('Siguiente')),
+                    FilledButton(
+                        onPressed: siguiente, child: const Text('Siguiente')),
                   ]);
             }));
   }
 
   Future<void> _mide(bool filas) async {
     final z = _enHoja;
-    final r = await pedirVarios(context, filas ? 'Alto de fila' : 'Ancho de columna',
-        [('Puntos', '${(filas ? _hoja.altoDe(_f) : _hoja.anchoDe(_c)).round()}')],
+    final r = await pedirVarios(
+        context,
+        filas ? 'Alto de fila' : 'Ancho de columna',
+        [
+          (
+            'Puntos',
+            '${(filas ? _hoja.altoDe(_f) : _hoja.anchoDe(_c)).round()}'
+          )
+        ],
         nota: 'Déjalo vacío para que se ajuste solo.');
     if (r == null) return;
     final v = leerNumero(r[0])?.valor;
@@ -829,29 +1047,38 @@ class EditorHojaState extends State<EditorHoja> {
   void _esconde(bool filas) {
     final z = _enHoja;
     _con((h) {
-      final s = {...filas ? h.filasOcultas : h.columnasOcultas, for (var i = filas ? z.f1 : z.c1; i <= (filas ? z.f2 : z.c2); i++) i};
+      final s = {
+        ...filas ? h.filasOcultas : h.columnasOcultas,
+        for (var i = filas ? z.f1 : z.c1; i <= (filas ? z.f2 : z.c2); i++) i
+      };
       // Toda la hoja escondida no se podría volver a enseñar.
       if (s.length >= (filas ? h.filas : h.columnas)) return h;
       return filas ? h.con(filasOcultas: s) : h.con(columnasOcultas: s);
     });
   }
 
-  void _inmoviliza(int f, int c) => _con((h) => h.con(filasFijas: math.min(f, 30), columnasFijas: math.min(c, 12)));
+  void _inmoviliza(int f, int c) => _con((h) =>
+      h.con(filasFijas: math.min(f, 30), columnasFijas: math.min(c, 12)));
 
   Future<void> _formatoPropio() async {
-    final r = await pedirVarios(context, 'Formato de número', [('Código', _hoja.formato(_f, _c).numero)],
+    final r = await pedirVarios(context, 'Formato de número',
+        [('Código', _hoja.formato(_f, _c).numero)],
         nota: 'Por ejemplo: #.##0,00 "kg", 0,0% o dd/mm/aaaa');
     if (r != null) _formatea((f) => f.con(numero: codigoDe(r[0].trim())));
   }
 
   void _lineas(bool filas, bool antes) {
     final z = _enHoja;
-    _conLibro((l) => l.lineas(filas, filas ? (antes ? z.f1 : z.f2 + 1) : (antes ? z.c1 : z.c2 + 1), filas ? z.alto : z.ancho));
+    _conLibro((l) => l.lineas(
+        filas,
+        filas ? (antes ? z.f1 : z.f2 + 1) : (antes ? z.c1 : z.c2 + 1),
+        filas ? z.alto : z.ancho));
   }
 
   void _quitaLineas(bool filas) {
     final z = _enHoja;
-    _conLibro((l) => l.lineas(filas, filas ? z.f1 : z.c1, -(filas ? z.alto : z.ancho)));
+    _conLibro((l) =>
+        l.lineas(filas, filas ? z.f1 : z.c1, -(filas ? z.alto : z.ancho)));
     setState(() {
       _f2 = _f;
       _c2 = _c;
@@ -860,151 +1087,242 @@ class EditorHojaState extends State<EditorHoja> {
 
   List<(String, List<Orden>)> get _menus {
     final h = _hoja, fo = h.formato(_f, _c), z = _enHoja;
-    SingleActivator ctrl(LogicalKeyboardKey k, [bool may = false]) => SingleActivator(k, control: true, shift: may);
+    SingleActivator ctrl(LogicalKeyboardKey k, [bool may = false]) =>
+        SingleActivator(k, control: true, shift: may);
     return [
-      ('Editar', [
-        Orden('Deshacer', widget.deshacer, atajo: ctrl(LogicalKeyboardKey.keyZ)),
-        Orden('Rehacer', widget.rehacer, atajo: ctrl(LogicalKeyboardKey.keyY)),
-        const Orden.raya(),
-        Orden('Cortar', () => copia(cortando: true), atajo: ctrl(LogicalKeyboardKey.keyX)),
-        Orden('Copiar', copia, atajo: ctrl(LogicalKeyboardKey.keyC)),
-        Orden('Pegar', pega, atajo: ctrl(LogicalKeyboardKey.keyV)),
-        Orden('Pegar solo', null, dentro: [
-          Orden('Los valores', () => pega(que: 'valores')),
-          Orden('El formato', () => pega(que: 'formato')),
-          Orden('Girado: filas por columnas', () => pega(gira: true)),
-        ]),
-        const Orden.raya(),
-        Orden('Buscar y reemplazar…', _busca, atajo: ctrl(LogicalKeyboardKey.keyF)),
-        Orden('Elegir todo', _todo, atajo: ctrl(LogicalKeyboardKey.keyA)),
-        const Orden.raya(),
-        Orden('Borrar el contenido', _borra),
-        Orden('Borrar el formato', () => _formatea((_) => FormatoCelda.liso)),
-        Orden('Borrar las filas elegidas', () => _quitaLineas(true)),
-        Orden('Borrar las columnas elegidas', () => _quitaLineas(false)),
-      ]),
-      ('Insertar', [
-        Orden('Fila encima', () => _lineas(true, true)),
-        Orden('Fila debajo', () => _lineas(true, false)),
-        Orden('Columna a la izquierda', () => _lineas(false, true)),
-        Orden('Columna a la derecha', () => _lineas(false, false)),
-        const Orden.raya(),
-        Orden('Gráfico…', _insertaGrafico),
-        Orden('Función…', _funcion),
-        Orden('Fecha de hoy', () {
-          final d = DateTime.now();
-          _con((h) => h.escribe(_f, _c, conFormato(serieDe(d.year, d.month, d.day), 'dd/mm/yyyy')!));
-        }),
-        Orden('Nota…', _nota),
-        Orden('Lista para elegir…', _opciones),
-        const Orden.raya(),
-        Orden('Hoja nueva', () => _conLibro((l) => l.anade())),
-      ]),
-      ('Formato', [
-        Orden('Número', null, dentro: [
-          for (final (n, c) in formatosNumero)
-            Orden(n, () => _formatea((f) => f.con(numero: c)), activa: fo.numero == c),
-          Orden('Otro…', _formatoPropio),
-        ]),
-        Orden('Bordes', null, dentro: [
-          for (final (n, c) in const [('Todos', 'todos'), ('Alrededor', 'fuera'), ('Arriba', 'arriba'), ('Abajo', 'abajo'), ('Ninguno', 'ninguno')])
-            Orden(n, () => _con((h) => h.conBordes(z, c))),
-          Orden('Alrededor, gruesos', () => _con((h) => h.conBordes(z, 'fuera', grosor: 2))),
-          Orden('Color de los bordes…', () async {
-            final c = await elegirColor(context, 'Color de los bordes', fo.colorBorde);
-            if (c != null) _formatea((f) => f.con(colorBorde: c.$1));
+      (
+        'Editar',
+        [
+          Orden('Deshacer', widget.deshacer,
+              atajo: ctrl(LogicalKeyboardKey.keyZ)),
+          Orden('Rehacer', widget.rehacer,
+              atajo: ctrl(LogicalKeyboardKey.keyY)),
+          const Orden.raya(),
+          Orden('Cortar', () => copia(cortando: true),
+              atajo: ctrl(LogicalKeyboardKey.keyX)),
+          Orden('Copiar', copia, atajo: ctrl(LogicalKeyboardKey.keyC)),
+          Orden('Pegar', pega, atajo: ctrl(LogicalKeyboardKey.keyV)),
+          Orden('Pegar solo', null, dentro: [
+            Orden('Los valores', () => pega(que: 'valores')),
+            Orden('El formato', () => pega(que: 'formato')),
+            Orden('Girado: filas por columnas', () => pega(gira: true)),
+          ]),
+          const Orden.raya(),
+          Orden('Buscar y reemplazar…', _busca,
+              atajo: ctrl(LogicalKeyboardKey.keyF)),
+          Orden('Elegir todo', _todo, atajo: ctrl(LogicalKeyboardKey.keyA)),
+          const Orden.raya(),
+          Orden('Borrar el contenido', _borra),
+          Orden('Borrar el formato', () => _formatea((_) => FormatoCelda.liso)),
+          Orden('Borrar las filas elegidas', () => _quitaLineas(true)),
+          Orden('Borrar las columnas elegidas', () => _quitaLineas(false)),
+        ]
+      ),
+      (
+        'Insertar',
+        [
+          Orden('Fila encima', () => _lineas(true, true)),
+          Orden('Fila debajo', () => _lineas(true, false)),
+          Orden('Columna a la izquierda', () => _lineas(false, true)),
+          Orden('Columna a la derecha', () => _lineas(false, false)),
+          const Orden.raya(),
+          Orden('Gráfico…', _insertaGrafico),
+          Orden('Función…', _funcion),
+          Orden('Fecha de hoy', () {
+            final d = DateTime.now();
+            _con((h) => h.escribe(_f, _c,
+                conFormato(serieDe(d.year, d.month, d.day), 'dd/mm/yyyy')!));
           }),
-        ]),
-        Orden('En vertical', null, dentro: [
-          for (final (n, v) in const [('Arriba', -1), ('En medio', 0), ('Abajo', 1)])
-            Orden(n, () => _formatea((f) => f.con(vertical: v)), activa: fo.vertical == v),
-        ]),
-        Orden('Texto en varias líneas', () => _formatea((f) => f.con(ajusta: !fo.ajusta)), activa: fo.ajusta),
-        const Orden.raya(),
-        Orden('Unir celdas', () => _con((h) => h.une(z))),
-        Orden('Separar celdas', () => _con((h) => h.separa(z))),
-        const Orden.raya(),
-        Orden('Color según el valor…', _condicion),
-        const Orden.raya(),
-        Orden('Alto de fila…', () => _mide(true)),
-        Orden('Ancho de columna…', () => _mide(false)),
-        Orden('Esconder filas', () => _esconde(true)),
-        Orden('Esconder columnas', () => _esconde(false)),
-        Orden('Enseñar todo lo escondido', () => _con((h) => h.con(filasOcultas: const {}, columnasOcultas: const {}))),
-      ]),
-      ('Datos', [
-        Orden('Ordenar de menor a mayor', () => _ordena(true)),
-        Orden('Ordenar de mayor a menor', () => _ordena(false)),
-        Orden('Ordenar por…', _ordenaPor),
-        const Orden.raya(),
-        Orden('Filtro', _filtra, activa: h.filtro != null),
-        Orden('Quitar filas repetidas', () {
-          final t = _tabla, antes = _hoja.filas;
-          var despues = antes;
-          _con((h) {
-            final r = h.sinRepetidas(t, cabecera: _tieneCabecera(t));
-            despues = r.filas;
-            return r;
-          });
-          _aviso('Quitadas ${antes - despues}.');
-        }),
-        const Orden.raya(),
-        Orden('Rellenar hacia abajo', () => _rellena(true), atajo: ctrl(LogicalKeyboardKey.keyD)),
-        Orden('Rellenar hacia la derecha', () => _rellena(false), atajo: ctrl(LogicalKeyboardKey.keyR)),
-        const Orden.raya(),
-        for (final (n, f) in const [('Sumar', 'SUM'), ('Promedio', 'AVERAGE'), ('Contar', 'COUNT'), ('Máximo', 'MAX'), ('Mínimo', 'MIN')])
-          Orden(n, () => suma(f)),
-      ]),
-      ('Ver', [
-        Orden('Inmovilizar la primera fila', () => _inmoviliza(1, 0), activa: h.filasFijas == 1 && h.columnasFijas == 0),
-        Orden('Inmovilizar la primera columna', () => _inmoviliza(0, 1), activa: h.filasFijas == 0 && h.columnasFijas == 1),
-        Orden('Inmovilizar hasta esta celda', () => _inmoviliza(_f, _c)),
-        Orden('No inmovilizar', () => _inmoviliza(0, 0)),
-        const Orden.raya(),
-        for (final v in const [.5, .75, 1.0, 1.25, 1.5, 2.0])
-          Orden('${(v * 100).round()} %', () => setState(() => _zoom = v), activa: _zoom == v),
-      ]),
+          Orden('Nota…', _nota),
+          Orden('Lista para elegir…', _opciones),
+          const Orden.raya(),
+          Orden('Hoja nueva', () => _conLibro((l) => l.anade())),
+        ]
+      ),
+      (
+        'Formato',
+        [
+          Orden('Número', null, dentro: [
+            for (final (n, c) in formatosNumero)
+              Orden(n, () => _formatea((f) => f.con(numero: c)),
+                  activa: fo.numero == c),
+            Orden('Otro…', _formatoPropio),
+          ]),
+          Orden('Bordes', null, dentro: [
+            for (final (n, c) in const [
+              ('Todos', 'todos'),
+              ('Alrededor', 'fuera'),
+              ('Arriba', 'arriba'),
+              ('Abajo', 'abajo'),
+              ('Ninguno', 'ninguno')
+            ])
+              Orden(n, () => _con((h) => h.conBordes(z, c))),
+            Orden('Alrededor, gruesos',
+                () => _con((h) => h.conBordes(z, 'fuera', grosor: 2))),
+            Orden('Color de los bordes…', () async {
+              final c = await elegirColor(
+                  context, 'Color de los bordes', fo.colorBorde);
+              if (c != null) _formatea((f) => f.con(colorBorde: c.$1));
+            }),
+          ]),
+          Orden('En vertical', null, dentro: [
+            for (final (n, v) in const [
+              ('Arriba', -1),
+              ('En medio', 0),
+              ('Abajo', 1)
+            ])
+              Orden(n, () => _formatea((f) => f.con(vertical: v)),
+                  activa: fo.vertical == v),
+          ]),
+          Orden('Texto en varias líneas',
+              () => _formatea((f) => f.con(ajusta: !fo.ajusta)),
+              activa: fo.ajusta),
+          const Orden.raya(),
+          Orden('Unir celdas', () => _con((h) => h.une(z))),
+          Orden('Separar celdas', () => _con((h) => h.separa(z))),
+          const Orden.raya(),
+          Orden('Color según el valor…', _condicion),
+          const Orden.raya(),
+          Orden('Alto de fila…', () => _mide(true)),
+          Orden('Ancho de columna…', () => _mide(false)),
+          Orden('Esconder filas', () => _esconde(true)),
+          Orden('Esconder columnas', () => _esconde(false)),
+          Orden(
+              'Enseñar todo lo escondido',
+              () => _con((h) =>
+                  h.con(filasOcultas: const {}, columnasOcultas: const {}))),
+        ]
+      ),
+      (
+        'Datos',
+        [
+          Orden('Ordenar de menor a mayor', () => _ordena(true)),
+          Orden('Ordenar de mayor a menor', () => _ordena(false)),
+          Orden('Ordenar por…', _ordenaPor),
+          const Orden.raya(),
+          Orden('Filtro', _filtra, activa: h.filtro != null),
+          Orden('Quitar filas repetidas', () {
+            final t = _tabla, antes = _hoja.filas;
+            var despues = antes;
+            _con((h) {
+              final r = h.sinRepetidas(t, cabecera: _tieneCabecera(t));
+              despues = r.filas;
+              return r;
+            });
+            _aviso('Quitadas ${antes - despues}.');
+          }),
+          const Orden.raya(),
+          Orden('Rellenar hacia abajo', () => _rellena(true),
+              atajo: ctrl(LogicalKeyboardKey.keyD)),
+          Orden('Rellenar hacia la derecha', () => _rellena(false),
+              atajo: ctrl(LogicalKeyboardKey.keyR)),
+          const Orden.raya(),
+          for (final (n, f) in const [
+            ('Sumar', 'SUM'),
+            ('Promedio', 'AVERAGE'),
+            ('Contar', 'COUNT'),
+            ('Máximo', 'MAX'),
+            ('Mínimo', 'MIN')
+          ])
+            Orden(n, () => suma(f)),
+        ]
+      ),
+      (
+        'Ver',
+        [
+          Orden('Inmovilizar la primera fila', () => _inmoviliza(1, 0),
+              activa: h.filasFijas == 1 && h.columnasFijas == 0),
+          Orden('Inmovilizar la primera columna', () => _inmoviliza(0, 1),
+              activa: h.filasFijas == 0 && h.columnasFijas == 1),
+          Orden('Inmovilizar hasta esta celda', () => _inmoviliza(_f, _c)),
+          Orden('No inmovilizar', () => _inmoviliza(0, 0)),
+          const Orden.raya(),
+          for (final v in const [.5, .75, 1.0, 1.25, 1.5, 2.0])
+            Orden('${(v * 100).round()} %', () => setState(() => _zoom = v),
+                activa: _zoom == v),
+        ]
+      ),
     ];
   }
 
   Widget _botones() {
     final fo = _hoja.formato(_f, _c), z = _enHoja;
     void letra(Letra l) => _formatea((f) => f.con(
-        letra: f.letra.con(negrita: l.negrita, cursiva: l.cursiva, subrayado: l.subrayado, tachado: l.tachado)));
+        letra: f.letra.con(
+            negrita: l.negrita,
+            cursiva: l.cursiva,
+            subrayado: l.subrayado,
+            tachado: l.tachado)));
     return Barra([
       Boton('Sumar', suma, icono: Icons.functions),
-      Boton('Función', _funcion, letra: 'fx', estilo: const TextStyle(fontStyle: FontStyle.italic)),
+      Boton('Función', _funcion,
+          letra: 'fx', estilo: const TextStyle(fontStyle: FontStyle.italic)),
       Boton('Gráfico', _insertaGrafico, icono: Icons.insert_chart_outlined),
       const RayaBarra(),
-      SelectorFamilia(fo.letra.familia, (v) => _formatea((f) => f.con(letra: f.letra.con(familia: v)))),
-      SelectorCuerpo(fo.letra.cuerpo ?? 11, (v) => _formatea((f) => f.con(letra: f.letra.con(cuerpo: v == 11 ? null : v)))),
+      SelectorFamilia(fo.letra.familia,
+          (v) => _formatea((f) => f.con(letra: f.letra.con(familia: v)))),
+      SelectorCuerpo(
+          fo.letra.cuerpo ?? 11,
+          (v) => _formatea(
+              (f) => f.con(letra: f.letra.con(cuerpo: v == 11 ? null : v)))),
       ...botonesLetra(letra: fo.letra, alCambiar: letra),
-      SelectorColor('Color de la letra', fo.letra.color, (v) => _formatea((f) => f.con(letra: f.letra.con(color: v))), letra: 'A'),
-      SelectorColor('Color del fondo', fo.fondo, (v) => _formatea((f) => f.con(fondo: v)), icono: Icons.format_color_fill, ninguno: 'Sin color'),
+      SelectorColor('Color de la letra', fo.letra.color,
+          (v) => _formatea((f) => f.con(letra: f.letra.con(color: v))),
+          letra: 'A'),
+      SelectorColor(
+          'Color del fondo', fo.fondo, (v) => _formatea((f) => f.con(fondo: v)),
+          icono: Icons.format_color_fill, ninguno: 'Sin color'),
       const RayaBarra(),
       for (final (a, i) in const [
-        (Alinea.izquierda, Icons.format_align_left), (Alinea.centro, Icons.format_align_center), (Alinea.derecha, Icons.format_align_right)
+        (Alinea.izquierda, Icons.format_align_left),
+        (Alinea.centro, Icons.format_align_center),
+        (Alinea.derecha, Icons.format_align_right)
       ])
-        Boton(a.nombre, () => _formatea((f) => f.con(alinea: fo.alinea == a ? null : a)), icono: i, activo: fo.alinea == a),
-      Boton('Texto en varias líneas', () => _formatea((f) => f.con(ajusta: !fo.ajusta)), icono: Icons.wrap_text, activo: fo.ajusta),
+        Boton(a.nombre,
+            () => _formatea((f) => f.con(alinea: fo.alinea == a ? null : a)),
+            icono: i, activo: fo.alinea == a),
+      Boton('Texto en varias líneas',
+          () => _formatea((f) => f.con(ajusta: !fo.ajusta)),
+          icono: Icons.wrap_text, activo: fo.ajusta),
       Boton(_hoja.unionDe(_f, _c) == null ? 'Unir celdas' : 'Separar celdas',
           () => _con((h) => h.unionDe(_f, _c) == null ? h.une(z) : h.separa(z)),
           icono: Icons.call_merge, activo: _hoja.unionDe(_f, _c) != null),
-      Desplegable<String>('Bordes', const IconoLili(Icons.border_all, size: 19), const [
-        ('todos', 'Todos'), ('fuera', 'Alrededor'), ('arriba', 'Arriba'), ('abajo', 'Abajo'), ('ninguno', 'Ninguno')
-      ], (v) => _con((h) => h.conBordes(z, v))),
+      Desplegable<String>(
+          'Bordes',
+          const IconoLili(Icons.border_all, size: 19),
+          const [
+            ('todos', 'Todos'),
+            ('fuera', 'Alrededor'),
+            ('arriba', 'Arriba'),
+            ('abajo', 'Abajo'),
+            ('ninguno', 'Ninguno')
+          ],
+          (v) => _con((h) => h.conBordes(z, v))),
       const RayaBarra(),
-      Desplegable<String>('Formato de número', const Text('123', textScaler: TextScaler.noScaling),
-          [for (final (n, c) in formatosNumero) (c, n)], (v) => _formatea((f) => f.con(numero: v)), actual: fo.numero),
-      Boton('Euros', () => _formatea((f) => f.con(numero: '#,##0.00 "€"')), letra: '€'),
-      Boton('Porcentaje', () => _formatea((f) => f.con(numero: '0%')), letra: '%'),
-      Boton('Más decimales', () => _formatea((f) => f.con(numero: conDecimales(f.numero, 1))), letra: ',00'),
-      Boton('Menos decimales', () => _formatea((f) => f.con(numero: conDecimales(f.numero, -1))), letra: ',0'),
+      Desplegable<String>(
+          'Formato de número',
+          const Text('123', textScaler: TextScaler.noScaling),
+          [for (final (n, c) in formatosNumero) (c, n)],
+          (v) => _formatea((f) => f.con(numero: v)),
+          actual: fo.numero),
+      Boton('Euros', () => _formatea((f) => f.con(numero: '#,##0.00 "€"')),
+          letra: '€'),
+      Boton('Porcentaje', () => _formatea((f) => f.con(numero: '0%')),
+          letra: '%'),
+      Boton('Más decimales',
+          () => _formatea((f) => f.con(numero: conDecimales(f.numero, 1))),
+          letra: ',00'),
+      Boton('Menos decimales',
+          () => _formatea((f) => f.con(numero: conDecimales(f.numero, -1))),
+          letra: ',0'),
       const RayaBarra(),
       Boton('Ordenar de menor a mayor', () => _ordena(true), icono: Icons.sort),
-      Boton('Filtro', _filtra, icono: Icons.filter_alt_outlined, activo: _hoja.filtro != null),
+      Boton('Filtro', _filtra,
+          icono: Icons.filter_alt_outlined, activo: _hoja.filtro != null),
       Boton('Color según el valor', _condicion, icono: Icons.palette_outlined),
-      Boton('Nota', _nota, icono: Icons.sticky_note_2_outlined, activo: _hoja.notas.containsKey(Hoja.clave(_f, _c))),
+      Boton('Nota', _nota,
+          icono: Icons.sticky_note_2_outlined,
+          activo: _hoja.notas.containsKey(Hoja.clave(_f, _c))),
     ]);
   }
 
@@ -1025,7 +1343,8 @@ class EditorHojaState extends State<EditorHoja> {
   /// De un punto de la vista a la hoja, contando lo inmovilizado.
   Offset _enPunto(Offset p) {
     final x = (p.dx - _margen) / _zoom, y = (p.dy - _cabeza) / _zoom;
-    return Offset(x < _x.desde[_fijasC] ? x : x + _dx / _zoom, y < _y.desde[_fijasF] ? y : y + _dy / _zoom);
+    return Offset(x < _x.desde[_fijasC] ? x : x + _dx / _zoom,
+        y < _y.desde[_fijasF] ? y : y + _dy / _zoom);
   }
 
   (int, int) _celdaEn(Offset p) {
@@ -1038,7 +1357,9 @@ class EditorHojaState extends State<EditorHoja> {
     final q = _enPunto(p);
     for (var i = _hoja.graficos.length - 1; i >= 0; i--) {
       final g = _hoja.graficos[i];
-      if (Rect.fromLTWH(g.x, g.y, g.ancho, g.alto).inflate(6).contains(q)) return i;
+      if (Rect.fromLTWH(g.x, g.y, g.ancho, g.alto).inflate(6).contains(q)) {
+        return i;
+      }
     }
     return null;
   }
@@ -1105,20 +1426,29 @@ class EditorHojaState extends State<EditorHoja> {
               : _Arrastre.grafico;
       return;
     }
-    if (raton && _edita && !_sucio && (_enPunto(p) - _tirador).distance * _zoom < 7) {
+    if (raton &&
+        _edita &&
+        !_sucio &&
+        (_enPunto(p) - _tirador).distance * _zoom < 7) {
       _que = _Arrastre.relleno;
       return;
     }
     // Escribiendo una fórmula, tocar una celda pone su nombre.
     if (_edita && _sucio && _barra.text.startsWith('=') && _pideCelda) {
       _que = _Arrastre.formula;
-      _inicioRef = _barra.selection.isValid ? _barra.selection.start : _barra.text.length;
+      _inicioRef = _barra.selection.isValid
+          ? _barra.selection.start
+          : _barra.text.length;
       _finRef = _inicioRef;
       _ponRef(Zona.celda(f, c));
       return;
     }
     final flecha = _hoja.filtro;
-    if (flecha != null && f == flecha.f1 && c >= flecha.c1 && c <= flecha.c2 && _edita &&
+    if (flecha != null &&
+        f == flecha.f1 &&
+        c >= flecha.c1 &&
+        c <= flecha.c2 &&
+        _edita &&
         _enPunto(p).dx > _x.fin(c) - 22) {
       unawaited(_filtraColumna(c));
       return;
@@ -1130,21 +1460,26 @@ class EditorHojaState extends State<EditorHoja> {
       final u = _hoja.unionDe(f, c);
       _va(u?.f1 ?? f, u?.c1 ?? c, foco: raton);
       if (!raton && otra && _edita) _entra();
-      if (_hoja.listas[Hoja.clave(_f, _c)] != null && otra) unawaited(_eligeDeLista());
+      if (_hoja.listas[Hoja.clave(_f, _c)] != null && otra) {
+        unawaited(_eligeDeLista());
+      }
     }
     _que = _Arrastre.celdas;
   }
 
   bool get _pideCelda {
-    final i = _barra.selection.isValid ? _barra.selection.start : _barra.text.length;
-    return RegExp(r'[=+\-*/^&(;:<>,]\s*$').hasMatch(_barra.text.substring(0, i));
+    final i =
+        _barra.selection.isValid ? _barra.selection.start : _barra.text.length;
+    return RegExp(r'[=+\-*/^&(;:<>,]\s*$')
+        .hasMatch(_barra.text.substring(0, i));
   }
 
   int _inicioRef = 0, _finRef = 0;
   void _ponRef(Zona z) {
     _barra.value = TextEditingValue(
         text: _barra.text.replaceRange(_inicioRef, _finRef, z.texto),
-        selection: TextSelection.collapsed(offset: _inicioRef + z.texto.length));
+        selection:
+            TextSelection.collapsed(offset: _inicioRef + z.texto.length));
     _finRef = _inicioRef + z.texto.length;
     setState(() {});
     _foco.requestFocus();
@@ -1176,7 +1511,8 @@ class EditorHojaState extends State<EditorHoja> {
       case _Arrastre.relleno:
         final z = _enHoja;
         // Hacia donde más se aleja.
-        final df = math.max(f - z.f2, z.f1 - f), dc = math.max(c - z.c2, z.c1 - c);
+        final df = math.max(f - z.f2, z.f1 - f),
+            dc = math.max(c - z.c2, z.c1 - c);
         setState(() => _hasta = df <= 0 && dc <= 0
             ? null
             : df >= dc
@@ -1184,10 +1520,13 @@ class EditorHojaState extends State<EditorHoja> {
                 : Zona(z.f1, math.min(z.c1, c), z.f2, math.max(z.c2, c)));
       case _Arrastre.grafico:
         final a = _antes!;
-        setState(() => _movido = a.con(x: math.max(0, a.x + d.dx), y: math.max(0, a.y + d.dy)));
+        setState(() => _movido =
+            a.con(x: math.max(0, a.x + d.dx), y: math.max(0, a.y + d.dy)));
       case _Arrastre.tamano:
         final a = _antes!;
-        setState(() => _movido = a.con(ancho: math.max(120, a.ancho + d.dx), alto: math.max(90, a.alto + d.dy)));
+        setState(() => _movido = a.con(
+            ancho: math.max(120, a.ancho + d.dx),
+            alto: math.max(90, a.alto + d.dy)));
       case _Arrastre.nada:
         break;
     }
@@ -1201,12 +1540,20 @@ class EditorHojaState extends State<EditorHoja> {
     final s = (_lienzo.currentContext?.findRenderObject() as RenderBox?)?.size;
     if (s == null || !_lado.hasClients || !_abajo.hasClients) return;
     void m(ScrollController c, double v, double fin, double ini) {
-      final d = v > fin - 12 ? 14.0 : v < ini && v > ini - 60 && c.offset > 0 ? -14.0 : 0.0;
+      final d = v > fin - 12
+          ? 14.0
+          : v < ini && v > ini - 60 && c.offset > 0
+              ? -14.0
+              : 0.0;
       if (d != 0) c.jumpTo((c.offset + d).clamp(0, c.position.maxScrollExtent));
     }
 
-    if (_que != _Arrastre.filas && _que != _Arrastre.alto) m(_lado, p.dx, s.width, _margen + 6);
-    if (_que != _Arrastre.columnas && _que != _Arrastre.ancho) m(_abajo, p.dy, s.height, _cabeza + 6);
+    if (_que != _Arrastre.filas && _que != _Arrastre.alto) {
+      m(_lado, p.dx, s.width, _margen + 6);
+    }
+    if (_que != _Arrastre.columnas && _que != _Arrastre.ancho) {
+      m(_abajo, p.dy, s.height, _cabeza + 6);
+    }
   }
 
   void _suelta() {
@@ -1228,8 +1575,10 @@ class EditorHojaState extends State<EditorHoja> {
         _c = z.c1;
         _f2 = z.f2;
         _c2 = z.c2;
-        WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? setState(_lee) : null);
-      case _Arrastre.grafico || _Arrastre.tamano when m != null && _grafico != null:
+        WidgetsBinding.instance
+            .addPostFrameCallback((_) => mounted ? setState(_lee) : null);
+      case _Arrastre.grafico || _Arrastre.tamano
+          when m != null && _grafico != null:
         final i = _grafico!;
         _con((h) => h.con(graficos: [...h.graficos]..[i] = m));
       default:
@@ -1242,7 +1591,9 @@ class EditorHojaState extends State<EditorHoja> {
       final deFilas = p.dx < _margen, b = _bordeEn(p, deFilas);
       if (b != null) {
         // El tamaño justo.
-        _con((h) => deFilas ? h.con(altos: {...h.altos}..remove(b)) : h.con(anchos: {...h.anchos}..remove(b)));
+        _con((h) => deFilas
+            ? h.con(altos: {...h.altos}..remove(b))
+            : h.con(anchos: {...h.anchos}..remove(b)));
       }
       return;
     }
@@ -1257,9 +1608,13 @@ class EditorHojaState extends State<EditorHoja> {
     final op = _hoja.listas[Hoja.clave(_f, _c)]!;
     final r = await showDialog<String>(
         context: context,
-        builder: (ctx) => SimpleDialog(title: Text('${letraColumna(_c)}${_f + 1}'), children: [
-              for (final o in op) SimpleDialogOption(onPressed: () => Navigator.pop(ctx, o), child: Text(o))
-            ]));
+        builder: (ctx) => SimpleDialog(
+                title: Text('${letraColumna(_c)}${_f + 1}'),
+                children: [
+                  for (final o in op)
+                    SimpleDialogOption(
+                        onPressed: () => Navigator.pop(ctx, o), child: Text(o))
+                ]));
     if (r != null) _con((h) => h.escribe(_f, _c, r));
   }
 
@@ -1294,20 +1649,31 @@ class EditorHojaState extends State<EditorHoja> {
           ];
     final r = await showMenu<VoidCallback>(
         context: context,
-        position: RelativeRect.fromRect(global & Size.zero, Offset.zero & caja.size),
-        items: [for (final o in ordenes) PopupMenuItem(value: o.alTocar, height: 40, child: Text(o.texto))]);
+        position:
+            RelativeRect.fromRect(global & Size.zero, Offset.zero & caja.size),
+        items: [
+          for (final o in ordenes)
+            PopupMenuItem(value: o.alTocar, height: 40, child: Text(o.texto))
+        ]);
     r?.call();
   }
 
   // ─────────────────────────────── Pantalla ───────────────────────────────
 
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (_edita) ...[Menus(_menus), _botones(), _barraFormula(), if (_sucio) _ayudaFuncion()],
+  Widget build(BuildContext context) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (_edita) ...[
+          Menus(_menus),
+          _botones(),
+          _barraFormula(),
+          if (_sucio) _ayudaFuncion()
+        ],
         Expanded(
             child: DecoratedBox(
                 position: DecorationPosition.foreground,
-                decoration: BoxDecoration(border: Border.all(color: AppColors.line)),
+                decoration:
+                    BoxDecoration(border: Border.all(color: AppColors.line)),
                 child: _cuadricula())),
         _pie(),
       ]);
@@ -1315,10 +1681,13 @@ class EditorHojaState extends State<EditorHoja> {
   Widget _barraFormula() => Row(children: [
         InkWell(
           onTap: () async {
-            final t = await pedirTexto(context, titulo: 'Ir a', pista: 'B12', boton: 'Ir');
+            final t = await pedirTexto(context,
+                titulo: 'Ir a', pista: 'B12', boton: 'Ir');
             if (t == null) return;
             final z = Zona.lee(t.toUpperCase());
-            if (z == null || z.f1 >= _hoja.filas || z.c1 >= _hoja.columnas) return _aviso('Esa celda no existe.');
+            if (z == null || z.f1 >= _hoja.filas || z.c1 >= _hoja.columnas) {
+              return _aviso('Esa celda no existe.');
+            }
             _va(z.f1, z.c1);
             _va(z.f2, z.c2, extiende: true);
           },
@@ -1326,9 +1695,14 @@ class EditorHojaState extends State<EditorHoja> {
               constraints: const BoxConstraints(minWidth: 52, minHeight: 36),
               child: Center(
                   widthFactor: 1,
-                  child: Text(seleccion.unica ? '${letraColumna(_c)}${_f + 1}' : seleccion.texto,
+                  child: Text(
+                      seleccion.unica
+                          ? '${letraColumna(_c)}${_f + 1}'
+                          : seleccion.texto,
                       textScaler: TextScaler.noScaling,
-                      style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600)))),
+                      style: TextStyle(
+                          color: AppColors.muted,
+                          fontWeight: FontWeight.w600)))),
         ),
         const SizedBox(width: 6),
         Expanded(
@@ -1346,11 +1720,15 @@ class EditorHojaState extends State<EditorHoja> {
                     isDense: true,
                     hintText: 'Escribe un valor o una fórmula: =SUMA(B2:B9)',
                     suffixIcon: _hoja.listas.containsKey(Hoja.clave(_f, _c))
-                        ? IconButton(tooltip: 'Elegir de la lista', onPressed: _eligeDeLista, icon: const IconoLili(Icons.expand_more, size: 18))
+                        ? IconButton(
+                            tooltip: 'Elegir de la lista',
+                            onPressed: _eligeDeLista,
+                            icon: const IconoLili(Icons.expand_more, size: 18))
                         : IconButton(
                             tooltip: 'Escribir en la celda',
                             onPressed: () => _paso(1, 0),
-                            icon: const IconoLili(Icons.check_circle_outline, size: 18))),
+                            icon: const IconoLili(Icons.check_circle_outline,
+                                size: 18))),
                 // Pulsar fuera no pierde lo escrito.
                 onTapOutside: (_) {},
                 onTap: () => setState(() => _dentro = true),
@@ -1368,11 +1746,15 @@ class EditorHojaState extends State<EditorHoja> {
     if (!t.startsWith('=')) return const SizedBox();
     final i = _barra.selection.isValid ? _barra.selection.start : t.length;
     final antes = t.substring(0, i);
-    final m = RegExp(r'(?:^|[^\wÁÉÍÓÚÑáéíóúñ.$!])([A-Za-zÁÉÍÓÚÑáéíóúñ][\wÁÉÍÓÚÑáéíóúñ.]*)$').firstMatch(antes);
+    final m = RegExp(
+            r'(?:^|[^\wÁÉÍÓÚÑáéíóúñ.$!])([A-Za-zÁÉÍÓÚÑáéíóúñ][\wÁÉÍÓÚÑáéíóúñ.]*)$')
+        .firstMatch(antes);
     if (m != null) {
       final q = m[1]!.toUpperCase();
-      final v = [for (final e in funciones.entries) if (e.value.es.startsWith(q) || e.key.startsWith(q)) e.value]
-        ..sort((a, b) => a.es.length - b.es.length);
+      final v = [
+        for (final e in funciones.entries)
+          if (e.value.es.startsWith(q) || e.key.startsWith(q)) e.value
+      ]..sort((a, b) => a.es.length - b.es.length);
       if (v.isEmpty) return const SizedBox();
       return SizedBox(
           height: 40,
@@ -1385,7 +1767,8 @@ class EditorHojaState extends State<EditorHoja> {
                       tooltip: d.ayuda,
                       label: Text(d.es),
                       onPressed: () {
-                        _barra.selection = TextSelection(baseOffset: i - m[1]!.length, extentOffset: i);
+                        _barra.selection = TextSelection(
+                            baseOffset: i - m[1]!.length, extentOffset: i);
                         _pontexto('${d.es}(');
                       })),
           ]));
@@ -1395,39 +1778,57 @@ class EditorHojaState extends State<EditorHoja> {
     for (var k = antes.length - 1; k > 0; k--) {
       if (antes[k] == ')') hondo++;
       if (antes[k] == '(' && --hondo < 0) {
-        final n = RegExp(r'([\wÁÉÍÓÚÑáéíóúñ.]+)$').firstMatch(antes.substring(0, k))?[1]?.toUpperCase();
+        final n = RegExp(r'([\wÁÉÍÓÚÑáéíóúñ.]+)$')
+            .firstMatch(antes.substring(0, k))?[1]
+            ?.toUpperCase();
         final d = funciones[aIngles[n] ?? n];
         if (d == null) break;
         return Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Text('${d.es}(${d.uso}) · ${d.ayuda}', style: TextStyle(fontSize: 12.5, color: AppColors.muted)));
+            child: Text('${d.es}(${d.uso}) · ${d.ayuda}',
+                style: TextStyle(fontSize: 12.5, color: AppColors.muted)));
       }
     }
     return const SizedBox();
   }
 
   Widget _cuadricula() => LayoutBuilder(builder: (context, hueco) {
-        final total = Size(_x.total * _zoom + _margen + 80, _y.total * _zoom + _cabeza + 80);
-        Offset local(Offset g) => (_lienzo.currentContext!.findRenderObject()! as RenderBox).globalToLocal(g);
+        final total = Size(
+            _x.total * _zoom + _margen + 80, _y.total * _zoom + _cabeza + 80);
+        Offset local(Offset g) =>
+            (_lienzo.currentContext!.findRenderObject()! as RenderBox)
+                .globalToLocal(g);
         return Stack(key: _lienzo, children: [
           Positioned.fill(
               child: ClipRect(
                   child: CustomPaint(
-                      painter: Dibujo(_pinta, ademas: Listenable.merge([_lado, _abajo, _barra]))))),
+                      painter: Dibujo(_pinta,
+                          voz: _voz,
+                          ademas: Listenable.merge([_lado, _abajo, _barra]))))),
           Positioned.fill(
             child: MouseRegion(
               cursor: _cursor,
               onHover: (e) {
                 final p = e.localPosition;
-                final c = p.dy < _cabeza && p.dx > _margen && _bordeEn(p, false) != null
+                final c = p.dy < _cabeza &&
+                        p.dx > _margen &&
+                        _bordeEn(p, false) != null
                     ? SystemMouseCursors.resizeColumn
-                    : p.dx < _margen && p.dy > _cabeza && _bordeEn(p, true) != null
+                    : p.dx < _margen &&
+                            p.dy > _cabeza &&
+                            _bordeEn(p, true) != null
                         ? SystemMouseCursors.resizeRow
-                        : p.dx > _margen && p.dy > _cabeza && (_enPunto(p) - _tirador).distance * _zoom < 7
+                        : p.dx > _margen &&
+                                p.dy > _cabeza &&
+                                (_enPunto(p) - _tirador).distance * _zoom < 7
                             ? SystemMouseCursors.precise
-                            : p.dx > _margen && p.dy > _cabeza ? SystemMouseCursors.cell : MouseCursor.defer;
+                            : p.dx > _margen && p.dy > _cabeza
+                                ? SystemMouseCursors.cell
+                                : MouseCursor.defer;
                 final (f, k) = _celdaEn(p);
-                final nota = p.dx > _margen && p.dy > _cabeza ? _hoja.notas[Hoja.clave(f, k)] : null;
+                final nota = p.dx > _margen && p.dy > _cabeza
+                    ? _hoja.notas[Hoja.clave(f, k)]
+                    : null;
                 if (c != _cursor || nota != _notaVista) {
                   setState(() {
                     _cursor = c;
@@ -1441,7 +1842,10 @@ class EditorHojaState extends State<EditorHoja> {
                   if (e.kind != PointerDeviceKind.mouse) return;
                   final p = local(e.position);
                   // Encima de las barras de desplazamiento.
-                  if (p.dx > hueco.maxWidth - 12 || p.dy > hueco.maxHeight - 12) return;
+                  if (p.dx > hueco.maxWidth - 12 ||
+                      p.dy > hueco.maxHeight - 12) {
+                    return;
+                  }
                   if (e.buttons == kSecondaryMouseButton) {
                     unawaited(_menu(e.position, p));
                     return;
@@ -1455,10 +1859,16 @@ class EditorHojaState extends State<EditorHoja> {
                   _ultimoToque = ahora;
                   _baja(p, extiende: HardwareKeyboard.instance.isShiftPressed);
                 },
-                onPointerMove: (e) => e.kind == PointerDeviceKind.mouse ? _arrastra(local(e.position)) : null,
-                onPointerUp: (e) => e.kind == PointerDeviceKind.mouse ? _suelta() : null,
+                onPointerMove: (e) => e.kind == PointerDeviceKind.mouse
+                    ? _arrastra(local(e.position))
+                    : null,
+                onPointerUp: (e) =>
+                    e.kind == PointerDeviceKind.mouse ? _suelta() : null,
                 child: GestureDetector(
-                  supportedDevices: const {PointerDeviceKind.touch, PointerDeviceKind.stylus},
+                  supportedDevices: const {
+                    PointerDeviceKind.touch,
+                    PointerDeviceKind.stylus
+                  },
                   behavior: HitTestBehavior.translucent,
                   onTapUp: (d) {
                     final p = local(d.globalPosition);
@@ -1472,9 +1882,11 @@ class EditorHojaState extends State<EditorHoja> {
                     unawaited(HapticFeedback.selectionClick());
                     _baja(local(d.globalPosition), raton: false);
                   },
-                  onLongPressMoveUpdate: (d) => _arrastra(local(d.globalPosition)),
+                  onLongPressMoveUpdate: (d) =>
+                      _arrastra(local(d.globalPosition)),
                   onLongPressEnd: (d) {
-                    final p = local(d.globalPosition), quieto = (p - _desde).distance < 12;
+                    final p = local(d.globalPosition),
+                        quieto = (p - _desde).distance < 12;
                     _suelta();
                     if (quieto) unawaited(_menu(d.globalPosition, p));
                   },
@@ -1499,14 +1911,17 @@ class EditorHojaState extends State<EditorHoja> {
           ),
           if (_notaVista case final n?)
             Positioned(
-                left: math.min(_donde.dx + 14, math.max(0, hueco.maxWidth - 240)),
+                left:
+                    math.min(_donde.dx + 14, math.max(0, hueco.maxWidth - 240)),
                 top: _donde.dy + 14,
                 child: IgnorePointer(
                     child: Container(
                         constraints: const BoxConstraints(maxWidth: 230),
                         padding: const EdgeInsets.all(8),
                         color: const Color(0xFFFFF6C2),
-                        child: Text(n, style: const TextStyle(color: Color(0xFF111111), fontSize: 13))))),
+                        child: Text(n,
+                            style: const TextStyle(
+                                color: Color(0xFF111111), fontSize: 13))))),
         ]);
       });
 
@@ -1523,47 +1938,64 @@ class EditorHojaState extends State<EditorHoja> {
       l.recortado(x, y, w, al, () => _celdas(l, x, y, w, al, dx, dy));
     }
 
-    parte(_margen + fx, _cabeza + fy, s.width - _margen - fx, s.height - _cabeza - fy, _dx + fx, _dy + fy);
+    parte(_margen + fx, _cabeza + fy, s.width - _margen - fx,
+        s.height - _cabeza - fy, _dx + fx, _dy + fy);
     parte(_margen + fx, _cabeza, s.width - _margen - fx, fy, _dx + fx, 0);
     parte(_margen, _cabeza + fy, fx, s.height - _cabeza - fy, 0, _dy + fy);
     parte(_margen, _cabeza, fx, fy, 0, 0);
-    if (fy > 0) l.linea(0, _cabeza + fy, s.width, _cabeza + fy, color: 0x888888);
-    if (fx > 0) l.linea(_margen + fx, 0, _margen + fx, s.height, color: 0x888888);
+    if (fy > 0) {
+      l.linea(0, _cabeza + fy, s.width, _cabeza + fy, color: 0x888888);
+    }
+    if (fx > 0) {
+      l.linea(_margen + fx, 0, _margen + fx, s.height, color: 0x888888);
+    }
 
     // Las cabeceras.
     int c(Color x) => x.toARGB32() & 0xFFFFFF;
-    final fondo = c(AppColors.surfaceGrey), activo = c(AppColors.lineStrong), raya = c(AppColors.lineStrong);
+    final fondo = c(AppColors.surfaceGrey),
+        activo = c(AppColors.lineStrong),
+        raya = c(AppColors.lineStrong);
     final tinta = c(AppColors.text), sel = seleccion;
     final letra = Letra(familia: 'Arial', cuerpo: 11, color: tinta);
     l.rect(0, 0, s.width, _cabeza, relleno: fondo);
     l.rect(0, 0, _margen, s.height, relleno: fondo);
-    void cabeceras(Sitios t, int fijas, double fijo, double d, double largo, bool deFilas) {
+    void cabeceras(Sitios t, int fijas, double fijo, double d, double largo,
+        bool deFilas) {
       void una(int p, double a) {
         final i = t.cuales[p];
         final w = (t.desde[p + 1] - t.desde[p]) * z;
-        final si = deFilas ? i >= sel.f1 && i <= sel.f2 : i >= sel.c1 && i <= sel.c2;
+        final si =
+            deFilas ? i >= sel.f1 && i <= sel.f2 : i >= sel.c1 && i <= sel.c2;
         final n = deFilas ? '${i + 1}' : letraColumna(i);
         if (deFilas) {
           if (si) l.rect(0, a, _margen, w, relleno: activo);
           l.linea(0, a + w, _margen, a + w, color: raya);
-          if (w > 9) l.textoEn(n, _margen / 2, a + w / 2 - 6.7, letra, Alinea.centro);
+          if (w > 9) {
+            l.textoEn(n, _margen / 2, a + w / 2 - 6.7, letra, Alinea.centro);
+          }
         } else {
           if (si) l.rect(a, 0, w, _cabeza, relleno: activo);
           l.linea(a + w, 0, a + w, _cabeza, color: raya);
-          if (w > 9) l.textoEn(n, a + w / 2, _cabeza / 2 - 6.7, letra, Alinea.centro);
+          if (w > 9) {
+            l.textoEn(n, a + w / 2, _cabeza / 2 - 6.7, letra, Alinea.centro);
+          }
         }
       }
 
       final m = deFilas ? _cabeza : _margen;
       void suelto() {
-        for (var p = math.max(fijas, t.puesto((d + fijo) / z)); p < t.cuales.length; p++) {
+        for (var p = math.max(fijas, t.puesto((d + fijo) / z));
+            p < t.cuales.length;
+            p++) {
           final a = m + t.desde[p] * z - d;
           if (a > largo) break;
           una(p, a);
         }
       }
 
-      deFilas ? l.recortado(0, m + fijo, _margen, largo, suelto) : l.recortado(m + fijo, 0, largo, _cabeza, suelto);
+      deFilas
+          ? l.recortado(0, m + fijo, _margen, largo, suelto)
+          : l.recortado(m + fijo, 0, largo, _cabeza, suelto);
       for (var p = 0; p < fijas; p++) {
         una(p, m + t.desde[p] * z);
       }
@@ -1573,42 +2005,69 @@ class EditorHojaState extends State<EditorHoja> {
     cabeceras(_y, _fijasF, fy, _dy, s.height, true);
     l.rect(0, 0, _margen, _cabeza, relleno: fondo, borde: raya);
     if (_tamano case final t?) {
-      final x = _que == _Arrastre.ancho ? _margen + (_x.inicio(_cual) + t) * z - (_cual < h.columnasFijas ? 0 : _dx) : null;
-      final y = _que == _Arrastre.alto ? _cabeza + (_y.inicio(_cual) + t) * z - (_cual < h.filasFijas ? 0 : _dy) : null;
+      final x = _que == _Arrastre.ancho
+          ? _margen +
+              (_x.inicio(_cual) + t) * z -
+              (_cual < h.columnasFijas ? 0 : _dx)
+          : null;
+      final y = _que == _Arrastre.alto
+          ? _cabeza +
+              (_y.inicio(_cual) + t) * z -
+              (_cual < h.filasFijas ? 0 : _dy)
+          : null;
       if (x != null) l.linea(x, 0, x, s.height, color: _marca, aRayas: true);
       if (y != null) l.linea(0, y, s.width, y, color: _marca, aRayas: true);
     }
   }
 
   /// Las celdas que caen en un trozo de la vista. [dx], [dy]: qué punto de la hoja está en su esquina.
-  void _celdas(Lienzo l, double x, double y, double w, double al, double dx, double dy) {
+  void _celdas(
+      Lienzo l, double x, double y, double w, double al, double dx, double dy) {
     final h = _hoja, z = _zoom;
     double px(double v) => x + v * z - dx;
     double py(double v) => y + v * z - dy;
     final p0 = _x.puesto(dx / z), q0 = _y.puesto(dy / z);
     final p1 = _x.puesto((dx + w) / z), q1 = _y.puesto((dy + al) / z);
     final sel = seleccion;
-    PintaHoja(h, _x, _y).celdas(l, x, y, w, al, dx, dy, z, activa: _sucio ? (_f, _c) : null, escrito: _barra.text);
+    PintaHoja(h, _x, _y).celdas(l, x, y, w, al, dx, dy, z,
+        activa: _sucio ? (_f, _c) : null, escrito: _barra.text);
     // Notas, listas y filtro.
     for (var q = q0; q <= q1; q++) {
       for (var p = p0; p <= p1; p++) {
         final f = _y.cuales[q], c = _x.cuales[p], k = Hoja.clave(f, c);
-        final d = px(_x.desde[p + 1]), b = py(_y.desde[q]), e = py(_y.desde[q + 1]);
-        if (h.notas.containsKey(k)) l.poligono([(d - 8 * z, b), (d, b), (d, b + 8 * z)], relleno: 0xE65100);
-        final filtro = h.filtro != null && f == h.filtro!.f1 && c >= h.filtro!.c1 && c <= h.filtro!.c2;
+        final d = px(_x.desde[p + 1]),
+            b = py(_y.desde[q]),
+            e = py(_y.desde[q + 1]);
+        if (h.notas.containsKey(k)) {
+          l.poligono([(d - 8 * z, b), (d, b), (d, b + 8 * z)],
+              relleno: 0xE65100);
+        }
+        final filtro = h.filtro != null &&
+            f == h.filtro!.f1 &&
+            c >= h.filtro!.c1 &&
+            c <= h.filtro!.c2;
         if (filtro || h.listas.containsKey(k) && f == _f && c == _c) {
           final si = filtro && (h.filtrados[c]?.isNotEmpty ?? false);
           final m = (b + e) / 2;
-          l.rect(d - 20 * z, m - 8 * z, 16 * z, 16 * z, relleno: si ? _marca : 0xFFFFFF, borde: 0x999999, radio: 3 * z);
-          l.poligono([(d - 16 * z, m - 2 * z), (d - 8 * z, m - 2 * z), (d - 12 * z, m + 3 * z)], relleno: si ? 0xFFFFFF : 0x444444);
+          l.rect(d - 20 * z, m - 8 * z, 16 * z, 16 * z,
+              relleno: si ? _marca : 0xFFFFFF, borde: 0x999999, radio: 3 * z);
+          l.poligono([
+            (d - 16 * z, m - 2 * z),
+            (d - 8 * z, m - 2 * z),
+            (d - 12 * z, m + 3 * z)
+          ], relleno: si ? 0xFFFFFF : 0x444444);
         }
       }
     }
     // Lo elegido.
     void marco(Zona s, {bool lleno = false, bool rayas = false}) {
-      final a = px(_x.inicio(s.c1)), b = py(_y.inicio(s.f1)), c = px(_x.fin(s.c2)), d = py(_y.fin(s.f2));
+      final a = px(_x.inicio(s.c1)),
+          b = py(_y.inicio(s.f1)),
+          c = px(_x.fin(s.c2)),
+          d = py(_y.fin(s.f2));
       if (lleno) l.rect(a, b, c - a, d - b, relleno: _marca, opaco: .12);
-      l.poligono([(a, b), (c, b), (c, d), (a, d)], borde: _marca, grueso: rayas ? 1.5 : 2, aRayas: rayas);
+      l.poligono([(a, b), (c, b), (c, d), (a, d)],
+          borde: _marca, grueso: rayas ? 1.5 : 2, aRayas: rayas);
     }
 
     if (_edita && _grafico == null) {
@@ -1627,13 +2086,15 @@ class EditorHojaState extends State<EditorHoja> {
       for (final x in n?.dentro ?? const <Nodo>[]) {
         final r = switch (x) {
           Ref r when r.hoja == null => Zona.celda(r.fila, r.columna),
-          Rango r when r.a.hoja == null => Zona.entre(r.a.fila, r.a.columna, r.b.fila, r.b.columna),
+          Rango r when r.a.hoja == null =>
+            Zona.entre(r.a.fila, r.a.columna, r.b.fila, r.b.columna),
           _ => null
         };
         if (r == null || r.f1 >= h.filas || r.c1 >= h.columnas) continue;
         final k = coloresSerie[i++ % coloresSerie.length];
         final a = px(_x.inicio(r.c1)), b = py(_y.inicio(r.f1));
-        final c = px(_x.fin(math.min(r.c2, h.columnas - 1))), d = py(_y.fin(math.min(r.f2, h.filas - 1)));
+        final c = px(_x.fin(math.min(r.c2, h.columnas - 1))),
+            d = py(_y.fin(math.min(r.f2, h.filas - 1)));
         l.rect(a, b, c - a, d - b, relleno: k, opaco: .1);
         l.rect(a, b, c - a, d - b, borde: k, grueso: 1.5);
       }
@@ -1642,10 +2103,39 @@ class EditorHojaState extends State<EditorHoja> {
       final g = i == _grafico && _movido != null ? _movido! : g0;
       final a = px(g.x), b = py(g.y), gw = g.ancho * z, gh = g.alto * z;
       if (a > x + w || b > y + al || a + gw < x || b + gh < y) continue;
-      l.rect(a, b, gw, gh, relleno: 0xFFFFFF, borde: i == _grafico ? _marca : _raya, grueso: i == _grafico ? 2 : 1);
-      l.recortado(a, b, gw, gh, () => h.graficoDe(g).dibuja(l, a, b, gw, gh, escala: z * 1.2));
-      if (i == _grafico && _edita) l.rect(a + gw - 6, b + gh - 6, 12, 12, relleno: _marca, borde: 0xFFFFFF);
+      l.rect(a, b, gw, gh,
+          relleno: 0xFFFFFF,
+          borde: i == _grafico ? _marca : _raya,
+          grueso: i == _grafico ? 2 : 1);
+      l.recortado(a, b, gw, gh,
+          () => h.graficoDe(g).dibuja(l, a, b, gw, gh, escala: z * 1.2));
+      if (i == _grafico && _edita) {
+        l.rect(a + gw - 6, b + gh - 6, 12, 12,
+            relleno: _marca, borde: 0xFFFFFF);
+      }
     }
+  }
+
+  /// Las celdas a la vista, para un lector de pantalla.
+  List<(Rect, String)> _voz(Size s) {
+    final out = <(Rect, String)>[];
+    final q1 = _y.puesto((_dy + s.height) / _zoom),
+        p1 = _x.puesto((_dx + s.width) / _zoom);
+    for (var q = _y.puesto(_dy / _zoom); q <= q1; q++) {
+      for (var p = _x.puesto(_dx / _zoom); p <= p1; p++) {
+        final f = _y.cuales[q], c = _x.cuales[p], t = _hoja.visto(f, c);
+        if (t.isEmpty && (f != _f || c != _c)) continue;
+        out.add((
+          Rect.fromLTRB(
+              _margen + _x.desde[p] * _zoom - _dx,
+              _cabeza + _y.desde[q] * _zoom - _dy,
+              _margen + _x.desde[p + 1] * _zoom - _dx,
+              _cabeza + _y.desde[q + 1] * _zoom - _dy),
+          '${letraColumna(c)}${f + 1}: ${t.isEmpty ? 'vacía' : t}'
+        ));
+      }
+    }
+    return out;
   }
 
   Widget _pie() {
@@ -1661,7 +2151,8 @@ class EditorHojaState extends State<EditorHoja> {
       }
       if (n.isEmpty) return llenas == 0 ? '' : 'Celdas: $llenas';
       final s = n.fold(0.0, (a, b) => a + b);
-      final (f0, c0) = z.celdas.firstWhere((k) => _hoja.valor(k.$1, k.$2) is double);
+      final (f0, c0) =
+          z.celdas.firstWhere((k) => _hoja.valor(k.$1, k.$2) is double);
       final u = _hoja.unidad(f0, c0);
       String e(double v) => escribirNumero(v, unidad: u);
       return 'Suma: ${e(s)} · Promedio: ${e(s / n.length)} · Celdas: $llenas';
@@ -1676,27 +2167,35 @@ class EditorHojaState extends State<EditorHoja> {
               Padding(
                 padding: const EdgeInsets.only(right: 4, top: 4),
                 child: InkWell(
-                  onTap: () => i == _libro.actual ? _menuHoja() : _conLibro((l) => l.ver(i)),
+                  onTap: () => i == _libro.actual
+                      ? _menuHoja()
+                      : _conLibro((l) => l.ver(i)),
                   onLongPress: i == _libro.actual ? _menuHoja : null,
                   onSecondaryTap: i == _libro.actual ? _menuHoja : null,
                   child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                          color: i == _libro.actual ? AppColors.surfaceGrey : null,
+                          color:
+                              i == _libro.actual ? AppColors.surfaceGrey : null,
                           border: Border(
                               top: BorderSide(
                                   width: 3,
                                   color: h.colorPestana != null
                                       ? colorDe(h.colorPestana!)
-                                      : i == _libro.actual ? AppColors.text : Colors.transparent))),
+                                      : i == _libro.actual
+                                          ? AppColors.text
+                                          : Colors.transparent))),
                       child: Row(children: [
                         Text(h.titulo, style: const TextStyle(fontSize: 13)),
-                        if (i == _libro.actual && _edita) const IconoLili(Icons.expand_less, size: 14),
+                        if (i == _libro.actual && _edita)
+                          const IconoLili(Icons.expand_less, size: 14),
                       ])),
                 ),
               ),
-            if (_edita) Boton('Hoja nueva', () => _conLibro((l) => l.anade()), icono: Icons.add),
+            if (_edita)
+              Boton('Hoja nueva', () => _conLibro((l) => l.anade()),
+                  icono: Icons.add),
           ]),
         ),
         Flexible(
@@ -1717,19 +2216,32 @@ class EditorHojaState extends State<EditorHoja> {
                 child: ListView(shrinkWrap: true, children: [
               for (final o in [
                 Orden('Cambiar el nombre…', () async {
-                  final t = await pedirTexto(context, titulo: 'Nombre de la hoja', pista: 'Gastos', boton: 'Cambiar', inicial: l.hoja.titulo);
+                  final t = await pedirTexto(context,
+                      titulo: 'Nombre de la hoja',
+                      pista: 'Gastos',
+                      boton: 'Cambiar',
+                      inicial: l.hoja.titulo);
                   if (t != null) _conLibro((l) => l.renombra(t));
                 }),
                 Orden('Duplicar', () => _conLibro((l) => l.duplica())),
                 Orden('Color de la pestaña…', () async {
-                  final c = await elegirColor(context, 'Color de la pestaña', l.hoja.colorPestana, ninguno: 'Sin color');
+                  final c = await elegirColor(
+                      context, 'Color de la pestaña', l.hoja.colorPestana,
+                      ninguno: 'Sin color');
                   if (c != null) _con((h) => h.con(colorPestana: c.$1));
                 }),
-                if (l.actual > 0) Orden('Mover a la izquierda', () => _conLibro((l) => l.mueve(-1))),
-                if (l.actual < l.hojas.length - 1) Orden('Mover a la derecha', () => _conLibro((l) => l.mueve(1))),
-                if (l.hojas.length > 1) Orden('Borrar la hoja', () => _conLibro((l) => l.quita())),
+                if (l.actual > 0)
+                  Orden('Mover a la izquierda',
+                      () => _conLibro((l) => l.mueve(-1))),
+                if (l.actual < l.hojas.length - 1)
+                  Orden(
+                      'Mover a la derecha', () => _conLibro((l) => l.mueve(1))),
+                if (l.hojas.length > 1)
+                  Orden('Borrar la hoja', () => _conLibro((l) => l.quita())),
               ])
-                ListTile(title: Text(o.texto), onTap: () => Navigator.pop(ctx, o.alTocar)),
+                ListTile(
+                    title: Text(o.texto),
+                    onTap: () => Navigator.pop(ctx, o.alTocar)),
             ])));
     r?.call();
   }
@@ -1740,6 +2252,7 @@ class EditorHojaState extends State<EditorHoja> {
     final b = _lienzo.currentContext!.findRenderObject()! as RenderBox;
     double q(Sitios s, int i) => (s.inicio(i) + s.fin(i)) / 2 * _zoom;
     return b.localToGlobal(Offset(
-        _margen + q(_x, c) - (c < _hoja.columnasFijas ? 0 : _dx), _cabeza + q(_y, f) - (f < _hoja.filasFijas ? 0 : _dy)));
+        _margen + q(_x, c) - (c < _hoja.columnasFijas ? 0 : _dx),
+        _cabeza + q(_y, f) - (f < _hoja.filasFijas ? 0 : _dy)));
   }
 }

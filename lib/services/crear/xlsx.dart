@@ -45,7 +45,8 @@ class _Estilos {
     de(FormatoCelda.liso, '');
   }
 
-  static String _fuente(Letra l) => '<font>${l.esNegrita ? '<b/>' : ''}${l.cursiva ? '<i/>' : ''}'
+  static String _fuente(Letra l) =>
+      '<font>${l.esNegrita ? '<b/>' : ''}${l.cursiva ? '<i/>' : ''}'
       '${l.tachado ? '<strike/>' : ''}${l.subrayado ? '<u/>' : ''}<sz val="${l.cuerpo ?? 11}"/>'
       '${l.color == null ? '' : '<color rgb="FF${hex(l.color!)}"/>'}<name val="${Ooxml.texto(l.familia ?? 'Calibri')}"/></font>';
 
@@ -71,12 +72,15 @@ class _Estilos {
                 '<border>${lado('left', 8)}${lado('right', 2)}${lado('top', 1)}${lado('bottom', 4)}<diagonal/></border>');
         final num = codigo.isEmpty
             ? 0
-            : codigo == '@' ? 49 : 164 + _pon(codigos, codigo);
+            : codigo == '@'
+                ? 49
+                : 164 + _pon(codigos, codigo);
         final alinea = f.alinea == null && f.vertical == 1 && !f.ajusta
             ? ''
             : '<alignment${f.alinea == null ? '' : ' horizontal="${f.alinea == Alinea.justificado ? 'justify' : f.alinea!.w}"'}'
                 '${f.vertical == 1 ? '' : ' vertical="${f.vertical == 0 ? 'center' : 'top'}"'}${f.ajusta ? ' wrapText="1"' : ''}/>';
-        xfs.add('<xf numFmtId="$num" fontId="$fuente" fillId="$relleno" borderId="$borde" xfId="0" '
+        xfs.add(
+            '<xf numFmtId="$num" fontId="$fuente" fillId="$relleno" borderId="$borde" xfId="0" '
             'applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"${alinea.isEmpty ? '/>' : ' applyAlignment="1">$alinea</xf>'}');
         return xfs.length - 1;
       });
@@ -85,7 +89,8 @@ class _Estilos {
       '<dxf><font><color rgb="FF${hex(tintaSobre(color))}"/></font><fill><patternFill patternType="solid"><fgColor rgb="FF${hex(color)}"/><bgColor rgb="FF${hex(color)}"/></patternFill></fill></dxf>');
 
   String get xml {
-    String l(String n, List<String> x) => '<$n count="${x.length}">${x.join()}</$n>';
+    String l(String n, List<String> x) =>
+        '<$n count="${x.length}">${x.join()}</$n>';
     return '${Ooxml.cabecera}<styleSheet $_ns>'
         '${codigos.isEmpty ? '' : '<numFmts count="${codigos.length}">${codigos.indexed.map((e) => '<numFmt numFmtId="${164 + e.$1}" formatCode="${Ooxml.texto(e.$2)}"/>').join()}</numFmts>'}'
         '${l('fonts', fuentes)}${l('fills', rellenos)}${l('borders', bordes)}'
@@ -96,7 +101,8 @@ class _Estilos {
 }
 
 String _fija(Zona z, [String? hoja]) {
-  final p = z.texto.split(':').map((x) => x.replaceFirstMapped(RegExp(r'^([A-Z]+)(\d+)$'), (m) => '\$${m[1]}\$${m[2]}'));
+  final p = z.texto.split(':').map((x) => x.replaceFirstMapped(
+      RegExp(r'^([A-Z]+)(\d+)$'), (m) => '\$${m[1]}\$${m[2]}'));
   return '${Ref.prefijo(hoja)}${p.join(':')}';
 }
 
@@ -128,8 +134,14 @@ Uint8List guardaXlsx(Libro libro) {
   String formula(Nodo n) => (cambio.isEmpty
           ? n
           : n.cambia((x) {
-              Ref r(Ref x) => cambio.containsKey(x.hoja?.toLowerCase()) ? x.deHoja(cambio[x.hoja!.toLowerCase()]) : x;
-              return switch (x) { Ref x => r(x), Rango x => Rango(r(x.a), x.b), _ => x };
+              Ref r(Ref x) => cambio.containsKey(x.hoja?.toLowerCase())
+                  ? x.deHoja(cambio[x.hoja!.toLowerCase()])
+                  : x;
+              return switch (x) {
+                Ref x => r(x),
+                Rango x => Rango(r(x.a), x.b),
+                _ => x
+              };
             }))
       .escrita(ingles: true);
 
@@ -139,19 +151,26 @@ Uint8List guardaXlsx(Libro libro) {
     final rel = <(String, String)>[];
     final b = StringBuffer('${Ooxml.cabecera}<worksheet $_ns>');
     if (h.colorPestana != null || h.filtro != null) {
-      b.write('<sheetPr${h.filtrados.isEmpty ? '' : ' filterMode="1"'}>${h.colorPestana == null ? '' : '<tabColor rgb="FF${hex(h.colorPestana!)}"/>'}</sheetPr>');
+      b.write(
+          '<sheetPr${h.filtrados.isEmpty ? '' : ' filterMode="1"'}>${h.colorPestana == null ? '' : '<tabColor rgb="FF${hex(h.colorPestana!)}"/>'}</sheetPr>');
     }
-    b.write('<sheetViews><sheetView workbookViewId="0"${i == libro.actual ? ' tabSelected="1"' : ''}>');
+    b.write(
+        '<sheetViews><sheetView workbookViewId="0"${i == libro.actual ? ' tabSelected="1"' : ''}>');
     if (h.filasFijas > 0 || h.columnasFijas > 0) {
       final lado = h.filasFijas > 0 && h.columnasFijas > 0
           ? 'bottomRight'
-          : h.filasFijas > 0 ? 'bottomLeft' : 'topRight';
-      b.write('<pane${h.columnasFijas > 0 ? ' xSplit="${h.columnasFijas}"' : ''}${h.filasFijas > 0 ? ' ySplit="${h.filasFijas}"' : ''}'
+          : h.filasFijas > 0
+              ? 'bottomLeft'
+              : 'topRight';
+      b.write(
+          '<pane${h.columnasFijas > 0 ? ' xSplit="${h.columnasFijas}"' : ''}${h.filasFijas > 0 ? ' ySplit="${h.filasFijas}"' : ''}'
           ' topLeftCell="${letraColumna(h.columnasFijas)}${h.filasFijas + 1}" activePane="$lado" state="frozen"/>');
     }
-    b.write('</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>');
+    b.write(
+        '</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>');
     for (var c = 0; c < h.columnas; c++) {
-      b.write('<col min="${c + 1}" max="${c + 1}" width="${((h.anchoDe(c) - 5) / 7).toStringAsFixed(2)}" customWidth="1"${h.columnasOcultas.contains(c) ? ' hidden="1"' : ''}/>');
+      b.write(
+          '<col min="${c + 1}" max="${c + 1}" width="${((h.anchoDe(c) - 5) / 7).toStringAsFixed(2)}" customWidth="1"${h.columnasOcultas.contains(c) ? ' hidden="1"' : ''}/>');
     }
     b.write('</cols><sheetData>');
     final vistas = h.filasVistas.toSet();
@@ -173,59 +192,76 @@ Uint8List guardaXlsx(Libro libro) {
           double d => '<c $donde>$fx<v>$d</v></c>',
           bool x => '<c $donde t="b">$fx<v>${x ? 1 : 0}</v></c>',
           ErrorHoja() when nodo != null => '<c $donde>$fx</c>',
-          _ when nodo != null => '<c $donde t="str">$fx<v>${Ooxml.texto('$v')}</v></c>',
-          _ => '<c $donde t="inlineStr"><is><t xml:space="preserve">${Ooxml.texto(v is String ? v : t)}</t></is></c>',
+          _ when nodo != null =>
+            '<c $donde t="str">$fx<v>${Ooxml.texto('$v')}</v></c>',
+          _ =>
+            '<c $donde t="inlineStr"><is><t xml:space="preserve">${Ooxml.texto(v is String ? v : t)}</t></is></c>',
         });
       }
       final alto = h.altos[r], oculta = !vistas.contains(r);
       if (fila.isEmpty && alto == null && !oculta) continue;
       // Con letra grande o texto en varias líneas, el alto que se ve aquí.
       final suyo = alto ?? (h.altoDe(r) > 28 ? h.altoDe(r) : null);
-      b.write('<row r="${r + 1}"${suyo == null ? '' : ' ht="${(suyo * .75).toStringAsFixed(2)}" customHeight="1"'}${oculta ? ' hidden="1"' : ''}>$fila</row>');
+      b.write(
+          '<row r="${r + 1}"${suyo == null ? '' : ' ht="${(suyo * .75).toStringAsFixed(2)}" customHeight="1"'}${oculta ? ' hidden="1"' : ''}>$fila</row>');
     }
     b.write('</sheetData>');
     if (h.filtro case final z?) {
       b.write('<autoFilter ref="${z.texto}">');
       for (final e in h.filtrados.entries) {
         if (e.value.isEmpty) continue;
-        final si = {for (var r = z.f1 + 1; r <= math.min(z.f2, h.filas - 1); r++) h.visto(r, e.key)}..removeAll(e.value);
-        b.write('<filterColumn colId="${e.key - z.c1}"><filters${si.remove('') ? ' blank="1"' : ''}>'
+        final si = {
+          for (var r = z.f1 + 1; r <= math.min(z.f2, h.filas - 1); r++)
+            h.visto(r, e.key)
+        }..removeAll(e.value);
+        b.write(
+            '<filterColumn colId="${e.key - z.c1}"><filters${si.remove('') ? ' blank="1"' : ''}>'
             '${si.map((v) => '<filter val="${Ooxml.texto(v)}"/>').join()}</filters></filterColumn>');
       }
       b.write('</autoFilter>');
     }
     if (h.uniones.isNotEmpty) {
-      b.write('<mergeCells count="${h.uniones.length}">${h.uniones.map((z) => '<mergeCell ref="${z.texto}"/>').join()}</mergeCells>');
+      b.write(
+          '<mergeCells count="${h.uniones.length}">${h.uniones.map((z) => '<mergeCell ref="${z.texto}"/>').join()}</mergeCells>');
     }
     for (final (k, c) in h.condiciones.indexed) {
       String lado(String s) {
-        if (s.startsWith('=')) return Ooxml.texto(Nodo.lee(s)?.escrita(ingles: true) ?? '0');
+        if (s.startsWith('=')) {
+          return Ooxml.texto(Nodo.lee(s)?.escrita(ingles: true) ?? '0');
+        }
         final v = leerNumero(s)?.valor ?? leerFecha(s)?.valor;
         return v == null ? Ooxml.texto('"${s.replaceAll('"', '""')}"') : '$v';
       }
 
-      final p = 'priority="${k + 1}"', d = c.regla == Regla.escala ? '' : 'dxfId="${est.dxf(c.color)}"';
+      final p = 'priority="${k + 1}"',
+          d = c.regla == Regla.escala ? '' : 'dxfId="${est.dxf(c.color)}"';
       b.write('<conditionalFormatting sqref="${c.zona.texto}">');
       b.write(switch (c.regla) {
-        Regla.escala => '<cfRule type="colorScale" $p><colorScale><cfvo type="min"/><cfvo type="max"/><color rgb="FFFFFFFF"/><color rgb="FF${hex(c.color)}"/></colorScale></cfRule>',
+        Regla.escala =>
+          '<cfRule type="colorScale" $p><colorScale><cfvo type="min"/><cfvo type="max"/><color rgb="FFFFFFFF"/><color rgb="FF${hex(c.color)}"/></colorScale></cfRule>',
         Regla.repetido => '<cfRule type="duplicateValues" $d $p/>',
-        Regla.contiene => '<cfRule type="containsText" $d $p operator="containsText" text="${Ooxml.texto(c.a)}">'
-            '<formula>NOT(ISERROR(SEARCH(${Ooxml.texto('"${c.a.replaceAll('"', '""')}"')},${letraColumna(c.zona.c1)}${c.zona.f1 + 1})))</formula></cfRule>',
-        _ => '<cfRule type="cellIs" $d $p operator="${c.regla.xml}"><formula>${lado(c.a)}</formula>${c.regla == Regla.entre ? '<formula>${lado(c.b)}</formula>' : ''}</cfRule>',
+        Regla.contiene =>
+          '<cfRule type="containsText" $d $p operator="containsText" text="${Ooxml.texto(c.a)}">'
+              '<formula>NOT(ISERROR(SEARCH(${Ooxml.texto('"${c.a.replaceAll('"', '""')}"')},${letraColumna(c.zona.c1)}${c.zona.f1 + 1})))</formula></cfRule>',
+        _ =>
+          '<cfRule type="cellIs" $d $p operator="${c.regla.xml}"><formula>${lado(c.a)}</formula>${c.regla == Regla.entre ? '<formula>${lado(c.b)}</formula>' : ''}</cfRule>',
       });
       b.write('</conditionalFormatting>');
     }
     if (h.listas.isNotEmpty) {
       // Las celdas con las mismas opciones, juntas.
       final por = <String, List<int>>{};
-      h.listas.forEach((k, v) => (por[v.map((x) => x.replaceAll(',', ' ')).join(',')] ??= []).add(k));
+      h.listas.forEach((k, v) =>
+          (por[v.map((x) => x.replaceAll(',', ' ')).join(',')] ??= []).add(k));
       b.write('<dataValidations count="${por.length}">');
-      por.forEach((v, k) => b.write('<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="'
+      por.forEach((v, k) => b.write(
+          '<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="'
           '${k.map((x) => '${letraColumna(x % maxColumnasHoja)}${x ~/ maxColumnasHoja + 1}').join(' ')}">'
           '<formula1>"${Ooxml.texto(v.replaceAll('"', '""'))}"</formula1></dataValidation>'));
       b.write('</dataValidations>');
     }
-    b.write('<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToHeight="0"/>');
+    b.write(
+        '<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToHeight="0"/>');
     if (h.graficos.isNotEmpty) {
       rel.add(('drawing', '../drawings/drawing$n.xml'));
       b.write('<drawing r:id="rId${rel.length}"/>');
@@ -243,18 +279,24 @@ Uint8List guardaXlsx(Libro libro) {
           y -= h.altoDe(r++);
         }
         int e(double v) => (v * _emu).round();
-        d.write('<xdr:oneCellAnchor><xdr:from><xdr:col>$c</xdr:col><xdr:colOff>${e(x)}</xdr:colOff><xdr:row>$r</xdr:row><xdr:rowOff>${e(y)}</xdr:rowOff></xdr:from>'
+        d.write(
+            '<xdr:oneCellAnchor><xdr:from><xdr:col>$c</xdr:col><xdr:colOff>${e(x)}</xdr:colOff><xdr:row>$r</xdr:row><xdr:rowOff>${e(y)}</xdr:rowOff></xdr:from>'
             '<xdr:ext cx="${e(g.ancho)}" cy="${e(g.alto)}"/><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${k + 2}" name="Gráfico ${k + 1}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>'
             '<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart">'
             '<c:chart r:id="rId${k + 1}"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:oneCellAnchor>');
         final z = g.datos, t = g.enFilas, hn = nombres[i];
-        final a1 = (t ? z.c1 : z.f1) + (g.cabecera ? 1 : 0), a2 = t ? z.c2 : z.f2;
+        final a1 = (t ? z.c1 : z.f1) + (g.cabecera ? 1 : 0),
+            a2 = t ? z.c2 : z.f2;
         final b1 = t ? z.f1 : z.c1, b0 = b1 + (g.categorias ? 1 : 0);
-        String tramo(int s) => _fija(t ? Zona(s, a1, s, a2) : Zona(a1, s, a2, s), hn);
+        String tramo(int s) =>
+            _fija(t ? Zona(s, a1, s, a2) : Zona(a1, s, a2, s), hn);
         f['xl/charts/chart$graficos.xml'] = h.graficoDe(g).xml(
             val: (s) => tramo(b0 + s),
             cat: (_) => g.categorias ? tramo(b1) : '',
-            nombre: (s) => !g.cabecera ? '' : _fija(t ? Zona.celda(b0 + s, z.c1) : Zona.celda(z.f1, b0 + s), hn));
+            nombre: (s) => !g.cabecera
+                ? ''
+                : _fija(t ? Zona.celda(b0 + s, z.c1) : Zona.celda(z.f1, b0 + s),
+                    hn));
       }
       f['xl/drawings/drawing$n.xml'] = '$d</xdr:wsDr>';
       f['xl/drawings/_rels/drawing$n.xml.rels'] = Ooxml.relaciones(relD);
@@ -264,15 +306,19 @@ Uint8List guardaXlsx(Libro libro) {
       b.write('<legacyDrawing r:id="rId${rel.length}"/>');
       rel.add(('comments', '../comments$n.xml'));
       final k = h.notas.keys.toList()..sort();
-      f['xl/comments$n.xml'] = '${Ooxml.cabecera}<comments $_ns><authors><author>LILI</author></authors><commentList>'
+      f['xl/comments$n.xml'] =
+          '${Ooxml.cabecera}<comments $_ns><authors><author>LILI</author></authors><commentList>'
           '${k.map((x) => '<comment ref="${letraColumna(x % maxColumnasHoja)}${x ~/ maxColumnasHoja + 1}" authorId="0"><text><t xml:space="preserve">${Ooxml.texto(h.notas[x]!)}</t></text></comment>').join()}</commentList></comments>';
-      f['xl/drawings/vmlDrawing$n.vml'] = '<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">'
+      f['xl/drawings/vmlDrawing$n.vml'] =
+          '<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">'
           '<v:shapetype id="_x0000_t202" coordsize="21600,21600" o:spt="202" path="m,l,21600r21600,l21600,xe"><v:stroke joinstyle="miter"/><v:path gradientshapeok="t" o:connecttype="rect"/></v:shapetype>'
           '${k.indexed.map((e) => '<v:shape id="_x0000_s${1025 + e.$1}" type="#_x0000_t202" style="position:absolute;width:140pt;height:60pt;visibility:hidden" fillcolor="#fffde7" o:insetmode="auto"><v:textbox/>'
               '<x:ClientData ObjectType="Note"><x:MoveWithCells/><x:SizeWithCells/><x:AutoFill>False</x:AutoFill><x:Row>${e.$2 ~/ maxColumnasHoja}</x:Row><x:Column>${e.$2 % maxColumnasHoja}</x:Column></x:ClientData></v:shape>').join()}</xml>';
     }
     f['xl/worksheets/sheet$n.xml'] = '$b</worksheet>';
-    if (rel.isNotEmpty) f['xl/worksheets/_rels/sheet$n.xml.rels'] = Ooxml.relaciones(rel);
+    if (rel.isNotEmpty) {
+      f['xl/worksheets/_rels/sheet$n.xml.rels'] = Ooxml.relaciones(rel);
+    }
   }
   f['_rels/.rels'] = Ooxml.relaciones([('officeDocument', 'xl/workbook.xml')]);
   final filtros = [
@@ -280,11 +326,13 @@ Uint8List guardaXlsx(Libro libro) {
       if (h.filtro case final z?)
         '<definedName name="_xlnm._FilterDatabase" localSheetId="$i" hidden="1">${Ooxml.texto(_fija(z, nombres[i]))}</definedName>'
   ];
-  f['xl/workbook.xml'] = '${Ooxml.cabecera}<workbook $_ns><bookViews><workbookView activeTab="${libro.actual}"/></bookViews><sheets>'
+  f['xl/workbook.xml'] =
+      '${Ooxml.cabecera}<workbook $_ns><bookViews><workbookView activeTab="${libro.actual}"/></bookViews><sheets>'
       '${nombres.indexed.map((e) => '<sheet name="${Ooxml.texto(e.$2)}" sheetId="${e.$1 + 1}" r:id="rId${e.$1 + 1}"/>').join()}</sheets>'
       '${filtros.isEmpty ? '' : '<definedNames>${filtros.join()}</definedNames>'}<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>';
   f['xl/_rels/workbook.xml.rels'] = Ooxml.relaciones([
-    for (var i = 1; i <= libro.hojas.length; i++) ('worksheet', 'worksheets/sheet$i.xml'),
+    for (var i = 1; i <= libro.hojas.length; i++)
+      ('worksheet', 'worksheets/sheet$i.xml'),
     ('styles', 'styles.xml')
   ]);
   f['xl/styles.xml'] = est.xml;
@@ -299,21 +347,30 @@ Uint8List guardaXlsx(Libro libro) {
 // ──────────────────────────────── Abrir ────────────────────────────────
 
 const _indexados = <int>[
-  0x000000, 0xFFFFFF, 0xFF0000, 0x00FF00, 0x0000FF, 0xFFFF00, 0xFF00FF, 0x00FFFF, //
-  0x800000, 0x008000, 0x000080, 0x808000, 0x800080, 0x008080, 0xC0C0C0, 0x808080,
-  0x9999FF, 0x993366, 0xFFFFCC, 0xCCFFFF, 0x660066, 0xFF8080, 0x0066CC, 0xCCCCFF,
-  0x000080, 0xFF00FF, 0xFFFF00, 0x00FFFF, 0x800080, 0x800000, 0x008080, 0x0000FF,
-  0x00CCFF, 0xCCFFFF, 0xCCFFCC, 0xFFFF99, 0x99CCFF, 0xFF99CC, 0xCC99FF, 0xFFCC99,
-  0x3366FF, 0x33CCCC, 0x99CC00, 0xFFCC00, 0xFF9900, 0xFF6600, 0x666699, 0x969696,
-  0x003366, 0x339966, 0x003300, 0x333300, 0x993300, 0x993366, 0x333399, 0x333333,
+  0x000000, 0xFFFFFF, 0xFF0000, 0x00FF00, 0x0000FF, 0xFFFF00, 0xFF00FF,
+  0x00FFFF, //
+  0x800000, 0x008000, 0x000080, 0x808000, 0x800080, 0x008080, 0xC0C0C0,
+  0x808080,
+  0x9999FF, 0x993366, 0xFFFFCC, 0xCCFFFF, 0x660066, 0xFF8080, 0x0066CC,
+  0xCCCCFF,
+  0x000080, 0xFF00FF, 0xFFFF00, 0x00FFFF, 0x800080, 0x800000, 0x008080,
+  0x0000FF,
+  0x00CCFF, 0xCCFFFF, 0xCCFFCC, 0xFFFF99, 0x99CCFF, 0xFF99CC, 0xCC99FF,
+  0xFFCC99,
+  0x3366FF, 0x33CCCC, 0x99CC00, 0xFFCC00, 0xFF9900, 0xFF6600, 0x666699,
+  0x969696,
+  0x003366, 0x339966, 0x003300, 0x333300, 0x993300, 0x993366, 0x333399,
+  0x333333,
 ];
 
 const _codigosFijos = {
-  1: '0', 2: '0.00', 3: '#,##0', 4: '#,##0.00', 9: '0%', 10: '0.00%', 11: '0.00E+00', //
+  1: '0', 2: '0.00', 3: '#,##0', 4: '#,##0.00', 9: '0%', 10: '0.00%',
+  11: '0.00E+00', //
   14: 'dd/mm/yyyy', 15: 'd-mmm-yy', 16: 'd-mmm', 17: 'mmm-yy', 18: 'h:mm AM/PM',
   19: 'h:mm:ss AM/PM', 20: 'hh:mm', 21: 'hh:mm:ss', 22: 'dd/mm/yyyy hh:mm',
   37: '#,##0;-#,##0', 38: '#,##0;[Red]-#,##0', 39: '#,##0.00;-#,##0.00',
-  40: '#,##0.00;[Red]-#,##0.00', 45: 'mm:ss', 46: '[h]:mm:ss', 47: 'mm:ss', 49: '@',
+  40: '#,##0.00;[Red]-#,##0.00', 45: 'mm:ss', 46: '[h]:mm:ss', 47: 'mm:ss',
+  49: '@',
 };
 
 /// Los colores del tema de un archivo, en el orden en que los cita una hoja.
@@ -326,7 +383,22 @@ List<int> coloresTema(XmlElement? tema) {
 
   return e == null
       ? const []
-      : [for (final n in const ['lt1', 'dk1', 'lt2', 'dk2', 'accent1', 'accent2', 'accent3', 'accent4', 'accent5', 'accent6', 'hlink']) c(n)];
+      : [
+          for (final n in const [
+            'lt1',
+            'dk1',
+            'lt2',
+            'dk2',
+            'accent1',
+            'accent2',
+            'accent3',
+            'accent4',
+            'accent5',
+            'accent6',
+            'hlink'
+          ])
+            c(n)
+        ];
 }
 
 Libro abreXlsx(Uint8List bytes, String nombre) {
@@ -339,15 +411,23 @@ Libro abreXlsx(Uint8List bytes, String nombre) {
       .firstOrNull
       ?.value;
   final cadenas = [
-    for (final s in z.xml('xl/sharedStrings.xml')?.rootElement.hijos('si') ?? const <XmlElement>[])
-      [for (final t in s.dentro('t')) if (t.parentElement?.n != 'rPh') t.innerText].join()
+    for (final s in z.xml('xl/sharedStrings.xml')?.rootElement.hijos('si') ??
+        const <XmlElement>[])
+      [
+        for (final t in s.dentro('t'))
+          if (t.parentElement?.n != 'rPh') t.innerText
+      ].join()
   ];
-  final tema = coloresTema(z.xml(z.nombres.where((n) => n.startsWith('xl/theme/')).firstOrNull ?? '')?.rootElement);
+  final tema = coloresTema(z
+      .xml(z.nombres.where((n) => n.startsWith('xl/theme/')).firstOrNull ?? '')
+      ?.rootElement);
   final est = z.xml('xl/styles.xml')?.rootElement;
   int? color(XmlElement? e) {
     if (e == null || e.at('auto') == '1') return null;
     int? c = deHex(e.at('rgb'));
-    if (int.tryParse(e.at('theme') ?? '') case final i? when i < tema.length) c = tema[i];
+    if (int.tryParse(e.at('theme') ?? '') case final i? when i < tema.length) {
+      c = tema[i];
+    }
     if (int.tryParse(e.at('indexed') ?? '') case final i? when i < 64) {
       c = _indexados[i < 8 ? i : i - 8];
     }
@@ -355,12 +435,15 @@ Libro abreXlsx(Uint8List bytes, String nombre) {
     return c == null || t == 0 ? c : mezcla(c, t > 0 ? 0xFFFFFF : 0, t.abs());
   }
 
-  bool si(XmlElement? e) => e != null && !const {'0', 'false', 'none'}.contains(e.at('val'));
+  bool si(XmlElement? e) =>
+      e != null && !const {'0', 'false', 'none'}.contains(e.at('val'));
   final propios = {
-    for (final f in est?.hijo('numFmts')?.hijos('numFmt') ?? const <XmlElement>[])
+    for (final f
+        in est?.hijo('numFmts')?.hijos('numFmt') ?? const <XmlElement>[])
       int.tryParse(f.at('numFmtId') ?? '') ?? -1: f.at('formatCode') ?? ''
   };
-  List<XmlElement> lista(String n) => est?.hijo(n)?.childElements.toList() ?? const [];
+  List<XmlElement> lista(String n) =>
+      est?.hijo(n)?.childElements.toList() ?? const [];
   Letra letra(XmlElement f) => Letra(
       negrita: si(f.hijo('b')) ? true : null,
       cursiva: si(f.hijo('i')),
@@ -382,7 +465,9 @@ Libro abreXlsx(Uint8List bytes, String nombre) {
   final fondos = [
     for (final f in lista('fills'))
       switch (f.hijo('patternFill')) {
-        final p? when !const {null, 'none', 'gray125'}.contains(p.at('patternType')) =>
+        final p?
+            when !const {null, 'none', 'gray125'}
+                .contains(p.at('patternType')) =>
           color(p.hijo('fgColor')) ?? color(p.hijo('bgColor')),
         _ => null
       }
@@ -392,7 +477,14 @@ Libro abreXlsx(Uint8List bytes, String nombre) {
       () {
         var n = 0, g = 1;
         int? c;
-        for (final (lado, bit) in const [('top', 1), ('right', 2), ('bottom', 4), ('left', 8), ('end', 2), ('start', 8)]) {
+        for (final (lado, bit) in const [
+          ('top', 1),
+          ('right', 2),
+          ('bottom', 4),
+          ('left', 8),
+          ('end', 2),
+          ('start', 8)
+        ]) {
           final e = b.hijo(lado), s = e?.at('style');
           if (s == null || s == 'none') continue;
           n |= bit;
@@ -407,11 +499,15 @@ Libro abreXlsx(Uint8List bytes, String nombre) {
       () {
         int n(String a) => int.tryParse(x.at(a) ?? '') ?? 0;
         final al = x.hijo('alignment');
-        final (b, g, cb) = n('borderId') < bordes.length ? bordes[n('borderId')] : (0, 1, null);
+        final (b, g, cb) = n('borderId') < bordes.length
+            ? bordes[n('borderId')]
+            : (0, 1, null);
         final num = n('numFmtId');
         final codigo = propios[num] ?? _codigosFijos[num] ?? '';
         return FormatoCelda(
-            letra: n('fontId') < fuentes.length ? fuentes[n('fontId')] : const Letra(),
+            letra: n('fontId') < fuentes.length
+                ? fuentes[n('fontId')]
+                : const Letra(),
             fondo: n('fillId') < fondos.length ? fondos[n('fillId')] : null,
             alinea: switch (al?.at('horizontal')) {
               'left' => Alinea.izquierda,
@@ -420,7 +516,11 @@ Libro abreXlsx(Uint8List bytes, String nombre) {
               'justify' => Alinea.justificado,
               _ => null
             },
-            vertical: switch (al?.at('vertical')) { 'top' => -1, 'center' => 0, _ => 1 },
+            vertical: switch (al?.at('vertical')) {
+              'top' => -1,
+              'center' => 0,
+              _ => 1
+            },
             ajusta: const {'1', 'true'}.contains(al?.at('wrapText')),
             numero: codigo.toLowerCase() == 'general' ? '' : codigo,
             bordes: b,
@@ -430,9 +530,13 @@ Libro abreXlsx(Uint8List bytes, String nombre) {
   ];
   final dxfs = [
     for (final d in lista('dxfs'))
-      color(d.dentro('bgColor').firstOrNull) ?? color(d.dentro('fgColor').firstOrNull) ?? 0xFFCC80
+      color(d.dentro('bgColor').firstOrNull) ??
+          color(d.dentro('fgColor').firstOrNull) ??
+          0xFFCC80
   ];
-  final desde1904 = libro.dentro('workbookPr').any((e) => const {'1', 'true'}.contains(e.at('date1904')));
+  final desde1904 = libro
+      .dentro('workbookPr')
+      .any((e) => const {'1', 'true'}.contains(e.at('date1904')));
 
   var sinCalcular = 0, perdidos = 0, imagenes = 0;
   final hojas = <Hoja>[];
@@ -454,12 +558,15 @@ Libro abreXlsx(Uint8List bytes, String nombre) {
         if (c.at('hidden') == '1') columnasOcultas.add(i);
       }
     }
-    for (final fila in x.hijo('sheetData')?.hijos('row') ?? const <XmlElement>[]) {
+    for (final fila
+        in x.hijo('sheetData')?.hijos('row') ?? const <XmlElement>[]) {
       final f = (int.tryParse(fila.at('r') ?? '') ?? r.length + 1) - 1;
       if (f < maxFilasHoja) {
         if (fila.at('hidden') == '1') filasOcultas.add(f);
         if (fila.at('customHeight') == '1') {
-          if (double.tryParse(fila.at('ht') ?? '') case final h?) altos[f] = (h / .75).clamp(8.0, 800.0);
+          if (double.tryParse(fila.at('ht') ?? '') case final h?) {
+            altos[f] = (h / .75).clamp(8.0, 800.0);
+          }
         }
       }
       var c = -1;
@@ -483,10 +590,18 @@ Libro abreXlsx(Uint8List bytes, String nombre) {
               if (esFormatoFecha(fo.numero)) {
                 final d = desde1904 ? n + 1462 : n;
                 final hora = d != d.floorToDouble();
-                return conFormato(d, d < 1 ? 'hh:mm:ss' : hora ? 'dd/mm/yyyy hh:mm:ss' : 'dd/mm/yyyy')!
+                return conFormato(
+                        d,
+                        d < 1
+                            ? 'hh:mm:ss'
+                            : hora
+                                ? 'dd/mm/yyyy hh:mm:ss'
+                                : 'dd/mm/yyyy')!
                     .replaceFirst(RegExp(r'(?<=:\d\d):00$'), '');
               }
-              final t = n == n.roundToDouble() && n.abs() < 1e15 ? '${n.toInt()}' : '$n';
+              final t = n == n.roundToDouble() && n.abs() < 1e15
+                  ? '${n.toInt()}'
+                  : '$n';
               // En una celda con % se escribe «20 %», no «0,2».
               if (fo.numero.contains('%')) {
                 return '${escribirNumero(double.parse((n * 100).toStringAsPrecision(12))).replaceAll('.', '')} %';
@@ -514,15 +629,21 @@ Libro abreXlsx(Uint8List bytes, String nombre) {
           } else {
             sinCalcular++;
           }
-        } else if (esTexto && texto.isNotEmpty && fo.numero != '@' &&
-            (texto.startsWith('=') || texto.startsWith("'") || leerNumero(texto) != null || leerFecha(texto) != null)) {
+        } else if (esTexto &&
+            texto.isNotEmpty &&
+            fo.numero != '@' &&
+            (texto.startsWith('=') ||
+                texto.startsWith("'") ||
+                leerNumero(texto) != null ||
+                leerFecha(texto) != null)) {
           // Un texto que parece un número sigue siendo texto.
           texto = "'$texto";
         }
         // Cortarla y guardarla encima perdería datos.
         if (f >= maxFilasHoja || c >= maxColumnasHoja) {
           if (texto.isEmpty) continue;
-          throw DocumentoIlegible('La hoja es demasiado grande: el máximo son $maxFilasHoja filas y $maxColumnasHoja columnas.');
+          throw DocumentoIlegible(
+              'La hoja es demasiado grande: el máximo son $maxFilasHoja filas y $maxColumnasHoja columnas.');
         }
         if (fo != FormatoCelda.liso) m[Hoja.clave(f, c)] = fo;
         if (texto.isEmpty) continue;
@@ -540,23 +661,34 @@ Libro abreXlsx(Uint8List bytes, String nombre) {
     while (r.length < 40) {
       r.add([]);
     }
-    r[0] = [...r[0], for (var i = r[0].length; i < math.max(12, ancho); i++) ''];
+    r[0] = [
+      ...r[0],
+      for (var i = r[0].length; i < math.max(12, ancho); i++) ''
+    ];
     var h = Hoja(hoja.at('name') ?? 'Hoja', r);
 
     Zona? zona(String? s) => s == null ? null : Zona.lee(s.trim());
     final relH = z.relaciones(ruta);
     final notas = <int, String>{};
-    final rutaNotas = relH.values.where((v) => RegExp(r'comments\d*\.xml$').hasMatch(v)).firstOrNull;
-    for (final c in z.xml(rutaNotas ?? '')?.rootElement.dentro('comment') ?? const <XmlElement>[]) {
+    final rutaNotas = relH.values
+        .where((v) => RegExp(r'comments\d*\.xml$').hasMatch(v))
+        .firstOrNull;
+    for (final c in z.xml(rutaNotas ?? '')?.rootElement.dentro('comment') ??
+        const <XmlElement>[]) {
       final d = zona(c.at('ref'));
       if (d != null && d.c1 < maxColumnasHoja) {
-        notas[Hoja.clave(d.f1, d.c1)] = [for (final t in c.dentro('t')) t.innerText].join();
+        notas[Hoja.clave(d.f1, d.c1)] =
+            [for (final t in c.dentro('t')) t.innerText].join();
       }
     }
     final condiciones = <Condicion>[];
     for (final c in x.hijos('conditionalFormatting')) {
       for (final e in c.hijos('cfRule')) {
-        final regla = Regla.values.where((r) => r.xml == (e.at('type') == 'cellIs' ? e.at('operator') : e.at('type'))).firstOrNull;
+        final regla = Regla.values
+            .where((r) =>
+                r.xml ==
+                (e.at('type') == 'cellIs' ? e.at('operator') : e.at('type')))
+            .firstOrNull;
         final fx = [
           for (final t in e.hijos('formula'))
             switch (Nodo.lee(t.innerText)) {
@@ -574,34 +706,48 @@ Libro abreXlsx(Uint8List bytes, String nombre) {
             continue;
           }
           condiciones.add(Condicion(
-              zn, regla,
-              regla == Regla.contiene ? e.at('text') ?? '' : fx.firstOrNull ?? '',
+              zn,
+              regla,
+              regla == Regla.contiene
+                  ? e.at('text') ?? ''
+                  : fx.firstOrNull ?? '',
               fx.elementAtOrNull(1) ?? '',
               regla == Regla.escala
                   ? color(e.dentro('color').lastOrNull) ?? 0x81C784
-                  : d >= 0 && d < dxfs.length ? dxfs[d] : 0xFFCC80));
+                  : d >= 0 && d < dxfs.length
+                      ? dxfs[d]
+                      : 0xFFCC80));
         }
       }
     }
     final listas = <int, List<String>>{};
-    for (final d in x.dentro('dataValidation').where((e) => e.at('type') == 'list')) {
+    for (final d
+        in x.dentro('dataValidation').where((e) => e.at('type') == 'list')) {
       final t = d.hijo('formula1')?.innerText ?? '';
       final op = switch (Nodo.lee(t)) {
         Fijo(v: final String s) => s.split(',').map((s) => s.trim()).toList(),
         Rango(:final a, :final b) when a.hoja == null => [
-            for (final (f, c) in Zona.entre(a.fila, a.columna, b.fila, b.columna).celdas.take(500))
-              if (f < h.filas && c < h.columnas && h.visto(f, c).isNotEmpty) h.visto(f, c)
+            for (final (f, c)
+                in Zona.entre(a.fila, a.columna, b.fila, b.columna)
+                    .celdas
+                    .take(500))
+              if (f < h.filas && c < h.columnas && h.visto(f, c).isNotEmpty)
+                h.visto(f, c)
           ],
         _ => const <String>[]
       };
       if (op.isEmpty) continue;
       for (final s in (d.at('sqref') ?? '').split(' ')) {
-        for (final (f, c) in (zona(s)?.celdas ?? const <(int, int)>[]).take(20000)) {
+        for (final (f, c)
+            in (zona(s)?.celdas ?? const <(int, int)>[]).take(20000)) {
           if (c < maxColumnasHoja) listas[Hoja.clave(f, c)] = op;
         }
       }
     }
-    final pane = x.dentro('pane').where((e) => (e.at('state') ?? '').startsWith('frozen')).firstOrNull;
+    final pane = x
+        .dentro('pane')
+        .where((e) => (e.at('state') ?? '').startsWith('frozen'))
+        .firstOrNull;
     int fija(String a) => double.tryParse(pane?.at(a) ?? '')?.toInt() ?? 0;
     h = h.con(
         formatos: m,
@@ -616,7 +762,8 @@ Libro abreXlsx(Uint8List bytes, String nombre) {
         columnasFijas: math.min(fija('xSplit'), 20),
         colorPestana: color(x.hijo('sheetPr')?.hijo('tabColor')),
         uniones: [
-          for (final e in x.hijo('mergeCells')?.hijos('mergeCell') ?? const <XmlElement>[])
+          for (final e in x.hijo('mergeCells')?.hijos('mergeCell') ??
+              const <XmlElement>[])
             if (zona(e.at('ref')) case final v?) v
         ]);
     // El filtro dice lo que se ve; aquí se guarda lo que no.
@@ -631,21 +778,37 @@ Libro abreXlsx(Uint8List bytes, String nombre) {
             otro = true;
             continue;
           }
-          final ver = {for (final e in fs.hijos('filter')) e.at('val') ?? '', if (fs.at('blank') == '1') ''};
-          filtrados[c] = {for (var f = zf.f1 + 1; f <= math.min(zf.f2, h.filas - 1); f++) if (c < h.columnas) h.visto(f, c)}..removeAll(ver);
+          final ver = {
+            for (final e in fs.hijos('filter')) e.at('val') ?? '',
+            if (fs.at('blank') == '1') ''
+          };
+          filtrados[c] = {
+            for (var f = zf.f1 + 1; f <= math.min(zf.f2, h.filas - 1); f++)
+              if (c < h.columnas) h.visto(f, c)
+          }..removeAll(ver);
         }
-        h = h.con(filtro: zf, filtrados: filtrados,
-            filasOcultas: otro ? null : {for (final f in filasOcultas) if (f <= zf.f1 || f > zf.f2) f});
+        h = h.con(
+            filtro: zf,
+            filtrados: filtrados,
+            filasOcultas: otro
+                ? null
+                : {
+                    for (final f in filasOcultas)
+                      if (f <= zf.f1 || f > zf.f2) f
+                  });
       }
     }
     // Gráficos.
     final graficos = <GraficoHoja>[];
-    final rutaD = relH.values.where((v) => v.contains('/drawings/drawing')).firstOrNull;
+    final rutaD =
+        relH.values.where((v) => v.contains('/drawings/drawing')).firstOrNull;
     if (z.xml(rutaD ?? '')?.rootElement case final d?) {
       final relD = z.relaciones(rutaD!);
       for (final a in d.childElements) {
         if (a.dentro('pic').isNotEmpty) imagenes++;
-        final g = Grafico.lee(z.xml(relD[id(a.dentro('chart').firstOrNull ?? a)] ?? '')?.rootElement);
+        final g = Grafico.lee(z
+            .xml(relD[id(a.dentro('chart').firstOrNull ?? a)] ?? '')
+            ?.rootElement);
         if (g == null) {
           if (a.dentro('graphicFrame').isNotEmpty) perdidos++;
           continue;
@@ -655,7 +818,8 @@ Libro abreXlsx(Uint8List bytes, String nombre) {
           perdidos++;
           continue;
         }
-        double n(XmlElement? e, String k) => double.tryParse(e?.hijo(k)?.innerText ?? '') ?? 0;
+        double n(XmlElement? e, String k) =>
+            double.tryParse(e?.hijo(k)?.innerText ?? '') ?? 0;
         (double, double) punto(XmlElement? e) {
           var px = n(e, 'colOff') / _emu, py = n(e, 'rowOff') / _emu;
           for (var c = 0; c < math.min(n(e, 'col'), 300); c++) {
@@ -669,30 +833,43 @@ Libro abreXlsx(Uint8List bytes, String nombre) {
 
         final (px, py) = punto(a.hijo('from'));
         final ext = a.hijo('ext');
-        var w = (double.tryParse(ext?.at('cx') ?? '') ?? 0) / _emu, al = (double.tryParse(ext?.at('cy') ?? '') ?? 0) / _emu;
+        var w = (double.tryParse(ext?.at('cx') ?? '') ?? 0) / _emu,
+            al = (double.tryParse(ext?.at('cy') ?? '') ?? 0) / _emu;
         if (a.hijo('to') case final t?) {
           final (qx, qy) = punto(t);
           w = qx - px;
           al = qy - py;
         }
         graficos.add(GraficoHoja(de.zona, g.grafico,
-            cabecera: de.cabecera, categorias: de.categorias, enFilas: de.enFilas,
-            x: px, y: py, ancho: w < 80 ? 420 : w, alto: al < 60 ? 260 : al));
+            cabecera: de.cabecera,
+            categorias: de.categorias,
+            enFilas: de.enFilas,
+            x: px,
+            y: py,
+            ancho: w < 80 ? 420 : w,
+            alto: al < 60 ? 260 : al));
       }
     }
     hojas.add(h.con(graficos: graficos));
   }
   if (hojas.isEmpty) throw DocumentoIlegible('No se pudo leer ninguna hoja.');
   return Libro(hojas,
-      actual: int.tryParse(libro.dentro('workbookView').firstOrNull?.at('activeTab') ?? '') ?? 0,
+      actual: int.tryParse(
+              libro.dentro('workbookView').firstOrNull?.at('activeTab') ??
+                  '') ??
+          0,
       titulo: nombre,
       avisos: [
         if (sinCalcular > 0)
           '$sinCalcular fórmulas usan algo que LILI no calcula y se han quedado con su valor.',
-        if (imagenes > 0) 'Las $imagenes imágenes del original no se conservan.',
-        if (perdidos > 0) '$perdidos gráficos o condiciones del original no se conservan.',
-        if (z.nombres.any((n) => n.contains('pivotTable'))) 'Las tablas dinámicas se quedan con sus valores.',
-        if (z.nombres.any((n) => n.endsWith('vbaProject.bin'))) 'Las macros no se conservan.',
+        if (imagenes > 0)
+          'Las $imagenes imágenes del original no se conservan.',
+        if (perdidos > 0)
+          '$perdidos gráficos o condiciones del original no se conservan.',
+        if (z.nombres.any((n) => n.contains('pivotTable')))
+          'Las tablas dinámicas se quedan con sus valores.',
+        if (z.nombres.any((n) => n.endsWith('vbaProject.bin')))
+          'Las macros no se conservan.',
       ]);
 }
 
@@ -724,11 +901,23 @@ Libro abreXlsx(Uint8List bytes, String nombre) {
     z = z.con(x);
   }
   final cat = lee(refs.first.$2), nom = lee(refs.first.$1);
-  final conCat = cat != null && (filas ? cat.f1 == a.f1 - 1 && cat.c1 == a.c1 : cat.c1 == a.c1 - 1 && cat.f1 == a.f1);
-  final conNom = nom != null && (filas ? nom.c1 == a.c1 - 1 : nom.f1 == a.f1 - 1);
+  final conCat = cat != null &&
+      (filas
+          ? cat.f1 == a.f1 - 1 && cat.c1 == a.c1
+          : cat.c1 == a.c1 - 1 && cat.f1 == a.f1);
+  final conNom =
+      nom != null && (filas ? nom.c1 == a.c1 - 1 : nom.f1 == a.f1 - 1);
   // Unas categorías que están en otra parte no se pueden citar: mejor no perderlas en silencio.
   if (cat != null && !conCat) return null;
-  if (conCat) z = z.con(filas ? Zona(z.f1 - 1, z.c1, z.f2, z.c2) : Zona(z.f1, z.c1 - 1, z.f2, z.c2));
-  if (conNom) z = z.con(filas ? Zona(z.f1, z.c1 - 1, z.f2, z.c2) : Zona(z.f1 - 1, z.c1, z.f2, z.c2));
+  if (conCat) {
+    z = z.con(filas
+        ? Zona(z.f1 - 1, z.c1, z.f2, z.c2)
+        : Zona(z.f1, z.c1 - 1, z.f2, z.c2));
+  }
+  if (conNom) {
+    z = z.con(filas
+        ? Zona(z.f1, z.c1 - 1, z.f2, z.c2)
+        : Zona(z.f1 - 1, z.c1, z.f2, z.c2));
+  }
   return (zona: z, cabecera: conNom, categorias: conCat, enFilas: filas);
 }

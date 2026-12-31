@@ -42,7 +42,7 @@ enum Creacion {
       'Documentos',
       Icons.notes,
       'Una carta para pedir vacaciones en agosto',
-      'Di qué necesitas y LILI lo escribe. También puedes empezar en blanco o abrir un archivo .docx, y se guarda en ese formato.',
+      'Di qué necesitas y LILI lo escribe. También puedes empezar en blanco o abrir un archivo .docx, .md o .txt. Se guarda en .docx.',
       Documento.instrucciones,
       Documento.leer),
   hoja(
@@ -87,7 +87,11 @@ enum Creacion {
         _ => null
       };
   Map<String, Apertura>? get abre => switch (this) {
-        documento => {'docx': Documento.abrir},
+        documento => {
+            'docx': Documento.abrir,
+            'md': Documento.deTexto,
+            'txt': Documento.deTexto
+          },
         hoja => {'xlsx': Libro.abrir, 'csv': Libro.deCsv, 'tsv': Libro.deCsv},
         _ => null
       };
@@ -179,12 +183,9 @@ class _CrearScreenState extends State<CrearScreen> {
   }
 
   /// Lo que se teclea seguido se deshace de una vez.
-  void _editada(Obra nueva) => setState(() {
+  void _editada(Obra nueva, {bool tecleo = false}) => setState(() {
         final ahora = DateTime.now();
         final antes = _obra;
-        final tecleo = antes is Documento &&
-            nueva is Documento &&
-            antes.parrafos.length == nueva.parrafos.length;
         if (!tecleo || ahora.difference(_ultimaCopia).inMilliseconds > 1200) {
           _previas.add(antes);
         }
@@ -430,13 +431,8 @@ class _CrearScreenState extends State<CrearScreen> {
   Widget _acciones() {
     final libre = !_creando;
     final obra = _obra;
-    final abrir = widget.que.abre == null
-        ? null
-        : (
-            texto:
-                'Abrir',
-            alTocar: _abrir
-          );
+    final abrir =
+        widget.que.abre == null ? null : (texto: 'Abrir', alTocar: _abrir);
     if (obra == null) {
       return Wrap(spacing: 8, runSpacing: 8, children: [
         if (widget.que.vacia case final vacia?)
@@ -504,8 +500,11 @@ class _CrearScreenState extends State<CrearScreen> {
   }
 
   Widget _vista(double alto) => switch (_obra) {
-        final Documento d =>
-          EditorDocumento(documento: d, alCambiar: _creando ? null : _editada),
+        final Documento d => EditorDocumento(
+            documento: d,
+            alCambiar: _creando ? null : _editada,
+            deshacer: _previas.isEmpty ? null : _deshacer,
+            rehacer: _siguientes.isEmpty ? null : _rehacer),
         final Libro l => EditorHoja(
             libro: l,
             alCambiar: _creando ? null : _editada,

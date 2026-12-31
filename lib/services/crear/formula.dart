@@ -143,7 +143,8 @@ class Fijo extends Nodo {
             return ingles ? s : s.replaceFirst('.', ',');
           }(),
         bool b => ingles ? (b ? 'TRUE' : 'FALSE') : (b ? 'VERDADERO' : 'FALSO'),
-        ErrorHoja e => ingles ? (e == ErrorHoja.nd ? '#N/A' : '#REF!') : e.texto,
+        ErrorHoja e =>
+          ingles ? (e == ErrorHoja.nd ? '#N/A' : '#REF!') : e.texto,
         _ => '"${'$v'.replaceAll('"', '""')}"',
       };
 }
@@ -411,9 +412,7 @@ class _Lectura {
   /// Un argumento que falta: `SI(A1; ; 2)`.
   Nodo _argumento() {
     blanco();
-    return i < s.length && ';,)'.contains(s[i])
-        ? const Fijo('')
-        : expresion();
+    return i < s.length && ';,)'.contains(s[i]) ? const Fijo('') : expresion();
   }
 
   Nodo _atomo() {

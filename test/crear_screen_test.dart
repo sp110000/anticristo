@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lili/screens/crear_screen.dart';
 import 'package:lili/services/crear/documento.dart';
+import 'package:lili/services/crear/edicion.dart';
 import 'package:lili/services/crear/hoja.dart';
 import 'package:lili/widgets/crear/editor_documento.dart';
 import 'package:lili/widgets/crear/editor_hoja.dart';
@@ -212,8 +213,8 @@ void main() {
     await t.pump();
     expect(h().visto(2, 1), '#¡REF!');
     // Arrastrar elige; otra hoja, y volver.
-    final g = await t.startGesture(e().centroDe(0, 0),
-        kind: PointerDeviceKind.mouse);
+    final g =
+        await t.startGesture(e().centroDe(0, 0), kind: PointerDeviceKind.mouse);
     await g.moveTo(e().centroDe(3, 2));
     await g.up();
     await t.pump();
@@ -237,26 +238,60 @@ void main() {
     await pide(t, 'una carta', 'Crear');
     Documento d() =>
         t.widget<EditorDocumento>(find.byType(EditorDocumento)).documento;
+    EditorDocumentoState e() => t.state(find.byType(EditorDocumento));
+    final campo = find.byKey(const ValueKey('escritura'));
+    TextEditingController c() => t.widget<TextField>(campo).controller!;
+    Future<void> teclea(String x) async {
+      final v = c().value;
+      t.testTextInput.updateEditingValue(TextEditingValue(
+          text: v.selection.textBefore(v.text) +
+              x +
+              v.selection.textAfter(v.text),
+          selection:
+              TextSelection.collapsed(offset: v.selection.start + x.length)));
+      await t.pump();
+      await t.pump();
+    }
+
     expect(d().guion, contains('Hola Ana'));
-    final parrafo = find.widgetWithText(TextField, 'Hola Ana');
-    await t.tap(parrafo);
-    await t.enterText(parrafo, 'Hola\nAna');
-    await t.pumpAndSettle();
-    expect(d().parrafos.map((p) => p.texto).take(3), ['Carta', 'Hola', 'Ana']);
+    await t.tapAt(e().puntoDe(const Sitio(1, 4)));
+    await t.pump(const Duration(milliseconds: 500));
+    expect(e().edicion.cursor, const Sitio(1, 4));
+    await teclea('\n');
+    await teclea('Q');
+    expect(
+        d().parrafos.map((p) => p.texto).take(3), ['Carta', 'Hola', 'Q Ana']);
+    // Sin nada elegido, la negrita vale para lo siguiente.
     await t.tap(find.byTooltip('Negrita'));
     await t.pump();
-    // El cursor está en «Ana», sin nada elegido: no cambia nada.
-    expect(d().parrafos[2].texto, 'Ana');
-    final ana =
-        t.widget<TextField>(find.widgetWithText(TextField, 'Ana')).controller!;
-    ana.selection = const TextSelection(baseOffset: 0, extentOffset: 3);
-    await t.tap(find.byTooltip('Negrita'));
+    await teclea('é');
+    expect(d().parrafos[2].rico.marcado, 'Q**é** Ana');
+    // Borrar al principio junta con el anterior, también desde un teclado de pantalla.
+    await t.sendKeyEvent(LogicalKeyboardKey.home);
     await t.pump();
-    expect(d().parrafos[2].texto, '**Ana**');
+    t.testTextInput.updateEditingValue(const TextEditingValue(
+        text: 'Qé Ana', selection: TextSelection.collapsed(offset: 0)));
+    await t.pump();
+    await t.pump();
+    expect(d().parrafos[1].texto, 'HolaQé Ana');
+    // Elegir varios párrafos con el teclado y escribir encima.
+    await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await t.pump();
+    expect(e().edicion.b.p, 2);
+    await teclea('X');
+    expect(d().parrafos[1].texto, startsWith('HolaX'));
+    // En la tabla.
+    final tabla = d().parrafos.indexWhere((p) => p.tabla != null);
+    await t.tapAt(e().puntoDe(Sitio(tabla, 1, 1, 0)));
+    await t.pump(const Duration(milliseconds: 500));
+    await teclea('5');
+    expect(d().parrafos[tabla].tabla!.filas[1][0].rico.texto, '15');
+    expect(find.text('Tabla'), findsWidgets);
     await t.tap(find.byTooltip('Deshacer'));
     await t.pump();
-    await t.pump();
-    expect(d().parrafos.length, lessThanOrEqualTo(5));
+    expect(d().parrafos.length, greaterThan(3));
     final nav = t.state<NavigatorState>(find.byType(Navigator));
     nav.maybePop();
     await t.pumpAndSettle();

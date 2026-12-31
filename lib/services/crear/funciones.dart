@@ -42,31 +42,43 @@ Def _(String es, String grupo, String uso, String ayuda, int min, int max,
 /// Por su nombre en inglés, que es como van en el archivo.
 final Map<String, Def> funciones = {
   'SUM': _('SUMA', _s, 'rango', 'Suma números.', 1, _n),
-  'SUMIF': _('SUMAR.SI', _s, 'rango; condición; sumar', 'Suma lo que cumple una condición.', 2, 3),
-  'SUMIFS': _('SUMAR.SI.CONJUNTO', _s, 'sumar; rango; condición; …', 'Suma lo que cumple varias condiciones.', 3, _n),
-  'SUMPRODUCT': _('SUMAPRODUCTO', _s, 'rango; rango', 'Multiplica fila a fila y suma.', 1, _n),
+  'SUMIF': _('SUMAR.SI', _s, 'rango; condición; sumar',
+      'Suma lo que cumple una condición.', 2, 3),
+  'SUMIFS': _('SUMAR.SI.CONJUNTO', _s, 'sumar; rango; condición; …',
+      'Suma lo que cumple varias condiciones.', 3, _n),
+  'SUMPRODUCT': _('SUMAPRODUCTO', _s, 'rango; rango',
+      'Multiplica fila a fila y suma.', 1, _n),
   'SUMSQ': _('SUMA.CUADRADOS', _s, 'rango', 'Suma los cuadrados.', 1, _n),
-  'SUBTOTAL': _('SUBTOTALES', _s, 'operación; rango', '9 suma, 1 promedio, 2 cuenta, 4 máximo, 5 mínimo.', 2, _n),
+  'SUBTOTAL': _('SUBTOTALES', _s, 'operación; rango',
+      '9 suma, 1 promedio, 2 cuenta, 4 máximo, 5 mínimo.', 2, _n),
   'PRODUCT': _('PRODUCTO', _s, 'rango', 'Multiplica números.', 1, _n),
-  'QUOTIENT': _('COCIENTE', _s, 'número; divisor', 'División sin decimales.', 2, 2),
+  'QUOTIENT':
+      _('COCIENTE', _s, 'número; divisor', 'División sin decimales.', 2, 2),
   'MOD': _('RESIDUO', _s, 'número; divisor', 'Lo que sobra al dividir.', 2, 2),
-  'POWER': _('POTENCIA', _s, 'número; exponente', 'Eleva a una potencia.', 2, 2),
+  'POWER':
+      _('POTENCIA', _s, 'número; exponente', 'Eleva a una potencia.', 2, 2),
   'SQRT': _('RAIZ', _s, 'número', 'Raíz cuadrada.', 1, 1),
   'ABS': _('ABS', _s, 'número', 'Quita el signo.', 1, 1),
   'SIGN': _('SIGNO', _s, 'número', '1, 0 o -1.', 1, 1),
   'ROUND': _('REDONDEAR', _s, 'número; decimales', 'Redondea.', 1, 2),
-  'ROUNDUP': _('REDONDEAR.MAS', _s, 'número; decimales', 'Redondea hacia arriba.', 1, 2),
-  'ROUNDDOWN': _('REDONDEAR.MENOS', _s, 'número; decimales', 'Redondea hacia abajo.', 1, 2),
-  'MROUND': _('REDOND.MULT', _s, 'número; múltiplo', 'Redondea al múltiplo más cercano.', 2, 2),
-  'CEILING': _('MULTIPLO.SUPERIOR', _s, 'número; múltiplo', 'Sube al múltiplo siguiente.', 1, 2),
-  'FLOOR': _('MULTIPLO.INFERIOR', _s, 'número; múltiplo', 'Baja al múltiplo anterior.', 1, 2),
+  'ROUNDUP': _(
+      'REDONDEAR.MAS', _s, 'número; decimales', 'Redondea hacia arriba.', 1, 2),
+  'ROUNDDOWN': _('REDONDEAR.MENOS', _s, 'número; decimales',
+      'Redondea hacia abajo.', 1, 2),
+  'MROUND': _('REDOND.MULT', _s, 'número; múltiplo',
+      'Redondea al múltiplo más cercano.', 2, 2),
+  'CEILING': _('MULTIPLO.SUPERIOR', _s, 'número; múltiplo',
+      'Sube al múltiplo siguiente.', 1, 2),
+  'FLOOR': _('MULTIPLO.INFERIOR', _s, 'número; múltiplo',
+      'Baja al múltiplo anterior.', 1, 2),
   'INT': _('ENTERO', _s, 'número', 'Baja al entero.', 1, 1),
   'TRUNC': _('TRUNCAR', _s, 'número; decimales', 'Corta los decimales.', 1, 2),
   'EVEN': _('REDONDEA.PAR', _s, 'número', 'Sube al par siguiente.', 1, 1),
   'ODD': _('REDONDEA.IMPAR', _s, 'número', 'Sube al impar siguiente.', 1, 1),
   'EXP': _('EXP', _s, 'número', 'e elevado al número.', 1, 1),
   'LN': _('LN', _s, 'número', 'Logaritmo natural.', 1, 1),
-  'LOG': _('LOG', _s, 'número; base', 'Logaritmo (base 10 si no se dice).', 1, 2),
+  'LOG':
+      _('LOG', _s, 'número; base', 'Logaritmo (base 10 si no se dice).', 1, 2),
   'LOG10': _('LOG10', _s, 'número', 'Logaritmo en base 10.', 1, 1),
   'PI': _('PI', _s, '', '3,14159…', 0, 0),
   'SIN': _('SENO', _s, 'radianes', 'Seno.', 1, 1),
@@ -78,54 +90,81 @@ final Map<String, Def> funciones = {
   'RADIANS': _('RADIANES', _s, 'grados', 'Grados a radianes.', 1, 1),
   'DEGREES': _('GRADOS', _s, 'radianes', 'Radianes a grados.', 1, 1),
   'FACT': _('FACT', _s, 'número', 'Factorial.', 1, 1),
-  'COMBIN': _('COMBINAT', _s, 'total; elegidos', 'Combinaciones posibles.', 2, 2),
+  'COMBIN':
+      _('COMBINAT', _s, 'total; elegidos', 'Combinaciones posibles.', 2, 2),
   'GCD': _('M.C.D', _s, 'números', 'Máximo común divisor.', 1, _n),
   'LCM': _('M.C.M', _s, 'números', 'Mínimo común múltiplo.', 1, _n),
   'RAND': _('ALEATORIO', _s, '', 'Un número al azar entre 0 y 1.', 0, 0),
-  'RANDBETWEEN': _('ALEATORIO.ENTRE', _s, 'desde; hasta', 'Un entero al azar.', 2, 2),
+  'RANDBETWEEN':
+      _('ALEATORIO.ENTRE', _s, 'desde; hasta', 'Un entero al azar.', 2, 2),
   'ROMAN': _('NUMERO.ROMANO', _s, 'número', 'En números romanos.', 1, 1),
   // Estadística
   'AVERAGE': _('PROMEDIO', _e, 'rango', 'La media.', 1, _n),
-  'AVERAGEIF': _('PROMEDIO.SI', _e, 'rango; condición; promediar', 'Media de lo que cumple una condición.', 2, 3),
-  'AVERAGEIFS': _('PROMEDIO.SI.CONJUNTO', _e, 'promediar; rango; condición; …', 'Media con varias condiciones.', 3, _n),
+  'AVERAGEIF': _('PROMEDIO.SI', _e, 'rango; condición; promediar',
+      'Media de lo que cumple una condición.', 2, 3),
+  'AVERAGEIFS': _('PROMEDIO.SI.CONJUNTO', _e, 'promediar; rango; condición; …',
+      'Media con varias condiciones.', 3, _n),
   'MIN': _('MIN', _e, 'rango', 'El menor.', 1, _n),
   'MAX': _('MAX', _e, 'rango', 'El mayor.', 1, _n),
-  'MINIFS': _('MIN.SI.CONJUNTO', _e, 'rango; rango; condición; …', 'El menor de los que cumplen.', 3, _n, true),
-  'MAXIFS': _('MAX.SI.CONJUNTO', _e, 'rango; rango; condición; …', 'El mayor de los que cumplen.', 3, _n, true),
+  'MINIFS': _('MIN.SI.CONJUNTO', _e, 'rango; rango; condición; …',
+      'El menor de los que cumplen.', 3, _n, true),
+  'MAXIFS': _('MAX.SI.CONJUNTO', _e, 'rango; rango; condición; …',
+      'El mayor de los que cumplen.', 3, _n, true),
   'COUNT': _('CONTAR', _e, 'rango', 'Cuántos números hay.', 1, _n),
   'COUNTA': _('CONTARA', _e, 'rango', 'Cuántas celdas no están vacías.', 1, _n),
-  'COUNTBLANK': _('CONTAR.BLANCO', _e, 'rango', 'Cuántas celdas están vacías.', 1, 1),
-  'COUNTIF': _('CONTAR.SI', _e, 'rango; condición', 'Cuántas cumplen una condición.', 2, 2),
-  'COUNTIFS': _('CONTAR.SI.CONJUNTO', _e, 'rango; condición; …', 'Cuántas cumplen varias condiciones.', 2, _n),
+  'COUNTBLANK':
+      _('CONTAR.BLANCO', _e, 'rango', 'Cuántas celdas están vacías.', 1, 1),
+  'COUNTIF': _('CONTAR.SI', _e, 'rango; condición',
+      'Cuántas cumplen una condición.', 2, 2),
+  'COUNTIFS': _('CONTAR.SI.CONJUNTO', _e, 'rango; condición; …',
+      'Cuántas cumplen varias condiciones.', 2, _n),
   'MEDIAN': _('MEDIANA', _e, 'rango', 'El del medio.', 1, _n),
   'MODE': _('MODA', _e, 'rango', 'El que más se repite.', 1, _n),
-  'STDEV': _('DESVEST', _e, 'rango', 'Desviación típica de una muestra.', 1, _n),
+  'STDEV':
+      _('DESVEST', _e, 'rango', 'Desviación típica de una muestra.', 1, _n),
   'STDEVP': _('DESVESTP', _e, 'rango', 'Desviación típica de todos.', 1, _n),
   'VAR': _('VAR', _e, 'rango', 'Varianza de una muestra.', 1, _n),
   'VARP': _('VARP', _e, 'rango', 'Varianza de todos.', 1, _n),
-  'LARGE': _('K.ESIMO.MAYOR', _e, 'rango; puesto', 'El segundo mayor, el tercero…', 2, 2),
-  'SMALL': _('K.ESIMO.MENOR', _e, 'rango; puesto', 'El segundo menor, el tercero…', 2, 2),
-  'RANK': _('JERARQUIA', _e, 'número; rango; orden', 'El puesto que ocupa.', 2, 3),
-  'PERCENTILE': _('PERCENTIL', _e, 'rango; de 0 a 1', 'El valor en ese percentil.', 2, 2),
-  'QUARTILE': _('CUARTIL', _e, 'rango; de 0 a 4', 'El valor en ese cuartil.', 2, 2),
-  'CORREL': _('COEF.DE.CORREL', _e, 'rango; rango', 'Cuánto se parecen dos series.', 2, 2),
-  'SLOPE': _('PENDIENTE', _e, 'rango y; rango x', 'Pendiente de la recta de tendencia.', 2, 2),
-  'INTERCEPT': _('INTERSECCION.EJE', _e, 'rango y; rango x', 'Dónde corta la tendencia el eje.', 2, 2),
-  'FORECAST': _('PRONOSTICO', _e, 'x; rango y; rango x', 'Valor previsto por la tendencia.', 3, 3),
+  'LARGE': _('K.ESIMO.MAYOR', _e, 'rango; puesto',
+      'El segundo mayor, el tercero…', 2, 2),
+  'SMALL': _('K.ESIMO.MENOR', _e, 'rango; puesto',
+      'El segundo menor, el tercero…', 2, 2),
+  'RANK':
+      _('JERARQUIA', _e, 'número; rango; orden', 'El puesto que ocupa.', 2, 3),
+  'PERCENTILE':
+      _('PERCENTIL', _e, 'rango; de 0 a 1', 'El valor en ese percentil.', 2, 2),
+  'QUARTILE':
+      _('CUARTIL', _e, 'rango; de 0 a 4', 'El valor en ese cuartil.', 2, 2),
+  'CORREL': _('COEF.DE.CORREL', _e, 'rango; rango',
+      'Cuánto se parecen dos series.', 2, 2),
+  'SLOPE': _('PENDIENTE', _e, 'rango y; rango x',
+      'Pendiente de la recta de tendencia.', 2, 2),
+  'INTERCEPT': _('INTERSECCION.EJE', _e, 'rango y; rango x',
+      'Dónde corta la tendencia el eje.', 2, 2),
+  'FORECAST': _('PRONOSTICO', _e, 'x; rango y; rango x',
+      'Valor previsto por la tendencia.', 3, 3),
   // Lógica
-  'IF': _('SI', _l, 'condición; si sí; si no', 'Elige según una condición.', 2, 3),
-  'IFS': _('SI.CONJUNTO', _l, 'condición; valor; …', 'La primera condición que se cumpla.', 2, _n, true),
-  'SWITCH': _('CAMBIAR', _l, 'valor; caso; resultado; …', 'Elige según un valor.', 3, _n, true),
-  'IFERROR': _('SI.ERROR', _l, 'cuenta; si falla', 'Qué poner si hay un error.', 2, 2),
-  'IFNA': _('SI.ND', _l, 'cuenta; si no está', 'Qué poner si no se encuentra.', 2, 2, true),
+  'IF': _(
+      'SI', _l, 'condición; si sí; si no', 'Elige según una condición.', 2, 3),
+  'IFS': _('SI.CONJUNTO', _l, 'condición; valor; …',
+      'La primera condición que se cumpla.', 2, _n, true),
+  'SWITCH': _('CAMBIAR', _l, 'valor; caso; resultado; …',
+      'Elige según un valor.', 3, _n, true),
+  'IFERROR':
+      _('SI.ERROR', _l, 'cuenta; si falla', 'Qué poner si hay un error.', 2, 2),
+  'IFNA': _('SI.ND', _l, 'cuenta; si no está', 'Qué poner si no se encuentra.',
+      2, 2, true),
   'AND': _('Y', _l, 'condición; condición', 'Se cumplen todas.', 1, _n),
   'OR': _('O', _l, 'condición; condición', 'Se cumple alguna.', 1, _n),
-  'XOR': _('XO', _l, 'condición; condición', 'Se cumple un número impar.', 1, _n, true),
+  'XOR': _('XO', _l, 'condición; condición', 'Se cumple un número impar.', 1,
+      _n, true),
   'NOT': _('NO', _l, 'condición', 'Lo contrario.', 1, 1),
   // Texto
   'CONCATENATE': _('CONCATENAR', _t, 'texto; texto', 'Une textos.', 1, _n),
-  'CONCAT': _('CONCAT', _t, 'texto; texto', 'Une textos y rangos.', 1, _n, true),
-  'TEXTJOIN': _('UNIRCADENAS', _t, 'separador; sin vacías; rango', 'Une con un separador.', 3, _n, true),
+  'CONCAT':
+      _('CONCAT', _t, 'texto; texto', 'Une textos y rangos.', 1, _n, true),
+  'TEXTJOIN': _('UNIRCADENAS', _t, 'separador; sin vacías; rango',
+      'Une con un separador.', 3, _n, true),
   'LEFT': _('IZQUIERDA', _t, 'texto; cuántos', 'Las primeras letras.', 1, 2),
   'RIGHT': _('DERECHA', _t, 'texto; cuántos', 'Las últimas letras.', 1, 2),
   'MID': _('EXTRAE', _t, 'texto; desde; cuántos', 'Letras de en medio.', 3, 3),
@@ -134,11 +173,16 @@ final Map<String, Def> funciones = {
   'LOWER': _('MINUSC', _t, 'texto', 'En minúsculas.', 1, 1),
   'PROPER': _('NOMPROPIO', _t, 'texto', 'Cada palabra con mayúscula.', 1, 1),
   'TRIM': _('ESPACIOS', _t, 'texto', 'Quita los espacios de más.', 1, 1),
-  'SUBSTITUTE': _('SUSTITUIR', _t, 'texto; antes; después; cuál', 'Cambia un texto por otro.', 3, 4),
-  'REPLACE': _('REEMPLAZAR', _t, 'texto; desde; cuántos; nuevo', 'Cambia letras por su posición.', 4, 4),
-  'FIND': _('ENCONTRAR', _t, 'buscado; texto; desde', 'En qué posición está.', 2, 3),
-  'SEARCH': _('HALLAR', _t, 'buscado; texto; desde', 'Igual, sin mirar mayúsculas.', 2, 3),
-  'TEXT': _('TEXTO', _t, 'número; "formato"', 'Un número escrito con un formato.', 2, 2),
+  'SUBSTITUTE': _('SUSTITUIR', _t, 'texto; antes; después; cuál',
+      'Cambia un texto por otro.', 3, 4),
+  'REPLACE': _('REEMPLAZAR', _t, 'texto; desde; cuántos; nuevo',
+      'Cambia letras por su posición.', 4, 4),
+  'FIND': _(
+      'ENCONTRAR', _t, 'buscado; texto; desde', 'En qué posición está.', 2, 3),
+  'SEARCH': _('HALLAR', _t, 'buscado; texto; desde',
+      'Igual, sin mirar mayúsculas.', 2, 3),
+  'TEXT': _('TEXTO', _t, 'número; "formato"',
+      'Un número escrito con un formato.', 2, 2),
   'VALUE': _('VALOR', _t, 'texto', 'Un texto como número.', 1, 1),
   'REPT': _('REPETIR', _t, 'texto; veces', 'Repite un texto.', 2, 2),
   'EXACT': _('IGUAL', _t, 'texto; texto', 'Son idénticos.', 2, 2),
@@ -156,22 +200,34 @@ final Map<String, Def> funciones = {
   'HOUR': _('HORA', _f, 'hora', 'La hora.', 1, 1),
   'MINUTE': _('MINUTO', _f, 'hora', 'Los minutos.', 1, 1),
   'SECOND': _('SEGUNDO', _f, 'hora', 'Los segundos.', 1, 1),
-  'WEEKDAY': _('DIASEM', _f, 'fecha; tipo', 'El día de la semana. Con tipo 2, el lunes es 1.', 1, 2),
-  'ISOWEEKNUM': _('ISO.NUM.DE.SEMANA', _f, 'fecha', 'El número de semana.', 1, 1, true),
-  'EDATE': _('FECHA.MES', _f, 'fecha; meses', 'La misma fecha, meses después.', 2, 2),
+  'WEEKDAY': _('DIASEM', _f, 'fecha; tipo',
+      'El día de la semana. Con tipo 2, el lunes es 1.', 1, 2),
+  'ISOWEEKNUM':
+      _('ISO.NUM.DE.SEMANA', _f, 'fecha', 'El número de semana.', 1, 1, true),
+  'EDATE': _(
+      'FECHA.MES', _f, 'fecha; meses', 'La misma fecha, meses después.', 2, 2),
   'EOMONTH': _('FIN.MES', _f, 'fecha; meses', 'El último día del mes.', 2, 2),
-  'DATEDIF': _('SIFECHA', _f, 'desde; hasta; "y", "m" o "d"', 'Años, meses o días entre dos fechas.', 3, 3),
+  'DATEDIF': _('SIFECHA', _f, 'desde; hasta; "y", "m" o "d"',
+      'Años, meses o días entre dos fechas.', 3, 3),
   'DAYS': _('DIAS', _f, 'hasta; desde', 'Días entre dos fechas.', 2, 2, true),
-  'NETWORKDAYS': _('DIAS.LAB', _f, 'desde; hasta; festivos', 'Días laborables entre dos fechas.', 2, 3),
-  'WORKDAY': _('DIA.LAB', _f, 'desde; días; festivos', 'La fecha tras esos días laborables.', 2, 3),
+  'NETWORKDAYS': _('DIAS.LAB', _f, 'desde; hasta; festivos',
+      'Días laborables entre dos fechas.', 2, 3),
+  'WORKDAY': _('DIA.LAB', _f, 'desde; días; festivos',
+      'La fecha tras esos días laborables.', 2, 3),
   // Buscar
-  'VLOOKUP': _('BUSCARV', _b, 'qué; tabla; columna; FALSO', 'Busca en la primera columna y da otra de esa fila.', 3, 4),
-  'HLOOKUP': _('BUSCARH', _b, 'qué; tabla; fila; FALSO', 'Busca en la primera fila y da otra de esa columna.', 3, 4),
-  'XLOOKUP': _('BUSCARX', _b, 'qué; dónde; dar; si no está', 'Busca en un rango y da el de al lado.', 3, 6, true),
-  'LOOKUP': _('BUSCAR', _b, 'qué; dónde; dar', 'Busca en un rango ordenado.', 2, 3),
+  'VLOOKUP': _('BUSCARV', _b, 'qué; tabla; columna; FALSO',
+      'Busca en la primera columna y da otra de esa fila.', 3, 4),
+  'HLOOKUP': _('BUSCARH', _b, 'qué; tabla; fila; FALSO',
+      'Busca en la primera fila y da otra de esa columna.', 3, 4),
+  'XLOOKUP': _('BUSCARX', _b, 'qué; dónde; dar; si no está',
+      'Busca en un rango y da el de al lado.', 3, 6, true),
+  'LOOKUP':
+      _('BUSCAR', _b, 'qué; dónde; dar', 'Busca en un rango ordenado.', 2, 3),
   'MATCH': _('COINCIDIR', _b, 'qué; rango; 0', 'En qué puesto está.', 2, 3),
-  'INDEX': _('INDICE', _b, 'rango; fila; columna', 'La celda de esa posición.', 2, 3),
-  'CHOOSE': _('ELEGIR', _b, 'número; valor; valor; …', 'El valor de ese puesto.', 2, _n),
+  'INDEX': _(
+      'INDICE', _b, 'rango; fila; columna', 'La celda de esa posición.', 2, 3),
+  'CHOOSE': _('ELEGIR', _b, 'número; valor; valor; …',
+      'El valor de ese puesto.', 2, _n),
   'ROW': _('FILA', _b, 'celda', 'El número de fila.', 0, 1),
   'COLUMN': _('COLUMNA', _b, 'celda', 'El número de columna.', 0, 1),
   'ROWS': _('FILAS', _b, 'rango', 'Cuántas filas tiene.', 1, 1),
@@ -186,12 +242,18 @@ final Map<String, Def> funciones = {
   'ISODD': _('ES.IMPAR', _i, 'número', 'Es impar.', 1, 1),
   'NA': _('NOD', _i, '', 'El error de «no está».', 0, 0),
   // Dinero
-  'PMT': _('PAGO', _d, 'interés; pagos; préstamo', 'La cuota de un préstamo.', 3, 5),
-  'PV': _('VA', _d, 'interés; pagos; cuota', 'Lo que valen hoy unos pagos.', 3, 5),
-  'FV': _('VF', _d, 'interés; pagos; cuota; inicial', 'Lo que se tendrá al final.', 3, 5),
-  'NPER': _('NPER', _d, 'interés; cuota; préstamo', 'Cuántos pagos hacen falta.', 3, 5),
-  'RATE': _('TASA', _d, 'pagos; cuota; préstamo', 'El interés de cada pago.', 3, 5),
-  'NPV': _('VNA', _d, 'interés; rango', 'Valor actual de una inversión.', 2, _n),
+  'PMT': _(
+      'PAGO', _d, 'interés; pagos; préstamo', 'La cuota de un préstamo.', 3, 5),
+  'PV': _(
+      'VA', _d, 'interés; pagos; cuota', 'Lo que valen hoy unos pagos.', 3, 5),
+  'FV': _('VF', _d, 'interés; pagos; cuota; inicial',
+      'Lo que se tendrá al final.', 3, 5),
+  'NPER': _('NPER', _d, 'interés; cuota; préstamo',
+      'Cuántos pagos hacen falta.', 3, 5),
+  'RATE':
+      _('TASA', _d, 'pagos; cuota; préstamo', 'El interés de cada pago.', 3, 5),
+  'NPV':
+      _('VNA', _d, 'interés; rango', 'Valor actual de una inversión.', 2, _n),
   'IRR': _('TIR', _d, 'rango', 'Rentabilidad de una inversión.', 1, 2),
 };
 
@@ -231,19 +293,29 @@ final azar = math.Random();
 /// Compara como lo hace una hoja: números con números y texto sin mayúsculas.
 int comparaValores(Object? a, Object? b) {
   if (a is double && b is double) return a.compareTo(b);
-  int clase(Object? v) => v is double ? 0 : v is String ? 1 : v is bool ? 2 : 3;
+  int clase(Object? v) => v is double
+      ? 0
+      : v is String
+          ? 1
+          : v is bool
+              ? 2
+              : 3;
   if (clase(a) != clase(b)) return clase(a) - clase(b);
   return textoDe(a).toLowerCase().compareTo(textoDe(b).toLowerCase());
 }
 
 bool Function(Object?) criterio(Object? c) {
-  final m = RegExp(r'^(<=|>=|<>|<|>|=)?(.*)$', dotAll: true)
-      .firstMatch(textoDe(c))!;
+  final m =
+      RegExp(r'^(<=|>=|<>|<|>|=)?(.*)$', dotAll: true).firstMatch(textoDe(c))!;
   final op = m[1] ?? '=', resto = m[2]!;
   final n = c is double ? c : (leerNumero(resto) ?? leerFecha(resto))?.valor;
   if (n != null) {
     return (v) {
-      final x = v is double ? v : v is String ? leerNumero(v)?.valor : null;
+      final x = v is double
+          ? v
+          : v is String
+              ? leerNumero(v)?.valor
+              : null;
       if (x == null) return op == '<>' && v is! ErrorHoja;
       return switch (op) {
         '=' => x == n,
@@ -457,8 +529,7 @@ class _Llamada {
 
   static double _enMeses(DateTime d, int meses, {bool fin = false}) {
     final m = DateTime.utc(d.year, d.month + meses + 1, 0);
-    return serieDe(
-        m.year, m.month, fin ? m.day : math.min(d.day, m.day));
+    return serieDe(m.year, m.month, fin ? m.day : math.min(d.day, m.day));
   }
 
   /// El puesto de [que] en [v]; aproximado: el último que no lo pasa.
@@ -493,7 +564,11 @@ class _Llamada {
     switch (nombre) {
       // ── Lógica ──
       case 'IF':
-        return num(0) != 0 ? crudo(1) : args.length > 2 ? crudo(2) : false;
+        return num(0) != 0
+            ? crudo(1)
+            : args.length > 2
+                ? crudo(2)
+                : false;
       case 'IFS':
         for (var i = 0; i + 1 < args.length; i += 2) {
           if (num(i) != 0) return crudo(i + 1);
@@ -547,7 +622,9 @@ class _Llamada {
           _ => n.reduce(math.max)
         };
       case 'SUMPRODUCT':
-        final l = [for (var i = 0; i < args.length; i++) rango(i).valores(celda)];
+        final l = [
+          for (var i = 0; i < args.length; i++) rango(i).valores(celda)
+        ];
         if (l.any((x) => x.length != l.first.length)) _mal(ErrorHoja.valor);
         var t = 0.0;
         for (var i = 0; i < l.first.length; i++) {
@@ -613,9 +690,14 @@ class _Llamada {
         return math.exp(num(0));
       case 'LN' || 'LOG10' || 'LOG':
         if (num(0) <= 0) return ErrorHoja.num;
-        final base = nombre == 'LN' ? math.e : nombre == 'LOG10' ? 10.0 : num(1, 10);
+        final base = nombre == 'LN'
+            ? math.e
+            : nombre == 'LOG10'
+                ? 10.0
+                : num(1, 10);
         if (base <= 0 || base == 1) return ErrorHoja.num;
-        return double.parse((math.log(num(0)) / math.log(base)).toStringAsPrecision(15));
+        return double.parse(
+            (math.log(num(0)) / math.log(base)).toStringAsPrecision(15));
       case 'PI':
         return math.pi;
       case 'SIN':
@@ -698,7 +780,11 @@ class _Llamada {
             .length
             .toDouble();
       case 'COUNTIF':
-        return rango(0).valores(celda).where(criterio(uno(1))).length.toDouble();
+        return rango(0)
+            .valores(celda)
+            .where(criterio(uno(1)))
+            .length
+            .toDouble();
       case 'COUNTIFS':
         return _cumplen(0).length.toDouble();
       case 'MEDIAN':
@@ -810,12 +896,16 @@ class _Llamada {
       case 'TEXT':
         final v = uno(0), n = numeroDe(v);
         // Lo que se escribe aquí («0,00», «dd/mm/aaaa») se pasa al código del archivo.
-        return n == null ? textoDe(v) : conFormato(n, codigoDe(txt(1))) ?? textoDe(n);
+        return n == null
+            ? textoDe(v)
+            : conFormato(n, codigoDe(txt(1))) ?? textoDe(n);
       case 'VALUE' || 'DATEVALUE':
         final n = numeroDe(txt(0));
         return n == null || txt(0).isEmpty
             ? ErrorHoja.valor
-            : nombre == 'VALUE' ? n : n.floorToDouble();
+            : nombre == 'VALUE'
+                ? n
+                : n.floorToDouble();
       case 'REPT':
         final n = ent(1), s = txt(0);
         if (n < 0 || n * s.length > 32767) return ErrorHoja.valor;
@@ -877,7 +967,10 @@ class _Llamada {
       case 'DATEDIF':
         final a = fecha(0), b = fecha(1);
         if (b.isBefore(a)) return ErrorHoja.num;
-        final m = (b.year - a.year) * 12 + b.month - a.month - (b.day < a.day ? 1 : 0);
+        final m = (b.year - a.year) * 12 +
+            b.month -
+            a.month -
+            (b.day < a.day ? 1 : 0);
         return switch (txt(2).toLowerCase()) {
           'y' || 'a' => (m ~/ 12).toDouble(),
           'm' => m.toDouble(),
@@ -937,7 +1030,8 @@ class _Llamada {
                 ? celda(r.fila + i, r.columna + k, h)
                 : celda(r.fila + k, r.columna + i, h);
       case 'XLOOKUP':
-        final i = _busca(uno(0), rango(1).valores(celda), exacto: num(4, 0) == 0);
+        final i =
+            _busca(uno(0), rango(1).valores(celda), exacto: num(4, 0) == 0);
         if (i == null) return hay(3) ? crudo(3) : ErrorHoja.nd;
         final v = rango(2).valores(celda);
         return i < v.length ? v[i] : ErrorHoja.valor;

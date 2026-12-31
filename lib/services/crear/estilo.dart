@@ -36,10 +36,12 @@ const coloresSerie = <int>[
   0x6A4CE2, 0xEC4647,
 ];
 
-String hex(int c) => (c & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase();
-int? deHex(String? s) => s == null || !RegExp(r'^([0-9a-fA-F]{2})?[0-9a-fA-F]{6}$').hasMatch(s)
-    ? null
-    : int.parse(s.substring(s.length - 6), radix: 16);
+String hex(int c) =>
+    (c & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase();
+int? deHex(String? s) =>
+    s == null || !RegExp(r'^([0-9a-fA-F]{2})?[0-9a-fA-F]{6}$').hasMatch(s)
+        ? null
+        : int.parse(s.substring(s.length - 6), radix: 16);
 
 /// Tinta que se lee sobre [fondo].
 int tintaSobre(int fondo) {
@@ -115,7 +117,8 @@ class Letra {
       enlace: enlace);
 
   List<Object?> get _todo => [
-        negrita, cursiva, subrayado, tachado, color, resalte, familia, cuerpo, //
+        negrita, cursiva, subrayado, tachado, color, resalte, familia,
+        cuerpo, //
         altura, enlace
       ];
   @override
@@ -155,7 +158,8 @@ class Rico {
     }
     return Rico._(r);
   }
-  factory Rico.de(String s, [Letra letra = const Letra()]) => Rico([Tramo(s, letra)]);
+  factory Rico.de(String s, [Letra letra = const Letra()]) =>
+      Rico([Tramo(s, letra)]);
 
   String get texto => [for (final t in tramos) t.t].join();
   int get largo => tramos.fold(0, (n, t) => n + t.t.length);
@@ -165,7 +169,8 @@ class Rico {
     final fin = b ?? largo, r = <Tramo>[];
     var i = 0;
     for (final t in tramos) {
-      final x = (a - i).clamp(0, t.t.length), y = (fin - i).clamp(0, t.t.length);
+      final x = (a - i).clamp(0, t.t.length),
+          y = (fin - i).clamp(0, t.t.length);
       if (y > x) r.add(Tramo(t.t.substring(x, y), t.letra));
       i += t.t.length;
     }
@@ -251,7 +256,11 @@ class Rico {
                 cursiva: !t.letra.esNegrita && t.letra.cursiva))
     ]);
     for (final t in juntos.tramos) {
-      final m = t.letra.esNegrita ? '**' : t.letra.cursiva ? '*' : '';
+      final m = t.letra.esNegrita
+          ? '**'
+          : t.letra.cursiva
+              ? '*'
+              : '';
       // Los espacios, fuera de las marcas: «** a**» no es negrita.
       final q = RegExp(r'^(\s*)(.*?)(\s*)$', dotAll: true).firstMatch(t.t)!;
       b.write(m.isEmpty || q[2]!.isEmpty ? t.t : '${q[1]}$m${q[2]}$m${q[3]}');

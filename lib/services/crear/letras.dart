@@ -62,8 +62,7 @@ abstract final class Letras {
 
   static String claveDe(Letra l) {
     final f = familiaDe(l.familia);
-    return _ruta(
-        f, _caras[(l.esNegrita ? 1 : 0) + (l.cursiva ? 2 : 0)]);
+    return _ruta(f, _caras[(l.esNegrita ? 1 : 0) + (l.cursiva ? 2 : 0)]);
   }
 
   /// Para meterlas en un PDF, que no puede esperar mientras dibuja.
