@@ -1,6 +1,6 @@
 # Continuar LILI Code
 
-Versión 1.26.0; estado del plan en
+Versión 1.26.1; estado del plan en
 [30-plan-code.md](30-plan-code.md). [Auditoría de la 1.14.0 y resultados por tarea](https://github.com/sp110000/anticristo/blob/a97854c8adfe9323921d399d88149c87e398dd13/docs/auditoria-intelligence.md). Uso:
 [anticristo-code.md](anticristo-code.md).
 
