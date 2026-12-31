@@ -7,6 +7,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.28.0] - 2026-12-31
+
 ### Crear
 - **Documentos**, **Hojas de cálculo** y **Diapositivas** son ahora editores completos, con menús, botones, atajos, deshacer y rehacer. Los tres guardan también en PDF, igual que se ven, y funcionan sin conexión en el equipo, el teléfono y el navegador.
 - **Diapositivas:** se editan sobre la lámina: mover, agrandar, girar, agrupar y alinear textos, imágenes, formas, líneas, dibujos, tablas y gráficos. Nueve temas, siete diseños, fondos, transiciones y animaciones. Se abren archivos `.pptx` y se presentan con notas, tiempo y avance automático.
