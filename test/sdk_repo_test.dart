@@ -11,7 +11,8 @@ void main() {
     expect(repo.editable('test/local_repo_test.dart'), isFalse);
     final r = await repo.test();
     expect(r.passed, isTrue, reason: r.output);
-  }, timeout: const Timeout(Duration(minutes: 5)));
+    // Es la suite entera de la app: en una máquina lenta de la CI ya eran 4 min 55 s.
+  }, timeout: const Timeout(Duration(minutes: 9)));
 
   test('Dart real y commit local, sin tocar otros archivos', () async {
     final dir = await Directory.systemTemp.createTemp('dart-git-');
