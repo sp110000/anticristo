@@ -82,12 +82,23 @@ class ServidorOpenAi {
       }
 
       return await despachar(req);
+    } on _MalPedido {
+      return _error(res, 400, 'El cuerpo de la petición no es un objeto JSON válido.');
     } catch (e, st) {
       _log.warning('[API] fallo atendiendo ${req.uri}', e, st);
       try {
         await _error(res, 500, '$e');
       } catch (_) {}
     }
+  }
+
+  static Future<Map<String, dynamic>> _cuerpo(HttpRequest req) async {
+    try {
+      if (jsonDecode(await utf8.decodeStream(req)) case final Map<String, dynamic> j) return j;
+    } on FormatException {
+      // Se contesta igual que si no fuera un objeto.
+    }
+    throw const _MalPedido();
   }
 
   /// Atiende una petición ya comprobada. [ficha] solo la da el enlace entre equipos
@@ -106,7 +117,7 @@ class ServidorOpenAi {
       });
     }
     if (req.method == 'POST' && ruta == '/v1/chat/completions') {
-      final cuerpo = jsonDecode(await utf8.decodeStream(req)) as Map<String, dynamic>;
+      final cuerpo = await _cuerpo(req);
       final mensajes = ApiOpenAi.turnos(cuerpo);
       if (mensajes.isEmpty) return _error(res, 400, 'Faltan mensajes.');
       return _enTurno(res, cuerpo, (m) => formatChat(m.plantilla, mensajes),
@@ -115,7 +126,7 @@ class ServidorOpenAi {
     if (req.method == 'POST' && ruta == '/v1/responses') {
       final ApiRespuestas peticion;
       try {
-        peticion = ApiRespuestas.leer(jsonDecode(await utf8.decodeStream(req)) as Map<String, dynamic>);
+        peticion = ApiRespuestas.leer(await _cuerpo(req));
       } on FormatException catch (e) {
         return _error(res, 400, e.message);
       }
@@ -124,7 +135,7 @@ class ServidorOpenAi {
       return _enTurno(res, peticion.chat, (m) => formatChat(m.plantilla, mensajes), FormatoRespuestas(peticion));
     }
     if (ficha != null && req.method == 'POST' && ruta == '/v1/completions') {
-      final cuerpo = jsonDecode(await utf8.decodeStream(req)) as Map<String, dynamic>;
+      final cuerpo = await _cuerpo(req);
       final prompt = cuerpo['prompt'];
       if (prompt is! String || prompt.isEmpty) return _error(res, 400, 'Falta el texto.');
       // El texto ya lleva el formato de un modelo: con otro no se entendería.
@@ -241,4 +252,8 @@ class ServidorOpenAi {
       _json(res, code, {
         'error': {'message': msg, 'type': 'vierordt_error', 'code': code},
       });
+}
+
+class _MalPedido implements Exception {
+  const _MalPedido();
 }

@@ -6,6 +6,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:isolate';
@@ -170,6 +171,10 @@ class MotorImagen {
   }
 }
 
+/// El mensaje se corta a lo que cabe, y puede quedar una letra a medias.
+String _texto(Pointer<Utf8> p) =>
+    utf8.decode(p.cast<Uint8>().asTypedList(p.length), allowMalformed: true);
+
 void _trabajo((SendPort, String, String, String, int) e) {
   final (listo, difusion, texto, vae, hilos) = e;
   const largo = 1024;
@@ -178,7 +183,7 @@ void _trabajo((SendPort, String, String, String, int) e) {
     final err = z<Uint8>(largo).cast<Utf8>();
     final m = n.carga(difusion.toNativeUtf8(allocator: z), texto.toNativeUtf8(allocator: z),
         vae.toNativeUtf8(allocator: z), hilos, err, largo);
-    if (m == nullptr) listo.send(err.toDartString());
+    if (m == nullptr) listo.send(_texto(err));
     return m;
   });
   if (modelo == nullptr) return;
@@ -206,7 +211,7 @@ void _trabajo((SendPort, String, String, String, int) e) {
       }
       final r = n.genera(modelo, encargo.toNativeUtf8(allocator: z), p, rgb, tam, tam + 1, err, largo);
       if (r == 1) return null;
-      if (r != 0) return err.toDartString();
+      if (r != 0) return _texto(err);
       try {
         return (
           TransferableTypedData.fromList([rgb.value.asTypedList(tam[0] * tam[1] * 3)]),

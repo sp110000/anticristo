@@ -13,7 +13,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Puede cambiar una prueba o la configuración si el encargo la nombra o la persona lo permite. Nunca sale «verificado» solo por eso.
 - Ve el proyecto de Flutter entero (raíz, web, docs y paquetes) y busca mejor: el archivo correcto sale entre los 8 primeros en el 93 % de 82 encargos reales (antes 76 %).
 - El cambio se enseña en cuanto pasan las pruebas. Modos Rápido y A fondo. Los ejemplos de la persona se ejecutan y resuelven la duda.
-- Varias sesiones por proyecto. Cerrar no pierde los cambios sin guardar.
+- Varias sesiones por proyecto. Cerrar no pierde los cambios sin guardar. Si no caben en el dispositivo, avisa y no la cierra.
 - Los límites de respuestas y tiempo son de cada parte, y una respuesta cortada se pide otra vez con más sitio.
 - Si nada pasa las pruebas, entrega la versión que menos falla.
 - Una orden mal escrita por el modelo ya no se guarda como si fuera el código de una prueba, y tras razonar no puede quedarse escribiendo líneas en blanco.
@@ -37,6 +37,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ### API local
 - `POST /v1/responses`, la que usa Codex, y `usage` en las respuestas.
+- Una petición mal formada recibe un 400 que lo explica, no un 500.
 - Cada modelo recibe las herramientas en su propio formato y sus llamadas salen siempre bien formadas. `response_format` ahora obliga de verdad la forma de la respuesta. No en iOS.
 - Un archivo con marcas del modelo dentro ya no puede hacerse pasar por instrucciones en estas peticiones.
 - Las llamadas a herramientas que un modelo escribe sin su marca (Qwen 2.5 Coder) llegan como llamadas y no como texto.

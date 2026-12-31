@@ -278,7 +278,14 @@ class _CodeScreenState extends State<CodeScreen> {
 
   Future<void> _cerrar() async {
     if (!mounted || e.bloqueado) return;
-    await e.cerrar();
+    if (!await e.cerrar()) {
+      if (!mounted) return;
+      final ok = await _preguntar('No se ha podido guardar la sesión',
+          'No hay sitio en este dispositivo. Si la cierras, se pierden la conversación y los cambios sin guardar.',
+          'Cerrar y perderla');
+      if (ok != true || !mounted) return;
+      await e.cerrar(descartar: true);
+    }
     if (!mounted) return;
     _consola = false;
     _centroVe = _Panel.editor;

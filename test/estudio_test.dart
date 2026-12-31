@@ -9,10 +9,12 @@ import 'package:vierordt/services/code/repository.dart';
 
 class _Memoria implements AlmacenSesion {
   final d = <String, String>{};
+  bool llena = false;
   @override
   Future<String?> leer(String k) async => d[k];
   @override
   Future<bool> escribir(String k, String? t) async {
+    if (llena && t != null) return false;
     t == null ? d.remove(k) : d[k] = t;
     return true;
   }
@@ -145,6 +147,26 @@ void main() {
     l = await e.sesiones();
     expect(l.where((s) => s.pendientes > 0), hasLength(4));
     expect(l.length, lessThanOrEqualTo(16));
+    e.dispose();
+  });
+
+  test('si no cabe la sesión abierta, no se abre otra ni se cierra', () async {
+    final m = _Memoria();
+    final e = Estudio(almacen: m);
+    await e.abrirArchivos({'a.js': 'uno'});
+    e.mensajes.add(const MensajeCode(TipoMensaje.persona, 'La otra'));
+    await e.abrirArchivos({'b.js': 'dos'});
+    e.editar('b.js', 'dos cambiado');
+    final otra = (await e.sesiones()).single.id;
+    m.llena = true;
+    expect(await e.abrirSesion(otra), isFalse);
+    await e.abrirArchivos({'c.js': 'tres'});
+    expect(await e.cerrar(), isFalse);
+    expect(e.files!.contents('b.js'), 'dos cambiado');
+    expect(e.mensajes.where((x) => x.texto.contains('No hay sitio')), hasLength(2));
+    expect(await e.cerrar(descartar: true), isTrue);
+    expect(e.repo, isNull);
+    expect(m.d.keys.where((k) => k.startsWith('sesion-')), ['sesion-$otra']);
     e.dispose();
   });
 

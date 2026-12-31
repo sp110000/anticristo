@@ -94,6 +94,15 @@ void main() {
     expect(j['data'][0]['id'], 'vierordt');
   });
 
+  test('un cuerpo que no es un objeto JSON → 400', () async {
+    for (final ruta in ['/v1/chat/completions', '/v1/responses']) {
+      final (code, r) = await pedir('POST', ruta,
+          cabeceras: {'authorization': 'Bearer ${api.token}'}, cuerpo: ['no', 'vale']);
+      expect(code, 400);
+      expect(r['error']['message'], contains('JSON'));
+    }
+  });
+
   test('chat sin mensajes → 400', () async {
     final (code, _) = await pedir('POST', '/v1/chat/completions',
         cabeceras: {'authorization': 'Bearer ${api.token}'},

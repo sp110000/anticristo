@@ -282,7 +282,7 @@ class Estudio extends ChangeNotifier {
     try {
       final r = await leer();
       if (r == null || _cerrado) return;
-      await _archivar();
+      if (!await _archivar()) throw StateError(_noCabe);
       _poner(r, carpeta);
       for (final a in r.avisos) {
         mensajes.add(MensajeCode(TipoMensaje.aviso, a));
@@ -396,8 +396,9 @@ class Estudio extends ChangeNotifier {
   }
 
   /// Cierra el proyecto. La sesión queda en [sesiones] salvo que se descarte.
-  Future<void> cerrar({bool descartar = false}) async {
-    if (!descartar) await _archivar();
+  /// Devuelve `false`, sin cerrar nada, si no se ha podido guardar.
+  Future<bool> cerrar({bool descartar = false}) async {
+    if (!descartar && !await _archivar()) return false;
     repo?.cancel();
     _poner(null, null);
     _reloj?.cancel();
@@ -405,6 +406,7 @@ class Estudio extends ChangeNotifier {
       await almacen.escribir(k, null);
     }
     avisar(false);
+    return true;
   }
 
   // ─────────────────────────────── Sesiones ────────────────────────────────
@@ -432,15 +434,21 @@ class Estudio extends ChangeNotifier {
   /// Aparta la sesión abierta para poder volver a ella. Con [copia], la abierta
   /// sigue con sus cambios y aquí solo queda lo hablado. Lee antes de
   /// esperar a nada: quien llama puede vaciar la conversación justo después.
-  Future<void> _archivar({bool copia = false}) async {
+  /// `false` si no ha cabido: entonces la abierta no se puede quitar de en medio.
+  Future<bool> _archivar({bool copia = false}) async {
     final r = repo;
-    if (r == null || mensajes.every((m) => m.tipo == TipoMensaje.aviso) && !hayCambios) return;
+    if (r == null || mensajes.every((m) => m.tipo == TipoMensaje.aviso) && !hayCambios) return true;
     final s = SesionGuardada('${DateTime.now().microsecondsSinceEpoch}', r.nombre, _titulo,
         DateTime.now(), copia ? 0 : r.cambios.length);
     final texto = _sesionJson(r, soloHablado: copia);
-    if (!await almacen.escribir('sesion-${s.id}', texto)) return;
+    var bien = await almacen.escribir('sesion-${s.id}', texto);
     for (final k in _claves.skip(1)) {
-      if (await almacen.leer(k) case final t?) await almacen.escribir('$k-${s.id}', t);
+      if (!bien) break;
+      if (await almacen.leer(k) case final t?) bien = await almacen.escribir('$k-${s.id}', t);
+    }
+    if (!bien) {
+      await _borrarArchivos(s.id);
+      return false;
     }
     final l = [s, ...await sesiones()];
     // Las que tienen algo sin guardar no se borran solas.
@@ -448,8 +456,11 @@ class Estudio extends ChangeNotifier {
     for (final x in fuera) {
       await _borrarArchivos(x.id);
     }
-    await almacen.escribir('sesiones', jsonEncode([for (final x in l) if (!fuera.contains(x)) x]));
+    return almacen.escribir('sesiones', jsonEncode([for (final x in l) if (!fuera.contains(x)) x]));
   }
+
+  static const _noCabe = 'No hay sitio para guardar la sesión abierta, así que sigue abierta. '
+      'Guarda o descarga sus cambios, o borra sesiones antiguas.';
 
   Future<void> _borrarArchivos(String id) async {
     for (final k in _claves) {
@@ -471,7 +482,10 @@ class Estudio extends ChangeNotifier {
     abriendo = true;
     avisar(false);
     try {
-      await _archivar();
+      if (!await _archivar()) {
+        anotar(TipoMensaje.error, _noCabe);
+        return false;
+      }
       _reloj?.cancel();
       repo?.cancel();
       _poner(null, null);
