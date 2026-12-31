@@ -3,7 +3,7 @@
 //
 // web/ocr_glue.js — OCR de PDFs escaneados en el navegador.
 //
-// Expone `globalThis.vierordtOcr`, que usan `pdf_rasterizer_web.dart` y
+// Expone `globalThis.liliOcr`, que usan `pdf_rasterizer_web.dart` y
 // `ocr_service_web.dart`:
 //   · pdf.js (ya vendorizado en web/pdfjs/) pinta cada página en un canvas;
 //   · tesseract.js 5.1.1 (vendorizado en web/tesseract/, Apache-2.0) reconoce
@@ -152,7 +152,7 @@ async function recognize(pngBytes) {
   return data?.text ?? '';
 }
 
-globalThis.vierordtOcr = { pdfOpen, pdfRenderPng, pdfPageWords, pdfClose, recognize };
+globalThis.liliOcr = { pdfOpen, pdfRenderPng, pdfPageWords, pdfClose, recognize };
 
 // Las copias no se mezclan con modelos ni usan nombres aportados por los documentos.
 async function originales(create) {

@@ -1,8 +1,8 @@
 import 'package:test/test.dart';
-import 'package:vierordt/services/chat_template.dart';
-import 'package:vierordt/services/code/code_agent.dart';
-import 'package:vierordt/services/code/context_policy.dart';
-import 'package:vierordt/services/code/project_team.dart';
+import 'package:lili/services/chat_template.dart';
+import 'package:lili/services/code/code_agent.dart';
+import 'package:lili/services/code/context_policy.dart';
+import 'package:lili/services/code/project_team.dart';
 
 void main() {
   test('Qwen4 usa el bloque vacío sin alterar Qwen2.5', () {

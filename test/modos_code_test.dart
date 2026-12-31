@@ -3,15 +3,15 @@
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/code/casos.dart';
-import 'package:vierordt/services/code/code_agent.dart';
-import 'package:vierordt/services/code/context_policy.dart';
-import 'package:vierordt/services/code/ejemplo_persona.dart';
-import 'package:vierordt/services/code/js_local.dart';
-import 'package:vierordt/services/code/memory_repo.dart';
-import 'package:vierordt/services/code/orden_archivo.dart';
-import 'package:vierordt/services/code/repository.dart';
-import 'package:vierordt/services/code/tarea_code.dart';
+import 'package:lili/services/code/casos.dart';
+import 'package:lili/services/code/code_agent.dart';
+import 'package:lili/services/code/context_policy.dart';
+import 'package:lili/services/code/ejemplo_persona.dart';
+import 'package:lili/services/code/js_local.dart';
+import 'package:lili/services/code/memory_repo.dart';
+import 'package:lili/services/code/orden_archivo.dart';
+import 'package:lili/services/code/repository.dart';
+import 'package:lili/services/code/tarea_code.dart';
 
 const _f = '```';
 String write(String ruta, String c) => '{"tool":"write","file":"$ruta"}\n$_f\n$c\n$_f\n';

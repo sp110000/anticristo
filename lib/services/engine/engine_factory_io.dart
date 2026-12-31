@@ -5,8 +5,8 @@
 //
 // Variante NATIVA del selector de motor (la elige `engine_factory.dart`).
 //   - Android / Linux / Windows / macOS → `LlamaCppEngine` (llama.cpp actual vía
-//     packages/vierordt_llm).
-//   - iOS → `FllamaEngine` (fllama vendorizado) hasta integrar vierordt_llm con
+//     packages/lili_llm).
+//   - iOS → `FllamaEngine` (fllama vendorizado) hasta integrar lili_llm con
 //     Xcode.
 import 'dart:io';
 

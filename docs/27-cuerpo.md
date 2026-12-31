@@ -1,6 +1,6 @@
 # 27 · Cuerpo: LILI en robots, autos, drones y planeadores
 
-> **Estado: apagado y solo en simulador.** El paquete `packages/anticristo_cuerpo` es
+> **Estado: apagado y solo en simulador.** El paquete `packages/lili_cuerpo` es
 > opcional: ni la app ni la release lo incluyen. Ninguna máquina real se ha movido con él.
 > Subir de nivel es una decisión de la empresa (ver «Encenderlo»).
 
@@ -124,7 +124,7 @@ de verdad. Un ensayo en verde no demuestra que sea seguro.
 ## Usarlo en el simulador
 
 ```bash
-cd packages/anticristo_cuerpo
+cd packages/lili_cuerpo
 bash guardian/compila.sh && dart pub get
 bash ensayo/ensayo.sh dron mision
 ```

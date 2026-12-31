@@ -4,16 +4,16 @@
 // La app de verdad más un guion que se empareja con un PC y le pregunta. Lo maneja
 // scripts/prueba_enlace.sh; nunca va en una versión publicada.
 //
-//   flutter build apk --release --dart-define=ANTICRISTO_ENLACE=true -t tool/enlace_android.dart
+//   flutter build apk --release --dart-define=LILI_ENLACE=true -t tool/enlace_android.dart
 
 import 'dart:async';
 import 'dart:io';
 
-import 'package:vierordt/main.dart' as app;
-import 'package:vierordt/services/enlace/cliente_enlace.dart';
-import 'package:vierordt/services/enlace/enlace_app.dart';
-import 'package:vierordt/services/llm_engine.dart';
-import 'package:vierordt/services/model_manager.dart';
+import 'package:lili/main.dart' as app;
+import 'package:lili/services/enlace/cliente_enlace.dart';
+import 'package:lili/services/enlace/enlace_app.dart';
+import 'package:lili/services/llm_engine.dart';
+import 'package:lili/services/model_manager.dart';
 
 // ignore: avoid_print
 void _di(String que) => print('ENLACE $que');

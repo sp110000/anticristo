@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/services/gpu/gpu_settings.dart';
+import 'package:lili/services/gpu/gpu_settings.dart';
 
 void main() {
   test('dice dónde quedó el modelo, con palabras', () {

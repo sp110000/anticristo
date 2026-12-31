@@ -90,9 +90,26 @@ function download(text,patch) {
   setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 }
 // Sesión de Code entre recargas. Todo queda en IndexedDB de este navegador.
-function almacen(modo, accion) {
+// Hasta la 1.26.0 el almacén tenía otro nombre: se trae lo que hubiera, una vez.
+let traido;
+async function traer() {
+  const antes='anticristo_code';
+  try {
+    if (!(await indexedDB.databases()).some(b=>b.name===antes)) return;
+    const pares=[];
+    await conBase(antes,'readonly',s=>{
+      const c=s.openCursor();
+      c.onsuccess=()=>{ if(c.result){ pares.push([c.result.key,c.result.value]); c.result.continue(); } };
+      return c;
+    });
+    await conBase('lili_code','readwrite',s=>{ for(const [k,v] of pares) s.add(v,k).onerror=e=>{e.preventDefault();e.stopPropagation();}; return {}; });
+    indexedDB.deleteDatabase(antes);
+  } catch { /* se queda donde está y se reintenta al volver a abrir */ }
+}
+const almacen=async (modo,accion)=>{ await (traido??=traer()); return conBase('lili_code',modo,accion); };
+function conBase(nombre, modo, accion) {
   return new Promise((resolve,reject)=>{
-    const abrir=indexedDB.open('anticristo_code',1);
+    const abrir=indexedDB.open(nombre,1);
     abrir.onupgradeneeded=()=>abrir.result.createObjectStore('sesion');
     abrir.onerror=()=>reject(abrir.error);
     abrir.onsuccess=()=>{
@@ -135,4 +152,4 @@ function cerrarVista(marco) {
   marco.src = 'about:blank';
 }
 
-globalThis.anticristoWorkspace={montarVista,cerrarVista,leer,escribir,guardar,open,test,download,stop:()=>cancel?.()};
+globalThis.liliWorkspace={montarVista,cerrarVista,leer,escribir,guardar,open,test,download,stop:()=>cancel?.()};

@@ -27,7 +27,7 @@ class WebEmbedder implements Embedder {
 
   @override
   Future<bool> isInstalled() async {
-    final glue = vierordtGlue;
+    final glue = liliGlue;
     if (glue == null) return false;
     try {
       return (await glue.embedCached(modelo.webUrl).toDart).toDart;

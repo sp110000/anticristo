@@ -569,7 +569,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Widget _buildWelcome(AppState state) {
-    // Sugerencias **agnósticas de dominio**: Vierordt no sabe qué modelo ha
+    // Sugerencias **agnósticas de dominio**: LILI no sabe qué modelo ha
     // cargado el usuario ni sobre qué quiere preguntar. Antes eran consultas
     // clínicas concretas (sepsis, malaria, dosis pediátricas), que en un cliente
     // GGUF genérico desorientan.

@@ -6,7 +6,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/code/aislamiento.dart';
+import 'package:lili/services/code/aislamiento.dart';
 
 int _gasta(int n) {
   var x = 0;

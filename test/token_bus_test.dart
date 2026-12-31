@@ -16,7 +16,7 @@
 import 'dart:async';
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/token_bus.dart';
+import 'package:lili/services/token_bus.dart';
 
 /// Modela la semántica **real** de `EventChannel.receiveBroadcastStream()` de
 /// Flutter, que es la pieza que hace destructivo el solape:

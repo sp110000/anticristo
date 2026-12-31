@@ -48,7 +48,7 @@ El modelo no razona antes de contestar salvo que se pida con
 `"chat_template_kwargs": {"enable_thinking": true}`: sin tarjeta gráfica son minutos.
 
 Probado con Qwen3.5 0.8B, Qwen2.5 Coder 1.5B y Gemma 4 E2B
-(`packages/vierordt_llm/test/conversacion_e2e_test.dart`). Y dentro de OpenCode 1.19.6 con
+(`packages/lili_llm/test/conversacion_e2e_test.dart`). Y dentro de OpenCode 1.19.6 con
 Qwen3.5 0.8B, el mismo encargo y 100 segundos: antes no llegó a usar ninguna herramienta;
 ahora once, entre órdenes, lecturas y una edición. Eso mide la conexión: un modelo tan pequeño
 no termina el encargo.

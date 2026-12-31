@@ -2,10 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/services/code/almacen_sesion.dart';
-import 'package:vierordt/services/code/estudio.dart';
-import 'package:vierordt/services/code/js_local.dart';
-import 'package:vierordt/services/code/repository.dart';
+import 'package:lili/services/code/almacen_sesion.dart';
+import 'package:lili/services/code/estudio.dart';
+import 'package:lili/services/code/js_local.dart';
+import 'package:lili/services/code/repository.dart';
 
 class _Memoria implements AlmacenSesion {
   final d = <String, String>{};

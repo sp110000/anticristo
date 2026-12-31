@@ -1,6 +1,6 @@
 {
   "private": true,
-  "description": "Dependencias de los scripts web de Intelligence Code (ver scripts/vendor_code_web.sh)",
+  "description": "Dependencias de los scripts web de LILI Code (ver scripts/vendor_code_web.sh)",
   "dependencies": {
     "@jitl/quickjs-singlefile-cjs-release-sync": "0.31.0",
     "esbuild": "0.25.12",

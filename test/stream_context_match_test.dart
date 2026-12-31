@@ -13,7 +13,7 @@
 // contrato para que no vuelva a ocurrir. Dart puro: `dart test`.
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/stream_event_util.dart';
+import 'package:lili/services/stream_event_util.dart';
 
 void main() {
   group('eventMatchesContext', () {

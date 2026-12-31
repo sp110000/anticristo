@@ -4,7 +4,7 @@
 // lib/services/server/local_api_server_io.dart
 //
 // Servidor LOCAL compatible con la API de OpenAI (escritorio), para usar el
-// modelo cargado en Vierordt desde VS Code (Continue, Cline…) u otras
+// modelo cargado en LILI desde VS Code (Continue, Cline…) u otras
 // herramientas. Desactivado por defecto; se activa en Ajustes.
 //
 // Las protecciones y los endpoints están en `servidor_openai.dart`.

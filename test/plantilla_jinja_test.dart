@@ -3,10 +3,10 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:test/test.dart';
-import 'package:vierordt/services/chat_template.dart';
-import 'package:vierordt/services/code/accion_modelo.dart';
-import 'package:vierordt/services/mini_jinja.dart';
-import 'package:vierordt/services/plantilla_jinja.dart';
+import 'package:lili/services/chat_template.dart';
+import 'package:lili/services/code/accion_modelo.dart';
+import 'package:lili/services/mini_jinja.dart';
+import 'package:lili/services/plantilla_jinja.dart';
 
 void main() {
   String r(String t, [Map<String, Object?> d = const {}]) =>
@@ -30,7 +30,7 @@ void main() {
   });
 
   test('las plantillas reales de llama.cpp dan lo mismo que Jinja2 3.1.6', () {
-    final dir = Directory('packages/vierordt_llm/src/llama.cpp/models/templates');
+    final dir = Directory('packages/lili_llm/src/llama.cpp/models/templates');
     final datos = File('test/datos_plantillas_jinja.json');
     if (!dir.existsSync() || !datos.existsSync()) {
       return markTestSkipped('submódulo sin descargar');

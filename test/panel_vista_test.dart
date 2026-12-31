@@ -4,10 +4,10 @@
 // La pestaña «Vista previa» ejecutando de verdad un programa del proyecto.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/services/code/almacen_sesion.dart';
-import 'package:vierordt/services/code/estudio.dart';
-import 'package:vierordt/services/code/lanzador.dart';
-import 'package:vierordt/widgets/code/panel_vista.dart';
+import 'package:lili/services/code/almacen_sesion.dart';
+import 'package:lili/services/code/estudio.dart';
+import 'package:lili/services/code/lanzador.dart';
+import 'package:lili/widgets/code/panel_vista.dart';
 
 class _Memoria implements AlmacenSesion {
   @override

@@ -2,7 +2,7 @@
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/services/memoria/memoria.dart';
+import 'package:lili/services/memoria/memoria.dart';
 
 void main() {
   test('detecta «Recuerda que …»', () {

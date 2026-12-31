@@ -4,7 +4,7 @@
 // lib/services/biblioteca/arquitecturas.dart
 //
 // Arquitecturas que declara el llama.cpp que compilamos (LLM_ARCH_NAMES de
-// packages/vierordt_llm/src/llama.cpp/src/llama-arch.cpp, b13602). Es solo una
+// packages/lili_llm/src/llama.cpp/src/llama-arch.cpp, b13602). Es solo una
 // pista para la interfaz: quien decide es el motor al cargar el archivo.
 // test/biblioteca_test.dart comprueba que coincide con las fuentes.
 

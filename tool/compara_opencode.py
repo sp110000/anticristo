@@ -141,7 +141,7 @@ if __name__ == '__main__':
     p.add_argument('--tareas')
     p.add_argument('--segundos', type=int, default=1200)
     p.add_argument('--ventana', type=int, default=16384)
-    p.add_argument('--servidor', help='llama-server oficial; si no, el de Intelligence')
+    p.add_argument('--servidor', help='llama-server oficial; si no, el de LILI')
     p.add_argument('--url', help='servidor ya abierto; si no, lo arranca')
     a = p.parse_args()
     cli = str(Path(a.cli).resolve())

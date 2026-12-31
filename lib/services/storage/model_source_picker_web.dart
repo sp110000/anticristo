@@ -21,7 +21,7 @@ ModelSourcePicker createModelSourcePicker() => WebModelSourcePicker();
 
 class WebModelSourcePicker implements ModelSourcePicker {
   @override
-  bool get isSupported => vierordtGlue != null;
+  bool get isSupported => liliGlue != null;
 
   @override
   bool get supportsDragAndDrop => true;

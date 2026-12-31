@@ -5,15 +5,15 @@ import 'dart:typed_data';
 import 'code_agent.dart';
 import 'js_local.dart';
 
-@JS('anticristoWorkspace.open')
+@JS('liliWorkspace.open')
 external JSPromise<JSArray<JSArray<JSAny>>> _open(JSBoolean folder);
-@JS('anticristoWorkspace.test')
+@JS('liliWorkspace.test')
 external JSPromise<JSString> _test(JSString source);
-@JS('anticristoWorkspace.download')
+@JS('liliWorkspace.download')
 external void _download(JSString data, JSBoolean patch);
-@JS('anticristoWorkspace.guardar')
+@JS('liliWorkspace.guardar')
 external void _guardar(JSString nombre, JSString base64, JSString tipo);
-@JS('anticristoWorkspace.stop')
+@JS('liliWorkspace.stop')
 external void stop();
 
 Future<Map<String, Uint8List>> pick(bool folder) async => {
@@ -41,7 +41,7 @@ extension type _Seleccion(JSObject _) implements JSObject {
   external JSPromise<JSUint8Array> read(JSNumber index);
 }
 
-@JS('intelligenceFiles')
+@JS('liliFiles')
 external JSPromise<_Seleccion?> _elegir(JSString modo);
 
 Future<({String nombre, List<(String, int)> rutas, Future<Uint8List> Function(int) leer})?>

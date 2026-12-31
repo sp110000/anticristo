@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../widgets/icono_lili.dart';
 
 import '../widgets/movimiento.dart';
-import '../widgets/logo_intelligence.dart';
+import '../widgets/logo_lili.dart';
 import 'package:provider/provider.dart';
 import '../app_state.dart';
 import '../app_colors.dart';
@@ -43,7 +43,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
       backgroundColor: AppColors.bg,
       appBar: AppBar(
         leading: botonMenu(context, estado: gesto) ??
-            Center(child: LogoIntelligence(size: 36, estado: gesto)),
+            Center(child: LogoLili(size: 36, estado: gesto)),
         actions: [
           IconButton(tooltip: 'Añadir', icon: const IconoLili(Icons.note_add_outlined),
             onPressed: state.isImportingDocument ? null : () => _elegirImportacion(state)),

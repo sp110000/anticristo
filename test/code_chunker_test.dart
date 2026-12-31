@@ -2,7 +2,7 @@
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/code/code_chunker.dart';
+import 'package:lili/services/code/code_chunker.dart';
 
 void main() {
   test('lenguaje por extensión y nombres especiales', () {

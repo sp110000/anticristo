@@ -5,13 +5,13 @@
 
 import 'dart:io';
 
-import 'package:vierordt/services/documentos/procesador_documentos.dart';
-import 'package:vierordt/services/embedding/embedder.dart';
-import 'package:vierordt/services/embedding/embedding_model.dart';
-import 'package:vierordt/services/rag_service.dart';
-import 'package:vierordt/services/vision/lector_vision.dart';
-import 'package:vierordt/services/vision/motor_vision_io.dart';
-import 'package:vierordt_llm/vierordt_llm.dart';
+import 'package:lili/services/documentos/procesador_documentos.dart';
+import 'package:lili/services/embedding/embedder.dart';
+import 'package:lili/services/embedding/embedding_model.dart';
+import 'package:lili/services/rag_service.dart';
+import 'package:lili/services/vision/lector_vision.dart';
+import 'package:lili/services/vision/motor_vision_io.dart';
+import 'package:lili_llm/lili_llm.dart';
 
 final _activos = <String>['palabras'];
 String motoresActivos() => _activos.join(' + ');

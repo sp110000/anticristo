@@ -2,8 +2,8 @@
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/code/js_local.dart';
-import 'package:vierordt/services/code/suite_js.dart';
+import 'package:lili/services/code/js_local.dart';
+import 'package:lili/services/code/suite_js.dart';
 
 void main() {
   test('la suite nativa es la misma que la de la web', () {

@@ -3,9 +3,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/services/seguridad/cve.dart';
-import 'package:vierordt/services/seguridad/dependencias.dart';
-import 'package:vierordt/services/seguridad/hallazgo.dart';
+import 'package:lili/services/seguridad/cve.dart';
+import 'package:lili/services/seguridad/dependencias.dart';
+import 'package:lili/services/seguridad/hallazgo.dart';
 
 void main() {
   const pack = '''

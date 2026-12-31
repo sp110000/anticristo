@@ -17,7 +17,8 @@ extension type _Storage(JSObject _) implements JSObject {
 
 Future<String?> readCatalogFile(String name) async {
   try {
-    return _localStorage?.getItem('vierordt.$name');
+    return _localStorage?.getItem('lili.$name') ??
+        _localStorage?.getItem('vierordt.$name'); // hasta la 1.26.0
   } catch (_) {
     return null;
   }
@@ -25,7 +26,7 @@ Future<String?> readCatalogFile(String name) async {
 
 Future<void> writeCatalogFile(String name, String data) async {
   try {
-    _localStorage?.setItem('vierordt.$name', data);
+    _localStorage?.setItem('lili.$name', data);
   } catch (_) {
     // Almacenamiento bloqueado (modo privado): se ignora, no es crítico.
   }

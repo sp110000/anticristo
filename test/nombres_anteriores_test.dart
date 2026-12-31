@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:vierordt/services/platform/nombres_anteriores.dart';
+import 'package:lili/services/platform/nombres_anteriores.dart';
 
 void main() {
   late Directory d;

@@ -6,10 +6,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:vierordt/models/message.dart';
-import 'package:vierordt/services/internet/busqueda_internet.dart';
-import 'package:vierordt/widgets/dialogo_internet.dart';
-import 'package:vierordt/widgets/message_bubble.dart';
+import 'package:lili/models/message.dart';
+import 'package:lili/services/internet/busqueda_internet.dart';
+import 'package:lili/widgets/dialogo_internet.dart';
+import 'package:lili/widgets/message_bubble.dart';
 
 const _wiki = '{"query":{"pages":{"9":{"pageid":9,"index":2,"title":"B","extract":"dos"},'
     '"5":{"pageid":5,"index":1,"title":"Á [x]","extract":"uno\\n  más"}}}}';

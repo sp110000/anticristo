@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
 # Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 #
-# Build web de Vierordt. **Usa esto en vez de `flutter build web` a secas.**
+# Build web de LILI. **Usa esto en vez de `flutter build web` a secas.**
 #
 # El flag `--no-web-resources-cdn` NO es un detalle de optimización: sin él, el
 # motor web de Flutter descarga CanvasKit —el renderizador— de
@@ -34,7 +34,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # Un modelo en web/models/model.gguf se publica con la app y se carga solo.
-if [ -f web/models/model.gguf ]; then set -- --dart-define=ANTICRISTO_MODELO_WEB=true "$@"; fi
+if [ -f web/models/model.gguf ]; then set -- --dart-define=LILI_MODELO_WEB=true "$@"; fi
 
 # Empaquetar antes de generar el manifiesto offline de Flutter.
 bash scripts/lenguajes_web.sh

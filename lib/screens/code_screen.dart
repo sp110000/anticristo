@@ -8,7 +8,7 @@
 //   700–960  vista dividida con separador ajustable
 //   <700      Proyecto · Editor · Agente · Cambios
 
-import '../widgets/logo_intelligence.dart';
+import '../widgets/logo_lili.dart';
 import 'dart:convert';
 import 'dart:typed_data' show BytesBuilder;
 

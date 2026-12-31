@@ -1,9 +1,9 @@
 // Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/services/seguridad/auditoria.dart';
-import 'package:vierordt/services/seguridad/cve.dart';
-import 'package:vierordt/services/seguridad/hallazgo.dart';
+import 'package:lili/services/seguridad/auditoria.dart';
+import 'package:lili/services/seguridad/cve.dart';
+import 'package:lili/services/seguridad/hallazgo.dart';
 
 void main() {
   const pack = '''

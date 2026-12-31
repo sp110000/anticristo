@@ -10,14 +10,14 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:anticristo_js/anticristo_js.dart';
+import 'package:lili_js/lili_js.dart';
 import 'package:flutter/widgets.dart';
-import 'package:vierordt/main.dart' as app;
-import 'package:vierordt/services/llm_engine.dart';
-import 'package:vierordt/services/model_manager.dart';
-import 'package:vierordt/services/platform/trabajo_en_curso.dart';
-import 'package:vierordt/services/storage/model_file_ref.dart';
-import 'package:vierordt/services/uso_modelo.dart';
+import 'package:lili/main.dart' as app;
+import 'package:lili/services/llm_engine.dart';
+import 'package:lili/services/model_manager.dart';
+import 'package:lili/services/platform/trabajo_en_curso.dart';
+import 'package:lili/services/storage/model_file_ref.dart';
+import 'package:lili/services/uso_modelo.dart';
 
 const _modelo = '/data/local/tmp/m.gguf';
 

@@ -8,10 +8,10 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/services/documentos/procesador_documentos.dart';
-import 'package:vierordt/services/vision/lector_vision.dart';
-import 'package:vierordt/services/vision/motor_vision_io.dart';
-import 'package:vierordt/services/vision/vision_model.dart';
+import 'package:lili/services/documentos/procesador_documentos.dart';
+import 'package:lili/services/vision/lector_vision.dart';
+import 'package:lili/services/vision/motor_vision_io.dart';
+import 'package:lili/services/vision/vision_model.dart';
 
 class _Motor implements MotorVision {
   _Motor(this.r);

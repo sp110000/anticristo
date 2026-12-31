@@ -81,7 +81,7 @@
     return {name:file.name.replace(/\.zip$/i,''), rows:entries.map(e=>[common?e.name.slice(root.length):e.name,e.size]),
       read:i=>extract(file,entries[i])};
   }
-  window.intelligenceFiles = async mode => {
+  window.liliFiles = async mode => {
     const el=document.createElement('input');
     el.type='file';
     if(mode==='zip') el.accept='.zip';

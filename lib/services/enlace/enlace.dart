@@ -4,14 +4,14 @@
 // lib/services/enlace/enlace.dart
 //
 // Usar desde un equipo el modelo de otro: el PC de casa o un servidor propio.
-// APAGADO: sin `--dart-define=ANTICRISTO_ENLACE=true` la app no lo compila, no lo
+// APAGADO: sin `--dart-define=LILI_ENLACE=true` la app no lo compila, no lo
 // enseña y no abre ni busca nada en la red. Cómo activarlo: docs/26-enlace-y-servidor.md
 
 import '../chat_template.dart';
 
 /// La compuerta. Encenderla en una versión publicada cambia una promesa de la app
 /// («nada sale de tu equipo»): solo con permiso expreso del propietario.
-const bool enlaceHabilitado = bool.fromEnvironment('ANTICRISTO_ENLACE');
+const bool enlaceHabilitado = bool.fromEnvironment('LILI_ENLACE');
 
 /// Un equipo al que se le puede pedir que genere.
 class DestinoRemoto {
@@ -67,7 +67,7 @@ class DestinoRemoto {
       );
 }
 
-/// Qué modelo responde al otro lado. [plantilla] solo la dice un Intelligence; los demás
+/// Qué modelo responde al otro lado. [plantilla] solo la dice un LILI; los demás
 /// servidores dan, si acaso, la del GGUF en [jinja].
 typedef FichaRemota = ({String modelo, String? jinja, String bos, String eos,
   ChatTemplate? plantilla, int? ventana});

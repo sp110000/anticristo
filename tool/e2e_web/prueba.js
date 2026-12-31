@@ -111,12 +111,12 @@ async function imagenes(v) {
 
 (async () => {
   try {
-    while (!globalThis.vierordt) await new Promise((r) => setTimeout(r, 50));
+    while (!globalThis.lili) await new Promise((r) => setTimeout(r, 50));
     const q = new URLSearchParams(location.search);
-    if (q.has('vision')) await imagenes(globalThis.vierordt);
-    if (!q.has('solo-vision')) await chat(globalThis.vierordt);
+    if (q.has('vision')) await imagenes(globalThis.lili);
+    if (!q.has('solo-vision')) await chat(globalThis.lili);
     if (q.has('sin-embed') || q.has('solo-vision')) nota('embeddings omitidos');
-    else await embeddings(globalThis.vierordt);
+    else await embeddings(globalThis.lili);
   } catch (e) {
     fallos.push('excepción: ' + (e?.stack ?? e));
     nota('FALLA excepción: ' + (e?.message ?? e));

@@ -28,7 +28,7 @@ from pathlib import Path
 
 import banco_code
 
-DEPOSITO = Path(os.environ.get('LILI_BANCO', Path.home() / '.cache/anticristo-banco'))
+DEPOSITO = Path(os.environ.get('LILI_BANCO', Path.home() / '.cache/lili-banco'))
 
 # nombre: (biblioteca, antes, después, archivos con pruebas que juzgan, encargo)
 ENCARGOS = {

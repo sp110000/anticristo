@@ -2,9 +2,9 @@
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/code/aislamiento.dart';
-import 'package:vierordt/services/code/comprobador.dart';
-import 'package:vierordt/services/code/repository.dart';
+import 'package:lili/services/code/aislamiento.dart';
+import 'package:lili/services/code/comprobador.dart';
+import 'package:lili/services/code/repository.dart';
 
 void main() {
   test('solo cuentan los errores nuevos, aunque cambien de línea', () {

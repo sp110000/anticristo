@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/services/code/browser_project.dart';
-import 'package:vierordt/services/code/memory_repo.dart';
+import 'package:lili/services/code/browser_project.dart';
+import 'package:lili/services/code/memory_repo.dart';
 
 void main() {
   test('Code abre más de 1500 fuentes y 8 MB sin leer un binario gigante', () async {

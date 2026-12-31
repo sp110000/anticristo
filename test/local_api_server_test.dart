@@ -10,9 +10,9 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/services/generation_coordinator.dart';
-import 'package:vierordt/services/server/api_openai.dart';
-import 'package:vierordt/services/server/local_api_server.dart';
+import 'package:lili/services/generation_coordinator.dart';
+import 'package:lili/services/server/api_openai.dart';
+import 'package:lili/services/server/local_api_server.dart';
 
 void main() {
   late Directory tmp;
@@ -24,7 +24,7 @@ void main() {
     // El binding de test sustituye HttpClient por uno falso (todo 400): aquí
     // se necesita la conexión real a 127.0.0.1.
     HttpOverrides.global = null;
-    tmp = await Directory.systemTemp.createTemp('vierordt_api_');
+    tmp = await Directory.systemTemp.createTemp('lili_api_');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
       const MethodChannel('plugins.flutter.io/path_provider'),

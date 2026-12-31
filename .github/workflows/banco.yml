@@ -50,11 +50,11 @@ jobs:
           cache: true
       - name: Motor
         run: |
-          cmake -S packages/vierordt_llm/src -B /tmp/native -DCMAKE_BUILD_TYPE=Release > /dev/null
+          cmake -S packages/lili_llm/src -B /tmp/native -DCMAKE_BUILD_TYPE=Release > /dev/null
           cmake --build /tmp/native -j 4 > /dev/null
           mkdir -p banco/lib-ahora
           find /tmp/native -name '*.so' -exec cp -L {} banco/lib-ahora/ \;
-          cmake -S packages/anticristo_js/src -B /tmp/js -DCMAKE_BUILD_TYPE=Release > /dev/null
+          cmake -S packages/lili_js/src -B /tmp/js -DCMAKE_BUILD_TYPE=Release > /dev/null
           cmake --build /tmp/js -j 4 > /dev/null
           cp "$(find /tmp/js -name 'liblili_js.so' | head -1)" banco/lib-ahora/
           ls banco/lib-ahora
@@ -68,10 +68,10 @@ jobs:
             (cd /tmp/antes && flutter pub get --enforce-lockfile > /dev/null && dart compile exe "$(ls bin/{lili,anticristo}_code.dart 2>/dev/null | head -1)" -o "$GITHUB_WORKSPACE/banco/antes")
             # Cada versión con su motor: la ABI cambia entre versiones.
             mkdir -p banco/lib-antes
-            cmake -S /tmp/antes/packages/vierordt_llm/src -B /tmp/native-antes -DCMAKE_BUILD_TYPE=Release > /dev/null
+            cmake -S /tmp/antes/packages/*_llm/src -B /tmp/native-antes -DCMAKE_BUILD_TYPE=Release > /dev/null
             cmake --build /tmp/native-antes -j 4 > /dev/null
             find /tmp/native-antes -name '*.so' -exec cp -L {} banco/lib-antes/ \;
-            cmake -S /tmp/antes/packages/anticristo_js/src -B /tmp/js-antes -DCMAKE_BUILD_TYPE=Release > /dev/null
+            cmake -S /tmp/antes/packages/*_js/src -B /tmp/js-antes -DCMAKE_BUILD_TYPE=Release > /dev/null
             cmake --build /tmp/js-antes -j 4 > /dev/null
             cp "$(find /tmp/js-antes -name 'lib*_js.so' | head -1)" banco/lib-antes/
           fi

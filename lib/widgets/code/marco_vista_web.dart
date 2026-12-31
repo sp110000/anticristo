@@ -4,9 +4,9 @@ import 'package:flutter/widgets.dart';
 
 import '../../services/code/vista_web.dart';
 
-@JS('anticristoWorkspace.montarVista')
+@JS('liliWorkspace.montarVista')
 external JSPromise<JSAny?> _montar(JSObject marco, JSString html, JSString politica, JSFunction avisar);
-@JS('anticristoWorkspace.cerrarVista')
+@JS('liliWorkspace.cerrarVista')
 external void _cerrar(JSObject marco);
 
 extension type _Elemento(JSObject _) implements JSObject {

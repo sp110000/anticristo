@@ -27,7 +27,7 @@ enum EmbeddingModel {
     prefijoPregunta: 'query: ',
     prefijoTexto: 'passage: ',
     // Da valores altos incluso a textos ajenos (~0,72); los relevantes, ≥ ~0,80
-    // (medido con `packages/vierordt_llm/test/embed_e2e_test.dart`).
+    // (medido con `packages/lili_llm/test/embed_e2e_test.dart`).
     minSimilarity: 0.78,
   ),
 

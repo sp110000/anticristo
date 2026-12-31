@@ -6,10 +6,10 @@
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/code/aislamiento.dart';
-import 'package:vierordt/services/code/herramientas_proyecto.dart';
-import 'package:vierordt/services/code/lenguajes.dart';
-import 'package:vierordt/services/code/repository.dart';
+import 'package:lili/services/code/aislamiento.dart';
+import 'package:lili/services/code/herramientas_proyecto.dart';
+import 'package:lili/services/code/lenguajes.dart';
+import 'package:lili/services/code/repository.dart';
 
 /// Nombre: (archivo, código, trozo bueno, trozo malo, prueba, código de la prueba, sintaxis rota).
 typedef Caso = (String, String, String, String, String, String, String?);

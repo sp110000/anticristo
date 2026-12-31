@@ -45,7 +45,7 @@ class DatabaseService {
   ///
   /// La base arranca **vacía**: antes se sembraba aquí una guía médica de 15
   /// fragmentos, de modo que una instalación nueva ya tenía contexto RAG. Para
-  /// Vierordt eso es incorrecto: sin documentos importados el modelo debe
+  /// LILI eso es incorrecto: sin documentos importados el modelo debe
   /// responder en modo conversacional, y el contexto sale solo de los ficheros
   /// que aporte el usuario.
   /// [base] solo la dan las pruebas (base en memoria).

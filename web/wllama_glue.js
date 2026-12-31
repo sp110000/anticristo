@@ -3,9 +3,9 @@
 //
 // web/wllama_glue.js
 //
-// Puente JS entre Vierordt (Flutter web) y **wllama** (llama.cpp compilado a
+// Puente JS entre LILI (Flutter web) y **wllama** (llama.cpp compilado a
 // WebAssembly, que lee el MISMO fichero GGUF que el motor nativo). Expone una
-// API mínima y estable en `globalThis.vierordt` a la que se enlaza
+// API mínima y estable en `globalThis.lili` a la que se enlaza
 // `web_llama_engine.dart` con `dart:js_interop`.
 //
 // TODO lo específico de la versión de wllama vive AQUÍ, para que ajustarlo no
@@ -419,7 +419,7 @@ async function descargarAOpfs(url, onProgress) {
   await ALMACEN.writeMetadata(clave, {
     originalURL: url,
     originalSize: escritos,
-    etag: `vierordt-${escritos}`,
+    etag: `lili-${escritos}`,
   });
 }
 
@@ -527,7 +527,7 @@ async function loadNow(locator, nCtx, nThreads) {
       {
         ...params,
         progressCallback: ({ loaded, total }) =>
-          globalThis.vierordt.alDescargar?.(loaded, total),
+          globalThis.lili.alDescargar?.(loaded, total),
       }
     );
   }
@@ -817,7 +817,7 @@ async function visionFree() {
 // solo pasan en un navegador concreto (Firefox Android) sin conectar el
 // dispositivo: el usuario envía una captura. Nada sale del dispositivo.
 
-const CLAVE_ERRORES = 'vierordt-errores';
+const CLAVE_ERRORES = 'lili-errores';
 
 function anotarError(contexto, e) {
   try {
@@ -910,7 +910,7 @@ async function diagnostico() {
 /// Escribe [mb] MB en OPFS, comprueba el tamaño leído y borra el fichero.
 /// Detecta escrituras que el navegador corta sin avisar.
 async function probarEscritura(mb) {
-  const NOMBRE = 'vierordt-prueba-escritura.bin';
+  const NOMBRE = 'lili-prueba-escritura.bin';
   const t0 = performance.now();
   const r = { pedidos: mb * 1048576, escritos: 0, leidos: null, ms: 0, error: null };
   let raiz = null;
@@ -948,7 +948,7 @@ function borrarErrores() {
 //
 // speechSynthesis con voces LOCALES únicamente (`localService`): las voces de
 // red (p. ej. «Google español» en Chrome de escritorio) envían el texto a un
-// servidor, y Vierordt es offline por diseño. Se prefiere español.
+// servidor, y LILI es offline por diseño. Se prefiere español.
 
 function vocesLocales() {
   try {
@@ -1001,7 +1001,7 @@ function hablando() {
   }
 }
 
-globalThis.vierordt = {
+globalThis.lili = {
   // voz
   vozDisponible,
   leer,

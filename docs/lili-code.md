@@ -316,7 +316,7 @@ El historial y los fragmentos comparten espacio estimado por caracteres.
 No se mide la memoria libre, la caché KV ni el límite de entrenamiento del GGUF.
 Comprueba el consumo en el dispositivo antes de usar modelos grandes.
 
-Pruebas con modelo simulado mediante `flutter test test/anticristo_code_test.dart`.
+Pruebas con modelo simulado mediante `flutter test test/lili_code_test.dart`.
 
 ## Modo repositorio en Linux
 

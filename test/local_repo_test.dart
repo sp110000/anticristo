@@ -1,10 +1,10 @@
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/code/aislamiento.dart';
-import 'package:vierordt/services/code/code_agent.dart';
-import 'package:vierordt/services/code/context_policy.dart';
-import 'package:vierordt/services/code/repository.dart';
+import 'package:lili/services/code/aislamiento.dart';
+import 'package:lili/services/code/code_agent.dart';
+import 'package:lili/services/code/context_policy.dart';
+import 'package:lili/services/code/repository.dart';
 
 void main() {
   // Guardar en el proyecto exige poder probarlo antes.

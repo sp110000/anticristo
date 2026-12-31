@@ -6,7 +6,7 @@
 // Abstracción del motor de EMBEDDINGS semánticos, independiente de la
 // plataforma (Dart puro, web-safe). Ambas implementaciones ejecutan el mismo
 // GGUF (un `EmbeddingModel`):
-//   - `GgufEmbedder` (escritorio/móvil): llama.cpp vía `vierordt_llm`.
+//   - `GgufEmbedder` (escritorio/móvil): llama.cpp vía `lili_llm`.
 //   - `WebEmbedder` (navegador): wllama, segunda instancia.
 // Sin el modelo instalado, `isAvailable` es `false` y `RagService` usa la
 // recuperación léxica (FTS5/BM25).

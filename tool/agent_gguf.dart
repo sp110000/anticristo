@@ -2,13 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:vierordt/services/code/code_agent.dart';
-import 'package:vierordt/services/code/tarea_code.dart';
-import 'package:vierordt/services/code/memory_repo.dart';
-import 'package:vierordt/services/code/context_policy.dart';
-import 'package:vierordt/services/code/repository.dart';
-import 'package:vierordt/services/code/subagentes.dart';
-import 'package:vierordt/services/prompt_builder.dart';
+import 'package:lili/services/code/code_agent.dart';
+import 'package:lili/services/code/tarea_code.dart';
+import 'package:lili/services/code/memory_repo.dart';
+import 'package:lili/services/code/context_policy.dart';
+import 'package:lili/services/code/repository.dart';
+import 'package:lili/services/code/subagentes.dart';
+import 'package:lili/services/prompt_builder.dart';
 
 Future<void> main(List<String> args) async {
   final dir = await Directory.systemTemp.createTemp('agent-gguf-');

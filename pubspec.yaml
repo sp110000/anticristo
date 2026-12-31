@@ -1,4 +1,4 @@
-name: vierordt
+name: lili
 description: >-
   Lili · plataforma de IA local: ejecuta modelos GGUF y consulta tus
   documentos 100% offline, en el navegador o en app nativa.
@@ -27,12 +27,12 @@ dependencies:
   fllama:
     path: third_party/fllama/src
   # Motor llama.cpp de escritorio (Linux/Windows). Lleva dentro una
-  # copia de llama.cpp. Ver packages/vierordt_llm/README.md.
-  vierordt_llm:
-    path: packages/vierordt_llm
+  # copia de llama.cpp. Ver packages/lili_llm/README.md.
+  lili_llm:
+    path: packages/lili_llm
   # QuickJS aislado para ejecutar pruebas de JavaScript en el dispositivo.
-  anticristo_js:
-    path: packages/anticristo_js
+  lili_js:
+    path: packages/lili_js
 
   # Base de datos local
   path: ^1.9.0
@@ -116,7 +116,7 @@ flutter:
   # sin fuente y pinta la interfaz **entera sin texto**: solo iconos.
   # Verificado en Chromium sobre el bundle de producción.
   # Licencia y detalle en assets/fonts/LICENSE-Roboto.txt.
-  # Instrument Sans: la letra del diseño de Vierordt (OFL,
+  # Instrument Sans: la letra del diseño de LILI (OFL,
   # assets/fonts/OFL-InstrumentSans.txt), también empaquetada por lo mismo.
   fonts:
     - family: Inter

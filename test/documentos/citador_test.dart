@@ -2,11 +2,11 @@
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 
 import 'package:test/test.dart';
-import 'package:vierordt/models/knowledge_chunk.dart';
-import 'package:vierordt/services/documentos/citador.dart';
-import 'package:vierordt/services/documentos/contexto_documentos.dart';
-import 'package:vierordt/services/documentos/guias.dart';
-import 'package:vierordt/services/documentos/investigador.dart';
+import 'package:lili/models/knowledge_chunk.dart';
+import 'package:lili/services/documentos/citador.dart';
+import 'package:lili/services/documentos/contexto_documentos.dart';
+import 'package:lili/services/documentos/guias.dart';
+import 'package:lili/services/documentos/investigador.dart';
 
 KnowledgeChunk c(String id, String t, {String? ruta}) => KnowledgeChunk(
     id: id,

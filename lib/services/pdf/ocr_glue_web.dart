@@ -3,12 +3,12 @@
 //
 // lib/services/pdf/ocr_glue_web.dart
 //
-// Enlace `dart:js_interop` a `globalThis.vierordtOcr` (`web/ocr_glue.js`):
+// Enlace `dart:js_interop` a `globalThis.liliOcr` (`web/ocr_glue.js`):
 // pdf.js para pintar páginas y tesseract.js para reconocer su texto.
 
 import 'dart:js_interop';
 
-@JS('vierordtOcr')
+@JS('liliOcr')
 external OcrGlue? get ocrGlue;
 
 extension type JsPdfDoc._(JSObject _) implements JSObject {

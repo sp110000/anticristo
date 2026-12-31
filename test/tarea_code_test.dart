@@ -1,15 +1,15 @@
 // Flujo del agente con un modelo de guion: lo que decide el código no puede
 // depender de lo que diga el modelo.
 import 'package:test/test.dart';
-import 'package:vierordt/services/code/accion_modelo.dart';
-import 'package:vierordt/services/code/code_agent.dart';
-import 'package:vierordt/services/code/context_policy.dart';
-import 'package:vierordt/services/code/contraste.dart';
-import 'package:vierordt/services/code/js_local.dart';
-import 'package:vierordt/services/code/memory_repo.dart';
-import 'package:vierordt/services/code/memoria_proyecto.dart';
-import 'package:vierordt/services/code/tarea_code.dart';
-import 'package:vierordt/services/seguridad/auditor.dart';
+import 'package:lili/services/code/accion_modelo.dart';
+import 'package:lili/services/code/code_agent.dart';
+import 'package:lili/services/code/context_policy.dart';
+import 'package:lili/services/code/contraste.dart';
+import 'package:lili/services/code/js_local.dart';
+import 'package:lili/services/code/memory_repo.dart';
+import 'package:lili/services/code/memoria_proyecto.dart';
+import 'package:lili/services/code/tarea_code.dart';
+import 'package:lili/services/seguridad/auditor.dart';
 
 const _f = '```';
 String write(String ruta, String c) =>

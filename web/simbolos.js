@@ -1,5 +1,5 @@
 // Una sesión aislada por instantánea. No persiste texto ni comparte proyectos.
-window.intelligenceSymbols = async (file, text) => {
+window.liliSymbols = async (file, text) => {
   const lang = ({js:'javascript',jsx:'javascript',cjs:'javascript',mjs:'javascript',
     ts:'typescript',tsx:'tsx',py:'python',json:'json'})[file.split('.').pop().toLowerCase()];
   if (typeof lang !== 'string' || text.length > 500000) throw Error('Documento incompatible');

@@ -4,7 +4,7 @@
 // lib/services/seguridad/hallazgo.dart
 //
 // Un hallazgo de seguridad y su estado. El estado es lo que diferencia a
-// Intelligence de los analizadores que ahogan en falsos positivos: una coincidencia
+// LILI de los analizadores que ahogan en falsos positivos: una coincidencia
 // estática NO es una vulnerabilidad confirmada. Solo se marca «confirmada» cuando
 // hay una prueba que la demuestra (demostrador.dart). Mientras tanto es «sinProbar».
 

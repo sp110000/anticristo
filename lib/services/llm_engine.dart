@@ -32,7 +32,7 @@ class LLMEngine {
 
   /// Prompt de sistema: **solo reglas de uso, sin identidad**.
   ///
-  /// Intelligence es la infraestructura que ejecuta el modelo GGUF que elige la
+  /// LILI es la infraestructura que ejecuta el modelo GGUF que elige la
   /// persona; no le impone un nombre ni un personaje. Cada modelo se presenta
   /// como fue concebido (Qwen, Llama, Gemma…), como en LM Studio, y el formato
   /// lo pone la plantilla de chat del propio GGUF (`PromptBuilder`). Aquí solo
@@ -69,7 +69,7 @@ class LLMEngine {
     // Un único modelo activo. La selección entre varios modelos registrados es
     // trabajo del `ModelRouter` (fase 2, `docs/17-plan-dropgguf.md` §5.4): antes
     // aquí se elegía por intención clínica (diagnóstico / tratamiento /
-    // protocolo), una taxonomía que Vierordt no tiene.
+    // protocolo), una taxonomía que LILI no tiene.
     const effectiveId = ModelId.general;
 
     _log.info('[PIPE] LLM modelo=${effectiveId.name} '

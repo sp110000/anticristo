@@ -11,7 +11,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:test/test.dart';
-import 'package:vierordt/services/model_downloader.dart';
+import 'package:lili/services/model_downloader.dart';
 
 void main() {
   late HttpServer server;
@@ -50,7 +50,7 @@ void main() {
   tearDown(() async => server.close(force: true));
 
   Future<File> tempTarget() async {
-    final dir = await Directory.systemTemp.createTemp('vierordt_dl');
+    final dir = await Directory.systemTemp.createTemp('lili_dl');
     return File('${dir.path}/model.bin');
   }
 

@@ -3,7 +3,7 @@
 //
 // lib/services/import/compartidos.dart
 //
-// Archivos que otra app comparte con Intelligence (Android: «Compartir»). La
+// Archivos que otra app comparte con LILI (Android: «Compartir»). La
 // parte nativa está en `MainActivity.kt`; en el resto no llega nada.
 
 import 'dart:async';
@@ -13,7 +13,7 @@ import 'package:flutter/services.dart';
 
 import 'document_importer.dart';
 
-const _canal = MethodChannel('anticristo/compartir');
+const _canal = MethodChannel('lili/compartir');
 
 /// Llama a [alLlegar] con lo compartido: al abrir la app y cada vez que llega
 /// algo con ella abierta.

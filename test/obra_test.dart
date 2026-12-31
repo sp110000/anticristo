@@ -3,17 +3,17 @@
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/code/accion_modelo.dart';
-import 'package:vierordt/services/code/app_datos.dart';
-import 'package:vierordt/services/code/casos.dart';
-import 'package:vierordt/services/code/arreglo_compilador.dart';
-import 'package:vierordt/services/code/code_agent.dart';
-import 'package:vierordt/services/code/context_policy.dart';
-import 'package:vierordt/services/code/gramatica_code.dart';
-import 'package:vierordt/services/code/memory_repo.dart';
-import 'package:vierordt/services/code/obra.dart';
-import 'package:vierordt/services/code/tarea_code.dart';
-import 'package:vierordt_llm/vierordt_llm.dart';
+import 'package:lili/services/code/accion_modelo.dart';
+import 'package:lili/services/code/app_datos.dart';
+import 'package:lili/services/code/casos.dart';
+import 'package:lili/services/code/arreglo_compilador.dart';
+import 'package:lili/services/code/code_agent.dart';
+import 'package:lili/services/code/context_policy.dart';
+import 'package:lili/services/code/gramatica_code.dart';
+import 'package:lili/services/code/memory_repo.dart';
+import 'package:lili/services/code/obra.dart';
+import 'package:lili/services/code/tarea_code.dart';
+import 'package:lili_llm/lili_llm.dart';
 
 import '../tool/gramaticas_code.dart';
 

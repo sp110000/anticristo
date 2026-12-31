@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:test/test.dart';
-import 'package:vierordt/services/code/code_agent.dart';
-import 'package:vierordt/services/code/context_policy.dart';
+import 'package:lili/services/code/code_agent.dart';
+import 'package:lili/services/code/context_policy.dart';
 
 void main() {
   late CodeWorkspace files;
@@ -9,7 +9,7 @@ void main() {
     files = CodeWorkspace()
       ..add('lib/main.dart', "import 'src/a.dart';\nvoid main() => one();")
       ..add('lib/src/a.dart', 'void one() {}')
-      ..add('test/a.dart', "import 'package:vierordt/src/a.dart';");
+      ..add('test/a.dart', "import 'package:lili/src/a.dart';");
   });
   Future<bool> approve(String name, String old, String next) async => !name.startsWith('test/');
   final batch = {'tool':'batch', 'edits':[

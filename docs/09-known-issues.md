@@ -16,7 +16,7 @@
 | S2 | Instaladores sin firmar (SmartScreen y Android avisan; el usuario no puede comprobar el origen) | Confirmado (`release.yml`) | 🟡 Media |
 | S3 | **Android no se actualiza encima:** cada release va firmada con la clave de depuración de su máquina de CI. Medido: v1.3.10, v1.3.11, v1.5.0 y v1.6.0 llevan cuatro certificados distintos. Hay que desinstalar, y eso borra los datos | Confirmado. `release.yml` y `build.gradle` ya usan una clave propia si existen los secretos `ANDROID_KEYSTORE_BASE64` y `ANDROID_KEYSTORE_PASSWORD`; falta que el propietario los cree (`docs/23`) | 🔴 Alta |
 | F15 | `AuditLogs` guarda preguntas, respuestas y fragmentos **sin cifrar** (`services/database/tables.dart:61`) | Confirmado por lectura | 🟡 Media |
-| D1 | macOS: sin publicar ni probar en el Mac de una persona. Los Mac con Intel no tienen app | El motor (`packages/vierordt_llm`) genera en la CI (`macos.yml`), solo en Apple Silicon y en el procesador: la GPU virtual de esas máquinas no puede con los pesos, así que Metal con un modelo entero está sin probar | 🟡 Media |
+| D1 | macOS: sin publicar ni probar en el Mac de una persona. Los Mac con Intel no tienen app | El motor (`packages/lili_llm`) genera en la CI (`macos.yml`), solo en Apple Silicon y en el procesador: la GPU virtual de esas máquinas no puede con los pesos, así que Metal con un modelo entero está sin probar | 🟡 Media |
 | V1 | **Sin verificar en un equipo real:** tarjetas gráficas (Vulkan y Metal), voz en Android y Windows, tarea larga en Android con la app en segundo plano, y Safari y Firefox | Requiere dispositivo | 🟡 Media |
 | V2 | Leer y crear imágenes solo se ha probado en la CI y en Linux, sin tarjeta gráfica | Requiere dispositivo | 🟡 Media |
 | A4 | Descarga cancelada al salir de la pantalla de modelos | No reproducido en el S22; la traza `[MODEL] … CANCELADA` dice quién la cancela | 🟢 Baja |
@@ -38,7 +38,7 @@
 | F4 | Obsoleto: TF-IDF retirado |
 | T4 | No aplica: `fllama` solo se compila para iOS |
 | F5, F6, F14, F16, F17, F20, T6 | Obsoletos: ONNX/MiniLM se retiró; los embeddings son multilingual-e5-small en GGUF (`services/embedding/`) |
-| D1 (Linux, Windows) | Motor `vierordt_llm`; Windows verificado por el usuario (v1.1.3) |
+| D1 (Linux, Windows) | Motor `lili_llm`; Windows verificado por el usuario (v1.1.3) |
 
 ---
 
@@ -244,7 +244,7 @@ Sin referencias externas: `home_screen.dart`, `widgets/simple_markdown.dart`; de
 ### 🔴 F12 · Ficheros de `jniLibs` — *REVERTIDO: el borrado rompe el arranque (confirmado por ejecución en dispositivo)*
 
 > ✅ **Actualización (nov-2026): `jniLibs/` retirado y verificado en un Samsung S22.**
-> Con el motor llama.cpp nuevo (`packages/vierordt_llm`) ningún código cargaba
+> Con el motor llama.cpp nuevo (`packages/lili_llm`) ningún código cargaba
 > esas librerías, y además sus nombres chocaban con las variantes de CPU que ahora
 > compila el proyecto. Se probó primero en dispositivo con un APK fuera de `main`
 > (arranca y responde) y solo después se subió. Lo de abajo queda como registro.
@@ -305,7 +305,7 @@ Depende de las entradas que declare el grafo del `.onnx` (aquí un puntero LFS).
 ~~`pubspec.yaml:4` = `1.1.0`; `conversations_screen.dart:44` = `v1.5`; `settings_screen.dart:201` = `v1.2`.~~
 **Corregido:** se introdujo una fuente única de verdad `kAppVersion` en
 `lib/app_version.dart` (alineada con `pubspec.yaml` = `1.1.0`). Los puntos visibles
-la consumen: `settings_screen.dart:203` (`'Vierordt v$kAppVersion (Offline)'`) y
+la consumen: `settings_screen.dart:203` (`'LILI v$kAppVersion (Offline)'`) y
 `conversations_screen.dart:57` (`'v$kAppVersion'`). Se retiró además la etiqueta
 estancada `'(v1.3 pendiente)'` de la lista de arquitectura. Los `v1.x` restantes en
 `lib/` son comentarios de historia de implementación (no visibles), no versiones de
@@ -386,7 +386,7 @@ de carrera, manejo de errores, pérdida de datos y corrupción de BD:
   (apuntando a un fichero inexistente, que la siguiente llamada maneja con
   `file.exists()`). Baja probabilidad; no altera datos clínicos. Observado, no
   corregido (evitar refactor de código que funciona).
-- **`.firebaserc` inerte:** el repo incluye `.firebaserc` (proyecto `vierordt`),
+- **`.firebaserc` inerte:** el repo incluye `.firebaserc` (proyecto `lili`),
   pero **no hay integración real de Firebase** (sin `firebase_core` ni otras deps
   en `pubspec.yaml`, sin `google-services.json`, `firebase.json` ni
   `firebase_options.dart`, sin uso en `lib/`). Es configuración huérfana; siendo

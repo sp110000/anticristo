@@ -3,7 +3,7 @@
 //
 // lib/services/voz/voz_web.dart
 //
-// Web: `globalThis.vierordt.leer/detener` (web/wllama_glue.js), que usa
+// Web: `globalThis.lili.leer/detener` (web/wllama_glue.js), que usa
 // speechSynthesis SOLO con voces `localService` (las de red mandarían el
 // texto a un servidor).
 
@@ -12,16 +12,16 @@ import 'dart:js_interop';
 
 import 'package:flutter/foundation.dart';
 
-@JS('vierordt.vozDisponible')
+@JS('lili.vozDisponible')
 external bool _vozDisponible();
 
-@JS('vierordt.leer')
+@JS('lili.leer')
 external void _leer(String texto);
 
-@JS('vierordt.detenerVoz')
+@JS('lili.detenerVoz')
 external void _detener();
 
-@JS('vierordt.hablando')
+@JS('lili.hablando')
 external bool _hablando();
 
 /// Texto que se está leyendo ahora (o `null`): el botón de la burbuja que lo

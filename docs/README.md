@@ -24,7 +24,7 @@
 | 13 | [Protocolo de validación RAG](13-protocolo-validacion-rag1.md) | Procedimiento de validación de la recuperación |
 | 14 | [Informe: timeout de generación](14-informe-timeout-generacion.md) | Causas T1–T4 con evidencia, instrumentación `[GEN]`, protocolo de reproducción |
 | 16 | [Motor web (wllama)](16-motor-web-wllama.md) | Contrato, memoria y lo que no está verificado |
-| 17 | [Plan Vierordt](17-plan-dropgguf.md) | Acoplamiento, defectos verificados de la ruta web, diseño e itinerario por fases |
+| 17 | [Plan LILI](17-plan-dropgguf.md) | Acoplamiento, defectos verificados de la ruta web, diseño e itinerario por fases |
 | 18 | [Despliegue web](18-despliegue-web.md) | Build, assets obligatorios, COOP/COEP, Cloudflare Pages y GitHub Pages |
 | 19 | [Visión](19-vision.md) | A dónde va el proyecto |
 | 21 | [Evaluación del RAG](21-evaluacion-rag.md) | Medidas de la búsqueda en documentos y cómo repetirlas |
@@ -34,7 +34,7 @@
 | 26 | [Usar el modelo de otro equipo](26-enlace-y-servidor.md) | Teléfono con PC y servidor propio: apagado, cómo probarlo y qué falta |
 | 27 | [Cuerpo](27-cuerpo.md) | Robots, autos, drones y planeadores: arquitectura, medidas y cómo encenderlo. Apagado |
 | 28 | [Seguridad](28-seguridad.md) | Revisión de seguridad: buscar, demostrar y arreglar fallos del código propio |
-| 29 | [Mudanza del dominio](29-mudanza-dominio.md) | De `anticristo.` a `intelligence.` |
+| 29 | [Mudanza del dominio](29-mudanza-dominio.md) | De las direcciones anteriores a `lili.` |
 | 30 | [Plan de Code](30-plan-code.md) | LILI Code frente a Codex y OpenCode: problemas, orden y cómo se cierra cada uno |
 | 31 | [Imágenes](31-imagenes.md) | Crear y retocar imágenes en el equipo: modelo elegido, motor, medidas y lo que falta |
 

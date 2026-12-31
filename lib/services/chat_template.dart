@@ -9,7 +9,7 @@
 //
 // Por qué: cada familia de modelos espera su propio formato de turnos. Con el
 // formato equivocado el modelo no distingue dónde termina su turno y divaga o
-// simula al usuario. Antes Vierordt asumía ChatML (Qwen) para todo.
+// simula al usuario. Antes LILI asumía ChatML (Qwen) para todo.
 
 import 'dart:convert';
 import 'dart:typed_data';

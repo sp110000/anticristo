@@ -18,8 +18,8 @@
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/storage/model_file_ref.dart';
-import 'package:vierordt/services/storage/model_store.dart';
+import 'package:lili/services/storage/model_file_ref.dart';
+import 'package:lili/services/storage/model_store.dart';
 
 /// Doble de [ModelStore] que registra lo que recibe. Simula un almacén por
 /// streaming: emite progreso por bloques y nunca ve los bytes.

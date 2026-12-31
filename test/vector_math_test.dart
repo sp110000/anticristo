@@ -5,7 +5,7 @@
 // Ejecutar con: dart test test/vector_math_test.dart
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/vector_math.dart';
+import 'package:lili/services/vector_math.dart';
 
 void main() {
   group('VectorMath.cosineSimilarity', () {

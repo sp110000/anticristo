@@ -2,7 +2,7 @@
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/code/line_diff.dart';
+import 'package:lili/services/code/line_diff.dart';
 
 void main() {
   test('sin cambios: todo igual', () {

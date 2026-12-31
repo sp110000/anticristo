@@ -8,9 +8,9 @@
 // no los de cada commit: sirve para comparar dos versiones, no como cifra absoluta.
 import 'dart:io';
 
-import 'package:vierordt/services/code/code_agent.dart';
-import 'package:vierordt/services/code/filtro_fuentes.dart';
-import 'package:vierordt/services/code/project_team.dart';
+import 'package:lili/services/code/code_agent.dart';
+import 'package:lili/services/code/filtro_fuentes.dart';
+import 'package:lili/services/code/project_team.dart';
 
 Future<void> main(List<String> args) async {
   final w = CodeWorkspace(limit: maxArchivosEscritorio);

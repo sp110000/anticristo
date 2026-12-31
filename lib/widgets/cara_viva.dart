@@ -8,7 +8,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'logo_intelligence.dart';
+import 'logo_lili.dart';
 
 class CaraViva extends StatefulWidget {
   const CaraViva(
@@ -81,5 +81,5 @@ class _CaraVivaState extends State<CaraViva> {
 
   @override
   Widget build(BuildContext context) =>
-      LogoIntelligence(size: widget.size, estado: _estado, codigo: widget.codigo, escritura: widget.escritura);
+      LogoLili(size: widget.size, estado: _estado, codigo: widget.codigo, escritura: widget.escritura);
 }

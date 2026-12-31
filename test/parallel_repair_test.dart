@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:test/test.dart';
-import 'package:vierordt/services/code/code_agent.dart';
-import 'package:vierordt/services/code/parallel_repair.dart';
-import 'package:vierordt/services/chat_template.dart';
-import 'package:vierordt/services/gguf_file.dart';
+import 'package:lili/services/code/code_agent.dart';
+import 'package:lili/services/code/parallel_repair.dart';
+import 'package:lili/services/chat_template.dart';
+import 'package:lili/services/gguf_file.dart';
 
 void main() {
   test('opciones acotadas a una sola expresión sin añadir declaraciones', () {

@@ -21,9 +21,9 @@ admite la familia Qwen-Image. Habría que medirlo antes.
 
 ## Cómo está hecho
 
-- `packages/vierordt_llm/src/imagen.h/.cpp`: interfaz C (`vimg_*`) sobre
+- `packages/lili_llm/src/imagen.h/.cpp`: interfaz C (`vimg_*`) sobre
   [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), en una
-  librería aparte, `vierordt_imagen`.
+  librería aparte, `lili_imagen`.
 - **Un solo ggml.** Usa el de llama.cpp, no el suyo: las mismas variantes de CPU y
   el mismo permiso de GPU que el chat. Pide nombres de tensor de 160 bytes, así que
   `GGML_MAX_NAME` se define para todo el árbol cuando se compila con imágenes.
@@ -31,7 +31,7 @@ admite la familia Qwen-Image. Habría que medirlo antes.
   un commit fijo; no se copia al repositorio porque son 140 MB de vocabularios.
 - ⚠️ ggml se prepara antes con `vllm_gpu_info()`. Si no, stable-diffusion.cpp
   carga todos los módulos que encuentre, también el de GPU sin permiso.
-- `packages/vierordt_llm/lib/imagen.dart`: `MotorImagen`, en su isolate.
+- `packages/lili_llm/lib/imagen.dart`: `MotorImagen`, en su isolate.
 - `lib/services/imagenes/`: descarga, reserva del modelo y conversión de píxeles.
 - Antes de dibujar se suelta el modelo del chat, y mientras dura nadie más lo usa.
 - No se guarda nada solo. Junto a cada imagen pone que está creada con IA.
@@ -52,11 +52,11 @@ español y salió lo pedido: un coche rojo, y al retocarlo el mismo coche en azu
 Para repetirlas:
 
 ```bash
-VLLM_IMAGENES=1 cmake -S packages/vierordt_llm/src -B build-img -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build-img --target vierordt_llm
+VLLM_IMAGENES=1 cmake -S packages/lili_llm/src -B build-img -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build-img --target lili_llm
 # Reúne en una carpeta las .so de build-img y build-img/bin, y los tres ficheros
 # del modelo con los nombres que lee la prueba.
-cd packages/vierordt_llm
+cd packages/lili_llm
 LILI_LLM_LIB=<carpeta>/liblili_llm.so LD_LIBRARY_PATH=<carpeta> \
   LILI_IMAGEN_DIR=<modelos> LILI_IMAGEN_LADO=256 flutter test test/imagen_e2e_test.dart
 ```

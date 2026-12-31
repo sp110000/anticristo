@@ -9,7 +9,7 @@
 // implementación distinta. La selecciona `engine_factory_web.dart`.
 //
 // La lógica específica de la versión de wllama vive en `web/wllama_glue.js`, que
-// expone `globalThis.vierordt`; aquí solo hay enlace `dart:js_interop`, a través
+// expone `globalThis.lili`; aquí solo hay enlace `dart:js_interop`, a través
 // de `storage/web_glue.dart`.
 //
 // ⚠️ **No verificado en navegador.** El puente se reescribió contra la API real
@@ -133,12 +133,12 @@ class WebLlamaEngine implements InferenceEngine {
     // Aborta de verdad: el puente mantiene un `AbortController` por generación.
     // Antes esto era un no-op y el WASM seguía quemando CPU hasta agotar
     // `max_tokens`, aunque el usuario ya hubiese salido del chat.
-    vierordtGlue?.stop();
+    liliGlue?.stop();
   }
 
   @override
   Future<void> releaseContext(double contextId) async {
-    final glue = vierordtGlue;
+    final glue = liliGlue;
     if (glue != null) await glue.unload().toDart;
     _loaded = false;
   }
@@ -149,7 +149,7 @@ class WebLlamaEngine implements InferenceEngine {
   /// Plantilla de chat Jinja incrustada en el GGUF cargado, o `null` si no la
   /// trae. La usará el `PromptBuilder` de la fase 2 para no asumir ChatML con
   /// cualquier modelo.
-  String? get chatTemplate => vierordtGlue?.chatTemplate();
+  String? get chatTemplate => liliGlue?.chatTemplate();
 
   /// En web la plantilla la expone wllama del modelo **ya cargado** (el
   /// fichero vive en OPFS y no se lee desde Dart); [path] no se usa.

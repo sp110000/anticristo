@@ -1,6 +1,6 @@
 import 'package:test/test.dart';
-import 'package:vierordt/services/code/accion_modelo.dart';
-import 'package:vierordt/services/code/injerto.dart';
+import 'package:lili/services/code/accion_modelo.dart';
+import 'package:lili/services/code/injerto.dart';
 
 const clase = '''
 const x = require('./x');

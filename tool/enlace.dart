@@ -14,14 +14,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:vierordt/services/chat_template.dart';
-import 'package:vierordt/services/engine/hilos.dart';
-import 'package:vierordt/services/enlace/cliente_enlace.dart';
-import 'package:vierordt/services/enlace/enlace.dart';
-import 'package:vierordt/services/enlace/servidor_enlace.dart';
-import 'package:vierordt/services/generation_coordinator.dart';
-import 'package:vierordt/services/plantilla_jinja.dart';
-import 'package:vierordt_llm/vierordt_llm.dart';
+import 'package:lili/services/chat_template.dart';
+import 'package:lili/services/engine/hilos.dart';
+import 'package:lili/services/enlace/cliente_enlace.dart';
+import 'package:lili/services/enlace/enlace.dart';
+import 'package:lili/services/enlace/servidor_enlace.dart';
+import 'package:lili/services/generation_coordinator.dart';
+import 'package:lili/services/plantilla_jinja.dart';
+import 'package:lili_llm/lili_llm.dart';
 
 const _pregunta = 'Escribe en Python una función que diga si un número es primo. Solo el código.';
 

@@ -4,13 +4,13 @@
 // lib/services/engine/llama_cpp_engine.dart
 //
 // Motor llama.cpp **actual** (Android, Linux, Windows) a través del paquete
-// `vierordt_llm` (interfaz C estable + FFI + isolate de trabajo). Sustituye a
+// `lili_llm` (interfaz C estable + FFI + isolate de trabajo). Sustituye a
 // `fllama` 0.0.1 (llama.cpp antiguo, sin `gemma3`), que queda solo para iOS.
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:logging/logging.dart';
-import 'package:vierordt_llm/vierordt_llm.dart';
+import 'package:lili_llm/lili_llm.dart';
 
 import '../chat_template.dart';
 import '../generation_coordinator.dart';
@@ -142,7 +142,7 @@ class LlamaCppEngine implements InferenceEngine {
     }
   }
 
-  /// Muestreo efectivo: los valores por defecto de Intelligence ([_sampling])
+  /// Muestreo efectivo: los valores por defecto de LILI ([_sampling])
   /// con lo que pida [options] encima. Público para tests y diagnóstico.
   static LlamaSampling samplingFor(GenerationOptions? options,
       {double? temperatura, int semilla = 0}) {

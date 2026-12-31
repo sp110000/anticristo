@@ -1,9 +1,9 @@
-// Git local de Intelligence Code: commits con archivos nuevos, mensaje y ramas.
+// Git local de LILI Code: commits con archivos nuevos, mensaje y ramas.
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/code/aislamiento.dart';
-import 'package:vierordt/services/code/git_local.dart';
+import 'package:lili/services/code/aislamiento.dart';
+import 'package:lili/services/code/git_local.dart';
 
 void main() {
   if (!Aislamiento.disponible) return;

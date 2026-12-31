@@ -8,7 +8,7 @@
 # biblioteca del motor. En el emulador, el PC es 10.0.2.2.
 set -euo pipefail
 apk=$1 modelo=$2 pc=${3:-10.0.2.2}
-espacio=com.example.vierordt_software_1 id=com.example.vierordt_software_1.enlace
+espacio=net.historiasclinicas.lili id=net.historiasclinicas.lili.enlace
 registro=$(mktemp) salida=$(mktemp)
 servidor=
 termina() {

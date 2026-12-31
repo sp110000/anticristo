@@ -3,7 +3,7 @@
 //
 // lib/services/diagnostico/diagnostico_navegador_web.dart
 //
-// Variante web: lee `globalThis.vierordt.diagnostico()` (web/wllama_glue.js).
+// Variante web: lee `globalThis.lili.diagnostico()` (web/wllama_glue.js).
 
 import 'dart:convert';
 import 'dart:js_interop';
@@ -13,24 +13,24 @@ import '../storage/web_glue.dart';
 const bool diagnosticoDisponible = true;
 
 Future<Map<String, dynamic>?> leerDiagnostico() async {
-  final glue = vierordtGlue;
+  final glue = liliGlue;
   if (glue == null) return null;
   final s = (await glue.diagnostico().toDart).toDart;
   return jsonDecode(s) as Map<String, dynamic>;
 }
 
 Future<Map<String, dynamic>?> probarEscritura(int mb) async {
-  final glue = vierordtGlue;
+  final glue = liliGlue;
   if (glue == null) return null;
   final s = (await glue.probarEscritura(mb).toDart).toDart;
   return jsonDecode(s) as Map<String, dynamic>;
 }
 
-void borrarErroresAnotados() => vierordtGlue?.borrarErrores();
+void borrarErroresAnotados() => liliGlue?.borrarErrores();
 
 /// Anota [mensaje] en «Últimos errores» del diagnóstico.
 void anotarEnNavegador(String contexto, String mensaje) {
   try {
-    vierordtGlue?.anotar(contexto, mensaje);
+    liliGlue?.anotar(contexto, mensaje);
   } catch (_) {}
 }

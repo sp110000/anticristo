@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.example.vierordt_software_1">
+    package="net.historiasclinicas.lili">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Para que una tarea o una descarga siga al salir de la app o apagar la
@@ -10,11 +10,9 @@
     <!-- Para Android 13+ -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- Etiqueta visible de la app. El `applicationId` / `namespace` de
-         build.gradle NO se renombra a propósito: es la identidad de la app en
-         el dispositivo, y cambiarlo convertiría una actualización en una
-         instalación nueva, dejando inaccesibles la base de datos, los modelos
-         por sideload y los PDFs ya importados. -->
+    <!-- El identificador (build.gradle) es la identidad de la app en el
+         teléfono: si cambia, Android instala otra app sin los datos de esta.
+         Cambió por última vez en la 1.26.1. -->
     <application
         android:label="${nombreApp}"
         android:name="${applicationName}"

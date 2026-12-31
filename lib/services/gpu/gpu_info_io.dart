@@ -4,9 +4,9 @@
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:vierordt_llm/vierordt_llm.dart';
+import 'package:lili_llm/lili_llm.dart';
 
-/// Donde el motor es `vierordt_llm` (todo menos iOS).
+/// Donde el motor es `lili_llm` (todo menos iOS).
 bool gpuSupported() => !Platform.isIOS;
 
 /// Metal viene con el sistema y es donde se desarrolla llama.cpp: activada de fábrica.

@@ -2,7 +2,7 @@
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/voz/texto_plano.dart';
+import 'package:lili/services/voz/texto_plano.dart';
 
 void main() {
   test('quita el Markdown antes de leer', () {

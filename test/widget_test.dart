@@ -2,7 +2,7 @@
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 //
 // test/widget_test.dart
-// Batería de tests de widget para Vierordt (offline).
+// Batería de tests de widget para LILI (offline).
 //
 // Requiere que el backend nativo de `sqlite3` (vía drift/NativeDatabase) esté
 // disponible en el entorno de ejecución (normal en escritorio/CI con red).
@@ -19,18 +19,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:provider/provider.dart';
-import 'package:vierordt/screens/knowledge_screen.dart';
-import 'package:vierordt/main.dart';
-import 'package:vierordt/widgets/logo_intelligence.dart';
-import 'package:vierordt/models/source_citation.dart';
-import 'package:vierordt/screens/documento_screen.dart';
-import 'package:vierordt/services/database_service.dart';
-import 'package:vierordt/services/rag_service.dart';
-import 'package:vierordt/app_state.dart';
-import 'package:vierordt/widgets/message_bubble.dart';
-import 'package:vierordt/models/knowledge_chunk.dart';
-import 'package:vierordt/screens/model_management_screen.dart';
-import 'package:vierordt/services/import/document_importer.dart';
+import 'package:lili/screens/knowledge_screen.dart';
+import 'package:lili/main.dart';
+import 'package:lili/widgets/logo_lili.dart';
+import 'package:lili/models/source_citation.dart';
+import 'package:lili/screens/documento_screen.dart';
+import 'package:lili/services/database_service.dart';
+import 'package:lili/services/rag_service.dart';
+import 'package:lili/app_state.dart';
+import 'package:lili/widgets/message_bubble.dart';
+import 'package:lili/models/knowledge_chunk.dart';
+import 'package:lili/screens/model_management_screen.dart';
+import 'package:lili/services/import/document_importer.dart';
 
 class _SinEscritura extends AppState {
   @override
@@ -49,7 +49,7 @@ void main() {
     // lanza `MissingPluginException`, que impedía siquiera abrir la BD. Se
     // resuelve a un directorio temporal, así los tests son herméticos y no
     // tocan datos reales.
-    tempDir = await Directory.systemTemp.createTemp('vierordt_test_');
+    tempDir = await Directory.systemTemp.createTemp('lili_test_');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('plugins.flutter.io/path_provider'),
       (call) async => tempDir.path,
@@ -82,7 +82,7 @@ void main() {
   Future<void> launchApp(WidgetTester tester) async {
     AppState.testMode = true;
     await tester.runAsync(() async {
-      runApp(VierordtApp(databaseService: DatabaseService.instance));
+      runApp(LiliApp(databaseService: DatabaseService.instance));
     });
     await tester.pumpAndSettle();
   }
@@ -257,7 +257,7 @@ void main() {
   testWidgets('V1 - App arranca y muestra pantalla principal', (tester) async {
     await launchApp(tester);
     expect(find.text('LILI'), findsOneWidget);
-    expect(find.byType(LogoIntelligence), findsOneWidget);
+    expect(find.byType(LogoLili), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
   });
 
@@ -271,7 +271,7 @@ void main() {
       await t.tap(find.byTooltip('Abrir menú'));
       await t.pumpAndSettle();
       expect(find.text('Centro de tareas'), findsOneWidget);
-      expect(find.descendant(of: find.byType(Drawer), matching: find.byType(LogoIntelligence)), findsNWidgets(2));
+      expect(find.descendant(of: find.byType(Drawer), matching: find.byType(LogoLili)), findsNWidgets(2));
       await t.tap(find.text(opcion).first);
       await t.pumpAndSettle();
       expect(find.byType(Drawer), findsNothing);
@@ -289,7 +289,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(TextField), findsOneWidget);
-    expect(find.byType(LogoIntelligence), findsNothing);
+    expect(find.byType(LogoLili), findsNothing);
 
     await tester.tap(find.byIcon(Icons.arrow_back_ios_rounded));
     await tester.pumpAndSettle();

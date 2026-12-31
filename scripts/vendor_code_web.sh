@@ -24,7 +24,7 @@ for pkg in fflate quickjs-emscripten-core @jitl/quickjs-singlefile-cjs-release-s
   find "node_modules/$pkg" -maxdepth 1 -iname 'license*' | sort | xargs -r cat
 done > ../../web/code-licenses.txt
 
-# La MISMA suite para la VM nativa (packages/anticristo_js), como texto de Dart.
+# La MISMA suite para la VM nativa (packages/lili_js), como texto de Dart.
 {
   echo '// GENERADO por scripts/vendor_code_web.sh desde tool/code_web/suite.js.'
   echo '// No lo edites a mano.'

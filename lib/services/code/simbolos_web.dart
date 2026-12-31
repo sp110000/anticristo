@@ -1,6 +1,6 @@
 import 'dart:js_interop';
 
-@JS('intelligenceSymbols')
+@JS('liliSymbols')
 external JSPromise<JSString> _analizar(JSString ruta, JSString texto);
 
 bool admiteSintaxis(String ruta) =>

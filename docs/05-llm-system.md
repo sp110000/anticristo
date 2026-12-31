@@ -23,8 +23,8 @@ Lo que solo tiene `LlamaCppEngine`: varias respuestas a la vez (`VariasRespuesta
 gramáticas que cambian durante la respuesta y el formato de herramientas propio de cada
 modelo (`ConversacionNativa`).
 
-Dart solo conoce `packages/vierordt_llm/src/vierordt_llm.h`. Cómo se actualiza llama.cpp:
-`packages/vierordt_llm/README.md`.
+Dart solo conoce `packages/lili_llm/src/lili_llm.h`. Cómo se actualiza llama.cpp:
+`packages/lili_llm/README.md`.
 
 ## De dónde sale un modelo
 

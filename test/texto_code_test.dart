@@ -7,20 +7,20 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/code/accion_modelo.dart';
-import 'package:vierordt/services/code/code_agent.dart';
-import 'package:vierordt/services/code/context_policy.dart';
-import 'package:vierordt/services/code/copia_guardada.dart';
-import 'package:vierordt/services/code/guardado.dart';
-import 'package:vierordt/services/code/memory_repo.dart';
-import 'package:vierordt/services/code/parche.dart';
-import 'package:vierordt/services/code/repository.dart';
-import 'package:vierordt/services/code/tarea_code.dart';
-import 'package:vierordt/services/code/texto/diferencias.dart';
-import 'package:vierordt/services/code/texto/difusa.dart';
-import 'package:vierordt/services/code/texto/edicion.dart';
-import 'package:vierordt/services/code/texto/fusion.dart';
-import 'package:vierordt/services/code/texto/parche_codex.dart';
+import 'package:lili/services/code/accion_modelo.dart';
+import 'package:lili/services/code/code_agent.dart';
+import 'package:lili/services/code/context_policy.dart';
+import 'package:lili/services/code/copia_guardada.dart';
+import 'package:lili/services/code/guardado.dart';
+import 'package:lili/services/code/memory_repo.dart';
+import 'package:lili/services/code/parche.dart';
+import 'package:lili/services/code/repository.dart';
+import 'package:lili/services/code/tarea_code.dart';
+import 'package:lili/services/code/texto/diferencias.dart';
+import 'package:lili/services/code/texto/difusa.dart';
+import 'package:lili/services/code/texto/edicion.dart';
+import 'package:lili/services/code/texto/fusion.dart';
+import 'package:lili/services/code/texto/parche_codex.dart';
 
 List<String> rehacer(List<String> a, List<String> b, List<Tramo> l) {
   final out = <String>[];

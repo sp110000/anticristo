@@ -11,7 +11,7 @@ include: package:flutter_lints/flutter.yaml
 
 analyzer:
   exclude:
-    - packages/anticristo_cuerpo/**
+    - packages/lili_cuerpo/**
 
 
 linter:

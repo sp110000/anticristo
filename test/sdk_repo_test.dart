@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/code/repository.dart';
+import 'package:lili/services/code/repository.dart';
 
 void main() {
   if (Platform.environment['LILI_BWRAP_TEST'] != '1') return;

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 //
-// [CreadorImagenes] nativo: `MotorImagen` de `vierordt_llm`. Dibujar ocupa la
+// [CreadorImagenes] nativo: `MotorImagen` de `lili_llm`. Dibujar ocupa la
 // memoria del modelo del chat, así que antes se suelta ese, y mientras dura
 // nadie más puede cargarlo.
 
@@ -9,7 +9,7 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:vierordt_llm/imagen.dart';
+import 'package:lili_llm/imagen.dart';
 
 import '../model_downloader.dart';
 import '../model_manager.dart';

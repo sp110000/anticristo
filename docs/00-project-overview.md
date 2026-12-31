@@ -26,14 +26,14 @@ simulador (`27`).
 | Pieza | Tecnología |
 |---|---|
 | Interfaz y estado | Flutter 3.38.10, Material 3, `provider` |
-| Motor en Android, Windows, Linux y macOS | llama.cpp, dentro de `packages/vierordt_llm` |
+| Motor en Android, Windows, Linux y macOS | llama.cpp, dentro de `packages/lili_llm` |
 | Motor web | wllama (llama.cpp en WebAssembly), `web/wllama/` |
 | Motor iOS | `fllama`, copiado en `third_party/fllama` |
 | Base de datos | Drift sobre SQLite, con búsqueda FTS5 |
 | Búsqueda por significado | multilingual-e5-small o EmbeddingGemma, en GGUF y con el mismo motor |
 | Leer imágenes | PaddleOCR-VL en GGUF, opcional; si no, ML Kit en Android e iOS y Tesseract en la web |
 | Crear imágenes | stable-diffusion.cpp sobre el mismo ggml |
-| JavaScript aislado | QuickJS (`packages/anticristo_js`) |
+| JavaScript aislado | QuickJS (`packages/lili_js`) |
 
 Las versiones exactas están en `pubspec.lock`, que se versiona.
 

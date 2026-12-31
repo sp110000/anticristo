@@ -7,7 +7,7 @@
 // Android: SOLO voces que no requieren red (`network_required` = 0); si no
 // hay ninguna, no se lee. Windows: voces de Windows (WinRT), locales.
 // Linux y macOS: sin lectura (flutter_tts no tiene implementación en Linux y
-// macOS no tiene motor de Vierordt).
+// macOS no tiene motor de LILI).
 
 import 'dart:io';
 

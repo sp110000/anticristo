@@ -10,8 +10,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/services/documentos/pdf_imagenes.dart';
-import 'package:vierordt/services/documentos/procesador_documentos.dart';
+import 'package:lili/services/documentos/pdf_imagenes.dart';
+import 'package:lili/services/documentos/procesador_documentos.dart';
 
 String _junto(String s) => s.replaceAll(RegExp(r'\s'), '');
 

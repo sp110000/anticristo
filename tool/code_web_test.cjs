@@ -8,10 +8,10 @@ const {execFileSync} = require('node:child_process');
    const page=await browser.newPage({viewport:{width:390,height:840}});
    page.on('pageerror',e=>console.error(e));
    await page.goto('http://127.0.0.1:8188/');
-   await page.waitForFunction(()=>!!window.anticristoWorkspace);
-   const tmp=fs.mkdtempSync('/tmp/intelligence-zip-');
+   await page.waitForFunction(()=>!!window.liliWorkspace);
+   const tmp=fs.mkdtempSync('/tmp/lili-zip-');
    try {
-     execFileSync('git',['archive','--format=zip','--prefix=anticristo/','-o',tmp+'/repo.zip','HEAD']);
+     execFileSync('git',['archive','--format=zip','--prefix=lili/','-o',tmp+'/repo.zip','HEAD']);
      execFileSync('python3',['-c',`import zipfile,sys
 with zipfile.ZipFile(sys.argv[1],'w',allowZip64=True) as z:
  z.writestr('repo/modelo.gguf',bytes(70*1024*1024))
@@ -20,7 +20,7 @@ with zipfile.ZipFile(sys.argv[1],'w',allowZip64=True) as z:
      for(const name of ['repo','pesado']){
        const choice=page.waitForEvent('filechooser');
        const loaded=page.evaluate(async()=>{
-         const s=await window.intelligenceFiles('zip');
+         const s=await window.liliFiles('zip');
          const index=s.rows.findIndex(([path])=>path==='lib/main.dart');
          return [s.rows.length,new TextDecoder().decode(await s.read(index)).includes('main(')];
        });
@@ -70,7 +70,7 @@ with zipfile.ZipFile(sys.argv[1],'w',allowZip64=True) as z:
      await p.close();
    } finally {fs.rmSync(tmp,{recursive:true,force:true});}
    const map = (file,src)=>page.evaluate(async ([f,s])=>
-     JSON.parse(await window.intelligenceSymbols(f,s)),[file,src]);
+     JSON.parse(await window.liliSymbols(f,s)),[file,src]);
    for(const [file,src] of [
      ['a.js','// function fake() {}\nfunction real() {}'],
      ['a.jsx','const real = <b/>;'],['a.ts','interface real {}'],
@@ -86,7 +86,7 @@ with zipfile.ZipFile(sys.argv[1],'w',allowZip64=True) as z:
    assert((await map('a.js','function broken( {')).items.length>0);
    console.log('Tree-sitter LSP OK');
    const run=files=>page.evaluate(async data=>JSON.parse(
-      await window.anticristoWorkspace.test(JSON.stringify(data))),files);
+      await window.liliWorkspace.test(JSON.stringify(data))),files);
    const sample={'lib/add.js':'module.exports=(a,b)=>a-b;',
     'lib/add.test.js':"require('node:assert/strict').strictEqual(require('./add')(1,2),3)"};
    const bad=await run(sample);
@@ -99,7 +99,7 @@ with zipfile.ZipFile(sys.argv[1],'w',allowZip64=True) as z:
    assert(!(await run({'bad.test.js':'while(true){}'})).passed);
    for(const patch of [true,false]){
      const file=page.waitForEvent('download');
-     await page.evaluate(p=>window.anticristoWorkspace.download(JSON.stringify({'lib/add.js':['a-b','a+b']}),p),patch);
+     await page.evaluate(p=>window.liliWorkspace.download(JSON.stringify({'lib/add.js':['a-b','a+b']}),p),patch);
      const path=await (await file).path();
      if(patch){
        const cwd=fs.mkdtempSync('/tmp/patch-');

@@ -25,7 +25,7 @@ flutter test
 | La búsqueda en documentos | `test/rag_eval/` antes y después (`21`) |
 | `web/wllama_glue.js`, `web/wllama/` | `bash scripts/e2e_web.sh` |
 | Algo de la web | Compilar con `scripts/build_web.sh` y abrirlo **también en debug** |
-| `packages/vierordt_llm/src/` | Sus pruebas con un modelo real (`README.md` del paquete) |
+| `packages/lili_llm/src/` | Sus pruebas con un modelo real (`README.md` del paquete) |
 | Un lenguaje de Code | Su caso en `test/lenguajes_test.dart` |
 
 ## Pruebas

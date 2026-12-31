@@ -9,8 +9,8 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/services/database/database.dart';
-import 'package:vierordt/services/database_service.dart';
+import 'package:lili/services/database/database.dart';
+import 'package:lili/services/database_service.dart';
 
 void main() {
   late Directory tmp;

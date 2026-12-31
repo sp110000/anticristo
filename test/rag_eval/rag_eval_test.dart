@@ -16,11 +16,11 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/models/knowledge_chunk.dart';
-import 'package:vierordt/services/database/database.dart';
-import 'package:vierordt/services/database_service.dart';
-import 'package:vierordt/services/documentos/procesador_documentos.dart';
-import 'package:vierordt/services/rag_service.dart';
+import 'package:lili/models/knowledge_chunk.dart';
+import 'package:lili/services/database/database.dart';
+import 'package:lili/services/database_service.dart';
+import 'package:lili/services/documentos/procesador_documentos.dart';
+import 'package:lili/services/rag_service.dart';
 
 import 'motores_prueba.dart';
 

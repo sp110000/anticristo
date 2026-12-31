@@ -2,7 +2,7 @@
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/ranking_util.dart';
+import 'package:lili/services/ranking_util.dart';
 
 class _Item {
   final String id;

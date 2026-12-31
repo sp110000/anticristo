@@ -5,7 +5,7 @@
 
 import 'dart:convert';
 
-import 'package:anticristo_js/anticristo_js.dart';
+import 'package:lili_js/lili_js.dart';
 
 import 'code_agent.dart';
 import 'js_local.dart';

@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:vierordt/services/code/code_agent.dart';
-import 'package:vierordt/services/prompt_builder.dart';
+import 'package:lili/services/code/code_agent.dart';
+import 'package:lili/services/prompt_builder.dart';
 
 /// Single-edit benchmark. Never execute model output or reveal the oracle.
 Future<void> main(List<String> args) async {

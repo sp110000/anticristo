@@ -4,7 +4,7 @@
 #
 # scripts/csp_web.py <build/web/index.html>
 #
-# Mete la Content-Security-Policy de Vierordt web en index.html (GitHub Pages
+# Mete la Content-Security-Policy de LILI web en index.html (GitHub Pages
 # no permite cabeceras). Los <script> en línea de index.html se autorizan por
 # su hash SHA-256, calculado aquí sobre el HTML ya compilado: si cambias uno,
 # no hay que tocar nada más.

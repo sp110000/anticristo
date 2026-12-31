@@ -1,10 +1,10 @@
 // Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/services/code/filtro_fuentes.dart';
-import 'package:vierordt/services/seguridad/auditor.dart';
-import 'package:vierordt/services/seguridad/hallazgo.dart';
-import 'package:vierordt/services/seguridad/secretos.dart';
+import 'package:lili/services/code/filtro_fuentes.dart';
+import 'package:lili/services/seguridad/auditor.dart';
+import 'package:lili/services/seguridad/hallazgo.dart';
+import 'package:lili/services/seguridad/secretos.dart';
 
 void main() {
   List<Hallazgo> en(String texto) =>

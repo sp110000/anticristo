@@ -6,9 +6,9 @@ import 'dart:io';
 import 'dart:typed_data' show Endian;
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/code/ejecucion.dart';
-import 'package:vierordt/services/code/lanzador_io.dart';
-import 'package:vierordt/services/code/memory_repo.dart';
+import 'package:lili/services/code/ejecucion.dart';
+import 'package:lili/services/code/lanzador_io.dart';
+import 'package:lili/services/code/memory_repo.dart';
 
 void main() {
   if (!Lanzador.disponible) return;

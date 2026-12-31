@@ -2,7 +2,7 @@
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 //
 // lib/screens/conversations_screen.dart
-import '../widgets/logo_intelligence.dart';
+import '../widgets/logo_lili.dart';
 import '../widgets/icono_lili.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';

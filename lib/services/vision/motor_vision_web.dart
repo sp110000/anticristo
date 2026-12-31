@@ -10,7 +10,7 @@ import '../storage/web_glue.dart';
 import 'vision_model.dart';
 
 MotorVision? crearMotorVision() =>
-    vierordtGlue == null ? null : MotorVisionWeb();
+    liliGlue == null ? null : MotorVisionWeb();
 
 class MotorVisionWeb implements MotorVision {
   @override

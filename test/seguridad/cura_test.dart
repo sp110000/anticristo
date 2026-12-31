@@ -3,8 +3,8 @@
 
 // Arreglos que escribe el código: el texto exacto, y cuándo no se atreve.
 import 'package:test/test.dart';
-import 'package:vierordt/services/seguridad/auditor.dart';
-import 'package:vierordt/services/seguridad/cura.dart';
+import 'package:lili/services/seguridad/auditor.dart';
+import 'package:lili/services/seguridad/cura.dart';
 
 /// Arregla el primer hallazgo de [codigo]; `null` si no propone nada.
 String? cura(String codigo, {String ruta = 'a.py', String? regla}) {

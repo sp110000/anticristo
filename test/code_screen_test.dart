@@ -7,10 +7,10 @@ import 'dart:io';
 import 'package:file_picker/src/platform/file_picker_platform_interface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/screens/code_screen.dart';
-import 'package:vierordt/services/code/repository.dart';
-import 'package:vierordt/services/model_manager.dart';
-import 'package:vierordt/services/uso_modelo.dart';
+import 'package:lili/screens/code_screen.dart';
+import 'package:lili/services/code/repository.dart';
+import 'package:lili/services/model_manager.dart';
+import 'package:lili/services/uso_modelo.dart';
 
 class _Selector extends FilePickerPlatform {
   _Selector(this.rutas);

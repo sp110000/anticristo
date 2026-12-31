@@ -42,7 +42,7 @@ import 'storage/model_store_factory.dart';
 ///
 /// Hoy hay un único modelo activo. Antes eran cuatro roles clínicos
 /// (`diagnostico`, `tratamiento`, `protocolo`), elegidos por palabras clave
-/// médicas: una taxonomía que Vierordt no tiene, y que además no podía
+/// médicas: una taxonomía que LILI no tiene, y que además no podía
 /// representar un modelo aportado por el usuario (el enum es cerrado).
 ///
 /// FUTURO (fase 2, `docs/17-plan-dropgguf.md` §5.1): este enum se sustituye por
@@ -374,7 +374,7 @@ class ModelManager extends ChangeNotifier {
   /// Solo se pide si está: `scripts/build_web.sh` lo activa cuando existe ese
   /// fichero. Pedirlo siempre daba un 404 en cada visita a la web publicada.
   static const bool _webModeloServido =
-      bool.fromEnvironment('ANTICRISTO_MODELO_WEB', defaultValue: kDebugMode);
+      bool.fromEnvironment('LILI_MODELO_WEB', defaultValue: kDebugMode);
 
   // --- Configuración de modelos ---
   //
@@ -392,7 +392,7 @@ class ModelManager extends ChangeNotifier {
       // están afinados para Qwen (ver LLMEngine). Modelo ligero (~1 GB en
       // Q4_K_M): apto para gama media (p. ej. Samsung A24), a diferencia de
       // Phi-3 Mini (3.8B) que saturaba la memoria. Es solo el modelo POR DEFECTO
-      // para quien no aporte uno propio; el uso primario de Vierordt es cargar
+      // para quien no aporte uno propio; el uso primario de LILI es cargar
       // el `.gguf` que trae el usuario.
       url:
           'https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf',
@@ -536,7 +536,7 @@ class ModelManager extends ChangeNotifier {
   // --- Catálogo de modelos ---
 
   /// URL del manifiesto remoto del catálogo (JSON, mismo formato que
-  /// `catalog/models.json`). Vierordt web se publica en su propio subdominio
+  /// `catalog/models.json`). LILI web se publica en su propio subdominio
   /// (`.github/workflows/pages.yml` de este repo, en cada push a main). Para
   /// actualizar el catálogo sin publicar una versión nueva de la app: edita
   /// `catalog/models.json`, sube `version` y haz push. Las versiones ≤ 1.3.3

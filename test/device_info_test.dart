@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/services/engine/hilos.dart';
-import 'package:vierordt/services/platform/device_info_io.dart';
+import 'package:lili/services/engine/hilos.dart';
+import 'package:lili/services/platform/device_info_io.dart';
 
 void main() {
   test('hilos: los núcleos rápidos, nunca más de los que hay', () {

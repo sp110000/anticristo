@@ -4,7 +4,7 @@
 // lib/services/code/js_local.dart
 //
 // Pruebas de JavaScript en una VM QuickJS aislada: WebAssembly en el navegador
-// y nativa (packages/anticristo_js) en Android, Linux y Windows.
+// y nativa (packages/lili_js) en Android, Linux y Windows.
 
 import 'dart:convert';
 

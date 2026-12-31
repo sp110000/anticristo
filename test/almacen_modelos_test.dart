@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:vierordt/services/storage/io_model_store.dart';
+import 'package:lili/services/storage/io_model_store.dart';
 
 /// Un archivo solo cuenta como modelo si pesa lo esperado y empieza por «GGUF».
 void main() {

@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:vierordt/services/model_manager.dart';
-import 'package:vierordt/widgets/primeros_pasos.dart';
+import 'package:lili/services/model_manager.dart';
+import 'package:lili/widgets/primeros_pasos.dart';
 
 /// Al abrir la app por primera vez no se descarga nada: lo decide la persona.
 void main() {

@@ -3,12 +3,12 @@
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/code/aclaraciones.dart';
-import 'package:vierordt/services/code/aislamiento.dart';
-import 'package:vierordt/services/code/casos.dart';
-import 'package:vierordt/services/code/js_local.dart';
-import 'package:vierordt/services/code/code_agent.dart';
-import 'package:vierordt/services/code/repository.dart';
+import 'package:lili/services/code/aclaraciones.dart';
+import 'package:lili/services/code/aislamiento.dart';
+import 'package:lili/services/code/casos.dart';
+import 'package:lili/services/code/js_local.dart';
+import 'package:lili/services/code/code_agent.dart';
+import 'package:lili/services/code/repository.dart';
 
 const _base = 'caso: suma dos\nusa:\nllama: suma(2, 3)\nda: 5\n'
     'caso: este está mal\nusa:\nllama: suma(2, 2)\nda: 5\n'

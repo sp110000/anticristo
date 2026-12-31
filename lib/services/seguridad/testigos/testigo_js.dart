@@ -132,7 +132,7 @@ test('testigo', async () => {
     for (const f of a) if (typeof f === 'function' && !esU(f)) llamar(f);
     return U('');
   }
-  const esU = (f) => { try { return f.anticristo_ !== undefined; } catch (_) { return false; } };
+  const esU = (f) => { try { return f.lili_ !== undefined; } catch (_) { return false; } };
 
   function llamar(f) {
     if (hondo > 3) return;

@@ -42,7 +42,7 @@ jobs:
       - run: flutter analyze
       - name: QuickJS para las pruebas del agente en memoria
         run: |
-          cmake -S packages/anticristo_js/src -B /tmp/js -DCMAKE_BUILD_TYPE=Release
+          cmake -S packages/lili_js/src -B /tmp/js -DCMAKE_BUILD_TYPE=Release
           cmake --build /tmp/js -j 3
           test -s /tmp/js/liblili_js.so
       - run: flutter test
@@ -94,7 +94,7 @@ jobs:
       - name: Prueba e2e del motor web
         run: bash scripts/e2e_web.sh
 
-  anticristo-linux:
+  lili-linux:
     name: LILI Code (Bubblewrap + unittest)
     runs-on: ubuntu-22.04
     timeout-minutes: 12
@@ -119,7 +119,7 @@ jobs:
       - run: python3 -m unittest discover -s tool -p '*_test.py'
       - name: VM de JavaScript nativa
         run: |
-          cmake -S packages/anticristo_js/src -B /tmp/js -DCMAKE_BUILD_TYPE=Release
+          cmake -S packages/lili_js/src -B /tmp/js -DCMAKE_BUILD_TYPE=Release
           cmake --build /tmp/js -j 3
       - name: Paquetes de C# para probar sin red
         run: |
@@ -142,7 +142,7 @@ jobs:
           LILI_JS_LIB: /tmp/js/liblili_js.so
 
   agent-gguf:
-    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'feat/anticristo-')
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'feat/lili-')
     strategy:
       fail-fast: false
       matrix:

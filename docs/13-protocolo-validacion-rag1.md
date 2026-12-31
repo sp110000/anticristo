@@ -14,8 +14,8 @@
 
 ```bash
 git fetch origin
-git checkout claude/vierordt-architecture-analysis-s8rw99
-git pull origin claude/vierordt-architecture-analysis-s8rw99
+git checkout claude/lili-architecture-analysis-s8rw99
+git pull origin claude/lili-architecture-analysis-s8rw99
 ```
 
 ## 2. Materializar los assets grandes (ONNX / librerías nativas)
@@ -36,7 +36,7 @@ flutter pub get
 flutter devices                 # confirma que el teléfono aparece
 flutter run --debug             # deja esta terminal abierta: aquí salen los logs [PIPE]
 ```
-> Alternativa para capturar a fichero: `flutter run --debug 2>&1 | tee vierordt.log`
+> Alternativa para capturar a fichero: `flutter run --debug 2>&1 | tee lili.log`
 
 ## 4. PDF a importar
 

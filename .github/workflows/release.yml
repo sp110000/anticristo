@@ -66,8 +66,8 @@ jobs:
             exit 0
           fi
           umask 077
-          printf '%s' "$ALMACEN" | base64 -d > android/anticristo.jks
-          printf 'storeFile=anticristo.jks\nstorePassword=%s\nkeyAlias=anticristo\nkeyPassword=%s\n' \
+          printf '%s' "$ALMACEN" | base64 -d > android/lili.jks
+          printf 'storeFile=lili.jks\nstorePassword=%s\nkeyAlias=lili\nkeyPassword=%s\n' \
             "$CLAVE" "$CLAVE" > android/key.properties
       - run: flutter build apk --release --target-platform android-arm64
         env:
@@ -99,7 +99,7 @@ jobs:
       - run: flutter build linux --release
         env:
           VLLM_VULKAN: '1' # módulo ggml-vulkan (opcional en ejecución)
-          VLLM_IMAGENES: '1' # vierordt_imagen: crear imágenes (docs/31)
+          VLLM_IMAGENES: '1' # lili_imagen: crear imágenes (docs/31)
       - name: El enlace con otros equipos sigue apagado (docs/26)
         run: |
           if grep -qa "enlace/emparejar" build/linux/x64/release/bundle/lib/libapp.so; then
@@ -162,7 +162,7 @@ jobs:
       - name: Build Windows
         env:
           VLLM_VULKAN: '1' # módulo ggml-vulkan (se usa solo si el usuario activa la GPU)
-          VLLM_IMAGENES: '1' # vierordt_imagen: crear imágenes (docs/31)
+          VLLM_IMAGENES: '1' # lili_imagen: crear imágenes (docs/31)
           VLLM_EP_BASE: 'C:/vk' # rutas cortas para vulkan-shaders-gen (MAX_PATH)
           CMAKE_POLICY_VERSION_MINIMUM: '3.5' # pdfx/pdfium con CMake 4
         run: flutter build windows --release

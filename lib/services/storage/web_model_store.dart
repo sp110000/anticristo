@@ -21,7 +21,7 @@
 //
 // Escribir un almacén paralelo sería más código, más frágil y sin ninguna ventaja
 // (ver `docs/17-plan-dropgguf.md` §5.3). Este fichero es, por tanto, una fachada
-// Dart delgada sobre `globalThis.vierordt` (`web/wllama_glue.js`).
+// Dart delgada sobre `globalThis.lili` (`web/wllama_glue.js`).
 //
 // Lo que esta implementación **no** hace, deliberadamente: descargar modelos por
 // URL con progreso y reanudación (`download`). En web ese papel lo cubre wllama
@@ -93,7 +93,7 @@ class WebModelStore implements ModelStore {
 
   @override
   Future<List<StoredModel>> listStored() async {
-    final glue = vierordtGlue;
+    final glue = liliGlue;
     // Sin el puente cargado no hay error que reportar: simplemente no hay
     // modelos que auto-detectar, y el usuario podrá aportar uno.
     if (glue == null) return const [];

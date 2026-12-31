@@ -1,4 +1,4 @@
-# Genera los modelos auxiliares que Vierordt descarga bajo demanda y los publica
+# Genera los modelos auxiliares que LILI descarga bajo demanda y los publica
 # en la release `modelos` (no es una versión de la app).
 #
 #   multilingual-e5-small-q5_0.gguf  embeddings de la búsqueda por significado
@@ -12,7 +12,7 @@
 # La conversión no es reproducible byte a byte (depende de las versiones de
 # torch/transformers), así que el SHA-256 no se fija aquí: se imprime en el log
 # y en la release. Tras publicar, descarga el fichero, pasa
-# packages/vierordt_llm/test/embed_e2e_test.dart con él y copia su SHA-256 a
+# packages/lili_llm/test/embed_e2e_test.dart con él y copia su SHA-256 a
 # lib/services/embedding/embedding_model.dart. La app verifica ese SHA al
 # descargar: volver a ejecutar este workflow sin actualizarlo rompe la descarga.
 name: Modelos
@@ -36,7 +36,7 @@ jobs:
         run: |
           pip install -q --index-url https://download.pytorch.org/whl/cpu torch
           pip install -q numpy sentencepiece transformers safetensors protobuf
-          pip install -q -e packages/vierordt_llm/src/llama.cpp/gguf-py
+          pip install -q -e packages/lili_llm/src/llama.cpp/gguf-py
       - name: Descargar intfloat/multilingual-e5-small
         run: |
           mkdir -p e5/1_Pooling
@@ -50,8 +50,8 @@ jobs:
           python -c "import json;p='e5/config.json';c=json.load(open(p));c['architectures']=['XLMRobertaModel'];c.pop('pad_token_id',None);json.dump(c,open(p,'w'),indent=1)"
       - name: Convertir y cuantizar
         run: |
-          python packages/vierordt_llm/src/llama.cpp/convert_hf_to_gguf.py e5 --outtype f16 --outfile e5-f16.gguf
-          cmake -S packages/vierordt_llm/src/llama.cpp -B qb -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF \
+          python packages/lili_llm/src/llama.cpp/convert_hf_to_gguf.py e5 --outtype f16 --outfile e5-f16.gguf
+          cmake -S packages/lili_llm/src/llama.cpp -B qb -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF \
             -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=OFF -DLLAMA_BUILD_APP=OFF > /dev/null
           cmake --build qb --target llama-quantize -j4 > /dev/null
           # Vocabulario (250k x 384) en Q5_0 para quedar por debajo de 100 MB
@@ -66,10 +66,10 @@ jobs:
           name: Modelos auxiliares
           make_latest: false
           body: |
-            Modelos que Vierordt descarga bajo demanda. **No es una versión de la app.**
+            Modelos que LILI descarga bajo demanda. **No es una versión de la app.**
 
             - `multilingual-e5-small-q5_0.gguf` (96 MB): embeddings de la búsqueda por
               significado en documentos. Convertido de
               [intfloat/multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small)
-              (licencia MIT) con el llama.cpp de Vierordt. SHA-256 `${{ env.E5_SHA256 }}`.
+              (licencia MIT) con el llama.cpp de LILI. SHA-256 `${{ env.E5_SHA256 }}`.
           files: multilingual-e5-small-q5_0.gguf

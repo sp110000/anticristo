@@ -104,9 +104,6 @@ flutter test
 - Requisitos por plataforma y normas: [CLAUDE.md](CLAUDE.md). Documentación técnica:
   [docs/](docs/README.md).
 
-El paquete de Dart, los complementos nativos y los identificadores internos conservan nombres
-anteriores (`vierordt`, `anticristo`).
-
 ## Licencia
 
 Software propietario. © 2026 Santiago Polo Ballesteros. Todos los derechos reservados.

@@ -6,12 +6,12 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:test/test.dart';
-import 'package:vierordt/services/documentos/bloque.dart';
-import 'package:vierordt/services/documentos/formatos.dart';
-import 'package:vierordt/services/documentos/indice_vectores.dart';
-import 'package:vierordt/services/documentos/lector_texto.dart';
-import 'package:vierordt/services/documentos/limpieza.dart';
-import 'package:vierordt/services/documentos/troceador.dart';
+import 'package:lili/services/documentos/bloque.dart';
+import 'package:lili/services/documentos/formatos.dart';
+import 'package:lili/services/documentos/indice_vectores.dart';
+import 'package:lili/services/documentos/lector_texto.dart';
+import 'package:lili/services/documentos/limpieza.dart';
+import 'package:lili/services/documentos/troceador.dart';
 
 void main() {
   group('limpieza', () {

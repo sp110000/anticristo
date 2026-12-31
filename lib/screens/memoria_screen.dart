@@ -3,7 +3,7 @@
 //
 // lib/screens/memoria_screen.dart
 //
-// Ajustes → Memoria: lo que Vierordt recuerda en todas las conversaciones.
+// Ajustes → Memoria: lo que LILI recuerda en todas las conversaciones.
 // Se añade escribiendo en el chat «Recuerda que …» o desde aquí.
 
 import 'package:flutter/material.dart';

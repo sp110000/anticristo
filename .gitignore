@@ -41,7 +41,7 @@ node_modules/
 /out.js.map
 
 # ----------------------------------------------------
-# --- Reglas Específicas para el Proyecto Vierordt ---
+# --- Reglas Específicas para el Proyecto LILI ---
 # ----------------------------------------------------
 
 # 1. Ignorar todos los modelos de lenguaje (GGUF).
@@ -51,6 +51,7 @@ node_modules/
 # 2. Ignorar el directorio donde se descargan los modelos.
 #    ModelManager puede crear esta carpeta en modo debug.
 /VierordtModels/
+/LILIModelos/
 
 # 3. Ignorar archivos de base de datos locales de SQLite.
 *.db

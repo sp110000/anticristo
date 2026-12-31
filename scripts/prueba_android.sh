@@ -8,7 +8,7 @@
 # El APK es el de tool/prueba_android.dart. Instala la app y la quita al final.
 set -euo pipefail
 apk=$1 modelo=$2
-id=com.example.vierordt_software_1
+id=net.historiasclinicas.lili
 registro=$(mktemp)
 trap 'cp "$registro" prueba-android.log; adb uninstall $id > /dev/null 2>&1 || true' EXIT
 

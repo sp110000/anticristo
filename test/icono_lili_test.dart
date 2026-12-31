@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/widgets/icono_lili.dart';
+import 'package:lili/widgets/icono_lili.dart';
 
 void main() {
   for (final reducir in [false, true]) {

@@ -1,4 +1,4 @@
-# Compila Vierordt para Windows (x64) en un runner de GitHub y publica el
+# Compila LILI para Windows (x64) en un runner de GitHub y publica el
 # resultado como artefacto descargable ("lili-windows-x64").
 #
 # Se lanza a mano (Actions → Windows → Run workflow) o al subir a main cambios

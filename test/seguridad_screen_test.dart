@@ -8,11 +8,11 @@ import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/screens/code_screen.dart';
-import 'package:vierordt/services/code/almacen_sesion.dart';
-import 'package:vierordt/services/code/code_agent.dart' show ModoCode;
-import 'package:vierordt/services/code/estudio.dart';
-import 'package:vierordt/services/code/js_local.dart';
+import 'package:lili/screens/code_screen.dart';
+import 'package:lili/services/code/almacen_sesion.dart';
+import 'package:lili/services/code/code_agent.dart' show ModoCode;
+import 'package:lili/services/code/estudio.dart';
+import 'package:lili/services/code/js_local.dart';
 
 class _Memoria implements AlmacenSesion {
   @override

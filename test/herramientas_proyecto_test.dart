@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
-import 'package:vierordt/services/code/filtro_fuentes.dart';
-import 'package:vierordt/services/code/herramientas_proyecto.dart';
-import 'package:vierordt/services/code/repository_io.dart' as repo;
+import 'package:lili/services/code/filtro_fuentes.dart';
+import 'package:lili/services/code/herramientas_proyecto.dart';
+import 'package:lili/services/code/repository_io.dart' as repo;
 
 /// Proyectos reales y pequeños por lenguaje: el correcto pasa, el roto falla y
 /// la carpeta original no cambia.

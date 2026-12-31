@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:vierordt/services/code/browser_project.dart';
+import 'package:lili/services/code/browser_project.dart';
 
 void main() {
   test('la edición web conserva el original y protege la suite', () {

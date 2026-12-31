@@ -14,7 +14,7 @@ Versión 1.26.1; estado del plan en
 |---|---|
 | Flujo del agente (plan, edición, pruebas, repaso) | `lib/services/code/tarea_code.dart` |
 | Partes del agente: estado, edición, archivos, contraste, seguridad, proyecto nuevo, consulta | `lib/services/code/tarea/` |
-| Varias propuestas a la vez cuando la primera falla, y quién gana | `tarea/concurso.dart` (motor: `packages/vierordt_llm/src/candidatos.cpp`) |
+| Varias propuestas a la vez cuando la primera falla, y quién gana | `tarea/concurso.dart` (motor: `packages/lili_llm/src/candidatos.cpp`) |
 | Cambios de la copia: crear, modificar, borrar, mover | `cambios.dart`, `mudanza.dart`, `orden_archivo.dart` |
 | Qué archivos protegidos deja tocar el encargo | `permisos.dart` |
 | Límites de respuestas y tiempo de cada parte | `medidor.dart`, `context_policy.dart` |
@@ -37,7 +37,7 @@ Versión 1.26.1; estado del plan en
 | Archivos incluidos y secretos excluidos | `lib/services/code/filtro_fuentes.dart` |
 | Estado de la pantalla y sesión guardada | `lib/services/code/estudio.dart` |
 | Plantillas de familias desconocidas | `lib/services/mini_jinja.dart`, `plantilla_jinja.dart` |
-| JavaScript sin Node | `packages/anticristo_js`, `lib/services/code/suite_js.dart` |
+| JavaScript sin Node | `packages/lili_js`, `lib/services/code/suite_js.dart` |
 
 La suite de JavaScript está en `tool/code_web/suite.js`. Tras tocar
 `tool/code_web/`, ejecuta `bash scripts/vendor_code_web.sh`. Si tocas la vista previa,
@@ -381,8 +381,8 @@ enseñar y cambiar solo la función afectada, sin que el modelo tenga que devolv
    también fuera de GitHub: si se pierde, se pierde la actualización.
 
    ```sh
-   keytool -genkeypair -v -keystore anticristo.jks -alias anticristo -keyalg RSA -keysize 4096 -validity 10000
-   base64 -w0 anticristo.jks
+   keytool -genkeypair -v -keystore lili.jks -alias lili -keyalg RSA -keysize 4096 -validity 10000
+   base64 -w0 lili.jks
    ```
 
    El segundo resultado va en el secreto `ANDROID_KEYSTORE_BASE64` y la

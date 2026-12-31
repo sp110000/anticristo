@@ -1,4 +1,4 @@
-"""Banco de Intelligence Code: tareas x modelos GGUF, sin conexión.
+"""Banco de LILI Code: tareas x modelos GGUF, sin conexión.
 
 Cada tarea es un proyecto pequeño en una carpeta desechable. El binario recibe
 solo el objetivo. Después se aplica SU parche a la copia, se añaden pruebas

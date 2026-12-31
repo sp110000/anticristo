@@ -1,0 +1,30 @@
+name: lili_llm
+description: >-
+  Motor de inferencia local de LILI: llama.cpp (submódulo fijado) detrás de
+  una interfaz C estable, expuesto a Dart por FFI con generación en un isolate.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+  flutter: '>=3.3.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  ffi: ^2.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        ffiPlugin: true
+      linux:
+        ffiPlugin: true
+      windows:
+        ffiPlugin: true

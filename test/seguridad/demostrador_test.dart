@@ -8,13 +8,13 @@ library;
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/services/code/js_local.dart';
-import 'package:vierordt/services/code/memory_repo.dart';
-import 'package:vierordt/services/code/repository_io.dart';
-import 'package:vierordt/services/seguridad/auditor.dart';
-import 'package:vierordt/services/seguridad/cura.dart';
-import 'package:vierordt/services/seguridad/demostrador.dart';
-import 'package:vierordt/services/seguridad/hallazgo.dart';
+import 'package:lili/services/code/js_local.dart';
+import 'package:lili/services/code/memory_repo.dart';
+import 'package:lili/services/code/repository_io.dart';
+import 'package:lili/services/seguridad/auditor.dart';
+import 'package:lili/services/seguridad/cura.dart';
+import 'package:lili/services/seguridad/demostrador.dart';
+import 'package:lili/services/seguridad/hallazgo.dart';
 
 /// Cada función: `v` vulnerable, `p` protegida, `n` no se puede llegar.
 const _py = '''

@@ -9,7 +9,7 @@
 // modelo y offline. Vale como prueba de regresión y, más adelante, para comparar
 // qué modelo tría mejor.
 
-import 'package:vierordt/services/seguridad/auditor.dart';
+import 'package:lili/services/seguridad/auditor.dart';
 
 /// Un caso del banco: unos archivos y las reglas que se espera detectar.
 class CasoSeguridad {

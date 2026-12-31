@@ -8,8 +8,8 @@ on:
   push:
     branches: ['claude/cuerpo*']
     paths:
-      - 'packages/anticristo_cuerpo/lib/src/planificador.dart'
-      - 'packages/anticristo_cuerpo/bin/examen.dart'
+      - 'packages/lili_cuerpo/lib/src/planificador.dart'
+      - 'packages/lili_cuerpo/bin/examen.dart'
       - '.github/workflows/cuerpo-modelos.yml'
 
 permissions:
@@ -51,10 +51,10 @@ jobs:
       - if: steps.cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p motor
-          cmake -S packages/vierordt_llm/src -B /tmp/native -DCMAKE_BUILD_TYPE=Release > /dev/null
+          cmake -S packages/lili_llm/src -B /tmp/native -DCMAKE_BUILD_TYPE=Release > /dev/null
           cmake --build /tmp/native -j 4 > /dev/null
           find /tmp/native -name '*.so' -exec cp -L {} motor/ \;
-          cmake -S packages/anticristo_js/src -B /tmp/js -DCMAKE_BUILD_TYPE=Release > /dev/null
+          cmake -S packages/lili_js/src -B /tmp/js -DCMAKE_BUILD_TYPE=Release > /dev/null
           cmake --build /tmp/js -j 4 > /dev/null
           cp "$(find /tmp/js -name 'liblili_js.so' | head -1)" motor/
           flutter pub get --enforce-lockfile > /dev/null
@@ -80,7 +80,7 @@ jobs:
             sha256: 00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4
     defaults:
       run:
-        working-directory: packages/anticristo_cuerpo
+        working-directory: packages/lili_cuerpo
     env:
       LILI_TOKEN: solo-para-esta-prueba
     steps:

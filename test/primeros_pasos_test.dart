@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/services/catalog/model_catalog.dart';
-import 'package:vierordt/services/model_manager.dart';
-import 'package:vierordt/services/platform/descargas.dart';
-import 'package:vierordt/widgets/primeros_pasos.dart';
+import 'package:lili/services/catalog/model_catalog.dart';
+import 'package:lili/services/model_manager.dart';
+import 'package:lili/services/platform/descargas.dart';
+import 'package:lili/widgets/primeros_pasos.dart';
 
 void main() {
   tearDown(() => ModelManager.instance.recommendedModel = null);

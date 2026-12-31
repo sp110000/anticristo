@@ -5,9 +5,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/services/code/memory_repo.dart';
-import 'package:vierordt/services/code/servidor_vista.dart';
-import 'package:vierordt/services/code/vista_web.dart';
+import 'package:lili/services/code/memory_repo.dart';
+import 'package:lili/services/code/servidor_vista.dart';
+import 'package:lili/services/code/vista_web.dart';
 
 const web = {
   'index.html': '<!doctype html><html><head><title>Hola</title>'

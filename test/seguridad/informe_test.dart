@@ -5,10 +5,10 @@
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/code/js_local.dart';
-import 'package:vierordt/services/code/memory_repo.dart';
-import 'package:vierordt/services/seguridad/cve.dart';
-import 'package:vierordt/services/seguridad/informe.dart';
+import 'package:lili/services/code/js_local.dart';
+import 'package:lili/services/code/memory_repo.dart';
+import 'package:lili/services/seguridad/cve.dart';
+import 'package:lili/services/seguridad/informe.dart';
 
 void main() {
   test('lo confirmado primero, sin enseñar credenciales', () async {

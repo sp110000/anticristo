@@ -11,16 +11,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import 'package:vierordt/app_state.dart';
-import 'package:vierordt/screens/cuaderno_screen.dart';
-import 'package:vierordt/screens/documento_screen.dart';
-import 'package:vierordt/screens/knowledge_screen.dart';
-import 'package:vierordt/services/database/database.dart';
-import 'package:vierordt/services/database_service.dart';
-import 'package:vierordt/services/documentos/contexto_documentos.dart';
-import 'package:vierordt/services/import/document_importer.dart';
-import 'package:vierordt/widgets/message_bubble.dart';
-import 'package:vierordt/models/message.dart';
+import 'package:lili/app_state.dart';
+import 'package:lili/screens/cuaderno_screen.dart';
+import 'package:lili/screens/documento_screen.dart';
+import 'package:lili/screens/knowledge_screen.dart';
+import 'package:lili/services/database/database.dart';
+import 'package:lili/services/database_service.dart';
+import 'package:lili/services/documentos/contexto_documentos.dart';
+import 'package:lili/services/import/document_importer.dart';
+import 'package:lili/widgets/message_bubble.dart';
+import 'package:lili/models/message.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

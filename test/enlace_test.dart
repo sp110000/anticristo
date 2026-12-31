@@ -5,17 +5,17 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/chat_template.dart';
-import 'package:vierordt/services/code/js_local.dart';
-import 'package:vierordt/services/enlace/pruebas_code.dart';
-import 'package:vierordt/services/enlace/certificado.dart';
-import 'package:vierordt/services/enlace/cliente_enlace.dart';
-import 'package:vierordt/services/enlace/emparejamiento.dart';
-import 'package:vierordt/services/enlace/enlace.dart';
-import 'package:vierordt/services/enlace/motor_con_remotos.dart';
-import 'package:vierordt/services/enlace/servidor_enlace.dart';
-import 'package:vierordt/services/generation_coordinator.dart';
-import 'package:vierordt/services/token_bus.dart';
+import 'package:lili/services/chat_template.dart';
+import 'package:lili/services/code/js_local.dart';
+import 'package:lili/services/enlace/pruebas_code.dart';
+import 'package:lili/services/enlace/certificado.dart';
+import 'package:lili/services/enlace/cliente_enlace.dart';
+import 'package:lili/services/enlace/emparejamiento.dart';
+import 'package:lili/services/enlace/enlace.dart';
+import 'package:lili/services/enlace/motor_con_remotos.dart';
+import 'package:lili/services/enlace/servidor_enlace.dart';
+import 'package:lili/services/generation_coordinator.dart';
+import 'package:lili/services/token_bus.dart';
 
 class _SinMotor implements InferenceEngine {
   @override
@@ -70,7 +70,7 @@ void main() {
   Matcher falla(String m) => throwsA(isA<EnlaceException>().having((e) => e.mensaje, 'mensaje', contains(m)));
 
   test('de fábrica está apagado', () {
-    expect(enlaceHabilitado, const bool.hasEnvironment('ANTICRISTO_ENLACE'));
+    expect(enlaceHabilitado, const bool.hasEnvironment('LILI_ENLACE'));
   });
 
   final proyecto = {

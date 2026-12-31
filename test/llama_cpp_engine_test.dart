@@ -3,14 +3,14 @@
 //
 // Integración real del motor de escritorio con el pipeline de prompt de la app.
 // Requiere LILI_LLM_LIB y LILI_TEST_MODEL (ver
-// packages/vierordt_llm/test/llama_e2e_test.dart); sin ellas se omite.
+// packages/lili_llm/test/llama_e2e_test.dart); sin ellas se omite.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/services/chat_template.dart';
-import 'package:vierordt/services/engine/llama_cpp_engine.dart';
-import 'package:vierordt/services/llm_engine.dart';
-import 'package:vierordt/services/prompt_builder.dart';
+import 'package:lili/services/chat_template.dart';
+import 'package:lili/services/engine/llama_cpp_engine.dart';
+import 'package:lili/services/llm_engine.dart';
+import 'package:lili/services/prompt_builder.dart';
 
 void main() {
   final model = Platform.environment['LILI_TEST_MODEL'];

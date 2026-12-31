@@ -4,7 +4,7 @@
 // lib/services/engine/motor_info_io.dart
 import 'dart:io';
 
-import 'package:vierordt_llm/vierordt_llm.dart';
+import 'package:lili_llm/lili_llm.dart';
 
 String motorDescripcion() {
   if (Platform.isIOS) return 'fllama 0.0.1';

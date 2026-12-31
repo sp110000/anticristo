@@ -3,17 +3,17 @@
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/code/app_datos.dart';
-import 'package:vierordt/services/code/context_policy.dart';
-import 'package:vierordt/services/code/memoria_proyecto.dart';
-import 'package:vierordt/services/code/js_local.dart';
-import 'package:vierordt/services/code/memory_repo.dart';
-import 'package:vierordt/services/code/repository.dart';
-import 'package:vierordt/services/code/code_agent.dart';
-import 'package:vierordt/services/code/selector_modelo.dart';
-import 'package:vierordt/services/code/tarea_code.dart';
-import 'package:vierordt/services/code/subagentes.dart';
-import 'package:vierordt/services/code/vigilante.dart';
+import 'package:lili/services/code/app_datos.dart';
+import 'package:lili/services/code/context_policy.dart';
+import 'package:lili/services/code/memoria_proyecto.dart';
+import 'package:lili/services/code/js_local.dart';
+import 'package:lili/services/code/memory_repo.dart';
+import 'package:lili/services/code/repository.dart';
+import 'package:lili/services/code/code_agent.dart';
+import 'package:lili/services/code/selector_modelo.dart';
+import 'package:lili/services/code/tarea_code.dart';
+import 'package:lili/services/code/subagentes.dart';
+import 'package:lili/services/code/vigilante.dart';
 
 const _f = '```';
 

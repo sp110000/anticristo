@@ -20,7 +20,7 @@ class _MarcoVistaState extends State<MarcoVista> {
   MethodChannel? _canal;
 
   void _creada(int id) {
-    final c = _canal = MethodChannel('anticristo/vista/$id');
+    final c = _canal = MethodChannel('lili/vista/$id');
     c.setMethodCallHandler((l) async {
       if (!mounted) return;
       final a = (l.arguments as Map).cast<String, String>();
@@ -39,7 +39,7 @@ class _MarcoVistaState extends State<MarcoVista> {
 
   @override
   Widget build(BuildContext context) => AndroidView(
-      viewType: 'anticristo/vista',
+      viewType: 'lili/vista',
       onPlatformViewCreated: _creada,
       // La página recibe todos los gestos: dentro puede haber un juego.
       gestureRecognizers: const {Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new)});

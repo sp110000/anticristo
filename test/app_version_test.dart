@@ -4,7 +4,7 @@
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:vierordt/app_version.dart';
+import 'package:lili/app_version.dart';
 
 void main() {
   test('kAppVersion coincide con la versión de pubspec.yaml', () {

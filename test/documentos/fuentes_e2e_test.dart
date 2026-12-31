@@ -15,14 +15,14 @@ import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/app_state.dart';
-import 'package:vierordt/services/database/database.dart';
-import 'package:vierordt/services/database_service.dart';
-import 'package:vierordt/services/documentos/contexto_documentos.dart';
-import 'package:vierordt/services/documentos/guias.dart';
-import 'package:vierordt/services/import/document_importer.dart';
-import 'package:vierordt/services/model_manager.dart';
-import 'package:vierordt/services/storage/model_file_ref.dart';
+import 'package:lili/app_state.dart';
+import 'package:lili/services/database/database.dart';
+import 'package:lili/services/database_service.dart';
+import 'package:lili/services/documentos/contexto_documentos.dart';
+import 'package:lili/services/documentos/guias.dart';
+import 'package:lili/services/import/document_importer.dart';
+import 'package:lili/services/model_manager.dart';
+import 'package:lili/services/storage/model_file_ref.dart';
 
 import '../rag_eval/motores_prueba.dart';
 

@@ -7,12 +7,12 @@ import 'package:flutter/material.dart';
 
 import '../widgets/movimiento.dart';
 import '../app_colors.dart';
-import 'package:vierordt/services/catalog/model_catalog.dart';
-import 'package:vierordt/services/embedding/embedding_model.dart';
-import 'package:vierordt/services/model_manager.dart';
-import 'package:vierordt/services/rag_service.dart';
-import 'package:vierordt/services/vision/lector_vision.dart';
-import 'package:vierordt/widgets/tarjeta_vision.dart';
+import 'package:lili/services/catalog/model_catalog.dart';
+import 'package:lili/services/embedding/embedding_model.dart';
+import 'package:lili/services/model_manager.dart';
+import 'package:lili/services/rag_service.dart';
+import 'package:lili/services/vision/lector_vision.dart';
+import 'package:lili/widgets/tarjeta_vision.dart';
 
 class ModelManagementScreen extends StatefulWidget {
   const ModelManagementScreen({super.key});

@@ -6,11 +6,11 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/services/chat_template.dart';
-import 'package:vierordt/services/crear/escena3d.dart';
-import 'package:vierordt/services/crear/presentacion.dart';
-import 'package:vierordt/services/prompt_builder.dart';
-import 'package:vierordt_llm/vierordt_llm.dart';
+import 'package:lili/services/chat_template.dart';
+import 'package:lili/services/crear/escena3d.dart';
+import 'package:lili/services/crear/presentacion.dart';
+import 'package:lili/services/prompt_builder.dart';
+import 'package:lili_llm/lili_llm.dart';
 import 'package:xml/xml.dart';
 
 double volumen(Iterable<Cara> m) => m.fold(0, (s, t) {

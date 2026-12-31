@@ -4,7 +4,7 @@
 // lib/services/embedding/gguf_embedder.dart
 //
 // [Embedder] NATIVO: un [EmbeddingModel] en GGUF ejecutado por llama.cpp
-// (`vierordt_llm`). Sustituye a MiniLM/ONNX: no va en el instalador, se
+// (`lili_llm`). Sustituye a MiniLM/ONNX: no va en el instalador, se
 // descarga bajo demanda (reanudable y con SHA-256) a `LILIBusqueda/`.
 
 import 'dart:io';
@@ -12,7 +12,7 @@ import 'dart:io';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:vierordt_llm/vierordt_llm.dart';
+import 'package:lili_llm/lili_llm.dart';
 
 import '../model_downloader.dart';
 import 'embedder.dart';

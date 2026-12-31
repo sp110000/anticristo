@@ -3,8 +3,8 @@
 
 // El modelo cargado se reserva: el chat y Code no se cortan entre sí.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/services/model_manager.dart';
-import 'package:vierordt/services/uso_modelo.dart';
+import 'package:lili/services/model_manager.dart';
+import 'package:lili/services/uso_modelo.dart';
 
 void main() {
   test('una sola reserva; solo la libera su titular', () {

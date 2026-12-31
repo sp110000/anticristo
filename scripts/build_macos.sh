@@ -11,13 +11,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 opciones=(-DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0)
-cmake -S packages/vierordt_llm/src -B build/motor "${opciones[@]}" \
+cmake -S packages/lili_llm/src -B build/motor "${opciones[@]}" \
   -DBUILD_SHARED_LIBS=OFF -DGGML_METAL_EMBED_LIBRARY=OFF -DGGML_METAL_MACOSX_VERSION_MIN=13.3 -DGGML_OPENMP=OFF -DGGML_BLAS=OFF
 # ggml-metal-lib: los programas de la GPU ya compilados. Dentro de la librería irían en
 # texto, y el primer arranque se pasaba 20 s compilándolos.
-cmake --build build/motor --target vierordt_llm ggml-metal-lib -j "$(sysctl -n hw.ncpu)"
-cmake -S packages/anticristo_js/src -B build/js "${opciones[@]}"
-cmake --build build/js --target anticristo_js -j "$(sysctl -n hw.ncpu)"
+cmake --build build/motor --target lili_llm ggml-metal-lib -j "$(sysctl -n hw.ncpu)"
+cmake -S packages/lili_js/src -B build/js "${opciones[@]}"
+cmake --build build/js --target lili_js -j "$(sysctl -n hw.ncpu)"
 [ "${1:-}" = solo-motor ] && exit 0
 
 flutter build macos --release

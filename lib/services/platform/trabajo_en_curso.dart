@@ -22,7 +22,7 @@ class TrabajoEnCurso {
   static final TrabajoEnCurso instance = TrabajoEnCurso._();
   TrabajoEnCurso._();
 
-  static const _canal = MethodChannel('anticristo/trabajo');
+  static const _canal = MethodChannel('lili/trabajo');
   final _log = Logger('TrabajoEnCurso');
 
   String? _que;

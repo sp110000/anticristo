@@ -1,14 +1,14 @@
 // Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 //
-// [MotorVision] nativo: llama.cpp + mtmd (`LlamaVision` de `vierordt_llm`).
+// [MotorVision] nativo: llama.cpp + mtmd (`LlamaVision` de `lili_llm`).
 
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:vierordt_llm/vierordt_llm.dart';
+import 'package:lili_llm/lili_llm.dart';
 
 import '../model_downloader.dart';
 import 'vision_model.dart';

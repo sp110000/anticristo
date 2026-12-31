@@ -7,10 +7,10 @@
 #
 # Copia solo lo que usan el motor y el conversor de modelos. No cambia ni una línea de
 # lo que copia, así que el cambio que ves en git es exactamente el de llama.cpp.
-# Después hay que compilar y probar: packages/vierordt_llm/README.md.
+# Después hay que compilar y probar: packages/lili_llm/README.md.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-destino=packages/vierordt_llm/src/llama.cpp
+destino=packages/lili_llm/src/llama.cpp
 origen=${LLAMA_ORIGEN:-https://github.com/ggml-org/llama.cpp}
 version=${1:-$(git ls-remote --tags --refs --sort=-v:refname "$origen" 'b[0-9]*' | head -1 | sed 's#.*/##')}
 [[ $version =~ ^b[0-9]+$ ]] || { echo "Versión no válida: $version" >&2; exit 1; }
@@ -28,7 +28,7 @@ for p in "${partes[@]}"; do
 done
 mkdir "$tmp/n"
 git -C "$tmp/l" archive HEAD "${partes[@]}" | tar -x -C "$tmp/n"
-printf '%s\n%s\nhttps://github.com/ggml-org/llama.cpp\n' "$version" "$commit" > "$tmp/n/VERSION_ANTICRISTO"
+printf '%s\n%s\nhttps://github.com/ggml-org/llama.cpp\n' "$version" "$commit" > "$tmp/n/VERSION_LILI"
 rm -rf "$destino"  # la copia anterior sigue en git
 mv "$tmp/n" "$destino"
 git add -A -f -- "$destino"  # -f: nuestro .gitignore no debe dejar fuera nada

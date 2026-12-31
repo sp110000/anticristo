@@ -1,13 +1,13 @@
 name: Cuerpo (robots, autos, drones)
 
-# El paquete opcional packages/anticristo_cuerpo: guardián, misiones y ensayos contra el
+# El paquete opcional packages/lili_cuerpo: guardián, misiones y ensayos contra el
 # simulador oficial de ArduPilot. Nada de esto entra en la app ni mueve una máquina de verdad.
 on:
   push:
     branches: ['claude/cuerpo*']
-    paths: ['packages/anticristo_cuerpo/**', '.github/workflows/cuerpo.yml']
+    paths: ['packages/lili_cuerpo/**', '.github/workflows/cuerpo.yml']
   pull_request:
-    paths: ['packages/anticristo_cuerpo/**', '.github/workflows/cuerpo.yml']
+    paths: ['packages/lili_cuerpo/**', '.github/workflows/cuerpo.yml']
   workflow_dispatch:
 
 permissions:
@@ -20,7 +20,7 @@ concurrency:
 defaults:
   run:
     shell: bash
-    working-directory: packages/anticristo_cuerpo
+    working-directory: packages/lili_cuerpo
 
 jobs:
   pruebas:

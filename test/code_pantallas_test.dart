@@ -4,10 +4,10 @@
 // Code en teléfono y tableta: qué se ve en cada ancho y con el teclado abierto.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/app_colors.dart';
-import 'package:vierordt/screens/code_screen.dart';
-import 'package:vierordt/services/code/almacen_sesion.dart';
-import 'package:vierordt/services/code/estudio.dart';
+import 'package:lili/app_colors.dart';
+import 'package:lili/screens/code_screen.dart';
+import 'package:lili/services/code/almacen_sesion.dart';
+import 'package:lili/services/code/estudio.dart';
 
 class _Memoria implements AlmacenSesion {
   final datos = <String, String>{};

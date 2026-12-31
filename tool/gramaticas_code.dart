@@ -3,9 +3,9 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:vierordt/services/code/app_datos.dart';
-import 'package:vierordt/services/code/casos.dart';
-import 'package:vierordt/services/code/gramatica_code.dart';
+import 'package:lili/services/code/app_datos.dart';
+import 'package:lili/services/code/casos.dart';
+import 'package:lili/services/code/gramatica_code.dart';
 
 void main(List<String> args) => File(args.single).writeAsStringSync(gramaticasCode());
 

@@ -19,7 +19,7 @@ import 'app_colors.dart';
 import 'widgets/cara_viva.dart';
 import 'app_state.dart';
 
-import 'widgets/logo_intelligence.dart';
+import 'widgets/logo_lili.dart';
 
 import 'legal/licencias_terceros.dart';
 
@@ -61,7 +61,7 @@ void main() {
     AppColors.oscuro = true;
 
     // Bloquear la orientación **solo en móvil**. En escritorio y web es un
-    // defecto: Vierordt se usa en ventanas anchas y la app debe adaptarse a
+    // defecto: LILI se usa en ventanas anchas y la app debe adaptarse a
     // cualquier tamaño. `defaultTargetPlatform` no basta por sí solo en web
     // (informa del SO subyacente), así que se descarta la web explícitamente.
     if (!kIsWeb &&
@@ -73,7 +73,7 @@ void main() {
       ]);
     }
 
-    runApp(VierordtApp(databaseService: DatabaseService.instance));
+    runApp(LiliApp(databaseService: DatabaseService.instance));
   }, (error, stack) {
     Logger('CRASH')
         .severe('[CRASH] Error no capturado en la zona raíz', error, stack);
@@ -179,8 +179,8 @@ void _setupLogging() {
   GenerationTrace.sink = traceLog.info;
 }
 
-class VierordtApp extends StatelessWidget {
-  const VierordtApp({super.key, required this.databaseService});
+class LiliApp extends StatelessWidget {
+  const LiliApp({super.key, required this.databaseService});
   final DatabaseService databaseService;
 
   ThemeData _buildTheme() {
@@ -635,7 +635,7 @@ class _MenuLateral extends StatelessWidget {
                   horizontal: 8, vertical: movil ? 11 : 8),
               child: Row(children: [
                 if (robot) ...[
-                  const ExcludeSemantics(child: LogoIntelligence(size: 21)),
+                  const ExcludeSemantics(child: LogoLili(size: 21)),
                   const SizedBox(width: 7),
                 ] else if (icono != null) ...[
                   IconoLili(icono,

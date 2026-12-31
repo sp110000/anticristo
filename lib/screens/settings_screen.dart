@@ -7,7 +7,7 @@
 import 'package:flutter/material.dart';
 
 import '../widgets/movimiento.dart';
-import '../widgets/logo_intelligence.dart';
+import '../widgets/logo_lili.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../app_colors.dart';
@@ -35,7 +35,7 @@ class SettingsScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        leading: botonMenu(context) ?? const Center(child: LogoIntelligence(size: 36)),
+        leading: botonMenu(context) ?? const Center(child: LogoLili(size: 36)),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -101,7 +101,7 @@ class SettingsScreen extends StatelessWidget {
     ));
 }
 
-/// Servidor local compatible con OpenAI: para usar el modelo de Vierordt
+/// Servidor local compatible con OpenAI: para usar el modelo de LILI
 /// desde VS Code (Continue, Cline…) u otras herramientas del propio equipo.
 class _ApiSection extends StatefulWidget {
   const _ApiSection();

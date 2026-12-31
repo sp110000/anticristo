@@ -3,11 +3,11 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/services/code/context_policy.dart';
-import 'package:vierordt/services/code/code_agent.dart';
-import 'package:vierordt/services/code/mcp.dart';
-import 'package:vierordt/services/code/memory_repo.dart';
-import 'package:vierordt/services/code/tarea_code.dart';
+import 'package:lili/services/code/context_policy.dart';
+import 'package:lili/services/code/code_agent.dart';
+import 'package:lili/services/code/mcp.dart';
+import 'package:lili/services/code/memory_repo.dart';
+import 'package:lili/services/code/tarea_code.dart';
 
 const servidor = r'''
 import json, os, socket, sys

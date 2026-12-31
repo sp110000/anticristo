@@ -5,8 +5,8 @@
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/code/aislamiento_windows.dart';
-import 'package:vierordt/services/code/repository.dart';
+import 'package:lili/services/code/aislamiento_windows.dart';
+import 'package:lili/services/code/repository.dart';
 
 void main() {
   test('comillas de la línea de órdenes', () {

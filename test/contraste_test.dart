@@ -1,6 +1,6 @@
 // Pruebas de contraste: separar y reparar lo que escribe un modelo pequeño.
 import 'package:test/test.dart';
-import 'package:vierordt/services/code/contraste.dart';
+import 'package:lili/services/code/contraste.dart';
 
 void main() {
   const js = "const test = require('node:test');\n"

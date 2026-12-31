@@ -10,7 +10,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/widgets/logo_intelligence.dart';
+import 'package:lili/widgets/logo_lili.dart';
 
 /// Logo centrado en un cuadrado de [lado], ocupando [parte] del ancho.
 Future<Uint8List> dibujar(int lado, double parte, {Color? fondo}) async {

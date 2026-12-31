@@ -5,14 +5,11 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 final _antes = RegExp('vierordt|anticristo|intelligence', caseSensitive: false);
-final _interno = RegExp(
-    r"package:(vierordt|anticristo)|sp110000[/.]?.*/intelligence|bool\.fromEnvironment\(|"
-    r"MethodChannel\('anticristo/|viewType: 'anticristo/vista'|@JS\('|debugName:|"
-    r"(carpetaPropia|baseDeDatos)\(|_localStorage\?\.|databaseName: 'vierordt_v2'|"
-    r"'com\.vierordt\.app'|'VierordtModels'\]|p\.join\('\.\.', 'anticristo'|LogoIntelligence|logo_intelligence");
+final _interno = RegExp(r"sp110000[/.]?.*/intelligence|historiasclinicas\.net/vierordt|(carpetaPropia|baseDeDatos)\(|"
+    r"_antes = 'vierordt_v2'|'com\.vierordt\.app'|'VierordtModels'\]|p\.join\('\.\.', 'anticristo'|'vierordt\.\$name'");
 
 void main() {
-  test('ningún texto de la app ni de la terminal usa los nombres anteriores', () {
+  test('ni la app ni la terminal usan los nombres anteriores', () {
     // Medidos con modelos: el modelo los lee, la persona no (docs/23).
     const medidos = {'lib/services/code/tarea/nucleo.dart', 'lib/services/code/tarea/consulta.dart'};
     final mal = <String>[];
@@ -22,21 +19,14 @@ void main() {
       for (var i = 0; i < lineas.length; i++) {
         final l = lineas[i];
         if (l.trimLeft().startsWith('//') || _interno.hasMatch(l)) continue;
-        for (final m in _antes.allMatches(l)) {
-          // Dentro de una cadena; los nombres de clases y variables no se ven.
-          final antes = l.substring(0, m.start);
-          if ("'".allMatches(antes).length.isOdd || '"'.allMatches(antes).length.isOdd) {
-            mal.add('${f.path}:${i + 1}: ${l.trim()}');
-          }
-        }
+        if (_antes.hasMatch(l)) mal.add('${f.path}:${i + 1}: ${l.trim()}');
       }
     }
     expect(mal, isEmpty);
   });
 
   test('ni la web, la licencia, la guía o los programas de cada sistema', () {
-    final permitido = RegExp(r'sp110000/intelligence|cd intelligence|\(`vierordt`, `anticristo`\)|'
-        r'vierordtOcr|intelligence(Symbols|Files)');
+    final permitido = RegExp(r'sp110000/intelligence|cd intelligence');
     final mal = <String>[];
     for (final f in ['web/index.html', 'web/manifest.json', 'web/coi_sw.js', 'web/flutter_bootstrap.js', 'LICENSE',
         'NOTICE', 'README.md', 'linux/CMakeLists.txt', 'windows/CMakeLists.txt', 'windows/runner/Runner.rc',

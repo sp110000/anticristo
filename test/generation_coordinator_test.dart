@@ -9,8 +9,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:test/test.dart';
-import 'package:vierordt/services/generation_coordinator.dart';
-import 'package:vierordt/services/token_bus.dart';
+import 'package:lili/services/generation_coordinator.dart';
+import 'package:lili/services/token_bus.dart';
 
 /// Los tests del coordinador solo ejercitan `complete`/`stop`; el ciclo de vida
 /// del modelo (`loadContext`/`releaseContext`) y el diagnóstico (`tokenBusStats`)

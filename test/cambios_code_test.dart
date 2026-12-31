@@ -3,20 +3,20 @@
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/code/accion_modelo.dart';
-import 'package:vierordt/services/code/aislamiento.dart';
-import 'package:vierordt/services/code/cambios.dart';
-import 'package:vierordt/services/code/code_agent.dart';
-import 'package:vierordt/services/code/context_policy.dart';
-import 'package:vierordt/services/code/js_local.dart';
-import 'package:vierordt/services/code/medidor.dart';
-import 'package:vierordt/services/code/memory_repo.dart';
-import 'package:vierordt/services/code/mudanza.dart';
-import 'package:vierordt/services/code/permisos.dart';
-import 'package:vierordt/services/code/project_team.dart';
-import 'package:vierordt/services/code/repository.dart';
-import 'package:vierordt/services/code/tarea_code.dart';
-import 'package:vierordt/services/code/vigilante.dart';
+import 'package:lili/services/code/accion_modelo.dart';
+import 'package:lili/services/code/aislamiento.dart';
+import 'package:lili/services/code/cambios.dart';
+import 'package:lili/services/code/code_agent.dart';
+import 'package:lili/services/code/context_policy.dart';
+import 'package:lili/services/code/js_local.dart';
+import 'package:lili/services/code/medidor.dart';
+import 'package:lili/services/code/memory_repo.dart';
+import 'package:lili/services/code/mudanza.dart';
+import 'package:lili/services/code/permisos.dart';
+import 'package:lili/services/code/project_team.dart';
+import 'package:lili/services/code/repository.dart';
+import 'package:lili/services/code/tarea_code.dart';
+import 'package:lili/services/code/vigilante.dart';
 
 const _f = '```';
 String write(String ruta, String c) => '{"tool":"write","file":"$ruta"}\n$_f\n$c\n$_f\n';

@@ -1,5 +1,5 @@
 import 'package:test/test.dart';
-import 'package:vierordt/services/code/contrato_code.dart';
+import 'package:lili/services/code/contrato_code.dart';
 
 void main() {
   test('preserva la interfaz pública también en módulos pequeños', () {

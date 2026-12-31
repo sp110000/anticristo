@@ -10,7 +10,7 @@ equipo»). Solo con permiso expreso del propietario.
 
 ## Cómo se enciende para probar
 
-Con `--dart-define=ANTICRISTO_ENLACE=true` al compilar. Sin instalar nada:
+Con `--dart-define=LILI_ENLACE=true` al compilar. Sin instalar nada:
 
 1. En GitHub: Actions → **Enlace (prueba)** → Run workflow. (El botón aparece cuando el
    archivo está en `main`.)
@@ -93,7 +93,7 @@ la clave. Solo se acepta `https` con un certificado válido.
 dart test test/enlace_test.dart
 ```
 ```bash
-flutter test --dart-define=ANTICRISTO_ENLACE=true test/enlace_app_test.dart
+flutter test --dart-define=LILI_ENLACE=true test/enlace_app_test.dart
 ```
 ```bash
 LILI_LLM_LIB=/ruta/lib/liblili_llm.so dart run tool/enlace.dart prueba modelo.gguf

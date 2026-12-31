@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/code/repository.dart';
-import 'package:vierordt/services/code/repository_io.dart' as io;
+import 'package:lili/services/code/repository.dart';
+import 'package:lili/services/code/repository_io.dart' as io;
 
 void main() {
   if (!LocalRepo.supported) return;

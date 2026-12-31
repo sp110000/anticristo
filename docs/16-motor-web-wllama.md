@@ -27,7 +27,7 @@ Flutter Web
    ↓  createInferenceEngine()  → WebLlamaEngine   (lib/services/engine/web_llama_engine.dart)
    ↓  createModelStore()       → WebModelStore    (lib/services/storage/web_model_store.dart)
    ↓  dart:js_interop                              (lib/services/storage/web_glue.dart)
-globalThis.vierordt            (web/wllama_glue.js)   ← aísla la API de wllama
+globalThis.lili            (web/wllama_glue.js)   ← aísla la API de wllama
    ↓
 wllama 3.5.1 (WASM)  ──OPFS──▶  modelo.gguf
 ```

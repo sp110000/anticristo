@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/code/simbolos_io.dart';
+import 'package:lili/services/code/simbolos_io.dart';
 
 void main() {
   test('LSP lee bytes fragmentados, mensajes juntos y caracteres UTF-8', () async {

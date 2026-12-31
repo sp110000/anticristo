@@ -52,8 +52,8 @@ Cambios pequeños e independientes. F1–F3 primero: engañan o pierden trabajo.
 | ID | Problema | Arreglo | Prueba |
 |---|---|---|---|
 | F1 | Una parte sin cambios sale como «hecha» si se agota el límite: el punto de partida cuenta como versión buena (E, `tarea_code.dart:1732` y `:1751`) | `duda` exige que el punto elegido tenga cambios de esa parte; sin ellos, la parte no está hecha | Cuatro partes y un modelo que no responde nada útil: «Hechas 0 de 4» |
-| F2 | La terminal borra la sesión antes de guardar (L, `anticristo_code.dart:385` y `:459`) | Borrarla solo tras guardar o si la persona descarta. Si falla el guardado, conservarla y decir cómo seguir | Guardado con conflicto y después `resume`: el trabajo sigue ahí |
-| F3 | Con una carpeta de modelos, «pasa, con duda» lanza el modelo siguiente y puede pisar el parche (L, `anticristo_code.dart:196`) | Código de salida propio para la duda; se para ahí. Cada intento escribe su parche y se queda el mejor | Primer modelo con duda: no se abre el segundo |
+| F2 | La terminal borra la sesión antes de guardar (L, `lili_code.dart:385` y `:459`) | Borrarla solo tras guardar o si la persona descarta. Si falla el guardado, conservarla y decir cómo seguir | Guardado con conflicto y después `resume`: el trabajo sigue ahí |
+| F3 | Con una carpeta de modelos, «pasa, con duda» lanza el modelo siguiente y puede pisar el parche (L, `lili_code.dart:196`) | Código de salida propio para la duda; se para ahí. Cada intento escribe su parche y se queda el mejor | Primer modelo con duda: no se abre el segundo |
 | F4 | Un cambio en un archivo ajeno impide guardar (E, `repository_io.dart:752`) | Comprobar solo los archivos que se escriben. Si cambió otro, avisar y repetir las pruebas con el disco actual antes de decir «verificado» | `NOTAS.md` cambia fuera y `saludo.js` se guarda; si cambia `saludo.js`, no |
 | F5 | Todas las partes comparten 60 respuestas y 45 minutos (E) | Límite por parte y un tope total. Lo que no se intentó se dice aparte de lo que falló | Una parte que gasta su límite no impide la siguiente |
 | F6 | Buscar los archivos bloquea la primera vez: 12 s en 404 archivos en debug (E, `project_team.dart:13`) | `allMatches` en vez de `split`, y ASCII por línea. Medido: 2008 → 248 ms compilado, mismos términos en 435 de 435 textos. Ceder el hilo entre archivos | Igualdad de términos, con otros alfabetos |
@@ -61,7 +61,7 @@ Cambios pequeños e independientes. F1–F3 primero: engañan o pierden trabajo.
 
 **F7 en detalle.** `Generar` devuelve solo texto: pasa a devolver también si se cortó. En nativo
 existe `GenerationUsage.truncated`, pero no lo ve si el recorte es por la ventana
-(`vierordt_llm.cpp:652` baja el tope sin avisar), así que hay que marcar los dos casos. La reserva
+(`lili_llm.cpp:652` baja el tope sin avisar), así que hay que marcar los dos casos. La reserva
 debe salir de lo que se va a pedir, no ser fija. Las 3 letras por token se corrigen con lo que
 midió el motor en las llamadas anteriores de la tarea.
 

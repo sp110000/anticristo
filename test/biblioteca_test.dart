@@ -3,9 +3,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/biblioteca/arquitecturas.dart';
-import 'package:vierordt/services/biblioteca/ficha_modelo.dart';
-import 'package:vierordt/services/chat_template.dart';
+import 'package:lili/services/biblioteca/arquitecturas.dart';
+import 'package:lili/services/biblioteca/ficha_modelo.dart';
+import 'package:lili/services/chat_template.dart';
 
 Uint8List gguf(Map<String, Object> meta) {
   final b = BytesBuilder();
@@ -23,7 +23,7 @@ Uint8List gguf(Map<String, Object> meta) {
 
 void main() {
   test('la lista de arquitecturas es la del llama.cpp que compilamos', () {
-    final f = File('packages/vierordt_llm/src/llama.cpp/src/llama-arch.cpp');
+    final f = File('packages/lili_llm/src/llama.cpp/src/llama-arch.cpp');
     if (!f.existsSync()) return markTestSkipped('submódulo sin descargar');
     final t = f.readAsStringSync();
     final tabla = t.substring(t.indexOf('LLM_ARCH_NAMES'));

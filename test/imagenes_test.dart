@@ -2,7 +2,7 @@
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 //
 // Pantalla y píxeles de «Imágenes». El motor real se prueba en
-// packages/vierordt_llm/test/imagen_e2e_test.dart.
+// packages/lili_llm/test/imagen_e2e_test.dart.
 
 import 'dart:async';
 import 'dart:io';
@@ -10,10 +10,10 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/screens/imagenes_screen.dart';
-import 'package:vierordt/services/imagenes/creador_imagenes_io.dart';
-import 'package:vierordt/services/imagenes/modelo_imagen.dart';
-import 'package:vierordt/services/imagenes/pixeles.dart';
+import 'package:lili/screens/imagenes_screen.dart';
+import 'package:lili/services/imagenes/creador_imagenes_io.dart';
+import 'package:lili/services/imagenes/modelo_imagen.dart';
+import 'package:lili/services/imagenes/pixeles.dart';
 
 class _Falso implements CreadorImagenes {
   bool puesto = false, parado = false;

@@ -4,10 +4,10 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/code/filtro_fuentes.dart';
-import 'package:vierordt/services/code/memory_repo.dart';
-import 'package:vierordt/services/code/parche.dart';
-import 'package:vierordt/services/code/zip_proyecto.dart';
+import 'package:lili/services/code/filtro_fuentes.dart';
+import 'package:lili/services/code/memory_repo.dart';
+import 'package:lili/services/code/parche.dart';
+import 'package:lili/services/code/zip_proyecto.dart';
 
 void main() {
   test('git apply reproduce exactamente cada cambio', () {

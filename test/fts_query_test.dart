@@ -2,7 +2,7 @@
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/database/fts_query.dart';
+import 'package:lili/services/database/fts_query.dart';
 
 void main() {
   group('buildFtsMatchQuery', () {

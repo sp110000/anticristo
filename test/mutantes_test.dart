@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/services/code/contraste.dart';
-import 'package:vierordt/services/code/mutantes.dart';
+import 'package:lili/services/code/contraste.dart';
+import 'package:lili/services/code/mutantes.dart';
 
 void main() {
   List<String> de(String ahora, [String antes = '', String ruta = 'a.js']) =>

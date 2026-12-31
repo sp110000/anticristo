@@ -6,8 +6,8 @@
 // El esquema de ejemplo es ESTRUCTURAL (sin valores clínicos).
 
 import 'package:test/test.dart';
-import 'package:vierordt/services/structured/json_schema.dart';
-import 'package:vierordt/services/structured/structured_output.dart';
+import 'package:lili/services/structured/json_schema.dart';
+import 'package:lili/services/structured/structured_output.dart';
 
 // Esquema de ejemplo (solo forma, sin datos médicos): un objeto con un string,
 // un enum, un número y un objeto anidado.

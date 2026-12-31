@@ -1,25 +1,25 @@
 // El enlace dentro de la app. Se pasa de las dos formas:
 //   flutter test test/enlace_app_test.dart                                    (apagado)
-//   flutter test --dart-define=ANTICRISTO_ENLACE=true test/enlace_app_test.dart
+//   flutter test --dart-define=LILI_ENLACE=true test/enlace_app_test.dart
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import 'package:vierordt/app_state.dart';
-import 'package:vierordt/services/code/estudio.dart';
-import 'package:vierordt/widgets/code/terminal_code.dart';
-import 'package:vierordt/screens/settings_screen.dart';
-import 'package:vierordt/services/chat_template.dart';
-import 'package:vierordt/services/enlace/cliente_enlace.dart';
-import 'package:vierordt/services/enlace/enlace.dart';
-import 'package:vierordt/services/enlace/enlace_app.dart';
-import 'package:vierordt/services/enlace/servidor_enlace.dart';
-import 'package:vierordt/services/generation_coordinator.dart';
-import 'package:vierordt/services/model_manager.dart';
-import 'package:vierordt/services/server/local_api_server.dart';
-import 'package:vierordt/services/uso_modelo.dart';
+import 'package:lili/app_state.dart';
+import 'package:lili/services/code/estudio.dart';
+import 'package:lili/widgets/code/terminal_code.dart';
+import 'package:lili/screens/settings_screen.dart';
+import 'package:lili/services/chat_template.dart';
+import 'package:lili/services/enlace/cliente_enlace.dart';
+import 'package:lili/services/enlace/enlace.dart';
+import 'package:lili/services/enlace/enlace_app.dart';
+import 'package:lili/services/enlace/servidor_enlace.dart';
+import 'package:lili/services/generation_coordinator.dart';
+import 'package:lili/services/model_manager.dart';
+import 'package:lili/services/server/local_api_server.dart';
+import 'package:lili/services/uso_modelo.dart';
 
 void main() {
   late Directory tmp;

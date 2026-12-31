@@ -4,12 +4,12 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/services/code/memory_repo.dart';
-import 'package:vierordt/services/code/project_team.dart';
-import 'package:vierordt/services/code/repository.dart';
-import 'package:vierordt/services/code/tarea_code.dart';
-import 'package:vierordt/services/code/zip_proyecto.dart';
-import 'package:vierordt/widgets/code_block.dart';
+import 'package:lili/services/code/memory_repo.dart';
+import 'package:lili/services/code/project_team.dart';
+import 'package:lili/services/code/repository.dart';
+import 'package:lili/services/code/tarea_code.dart';
+import 'package:lili/services/code/zip_proyecto.dart';
+import 'package:lili/widgets/code_block.dart';
 
 Uint8List b(String s) => Uint8List.fromList(utf8.encode(s));
 

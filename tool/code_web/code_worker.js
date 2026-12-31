@@ -3,7 +3,7 @@ import variant from '@jitl/quickjs-singlefile-cjs-release-sync';
 import {suite} from './suite.js';
 
 // `suite` se evalúa DENTRO de la VM. No se le expone ninguna función del
-// anfitrión. La misma suite corre en la VM nativa (packages/anticristo_js).
+// anfitrión. La misma suite corre en la VM nativa (packages/lili_js).
 self.onmessage=async ({data})=>{
   try {
     const engine=await newQuickJSWASMModuleFromVariant(variant);

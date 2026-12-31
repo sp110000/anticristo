@@ -2,8 +2,8 @@
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 
 import 'package:test/test.dart';
-import 'package:vierordt/models/source_citation.dart';
-import 'package:vierordt/services/citation_util.dart';
+import 'package:lili/models/source_citation.dart';
+import 'package:lili/services/citation_util.dart';
 
 void main() {
   group('parseCitedChunkIds', () {

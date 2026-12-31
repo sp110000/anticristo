@@ -19,7 +19,7 @@ Lo hecho está en `CHANGELOG.md`; los fallos abiertos, en `09-known-issues.md`.
    comprobar también cambios en varios archivos (V4 de `30`). Medido antes y después.
 2. **Terminal en Windows y macOS.** Editar y revisar primero; ejecutar pruebas solo donde el
    aislamiento esté comprobado.
-3. **iOS.** Pasar de `fllama` a `vierordt_llm` para tener los mismos modelos y herramientas.
+3. **iOS.** Pasar de `fllama` a `lili_llm` para tener los mismos modelos y herramientas.
 4. **Cifrar la base de datos** (F15), sin que perder la clave signifique perder las conversaciones.
 5. **Hojas de cálculo y Documentos** (`32`): varias hojas, gráficos y ordenar; imágenes en los documentos.
 6. **Dividir** `Estudio`, `AppState` y `ModelManager` cuando se vaya a trabajar en ellos.

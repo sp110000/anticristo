@@ -4,9 +4,9 @@
 // lib/services/code/almacen_sesion_web.dart
 import 'dart:js_interop';
 
-@JS('anticristoWorkspace.leer')
+@JS('liliWorkspace.leer')
 external JSPromise<JSString?> _leer(JSString clave);
-@JS('anticristoWorkspace.escribir')
+@JS('liliWorkspace.escribir')
 external JSPromise<JSBoolean> _escribir(JSString clave, JSString? texto);
 
 class AlmacenSesion {

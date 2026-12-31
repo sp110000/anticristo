@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/widgets/movimiento.dart';
-import 'package:vierordt/widgets/logo_intelligence.dart';
+import 'package:lili/widgets/movimiento.dart';
+import 'package:lili/widgets/logo_lili.dart';
 
 void main() {
   test('la mirada sigue el avance del cursor', () {

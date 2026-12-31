@@ -28,12 +28,12 @@ const servidor = http.createServer((q, r) => {
     await p.goto(url);
     await p.evaluate(async () => { await navigator.serviceWorker.register('coi_sw.js'); await navigator.serviceWorker.ready; });
     await p.reload();
-    await p.waitForFunction(() => window.anticristoWorkspace && navigator.serviceWorker.controller);
+    await p.waitForFunction(() => window.liliWorkspace && navigator.serviceWorker.controller);
     assert.equal(await p.evaluate(() => crossOriginIsolated), true);
     const politica = fs.readFileSync(dir + '/politica', 'utf8');
     await p.evaluate(() => { window.m = []; });
     const monta = (n, pol = politica) => p.evaluate(([h, pol]) =>
-      anticristoWorkspace.montarVista(document.getElementById('v'), h, pol, (...a) => m.push(a)),
+      liliWorkspace.montarVista(document.getElementById('v'), h, pol, (...a) => m.push(a)),
       [fs.readFileSync(`${dir}/${n}.vista`, 'utf8'), pol]);
     const espera = (t) => p.waitForFunction((t) => m.some((x) => x.join('|').includes(t)), t, { timeout: 8000 })
       .catch(async () => { throw Error(`falta «${t}»: ` + JSON.stringify(await p.evaluate(() => m), null, 1)); });

@@ -23,7 +23,7 @@ if (flutterVersionName == null) {
 }
 
 android {
-    namespace "com.example.vierordt_software_1"
+    namespace "net.historiasclinicas.lili"
     compileSdk 36
     // Especifica una versión estable de las Build Tools para evitar incompatibilidades.
     buildToolsVersion "34.0.0"
@@ -45,14 +45,14 @@ android {
     }
 
     defaultConfig {
-        applicationId "com.example.vierordt_software_1"
+        applicationId "net.historiasclinicas.lili"
         minSdkVersion 24
         // Se alinea con compileSdk para asegurar consistencia y compatibilidad de herramientas.
         targetSdkVersion 36
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
         // La compilación de prueba del enlace (docs/26) se instala al lado de la publicada.
-        def enlace = System.getenv('ANTICRISTO_ENLACE') == '1'
+        def enlace = System.getenv('LILI_ENLACE') == '1'
         if (enlace) applicationIdSuffix '.enlace'
         manifestPlaceholders += [nombreApp: enlace ? 'LILI (enlace)' : 'LILI']
         ndk {

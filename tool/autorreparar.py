@@ -1,4 +1,4 @@
-"""Intelligence Code repara una regresión de una copia aislada de Intelligence.
+"""LILI Code repara una regresión de una copia aislada de LILI.
 
   python3 tool/autorreparar.py <lili-code> <modelo.gguf> <salida.json>
 
@@ -23,7 +23,7 @@ MALO = 'sqrt(normA) * normB'
 OBJETIVO = ('La similitud de coseno devuelve valores incorrectos y fallan sus '
             'pruebas en test/vector_math_test.dart. Encuentra la regresión y corrígela.')
 RESERVADA = """import 'package:test/test.dart';
-import 'package:vierordt/services/vector_math.dart';
+import 'package:lili/services/vector_math.dart';
 
 void main() {
   test('no depende de la escala de ninguno de los dos', () {
@@ -54,7 +54,7 @@ def main():
     origen = Path(__file__).resolve().parent.parent
     antes = huella(origen)
     with tempfile.TemporaryDirectory(prefix='autorreparar') as d:
-        copia = Path(d) / 'anticristo'
+        copia = Path(d) / 'lili'
         subprocess.run(['git', 'clone', '-q', '--no-hardlinks', str(origen), str(copia)], check=True)
         subprocess.run(['flutter', 'pub', 'get', '--offline', '--enforce-lockfile'],
                        cwd=copia, check=True, capture_output=True)

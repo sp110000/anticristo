@@ -2,8 +2,8 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:vierordt/services/code/memory_repo.dart';
-import 'package:vierordt/services/code/vista_web.dart';
+import 'package:lili/services/code/memory_repo.dart';
+import 'package:lili/services/code/vista_web.dart';
 
 void main(List<String> a) {
   final r = MemoryRepo({

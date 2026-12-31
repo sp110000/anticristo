@@ -1,9 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vierordt/services/model_manager.dart';
-import 'package:vierordt/services/platform/trabajo_en_curso.dart';
-import 'package:vierordt/services/uso_modelo.dart';
+import 'package:lili/services/model_manager.dart';
+import 'package:lili/services/platform/trabajo_en_curso.dart';
+import 'package:lili/services/uso_modelo.dart';
 
 void main() {
   final enlace = TestWidgetsFlutterBinding.ensureInitialized();
@@ -15,7 +15,7 @@ void main() {
     llamadas.clear();
     falla = null;
     enlace.defaultBinaryMessenger.setMockMethodCallHandler(
-        const MethodChannel('anticristo/trabajo'), (c) async {
+        const MethodChannel('lili/trabajo'), (c) async {
       llamadas.add(c);
       if (falla != null) throw falla!;
       return null;
