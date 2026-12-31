@@ -36,14 +36,14 @@ typedef Apertura = Obra Function(Uint8List bytes, String nombre);
 
 enum Creacion {
   documento(
-      'Documento',
+      'Documentos',
       Icons.notes,
       'Una carta para pedir vacaciones en agosto',
       'Di qué necesitas y LILI lo escribe. También puedes empezar en blanco o abrir un Word. Se guarda en Word.',
       Documento.instrucciones,
       Documento.leer),
   hoja(
-      'Hoja de cálculo',
+      'Hojas',
       Icons.table_chart_outlined,
       'Gastos de una casa al mes, con el total',
       'Di qué quieres llevar y LILI hace la tabla con sus fórmulas. También puedes empezar en blanco o abrir un Excel. Se guarda en Excel.',

@@ -14,7 +14,7 @@
 No se guarda solo: si hay algo sin guardar, pregunta antes de salir. Un cambio del modelo que no cabe entero no se
 aplica, porque se perdería el final.
 
-## Hoja de cálculo
+## Hojas
 
 - El modelo **no escribe referencias** (`B2*C2`): nombra las columnas (`Importe = Precio * Cantidad`) y la app pone las
   fórmulas. Tampoco calcula: si aun así trae números en una columna de media o total, la hoja lo avisa.
@@ -24,7 +24,7 @@ aplica, porque se perdería el final.
   primera hoja; máximo 2.000 filas y 60 columnas, y si hay más no se abre, en vez de cortarla.
 - No tiene gráficos, ordenar, filtros, fechas como fecha, ni varias hojas.
 
-## Documento
+## Documentos
 
 Markdown sencillo por dentro. Al abrir un Word se conservan títulos, listas, tablas, negrita y cursiva; no las imágenes,
 los colores ni los márgenes, y se avisa. No tiene imágenes, encabezados de página ni control de cambios.

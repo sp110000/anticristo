@@ -7,6 +7,7 @@ import 'package:vierordt/screens/crear_screen.dart';
 import 'package:vierordt/services/crear/documento.dart';
 import 'package:vierordt/widgets/crear/editor_documento.dart';
 import 'package:vierordt/widgets/crear/editor_hoja.dart';
+import 'package:vierordt/widgets/inicio_acciones.dart';
 import 'package:vierordt/widgets/vista_3d.dart';
 
 void main() {
@@ -222,5 +223,11 @@ void main() {
     expect(t.widget<EditorHoja>(find.byType(EditorHoja)).hoja.celdas,
         hasLength(3));
     expect(find.textContaining('no se ha tocado nada'), findsOneWidget);
+  });
+
+  test('todo lo que se puede crear está en el inicio con su nombre', () {
+    for (final que in Creacion.values) {
+      expect(ideasInicio[que.nombre]?.icono, que.icono);
+    }
   });
 }
