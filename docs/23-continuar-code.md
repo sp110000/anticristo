@@ -350,10 +350,8 @@ traza contiene el código del proyecto: no la compartas.
 3. Reconocer más código correcto sin volver a dar falsos. Es lo que más falta: la mayoría
    de las soluciones buenas se quedan en duda. Escribir otra solución desde cero ante una
    duda no compensó: 29 % más de tiempo y ninguna mejora.
-4. PHP y Jest se detectan, pero no se han ejecutado con un proyecto real.
-5. TypeScript, C, C++, Java, Kotlin y C# se editan sin ejecutar pruebas, salvo
-   que el proyecto use Jest, Vitest o Make. (La rama `claude/lenguajes` lo resuelve en
-   Linux.)
+4. Que el concurso de propuestas gaste menos cuando el modelo repite la misma respuesta.
+5. Ejecutar pruebas desde la terminal en Windows y macOS.
 
 ## Código adaptado de OpenCode y VS Code
 
