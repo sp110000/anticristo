@@ -53,7 +53,14 @@ const archivos = {
       for (let i = 0; i < 120 && await l.getAttribute('aria-disabled') === 'true'; i++) {
         await p.waitForTimeout(100);
       }
-      const c = await l.boundingBox();
+      // Un menú que aún se despliega mueve sus opciones: se pulsa cuando paran.
+      let c = await l.boundingBox();
+      for (let i = 0, quieto = 0; i < 100 && quieto < 3; i++) {
+        await p.waitForTimeout(50);
+        const d = await l.boundingBox();
+        quieto = c && d && c.x === d.x && c.y === d.y && c.width === d.width && c.height === d.height ? quieto + 1 : 0;
+        c = d;
+      }
       await p.mouse.click(c.x + Math.min(c.width / 2, 200), c.y + Math.min(c.height / 2, 20));
       await p.waitForTimeout(600);
     };
