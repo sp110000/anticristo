@@ -3,8 +3,8 @@
 //
 // lib/screens/crear_screen.dart
 //
-// Presentaciones y objetos 3D. El modelo cargado escribe un guion; la persona lo
-// ve hecho, pide cambios o lo corrige a mano, y lo guarda en un archivo.
+// Documentos, hojas de cálculo, presentaciones y objetos 3D. El modelo cargado
+// escribe un guion; la persona lo ve hecho, pide cambios, lo corrige y lo guarda.
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -14,37 +14,95 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_colors.dart';
+import '../services/crear/documento.dart';
 import '../services/crear/escena3d.dart';
+import '../services/crear/hoja.dart';
+import '../services/crear/obra.dart';
 import '../services/crear/presentacion.dart';
 import '../services/generation_coordinator.dart';
 import '../services/llm_engine.dart';
 import '../services/model_manager.dart';
 import '../services/ruta_local.dart';
 import '../services/uso_modelo.dart';
+import '../widgets/crear/editor_documento.dart';
+import '../widgets/crear/editor_hoja.dart';
 import '../widgets/icono_lili.dart';
 import '../widgets/pedir_texto.dart';
 import '../widgets/vista_3d.dart';
 import 'mis_modelos_screen.dart';
 
-enum Creacion {
-  presentacion('Diapositivas', 'Los volcanes, para una clase de 10 años'),
-  objeto('3D Make', 'Un robot amistoso con antena');
+typedef Lectura = Obra? Function(String guion);
+typedef Apertura = Obra Function(Uint8List bytes, String nombre);
 
-  const Creacion(this.nombre, this.pista);
-  final String nombre, pista;
+enum Creacion {
+  documento(
+      'Documento',
+      Icons.notes,
+      'Una carta para pedir vacaciones en agosto',
+      'Di qué necesitas y LILI lo escribe. También puedes empezar en blanco o abrir un Word. Se guarda en Word.',
+      Documento.instrucciones,
+      Documento.leer),
+  hoja(
+      'Hoja de cálculo',
+      Icons.table_chart_outlined,
+      'Gastos de una casa al mes, con el total',
+      'Di qué quieres llevar y LILI hace la tabla con sus fórmulas. También puedes empezar en blanco o abrir un Excel. Se guarda en Excel.',
+      Hoja.instrucciones,
+      Hoja.leer),
+  presentacion(
+      'Diapositivas',
+      Icons.slideshow,
+      'Los volcanes, para una clase de 10 años',
+      'Di de qué va y LILI escribe las láminas y lo que dirás en cada una. Se guarda en PowerPoint.',
+      Presentacion.instrucciones,
+      Presentacion.leer),
+  objeto(
+      '3D Make',
+      Icons.view_in_ar,
+      'Un robot amistoso con antena',
+      'Describe un objeto y LILI lo construye con piezas sencillas. Puedes girarlo y guardarlo para Blender o para imprimir. Con un modelo pequeño salen figuras sencillas.',
+      Escena3D.instrucciones,
+      Escena3D.leer);
+
+  const Creacion(this.nombre, this.icono, this.pista, this.ayuda,
+      this.instrucciones, this.leer);
+  final String nombre, pista, ayuda, instrucciones;
+  final IconData icono;
+  final Lectura leer;
+
+  String get gramatica => switch (this) {
+        documento => Documento.gramatica,
+        hoja => Hoja.gramatica,
+        presentacion => Presentacion.gramatica,
+        objeto => Escena3D.gramatica,
+      };
+
+  /// Los que se editan sobre la propia página se pueden empezar en blanco y abrir.
+  Obra Function()? get vacia => switch (this) {
+        documento => Documento.vacio,
+        hoja => Hoja.vacia,
+        _ => null
+      };
+  (String, Apertura)? get abre => switch (this) {
+        documento => ('docx', Documento.abrir),
+        hoja => ('xlsx', Hoja.abrir),
+        _ => null
+      };
 }
 
 /// Pide el guion al modelo. En las pruebas se cambia por uno fijo.
 typedef Escritor = Stream<String> Function(
     Creacion que, String peticion, GenerationUsage uso);
 
+int get _maxTokens => math.min(2048, ModelManager.instance.contextSize ~/ 2);
+
 Stream<String> _conElModelo(
     Creacion que, String peticion, GenerationUsage uso) async* {
   yield* await LLMEngine.pedir(peticion,
-      sistema: que == Creacion.objeto ? Escena3D.instrucciones : Presentacion.instrucciones,
-      gramatica: que == Creacion.objeto ? Escena3D.gramatica : Presentacion.gramatica,
+      sistema: que.instrucciones,
+      gramatica: que.gramatica,
       temperatura: .3,
-      maxTokens: math.min(2048, ModelManager.instance.contextSize ~/ 2),
+      maxTokens: _maxTokens,
       uso: uso);
 }
 
@@ -65,19 +123,21 @@ class _CrearScreenState extends State<CrearScreen> {
   StreamSubscription<String>? _oye;
   bool _reservado = false;
   bool get _creando => _oye != null;
-  String _guion = '';
-  Presentacion? _presentacion;
-  Escena3D? _escena;
+  Obra? _obra;
+
+  /// Lo que había antes de pedir el cambio en marcha.
+  Obra? _base;
+  final _previas = <Obra?>[];
+  DateTime _ultimaCopia = DateTime(0);
+  bool _sinGuardar = false, _conIA = false;
   String? _aviso;
 
-  bool get _hay => _presentacion != null || _escena != null;
   // El que está en el disco se carga solo al pedirle algo.
   static bool get _hayModelo => const [
         ModelState.ready,
         ModelState.downloaded,
         ModelState.unloading
       ].contains(ModelManager.instance.getState(ModelId.general));
-  bool get _es3d => widget.que == Creacion.objeto;
 
   @override
   void dispose() {
@@ -92,34 +152,62 @@ class _CrearScreenState extends State<CrearScreen> {
     _reservado = false;
   }
 
-  /// Se enseña lo que ya se entiende; lo anterior no se pierde si no se entiende nada.
-  bool _poner(String guion) {
-    final p = _es3d ? null : Presentacion.leer(guion);
-    final e = _es3d ? Escena3D.leer(guion) : null;
-    if (p == null && e == null) return false;
-    _presentacion = p;
-    _escena = e;
-    return true;
+  void _pon(Obra? nueva, Obra? antes) {
+    _previas.add(antes);
+    if (_previas.length > 100) _previas.removeAt(0);
+    _ultimaCopia = DateTime(0);
+    _obra = nueva;
+    _sinGuardar = nueva != null;
+    _aviso =
+        nueva == null || nueva.avisos.isEmpty ? null : nueva.avisos.join('\n');
   }
+
+  /// Lo que se teclea seguido se deshace de una vez.
+  void _editada(Obra nueva) => setState(() {
+        final ahora = DateTime.now();
+        final antes = _obra;
+        final tecleo = antes is Documento &&
+            nueva is Documento &&
+            antes.parrafos.length == nueva.parrafos.length;
+        if (!tecleo || ahora.difference(_ultimaCopia).inMilliseconds > 1200) {
+          _previas.add(antes);
+        }
+        if (_previas.length > 100) _previas.removeAt(0);
+        _ultimaCopia = ahora;
+        _obra = nueva;
+        _sinGuardar = true;
+      });
+
+  void _deshacer() => setState(() {
+        _obra = _previas.removeLast();
+        _ultimaCopia = DateTime(0);
+        _sinGuardar = _obra != null;
+        _aviso = null;
+      });
 
   void _crear() {
     final que = _encargo.text.trim();
     if (que.isEmpty || _creando) return;
     FocusScope.of(context).unfocus();
+    final antes = _obra;
+    final guion = antes?.guion ?? '';
     if (widget.escritor == null) {
       final mm = ModelManager.instance;
       final aviso = !_hayModelo
           ? 'Carga un modelo para crear.'
           : mm.uso.titular != null
               ? '${mm.uso.titular!.nombre} está usando el modelo. Espera a que termine o detenlo.'
-              : null;
+              // Lo tiene que escribir entero otra vez: si no cabe, se perdería el final.
+              : guion.length > _maxTokens * 2.8
+                  ? 'Es demasiado largo para que este modelo lo escriba otra vez. Cámbialo a mano o usa un modelo con más contexto.'
+                  : null;
       if (aviso != null) return setState(() => _aviso = aviso);
       _reservado = mm.uso.ocupar(UsuarioModelo.chat);
     }
     final uso = GenerationUsage();
-    final antes = _guion;
     final out = StringBuffer();
     var lineas = 0;
+    _base = antes;
     setState(() => _aviso = null);
     void fin([Object? error]) {
       if (_oye == null) return;
@@ -127,41 +215,48 @@ class _CrearScreenState extends State<CrearScreen> {
       _soltar();
       if (!mounted) return;
       setState(() {
-        if (_poner(out.toString())) {
-          _guion = _presentacion?.guion ?? _escena!.guion;
-          if (uso.truncated) {
-            _aviso =
-                'La respuesta no cabía y puede faltar el final. Pide algo más corto o usa un modelo con más contexto.';
-          }
-          _encargo.clear();
-        } else {
-          _poner(antes);
-          _aviso = error == null
-              ? 'El modelo no ha escrito nada que se pueda usar. Prueba con otras palabras o con un modelo mayor.'
-              : 'No se pudo crear: $error';
+        final nueva = error == null ? widget.que.leer('$out') : null;
+        if (nueva == null || uso.truncated && antes != null) {
+          _obra = antes;
+          _aviso = error != null
+              ? 'No se pudo crear: $error'
+              : nueva == null
+                  ? 'El modelo no ha escrito nada que se pueda usar. Prueba con otras palabras o con un modelo mayor.'
+                  : 'El cambio no cabía entero y no se ha tocado nada. Cámbialo a mano o usa un modelo con más contexto.';
+          return;
         }
+        _pon(nueva, antes);
+        _conIA = true;
+        if (uso.truncated) {
+          _aviso =
+              'La respuesta no cabía y puede faltar el final. Pide algo más corto o usa un modelo con más contexto.';
+        }
+        _encargo.clear();
       });
     }
 
     _oye = (widget.escritor ?? _conElModelo)(
             widget.que,
-            antes.isEmpty
+            guion.isEmpty
                 ? que
-                : 'Esto es lo que hay:\n$antes\n\nCámbialo así y escríbelo entero otra vez: $que',
+                : 'Esto es lo que hay:\n$guion\n\nCámbialo así y escríbelo entero otra vez: $que',
             uso)
         .listen((t) {
       out.write(t);
-      final n = '\n'.allMatches(out.toString()).length;
+      if (!t.contains('\n')) return;
+      final todo = '$out';
+      final n = '\n'.allMatches(todo).length;
       if (n == lineas) return;
       lineas = n;
-      if (_es3d && Escena3D.seRepite(out.toString())) {
+      if (widget.que == Creacion.objeto && Escena3D.seRepite(todo)) {
         // Cortar también al motor, que si no seguiría hasta el límite.
         _oye?.cancel().whenComplete(fin);
         return;
       }
       if (mounted) {
-        setState(() => _poner(
-            out.toString().substring(0, out.toString().lastIndexOf('\n'))));
+        setState(() => _obra =
+            widget.que.leer(todo.substring(0, todo.lastIndexOf('\n'))) ??
+                _obra);
       }
     }, onError: (Object e) {
       unawaited(_oye?.cancel());
@@ -174,14 +269,48 @@ class _CrearScreenState extends State<CrearScreen> {
     final oye = _oye;
     setState(() {
       _oye = null;
-      _guion = _presentacion?.guion ?? _escena?.guion ?? _guion;
+      final parcial = _obra;
+      if (!identical(parcial, _base)) {
+        _pon(parcial, _base);
+        _conIA = true;
+      }
     });
     await oye?.cancel();
     _soltar();
   }
 
+  Future<void> _abrir() async {
+    final (extension, lee) = widget.que.abre!;
+    if (!await _seguro()) return;
+    if (!mounted) return;
+    try {
+      final r = await elegirOEscribir<(String, Uint8List)>(context,
+          selector: () async {
+            final f = (await FilePicker.pickFiles(
+                    type: FileType.custom,
+                    allowedExtensions: [extension],
+                    withData: true))
+                ?.files
+                .single;
+            return f?.bytes == null ? null : (f!.name, f.bytes!);
+          },
+          porRuta: (r) async =>
+              (r.split(RegExp(r'[/\\]')).last, await leerRuta(r)),
+          titulo: 'Abrir',
+          pista: '/home/usuario/archivo.$extension');
+      if (r == null || !mounted) return;
+      final obra = lee(r.$2, r.$1.replaceFirst(RegExp(r'\.[^.]+$'), ''));
+      setState(() {
+        _pon(obra, _obra);
+        _sinGuardar = _conIA = false;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _aviso = 'No se pudo abrir: $e');
+    }
+  }
+
   Future<void> _corregir() async {
-    final c = TextEditingController(text: _guion);
+    final c = TextEditingController(text: _obra!.guion);
     final t = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -206,28 +335,26 @@ class _CrearScreenState extends State<CrearScreen> {
       ),
     );
     if (t == null || !mounted) return;
+    final nueva = widget.que.leer(t);
     setState(() {
-      if (_poner(t)) {
-        _guion = _presentacion?.guion ?? _escena!.guion;
-        _aviso = null;
-      } else {
+      if (nueva == null) {
         _aviso = 'No se entiende el texto. No se ha cambiado nada.';
+      } else {
+        _pon(nueva, _obra);
       }
     });
   }
 
-  Future<void> _guardar(String extension) async {
-    final titulo = _presentacion?.titulo ?? _escena!.titulo;
+  Future<void> _guardar(Formato f) async {
+    // Lo que se esté escribiendo en una celda cuenta.
+    FocusScope.of(context).unfocus();
+    final obra = _obra!;
     final limpio =
-        titulo.replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1F]'), '').trim();
+        obra.titulo.replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1F]'), '').trim();
     final nombre =
-        '${limpio.isEmpty ? 'LILI' : limpio.substring(0, math.min(60, limpio.length)).trim()}.$extension';
+        '${limpio.isEmpty ? 'LILI' : limpio.substring(0, math.min(60, limpio.length)).trim()}.${f.extension}';
     try {
-      final datos = switch (extension) {
-        'pptx' => _presentacion!.pptx(),
-        'stl' => _escena!.stl(),
-        _ => _escena!.glb(),
-      };
+      final datos = f.bytes();
       final ruta = await elegirOEscribir<String>(context,
           selector: () => FilePicker.saveFile(
               dialogTitle: 'Guardar', fileName: nombre, bytes: datos),
@@ -239,6 +366,7 @@ class _CrearScreenState extends State<CrearScreen> {
           boton: 'Guardar',
           pista: '/home/usuario/$nombre');
       if (ruta != null && mounted) {
+        if (identical(obra, _obra)) _sinGuardar = false;
         ScaffoldMessenger.of(context)
             .showSnackBar(const SnackBar(content: Text('Guardado.')));
       }
@@ -247,166 +375,262 @@ class _CrearScreenState extends State<CrearScreen> {
     }
   }
 
+  /// Pregunta antes de perder lo que no está en un archivo.
+  Future<bool> _seguro() async {
+    if (!_sinGuardar && !_creando) return true;
+    return await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+                    title: const Text('No está guardado'),
+                    content: const Text(
+                        'Si sigues, se perderá lo que has hecho aquí.'),
+                    actions: [
+                      TextButton(
+                          onPressed: () => Navigator.pop(ctx, true),
+                          child: const Text('Descartar')),
+                      FilledButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: const Text('Quedarme')),
+                    ])) ??
+        false;
+  }
+
+  void _presentar(Presentacion p, int i) => Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+          fullscreenDialog: true, builder: (_) => _Pase(p, i)));
+
+  Widget _acciones() {
+    final libre = !_creando;
+    final obra = _obra;
+    final abrir = widget.que.abre == null
+        ? null
+        : (
+            texto:
+                widget.que == Creacion.documento ? 'Abrir Word' : 'Abrir Excel',
+            alTocar: _abrir
+          );
+    if (obra == null) {
+      return Wrap(spacing: 8, runSpacing: 8, children: [
+        if (widget.que.vacia case final vacia?)
+          OutlinedButton(
+              onPressed:
+                  libre ? () => setState(() => _pon(vacia(), null)) : null,
+              child: const Text('Empezar en blanco')),
+        if (abrir != null)
+          OutlinedButton(
+              onPressed: libre ? abrir.alTocar : null,
+              child: Text(abrir.texto)),
+        if (_previas.isNotEmpty)
+          TextButton(
+              onPressed: libre ? _deshacer : null,
+              child: const Text('Deshacer')),
+      ]);
+    }
+    // Lo principal a la vista; lo demás, en el menú, para no quitar sitio a la página.
+    final formatos = obra.formatos;
+    final otras = <({String texto, VoidCallback alTocar})>[
+      for (final f in formatos.skip(1))
+        (texto: f.boton, alTocar: () => _guardar(f)),
+      if (widget.que.vacia == null)
+        (texto: 'Corregir a mano', alTocar: _corregir),
+      if (abrir != null) abrir,
+      (
+        texto: 'Empezar otra vez',
+        alTocar: () => setState(() => _pon(null, _obra))
+      ),
+    ];
+    return Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (obra is Presentacion)
+            FilledButton(
+                onPressed: () => _presentar(obra, 0),
+                child: const Text('Presentar')),
+          obra is Presentacion
+              ? OutlinedButton(
+                  onPressed: libre ? () => _guardar(formatos.first) : null,
+                  child: Text(formatos.first.boton))
+              : FilledButton(
+                  onPressed: libre ? () => _guardar(formatos.first) : null,
+                  child: Text(formatos.first.boton)),
+          IconButton(
+              tooltip: 'Deshacer',
+              onPressed: libre && _previas.isNotEmpty ? _deshacer : null,
+              icon: const IconoLili(Icons.undo, size: 20)),
+          PopupMenuButton<VoidCallback>(
+              tooltip: 'Más acciones',
+              enabled: libre,
+              icon: const IconoLili(Icons.more_horiz),
+              onSelected: (f) => f(),
+              itemBuilder: (_) => [
+                    for (final o in otras)
+                      PopupMenuItem(value: o.alTocar, child: Text(o.texto))
+                  ]),
+        ]);
+  }
+
+  Widget _vista(double alto) => switch (_obra) {
+        final Documento d =>
+          EditorDocumento(documento: d, alCambiar: _creando ? null : _editada),
+        final Hoja h =>
+          EditorHoja(hoja: h, alCambiar: _creando ? null : _editada),
+        final Escena3D e => Container(
+            height: math.min(460, alto * .6),
+            decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.line)),
+            child: Vista3D(escena: e)),
+        final Presentacion p => GridView.extent(
+              maxCrossAxisExtent: 430,
+              childAspectRatio: 16 / 9,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              children: [
+                for (var i = 0; i <= p.laminas.length; i++)
+                  Semantics(
+                    button: true,
+                    label: 'Lámina ${i + 1}',
+                    child: InkWell(
+                        onTap: () => _presentar(p, i),
+                        child: LaminaVista(p, i)),
+                  ),
+              ]),
+        _ => const SizedBox(),
+      };
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(widget.que.nombre)),
-        body: SafeArea(
-          child: LayoutBuilder(builder: (context, hueco) {
-            final lado = EdgeInsets.symmetric(
-                horizontal: math.max(16, (hueco.maxWidth - 860) / 2));
-            return Column(children: [
-              Expanded(
-                  child: ListView(
-                      padding: lado.copyWith(top: 12, bottom: 12),
-                      children: [
-                    if (!_hay)
-                      Padding(
-                          padding: const EdgeInsets.only(bottom: 14),
-                          child: Text(
-                              _es3d
-                                  ? 'Describe un objeto y LILI lo construye con piezas sencillas. Puedes girarlo y guardarlo para Blender o para imprimir. Con un modelo pequeño salen figuras sencillas.'
-                                  : 'Di de qué va y LILI escribe las láminas y lo que dirás en cada una. Se guarda en PowerPoint.',
-                              style: TextStyle(color: AppColors.muted))),
-                    if (_hay) ...[
-                      Wrap(spacing: 8, runSpacing: 8, children: [
-                        if (_presentacion case final p?) ...[
-                          FilledButton(
-                              onPressed: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute<void>(
-                                      fullscreenDialog: true,
-                                      builder: (_) => _Pase(p, 0))),
-                              child: const Text('Presentar')),
-                          OutlinedButton(
-                              onPressed:
-                                  _creando ? null : () => _guardar('pptx'),
-                              child: const Text('Guardar PowerPoint')),
-                        ] else ...[
-                          FilledButton(
-                              onPressed:
-                                  _creando ? null : () => _guardar('glb'),
-                              child: const Text('Guardar en 3D (GLB)')),
-                          OutlinedButton(
-                              onPressed:
-                                  _creando ? null : () => _guardar('stl'),
-                              child: const Text('Para imprimir (STL)')),
-                        ],
-                        OutlinedButton(
-                            onPressed: _creando ? null : _corregir,
-                            child: const Text('Corregir a mano')),
-                        TextButton(
-                            onPressed: _creando
-                                ? null
-                                : () => setState(() {
-                                      _guion = '';
-                                      _presentacion = null;
-                                      _escena = null;
-                                      _aviso = null;
-                                    }),
-                            child: const Text('Empezar otra vez')),
-                      ]),
-                      const SizedBox(height: 12),
-                    ],
-                    if (_escena case final e?)
-                      Container(
-                          height: math.min(460, hueco.maxHeight * .6),
-                          decoration: BoxDecoration(
-                              color: AppColors.surface,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: AppColors.line)),
-                          child: Vista3D(escena: e)),
-                    if (_presentacion case final p?)
-                      GridView.extent(
-                          maxCrossAxisExtent: 430,
-                          childAspectRatio: 16 / 9,
-                          mainAxisSpacing: 12,
-                          crossAxisSpacing: 12,
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          children: [
-                            for (var i = 0; i <= p.laminas.length; i++)
-                              Semantics(
-                                button: true,
-                                label: 'Lámina ${i + 1}',
-                                child: InkWell(
-                                    onTap: () => Navigator.push(
-                                        context,
-                                        MaterialPageRoute<void>(
-                                            fullscreenDialog: true,
-                                            builder: (_) => _Pase(p, i))),
-                                    child: LaminaVista(p, i)),
-                              ),
-                          ]),
-                    if (_hay)
-                      Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Text(
-                              'Creado con IA: revísalo antes de usarlo. No se guarda solo.',
-                              style: TextStyle(
-                                  fontSize: 12, color: AppColors.muted))),
-                  ])),
-              // Siempre a la vista, para poder parar o pedir cambios sin buscarlo.
-              ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: hueco.maxHeight * .6),
-                  child: SingleChildScrollView(
-                      padding: lado.copyWith(top: 8, bottom: 12),
-                      child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            TextField(
-                                controller: _encargo,
-                                enabled: !_creando,
-                                minLines: 1,
-                                maxLines: 5,
-                                maxLength: 2000,
-                                decoration: InputDecoration(
-                                    counterText: '',
-                                    labelText: _hay
-                                        ? 'Qué quieres cambiar'
-                                        : 'Qué quieres crear',
-                                    hintText: _hay ? null : widget.que.pista)),
-                            const SizedBox(height: 12),
-                            if (_aviso case final a?)
-                              Padding(
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  child: Text(a,
-                                      style: TextStyle(
-                                          color: AppColors.danger,
-                                          fontWeight: FontWeight.w600))),
-                            if (_creando) ...[
-                              const LinearProgressIndicator(),
-                              Align(
-                                  alignment: Alignment.centerRight,
-                                  child: TextButton(
-                                      onPressed: _parar,
-                                      child: const Text('Parar'))),
-                            ] else
-                              Wrap(spacing: 8, children: [
-                                ListenableBuilder(
-                                    listenable: _encargo,
-                                    builder: (_, __) => FilledButton(
-                                        onPressed: _encargo.text.trim().isEmpty
-                                            ? null
-                                            : _crear,
-                                        child:
-                                            Text(_hay ? 'Cambiar' : 'Crear'))),
-                                if (widget.escritor == null)
+  Widget build(BuildContext context) => PopScope(
+        canPop: !_sinGuardar && !_creando,
+        onPopInvokedWithResult: (salio, _) async {
+          if (salio || !await _seguro() || !context.mounted) return;
+          setState(() => _sinGuardar = false);
+          await _parar();
+          _sinGuardar = false;
+          if (context.mounted) Navigator.pop(context);
+        },
+        child: Scaffold(
+          appBar: AppBar(title: Text(widget.que.nombre)),
+          body: SafeArea(
+            child: LayoutBuilder(builder: (context, hueco) {
+              // El documento y la hoja llenan la pantalla y se mueven por dentro.
+              final pagina = _obra is Documento || _obra is Hoja;
+              final ancho = _obra is Hoja ? 1400 : 860;
+              final lado = EdgeInsets.symmetric(
+                  horizontal: math.max(16, (hueco.maxWidth - ancho) / 2));
+              final nota = _conIA && _obra != null
+                  ? Text(
+                      'Creado con IA: revísalo antes de usarlo. No se guarda solo.',
+                      style: TextStyle(fontSize: 12, color: AppColors.muted))
+                  : null;
+              return Column(children: [
+                Expanded(
+                    child: pagina
+                        ? Padding(
+                            padding: lado.copyWith(top: 8),
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  _acciones(),
+                                  const SizedBox(height: 8),
+                                  Expanded(child: _vista(hueco.maxHeight)),
+                                  if (nota != null)
+                                    Padding(
+                                        padding: const EdgeInsets.only(top: 6),
+                                        child: nota),
+                                ]))
+                        : ListView(
+                            padding: lado.copyWith(top: 12, bottom: 12),
+                            children: [
+                                if (_obra == null)
+                                  Padding(
+                                      padding:
+                                          const EdgeInsets.only(bottom: 14),
+                                      child: Text(widget.que.ayuda,
+                                          style: TextStyle(
+                                              color: AppColors.muted))),
+                                _acciones(),
+                                const SizedBox(height: 12),
+                                _vista(hueco.maxHeight),
+                                if (nota != null)
+                                  Padding(
+                                      padding: const EdgeInsets.only(top: 6),
+                                      child: nota),
+                              ])),
+                // Siempre a la vista, para poder parar o pedir cambios sin buscarlo.
+                ConstrainedBox(
+                    constraints:
+                        BoxConstraints(maxHeight: hueco.maxHeight * .5),
+                    child: SingleChildScrollView(
+                        padding: lado.copyWith(top: 8, bottom: 12),
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              TextField(
+                                  key: const ValueKey('encargo'),
+                                  controller: _encargo,
+                                  enabled: !_creando,
+                                  minLines: 1,
+                                  maxLines: 5,
+                                  maxLength: 2000,
+                                  decoration: InputDecoration(
+                                      counterText: '',
+                                      labelText: _obra == null
+                                          ? 'Qué quieres crear'
+                                          : 'Qué quieres cambiar',
+                                      hintText: _obra == null
+                                          ? widget.que.pista
+                                          : null)),
+                              const SizedBox(height: 12),
+                              if (_aviso case final a?)
+                                Padding(
+                                    padding: const EdgeInsets.only(bottom: 12),
+                                    child: Text(a,
+                                        style: TextStyle(
+                                            color: AppColors.danger,
+                                            fontWeight: FontWeight.w600))),
+                              if (_creando) ...[
+                                const LinearProgressIndicator(),
+                                Align(
+                                    alignment: Alignment.centerRight,
+                                    child: TextButton(
+                                        onPressed: _parar,
+                                        child: const Text('Parar'))),
+                              ] else
+                                Wrap(spacing: 8, children: [
                                   ListenableBuilder(
-                                      listenable: ModelManager.instance,
-                                      builder: (_, __) => _hayModelo
-                                          ? const SizedBox()
-                                          : OutlinedButton(
-                                              onPressed: () => Navigator.push(
-                                                  context,
-                                                  MaterialPageRoute<void>(
-                                                      builder: (_) =>
-                                                          const MisModelosScreen())),
-                                              child:
-                                                  const Text('Elegir modelo'))),
-                              ]),
-                          ]))),
-            ]);
-          }),
+                                      listenable: _encargo,
+                                      builder: (_, __) => FilledButton(
+                                          onPressed:
+                                              _encargo.text.trim().isEmpty
+                                                  ? null
+                                                  : _crear,
+                                          child: Text(_obra == null
+                                              ? 'Crear'
+                                              : 'Cambiar'))),
+                                  if (widget.escritor == null)
+                                    ListenableBuilder(
+                                        listenable: ModelManager.instance,
+                                        builder: (_, __) => _hayModelo
+                                            ? const SizedBox()
+                                            : OutlinedButton(
+                                                onPressed: () => Navigator.push(
+                                                    context,
+                                                    MaterialPageRoute<void>(
+                                                        builder: (_) =>
+                                                            const MisModelosScreen())),
+                                                child: const Text(
+                                                    'Elegir modelo'))),
+                                ]),
+                            ]))),
+              ]);
+            }),
+          ),
         ),
       );
 }

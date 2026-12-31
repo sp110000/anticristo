@@ -11,6 +11,8 @@ import 'code/dialogo_mcp.dart';
 import 'icono_lili.dart';
 
 const ideasInicio = <String, String>{
+  'Documento': '',
+  'Hoja de cálculo': '',
   '3D Make': '',
   'Diapositivas': '',
   'Investigación profunda': '',

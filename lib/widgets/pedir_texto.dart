@@ -6,12 +6,13 @@ import 'package:flutter/material.dart';
 
 import '../services/ruta_local.dart';
 
-/// Diálogo de una línea. Devuelve `null` si se cancela o está vacío.
+/// Diálogo de una línea. Devuelve `null` si se cancela o está vacío, salvo con [vacio].
 Future<String?> pedirTexto(BuildContext context,
     {required String titulo,
     required String pista,
     required String boton,
-    String inicial = ''}) async {
+    String inicial = '',
+    bool vacio = false}) async {
   final c = TextEditingController(text: inicial);
   final r = await showDialog<String>(
     context: context,
@@ -32,7 +33,7 @@ Future<String?> pedirTexto(BuildContext context,
     ),
   );
   final v = r?.trim();
-  return v == null || v.isEmpty ? null : v;
+  return v == null || v.isEmpty && !vacio ? null : v;
 }
 
 /// Usa el selector del sistema y, si no funciona en este equipo, pide la ruta.

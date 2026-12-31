@@ -18,6 +18,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../code/gramatica_code.dart';
+import 'obra.dart';
 
 /// La rueda es un cilindro con el eje de lado a lado; el prisma, un tejado a dos aguas.
 enum Forma { caja, esfera, cilindro, cono, anillo, rueda, prisma }
@@ -81,7 +82,8 @@ class Cara {
   }
 }
 
-class Escena3D {
+class Escena3D extends Obra {
+  @override
   final String titulo;
   final List<Pieza> piezas;
   Escena3D(this.titulo, this.piezas);
@@ -232,6 +234,7 @@ ${GramaticaCode.pienso}
   static String _num(double v) =>
       v.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
 
+  @override
   String get guion => [
         'título: $titulo',
         for (final p in piezas)
@@ -526,6 +529,12 @@ ${GramaticaCode.pienso}
   }();
 
   // ─────────────────────────────── Archivos ───────────────────────────────
+
+  @override
+  List<Formato> get formatos => [
+        (extension: 'glb', boton: 'Guardar en 3D (GLB)', bytes: glb),
+        (extension: 'stl', boton: 'Para imprimir (STL)', bytes: stl),
+      ];
 
   /// STL binario, para imprimir: Z hacia arriba y el lado mayor de 100 mm. Cada
   /// pieza es un cuerpo cerrado; los programas de impresión unen los que se tocan.

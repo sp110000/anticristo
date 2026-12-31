@@ -17,6 +17,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Los proyectos nuevos se crean en `Documentos/LILI`.
 
 ### Crear
+- **Documento:** escribe con LILI o en blanco, sobre la página: títulos, listas, tablas, negrita y cursiva. Abre y guarda Word.
+- **Hoja de cálculo:** LILI hace la tabla y pone las fórmulas; las cuentas las hace la app, no el modelo. Más de veinte funciones en español o en inglés, filas y columnas que no descolocan las fórmulas, y abre y guarda Excel.
 - **Diapositivas:** LILI escribe las láminas y las notas de lo que dirás. Se presentan a pantalla completa, se corrigen hablando o a mano y se guardan en PowerPoint.
 - **3D Make:** describe un objeto y LILI lo construye con piezas. Se gira, se cambia y se guarda en GLB (Blender, Unity) o en STL para imprimir. Con un modelo pequeño salen figuras sencillas.
 - Todo se hace en el dispositivo, también en el navegador.

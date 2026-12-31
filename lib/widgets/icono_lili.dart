@@ -420,6 +420,11 @@ class _Trazo extends CustomPainter {
         linea([12, 2, 21, 7, 21, 17, 12, 22, 3, 17, 3, 7, 12, 2]);
         linea([3, 7, 12, 12, 21, 7]);
         linea([12, 12, 12, 22]);
+      case Icons.table_chart_outlined:
+        caja(3, 4, 18, 16);
+        linea([3, 9, 21, 9]);
+        linea([3, 14.5, 21, 14.5]);
+        linea([10 + t, 9, 10 + t, 20]);
       case Icons.slideshow:
         caja(3, 4, 18, 12, 1);
         linea([12, 16, 12, 18, 8, 21]);

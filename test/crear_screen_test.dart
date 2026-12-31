@@ -4,11 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vierordt/screens/crear_screen.dart';
+import 'package:vierordt/services/crear/documento.dart';
+import 'package:vierordt/widgets/crear/editor_documento.dart';
+import 'package:vierordt/widgets/crear/editor_hoja.dart';
 import 'package:vierordt/widgets/vista_3d.dart';
 
 void main() {
   final peticiones = <String>[];
-  Future<void> monta(WidgetTester t, Creacion que, Stream<String> Function() da, Size s, [double letra = 1]) async {
+  Future<void> monta(
+      WidgetTester t, Creacion que, Stream<String> Function() da, Size s,
+      [double letra = 1]) async {
     peticiones.clear();
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = s;
@@ -25,7 +30,7 @@ void main() {
   }
 
   Future<void> pide(WidgetTester t, String texto, String boton) async {
-    await t.enterText(find.byType(TextField), texto);
+    await t.enterText(find.byKey(const ValueKey('encargo')), texto);
     await t.pump();
     await t.ensureVisible(find.text(boton));
     await t.tap(find.text(boton));
@@ -33,9 +38,20 @@ void main() {
     await t.pump(const Duration(milliseconds: 300));
   }
 
-  for (final (s, letra) in [(const Size(360, 740), 1.6), (const Size(1280, 800), 1.0)]) {
-    testWidgets('presentación: se crea, se presenta con el teclado y se cambia · $s', (t) async {
-      await monta(t, Creacion.presentacion, () => Stream.value('título: Agua\nlámina: Ciclo\n- Llueve\nnotas: Hola\nlámina: Mar\n- Sal\n'), s, letra);
+  for (final (s, letra) in [
+    (const Size(360, 740), 1.6),
+    (const Size(1280, 800), 1.0)
+  ]) {
+    testWidgets(
+        'presentación: se crea, se presenta con el teclado y se cambia · $s',
+        (t) async {
+      await monta(
+          t,
+          Creacion.presentacion,
+          () => Stream.value(
+              'título: Agua\nlámina: Ciclo\n- Llueve\nnotas: Hola\nlámina: Mar\n- Sal\n'),
+          s,
+          letra);
       await pide(t, 'El agua', 'Crear');
       expect(peticiones.single, 'El agua');
       expect(find.byType(LaminaVista), findsNWidgets(3));
@@ -51,12 +67,15 @@ void main() {
       await t.sendKeyEvent(LogicalKeyboardKey.escape);
       await t.pumpAndSettle();
       await pide(t, 'más corta', 'Cambiar');
-      expect(peticiones.last, allOf(contains('lámina: Ciclo'), contains('más corta')));
+      expect(peticiones.last,
+          allOf(contains('lámina: Ciclo'), contains('más corta')));
       expect(t.takeException(), isNull);
     });
   }
 
-  testWidgets('3D: se ve mientras llega, se gira, y lo que no se entiende no borra lo hecho', (t) async {
+  testWidgets(
+      '3D: se ve mientras llega, se gira, y lo que no se entiende no borra lo hecho',
+      (t) async {
     var c = StreamController<String>();
     await monta(t, Creacion.objeto, () => c.stream, const Size(390, 844));
     await pide(t, 'Una torre', 'Crear');
@@ -95,5 +114,113 @@ void main() {
     await t.pump();
     expect(find.byType(LaminaVista), findsNWidgets(2));
     expect(find.text('Cambiar'), findsOneWidget);
+  });
+
+  testWidgets(
+      'hoja: en blanco, se escribe con el teclado, calcula y se deshace',
+      (t) async {
+    await monta(
+        t, Creacion.hoja, () => const Stream.empty(), const Size(1100, 800));
+    await t.tap(find.text('Empezar en blanco'));
+    await t.pump();
+    final barra = find.descendant(
+        of: find.byType(EditorHoja), matching: find.byType(TextField));
+    Future<void> pon(String x) async {
+      await t.enterText(barra, x);
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pump();
+      await t.pump();
+    }
+
+    await t.tap(find.bySemanticsLabel('B1: vacía'));
+    await t.pump();
+    for (final x in ['Precio', '2,50 €', '4 €']) {
+      await pon(x);
+    }
+    // Tocar una celda mientras se escribe una fórmula pone su nombre.
+    await t.enterText(barra, '=B2+');
+    await t.tap(find.bySemanticsLabel('B3: 4 €'));
+    await t.pump();
+    expect(t.widget<TextField>(barra).controller!.text, '=B2+B3');
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await t.pump();
+    await t.pump();
+    expect(find.text('6,50 €'), findsOneWidget);
+    await t.tap(find.bySemanticsLabel('B2: 2,50 €'));
+    await t.pump();
+    await t.tap(find.byTooltip('Filas y columnas'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Borrar esta fila'));
+    await t.pumpAndSettle();
+    expect(find.text('#¡REF!'), findsOneWidget);
+    await t.tap(find.byTooltip('Deshacer'));
+    await t.pump();
+    expect(find.text('6,50 €'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets(
+      'documento: se escribe, Intro parte, negrita, y salir sin guardar pregunta',
+      (t) async {
+    await monta(
+        t,
+        Creacion.documento,
+        () => Stream.value(
+            '# Carta\n\nHola Ana\n\n- uno\n\n| a | b |\n|---|---|\n| 1 | 2 |\n'),
+        const Size(360, 740),
+        1.4);
+    await pide(t, 'una carta', 'Crear');
+    Documento d() =>
+        t.widget<EditorDocumento>(find.byType(EditorDocumento)).documento;
+    expect(d().guion, contains('Hola Ana'));
+    final parrafo = find.widgetWithText(TextField, 'Hola Ana');
+    await t.tap(parrafo);
+    await t.enterText(parrafo, 'Hola\nAna');
+    await t.pumpAndSettle();
+    expect(d().parrafos.map((p) => p.texto).take(3), ['Carta', 'Hola', 'Ana']);
+    await t.tap(find.byTooltip('Negrita'));
+    await t.pump();
+    // El cursor está en «Ana», sin nada elegido: no cambia nada.
+    expect(d().parrafos[2].texto, 'Ana');
+    final ana =
+        t.widget<TextField>(find.widgetWithText(TextField, 'Ana')).controller!;
+    ana.selection = const TextSelection(baseOffset: 0, extentOffset: 3);
+    await t.tap(find.byTooltip('Negrita'));
+    await t.pump();
+    expect(d().parrafos[2].texto, '**Ana**');
+    await t.tap(find.byTooltip('Deshacer'));
+    await t.pump();
+    await t.pump();
+    expect(d().parrafos.length, lessThanOrEqualTo(5));
+    final nav = t.state<NavigatorState>(find.byType(Navigator));
+    nav.maybePop();
+    await t.pumpAndSettle();
+    expect(find.text('No está guardado'), findsOneWidget);
+    await t.tap(find.text('Quedarme'));
+    await t.pumpAndSettle();
+    expect(find.byType(EditorDocumento), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('un cambio cortado no estropea lo que había', (t) async {
+    var guion = 'columnas: A | B\nfila: 1 | 2\nfila: 3 | 4\n';
+    var corta = false;
+    t.view.physicalSize = const Size(900, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MaterialApp(
+        home: CrearScreen(
+            que: Creacion.hoja,
+            escritor: (_, __, uso) {
+              uso.truncated = corta;
+              return Stream.value(guion);
+            })));
+    await pide(t, 'x', 'Crear');
+    corta = true;
+    guion = 'columnas: A | B\nfila: 9 | 9\n';
+    await pide(t, 'y', 'Cambiar');
+    expect(t.widget<EditorHoja>(find.byType(EditorHoja)).hoja.celdas,
+        hasLength(3));
+    expect(find.textContaining('no se ha tocado nada'), findsOneWidget);
   });
 }

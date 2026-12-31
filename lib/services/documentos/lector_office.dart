@@ -101,7 +101,8 @@ class ZipDocumento {
   }
 }
 
-extension on XmlElement {
+/// Un XML de Office por el nombre de sus elementos, sin prefijos.
+extension XmlOffice on XmlElement {
   String get n => name.local;
   XmlElement? hijo(String local) =>
       childElements.where((e) => e.name.local == local).firstOrNull;

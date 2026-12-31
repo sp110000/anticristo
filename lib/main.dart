@@ -32,6 +32,7 @@ import 'services/platform/trabajo_en_curso.dart';
 import 'screens/conversations_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/code_screen.dart';
+import 'screens/crear_screen.dart';
 import 'services/code/estudio.dart';
 import 'screens/knowledge_screen.dart';
 import 'screens/settings_screen.dart';
@@ -698,7 +699,7 @@ class _MenuLateral extends StatelessWidget {
         border: Border(right: BorderSide(color: AppColors.line))),
       child: SafeArea(
         right: false,
-        child: LayoutBuilder(builder: (context, constraints) => SingleChildScrollView(child: SizedBox(height: constraints.maxHeight.clamp((movil ? 748.0 : 640.0) * MediaQuery.textScalerOf(context).scale(14) / 14, double.infinity),child: Padding(
+        child: LayoutBuilder(builder: (context, constraints) => SingleChildScrollView(child: SizedBox(height: constraints.maxHeight.clamp((movil ? 836.0 : 712.0) * MediaQuery.textScalerOf(context).scale(14) / 14, double.infinity),child: Padding(
           padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
           child: ListenableBuilder(
             listenable: Listenable.merge([
@@ -730,8 +731,7 @@ class _MenuLateral extends StatelessWidget {
                   _fila('Biblioteca',()=>alElegir(2),icono:Icons.copy_rounded,activo:seccion.value==2),
                   _fila('Centro de tareas',()=>_tareas(context),icono:Icons.alarm_on_outlined),
                   _fila('Inspiración',()=>sugerir('Inspiración'),icono:Icons.lightbulb_outline_rounded),
-                  _fila('Diapositivas',()=>sugerir('Diapositivas'),icono:Icons.slideshow),
-                  _fila('3D Make',()=>sugerir('3D Make'),icono:Icons.view_in_ar),
+                  for(final que in Creacion.values)_fila(que.nombre,()=>sugerir(que.nombre),icono:que.icono),
                   _fila('Más',()=>_mas(context),icono:Icons.more_horiz),
                   Padding(padding:const EdgeInsets.fromLTRB(8,18,8,6),child:Text('Espacio de trabajo',
                     style:TextStyle(fontSize:13,color:AppColors.placeholder))),
