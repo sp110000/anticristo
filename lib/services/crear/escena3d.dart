@@ -46,7 +46,11 @@ class Pieza {
   final V3 mide, gira;
   final Union? union;
   const Pieza(this.nombre, this.forma, this.color, this.mide,
-      {this.cuantas = 1, this.union, this.de = '', this.ajuste = '', this.gira = (0, 0, 0)});
+      {this.cuantas = 1,
+      this.union,
+      this.de = '',
+      this.ajuste = '',
+      this.gira = (0, 0, 0)});
 }
 
 /// Una parte ya colocada: [en] es su centro.
@@ -54,7 +58,8 @@ class Cuerpo {
   final Forma forma;
   final int color;
   final V3 en, mide, gira;
-  const Cuerpo(this.forma, this.color, this.en, this.mide, [this.gira = (0, 0, 0)]);
+  const Cuerpo(this.forma, this.color, this.en, this.mide,
+      [this.gira = (0, 0, 0)]);
 }
 
 /// Un triángulo de la malla, visto desde fuera en sentido contrario al reloj.
@@ -84,9 +89,12 @@ class Escena3D {
   static const maxPiezas = 24;
 
   static const colores = {
-    'blanco': 0xf2f2f2, 'negro': 0x222222, 'gris': 0x8a8f98, 'plata': 0xc4c9d0, 'rojo': 0xd0342c, //
-    'naranja': 0xf0862b, 'amarillo': 0xf5cf3a, 'verde': 0x3f9b4b, 'azul': 0x2f6fd0, 'celeste': 0x7cc4ea,
-    'morado': 0x7d4bb3, 'rosa': 0xef8fb3, 'marrón': 0x8a5a33, 'beige': 0xdcc49c, 'dorado': 0xd4a531,
+    'blanco': 0xf2f2f2, 'negro': 0x222222, 'gris': 0x8a8f98, 'plata': 0xc4c9d0,
+    'rojo': 0xd0342c, //
+    'naranja': 0xf0862b, 'amarillo': 0xf5cf3a, 'verde': 0x3f9b4b,
+    'azul': 0x2f6fd0, 'celeste': 0x7cc4ea,
+    'morado': 0x7d4bb3, 'rosa': 0xef8fb3, 'marrón': 0x8a5a33, 'beige': 0xdcc49c,
+    'dorado': 0xd4a531,
   };
 
   static const instrucciones = '''
@@ -144,19 +152,23 @@ ${GramaticaCode.pienso}
   }
 
   // Sobre el texto sin tildes: [_llano] no cambia las longitudes.
-  static final _linea = RegExp('^[-*\\s]*([a-z0-9_ñ ]+?)\\s*:\\s*(${Forma.values.map((f) => f.name).join('|')})s?\\s+'
+  static final _linea = RegExp(
+      '^[-*\\s]*([a-z0-9_ñ ]+?)\\s*:\\s*(${Forma.values.map((f) => f.name).join('|')})s?\\s+'
       '(#[0-9a-f]{6}|[a-zñ]+)\\s+(\\d+(?:[.,]\\d+)?)\\s+(\\d+(?:[.,]\\d+)?)\\s+(\\d+(?:[.,]\\d+)?)'
       '(?:\\s+(una|dos|cuatro))?(?:\\s+(${Union.values.map((u) => _llano(u.texto)).join('|')})\\s+(?:(?:el|la|los|las)\\s+)?([a-z0-9_ñ ]+?))?'
       '(?:\\s+(arriba|abajo|izquierda|derecha))?(?:\\s+gira\\s+(-?\\d+)\\s+(-?\\d+)\\s+(-?\\d+))?\\s*\$');
 
-  static final _colores = {for (final e in colores.entries) _llano(e.key): e.value};
+  static final _colores = {
+    for (final e in colores.entries) _llano(e.key): e.value
+  };
 
   static Escena3D? leer(String guion) {
     var titulo = '';
     final piezas = <Pieza>[];
     for (final cruda in guion.split('\n')) {
       final l = cruda.replaceAll('**', '').trim();
-      final t = RegExp(r'^t[ií]tulo\s*:\s*(.+)$', caseSensitive: false).firstMatch(l);
+      final t =
+          RegExp(r'^t[ií]tulo\s*:\s*(.+)$', caseSensitive: false).firstMatch(l);
       if (t != null) {
         // Un segundo título es que ha empezado otro objeto.
         if (piezas.isNotEmpty) break;
@@ -165,48 +177,77 @@ ${GramaticaCode.pienso}
       }
       final m = _linea.firstMatch(_llano(l));
       if (m == null || piezas.length >= maxPiezas) continue;
-      double mide(int i) => double.parse(m[i]!.replaceFirst(',', '.')).clamp(.02, 99).toDouble();
-      final nombre = l.replaceFirst(RegExp(r'^[-*\s]+'), '').split(':').first.trim().toLowerCase();
+      double mide(int i) =>
+          double.parse(m[i]!.replaceFirst(',', '.')).clamp(.02, 99).toDouble();
+      final nombre = l
+          .replaceFirst(RegExp(r'^[-*\s]+'), '')
+          .split(':')
+          .first
+          .trim()
+          .toLowerCase();
       final p = Pieza(
           nombre,
           Forma.values.byName(m[2]!),
-          m[3]!.startsWith('#') ? int.parse(m[3]!.substring(1), radix: 16) : _colores[m[3]] ?? colores['gris']!,
+          m[3]!.startsWith('#')
+              ? int.parse(m[3]!.substring(1), radix: 16)
+              : _colores[m[3]] ?? colores['gris']!,
           (mide(4), mide(5), mide(6)),
           cuantas: const {'dos': 2, 'cuatro': 4}[m[7]] ?? 1,
-          union: m[8] == null ? null : Union.values.firstWhere((u) => _llano(u.texto) == m[8]),
+          union: m[8] == null
+              ? null
+              : Union.values.firstWhere((u) => _llano(u.texto) == m[8]),
           de: m[9] ?? '',
           ajuste: m[10] ?? '',
-          gira: (double.parse(m[11] ?? '0'), double.parse(m[12] ?? '0'), double.parse(m[13] ?? '0')));
+          gira: (
+            double.parse(m[11] ?? '0'),
+            double.parse(m[12] ?? '0'),
+            double.parse(m[13] ?? '0')
+          ));
       // «brazo a la izquierda» y «brazo a la derecha» son dos; el mismo sitio, no.
-      if (piezas.any((q) => q.nombre == p.nombre && q.union == p.union && q.de == p.de && q.ajuste == p.ajuste)) continue;
+      if (piezas.any((q) =>
+          q.nombre == p.nombre &&
+          q.union == p.union &&
+          q.de == p.de &&
+          q.ajuste == p.ajuste)) {
+        continue;
+      }
       piezas.add(p);
     }
-    return piezas.isEmpty ? null : Escena3D(titulo.isEmpty ? 'Objeto' : titulo, piezas);
+    return piezas.isEmpty
+        ? null
+        : Escena3D(titulo.isEmpty ? 'Objeto' : titulo, piezas);
   }
 
   /// Si ha vuelto a una parte que ya estaba: no va a decir nada nuevo.
   static bool seRepite(String guion) {
     final nombres = [
-      for (final l in guion.substring(0, guion.lastIndexOf('\n') + 1).split('\n'))
-        if (_linea.firstMatch(_llano(l.trim())) case final m?) '${m[1]}|${m[8]}|${m[9]}|${m[10]}'
+      for (final l
+          in guion.substring(0, guion.lastIndexOf('\n') + 1).split('\n'))
+        if (_linea.firstMatch(_llano(l.trim())) case final m?)
+          '${m[1]}|${m[8]}|${m[9]}|${m[10]}'
     ];
     return nombres.toSet().length < nombres.length;
   }
 
-  static String _num(double v) => v.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+  static String _num(double v) =>
+      v.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
 
   String get guion => [
         'título: $titulo',
         for (final p in piezas)
           [
             '${p.nombre}: ${p.forma.name}',
-            colores.entries.where((c) => c.value == p.color).map((c) => c.key).firstOrNull ??
+            colores.entries
+                    .where((c) => c.value == p.color)
+                    .map((c) => c.key)
+                    .firstOrNull ??
                 '#${p.color.toRadixString(16).padLeft(6, '0')}',
             _num(p.mide.$1), _num(p.mide.$2), _num(p.mide.$3), //
             if (p.cuantas > 1) p.cuantas == 2 ? 'dos' : 'cuatro',
             if (p.union != null) '${p.union!.texto} ${p.de}',
             if (p.ajuste.isNotEmpty) p.ajuste,
-            if (p.gira != (0.0, 0.0, 0.0)) 'gira ${p.gira.$1.round()} ${p.gira.$2.round()} ${p.gira.$3.round()}',
+            if (p.gira != (0.0, 0.0, 0.0))
+              'gira ${p.gira.$1.round()} ${p.gira.$2.round()} ${p.gira.$3.round()}',
           ].join(' '),
       ].join('\n');
 
@@ -220,19 +261,25 @@ ${GramaticaCode.pienso}
     String? anterior;
     for (final p in piezas) {
       if (anterior == null) {
-        puestos[p.nombre] = [Cuerpo(p.forma, p.color, (0, p.mide.$2 / 2, 0), p.mide, p.gira)];
+        puestos[p.nombre] = [
+          Cuerpo(p.forma, p.color, (0, p.mide.$2 / 2, 0), p.mide, p.gira)
+        ];
         anterior = p.nombre;
         continue;
       }
       final de = _llano(p.de);
       var padre = puestos.keys.where((n) => _llano(n) == de).firstOrNull ??
           puestos.keys
-              .where((n) => de.length > 2 && (_llano(n).startsWith(de) || de.startsWith(_llano(n))))
+              .where((n) =>
+                  de.length > 2 &&
+                  (_llano(n).startsWith(de) || de.startsWith(_llano(n))))
               .firstOrNull ??
           (de.isEmpty ? anterior : puestos.keys.first);
       final union = p.union ?? Union.encima;
       // Si ese sitio ya tiene algo, lo nuevo va a continuación.
-      if (union == Union.encima || union == Union.debajo || union == Union.junto) {
+      if (union == Union.encima ||
+          union == Union.debajo ||
+          union == Union.junto) {
         String sitio() => '$padre|$union|${p.ajuste}';
         final vistos = <String>{};
         while (ocupado[sitio()] != null && vistos.add(padre)) {
@@ -242,7 +289,8 @@ ${GramaticaCode.pienso}
       }
       final padres = puestos[padre]!;
       // Dos pies debajo de dos piernas: uno en cada una.
-      final cuantas = padres.length > 1 && p.cuantas <= padres.length ? 1 : p.cuantas;
+      final cuantas =
+          padres.length > 1 && p.cuantas <= padres.length ? 1 : p.cuantas;
       final nuevas = [for (final q in padres) ..._une(p, q, union, cuantas)];
       (puestos[p.nombre] ??= []).addAll(nuevas);
       anterior = p.nombre;
@@ -259,23 +307,36 @@ ${GramaticaCode.pienso}
       Forma.esfera => raiz(1 - a * a - b * b),
       Forma.cilindro => eje == 1 ? 1 : raiz(1 - a * a),
       Forma.rueda => eje == 0 ? 1 : raiz(1 - b * b),
-      Forma.prisma => eje == 1 ? (s < 0 ? 1 : 1 - a.abs()) : eje == 0 ? (1 - b) / 2 : 1,
-      Forma.cono => eje == 1 ? (s < 0 ? 1 : 1 - 2 * raiz(a * a + b * b)) : raiz(math.pow((1 - b) / 2, 2) - a * a),
+      Forma.prisma => eje == 1
+          ? (s < 0 ? 1 : 1 - a.abs())
+          : eje == 0
+              ? (1 - b) / 2
+              : 1,
+      Forma.cono => eje == 1
+          ? (s < 0 ? 1 : 1 - 2 * raiz(a * a + b * b))
+          : raiz(math.pow((1 - b) / 2, 2) - a * a),
     };
   }
 
   static List<Cuerpo> _une(Pieza p, Cuerpo q, Union union, int cuantas) {
-    final h = [q.mide.$1 / 2, q.mide.$2 / 2, q.mide.$3 / 2], c = [p.mide.$1 / 2, p.mide.$2 / 2, p.mide.$3 / 2];
+    final h = [q.mide.$1 / 2, q.mide.$2 / 2, q.mide.$3 / 2],
+        c = [p.mide.$1 / 2, p.mide.$2 / 2, p.mide.$3 / 2];
     final o = [q.en.$1, q.en.$2, q.en.$3];
-    Cuerpo en(List<double> v) => Cuerpo(p.forma, p.color, (v[0], v[1], v[2]), p.mide, p.gira);
+    Cuerpo en(List<double> v) =>
+        Cuerpo(p.forma, p.color, (v[0], v[1], v[2]), p.mide, p.gira);
     if (union == Union.junto) {
       final x = h[0] + math.max(c[0] * 3, h[0] * .5) + c[0];
       final alLado = p.ajuste == 'izquierda' ? -1 : 1;
       return [
-        for (final s in cuantas == 1 ? [alLado] : [1, -1]) en([o[0] + s * x, o[1] - h[1] + c[1], o[2]])
+        for (final s in cuantas == 1 ? [alLado] : [1, -1])
+          en([o[0] + s * x, o[1] - h[1] + c[1], o[2]])
       ];
     }
-    final eje = switch (union) { Union.encima || Union.debajo => 1, Union.delante || Union.detras => 2, _ => 0 };
+    final eje = switch (union) {
+      Union.encima || Union.debajo => 1,
+      Union.delante || Union.detras => 2,
+      _ => 0
+    };
     // Los otros dos ejes: a es donde se reparten las copias y b, la altura (o el fondo).
     final (ia, ib) = switch (eje) { 0 => (2, 1), 1 => (0, 2), _ => (0, 1) };
     final sentidos = switch (union) {
@@ -285,17 +346,25 @@ ${GramaticaCode.pienso}
     };
     final porLado = math.max(1, cuantas ~/ sentidos.length);
     // Separadas lo justo para no pisarse; las patas, pegadas a las esquinas.
-    double aparta(int i, double normal) => math.max(cuantas == 4 && eje == 1 ? h[i] - c[i] : h[i] * normal, c[i] * 1.05);
+    double aparta(int i, double normal) => math.max(
+        cuantas == 4 && eje == 1 ? h[i] - c[i] : h[i] * normal, c[i] * 1.05);
     final da = porLado == 1 ? [0.0] : [aparta(ia, .4), -aparta(ia, .4)];
     var db = porLado == 4 ? [aparta(ib, .4), -aparta(ib, .4)] : [0.0];
     var ajusteA = 0.0;
     // En una pared, una puerta llega al suelo; en una cara redonda se saldría.
-    double frente(double cuanto) => q.forma == Forma.caja ? math.max(0, h[1] - c[1]) * cuanto : h[1] * .35;
+    double frente(double cuanto) =>
+        q.forma == Forma.caja ? math.max(0, h[1] - c[1]) * cuanto : h[1] * .35;
     switch (p.ajuste) {
       case 'arriba' when eje != 1:
-        db = [for (final b in db) b + (eje == 0 ? math.max(0, h[1] - c[1]) : frente(.5))];
+        db = [
+          for (final b in db)
+            b + (eje == 0 ? math.max(0, h[1] - c[1]) : frente(.5))
+        ];
       case 'abajo' when eje != 1:
-        db = [for (final b in db) b - (eje == 0 ? h[1] : frente(c[1] > h[1] * .4 ? 1 : .6))];
+        db = [
+          for (final b in db)
+            b - (eje == 0 ? h[1] : frente(c[1] > h[1] * .4 ? 1 : .6))
+        ];
       case 'izquierda' when eje != 0:
         ajusteA = -h[0] * .5;
       case 'derecha' when eje != 0:
@@ -311,7 +380,11 @@ ${GramaticaCode.pienso}
               ..[ib] = o[ib] + b
               // Metida un poco, para que se toquen de verdad al imprimir.
               ..[eje] = o[eje] +
-                  s * (h[eje] * _llega(q.forma, eje, s, (a + ajusteA) / h[ia], b / h[ib]) + c[eje] * (curva ? .8 : .94)))
+                  s *
+                      (h[eje] *
+                              _llega(q.forma, eje, s, (a + ajusteA) / h[ia],
+                                  b / h[ib]) +
+                          c[eje] * (curva ? .8 : .94)))
     ];
   }
 
@@ -325,6 +398,27 @@ ${GramaticaCode.pienso}
     void cuatro(V3 a, V3 b, V3 c, V3 d) => r
       ..add((a, b, c))
       ..add((a, c, d));
+    // Las caras grandes, en trozos: la vista las ordena por distancia, y una entera
+    // taparía piezas que tiene delante.
+    void pared(V3 a, V3 b, V3 c, V3 d) {
+      V3 en(int i, int j) {
+        final (u, v) = (i / 4, j / 4);
+        double m(double a, double b, double c, double d) =>
+            (a * (1 - u) + b * u) * (1 - v) + (d * (1 - u) + c * u) * v;
+        return (
+          m(a.$1, b.$1, c.$1, d.$1),
+          m(a.$2, b.$2, c.$2, d.$2),
+          m(a.$3, b.$3, c.$3, d.$3)
+        );
+      }
+
+      for (var i = 0; i < 4; i++) {
+        for (var j = 0; j < 4; j++) {
+          cuatro(en(i, j), en(i + 1, j), en(i + 1, j + 1), en(i, j + 1));
+        }
+      }
+    }
+
     V3 aro(double radio, int i, double y) {
       final t = 2 * math.pi * (i % lados) / lados;
       return (radio * math.sin(t), y, radio * math.cos(t));
@@ -333,24 +427,24 @@ ${GramaticaCode.pienso}
     switch (p.forma) {
       case Forma.caja:
         const h = .5;
-        cuatro((-h, -h, h), (h, -h, h), (h, h, h), (-h, h, h));
-        cuatro((h, -h, -h), (-h, -h, -h), (-h, h, -h), (h, h, -h));
-        cuatro((h, -h, h), (h, -h, -h), (h, h, -h), (h, h, h));
-        cuatro((-h, -h, -h), (-h, -h, h), (-h, h, h), (-h, h, -h));
-        cuatro((-h, h, h), (h, h, h), (h, h, -h), (-h, h, -h));
-        cuatro((-h, -h, -h), (h, -h, -h), (h, -h, h), (-h, -h, h));
+        pared((-h, -h, h), (h, -h, h), (h, h, h), (-h, h, h));
+        pared((h, -h, -h), (-h, -h, -h), (-h, h, -h), (h, h, -h));
+        pared((h, -h, h), (h, -h, -h), (h, h, -h), (h, h, h));
+        pared((-h, -h, -h), (-h, -h, h), (-h, h, h), (-h, h, -h));
+        pared((-h, h, h), (h, h, h), (h, h, -h), (-h, h, -h));
+        pared((-h, -h, -h), (h, -h, -h), (h, -h, h), (-h, -h, h));
       case Forma.cilindro || Forma.cono || Forma.rueda:
-        final arriba = p.forma == Forma.cono ? 0.0 : .5;
         for (var i = 0; i < lados; i++) {
-          r.add((
-            aro(.5, i, -.5),
-            aro(.5, i + 1, -.5),
-            arriba == 0 ? (0, .5, 0) : aro(.5, i + 1, .5)
-          ));
           r.add(((0, -.5, 0), aro(.5, i + 1, -.5), aro(.5, i, -.5)));
-          if (arriba == 0) continue;
-          r.add((aro(.5, i, -.5), aro(.5, i + 1, .5), aro(.5, i, .5)));
+          if (p.forma == Forma.cono) {
+            r.add((aro(.5, i, -.5), aro(.5, i + 1, -.5), (0, .5, 0)));
+            continue;
+          }
           r.add(((0, .5, 0), aro(.5, i, .5), aro(.5, i + 1, .5)));
+          for (final y in const [-.5, -.25, .0, .25]) {
+            cuatro(aro(.5, i, y), aro(.5, i + 1, y), aro(.5, i + 1, y + .25),
+                aro(.5, i, y + .25));
+          }
         }
       case Forma.prisma:
         const h = .5;
