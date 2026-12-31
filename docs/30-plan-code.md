@@ -9,7 +9,7 @@ probar** en Windows ni macOS. P2 necesita equipos reales. M1 y M2 están en `doc
 pequeños, OpenCode resuelve 30 de 129 y Code 87. P1: la edición nueva bajó a 82, se corrigió y en la
 repetición da 86 frente a 83, sin falsos «verificado»: cumple la regla, sin demostrar una mejora.
 Con fallos reales de bibliotecas ajenas, OpenCode resuelve 1 de 36 y Code 1: **no se puede decir que compita ahí**.
-P3 hecho.
+P3 hecho. La 1.26.0 (LILI) lleva el mismo agente.
 T7 hecho: Codex 0.180.0 completa un encargo contra `/v1/responses`, con respuestas fijas en vez de un
 modelo. Además, las órdenes claras de archivos se cumplen sin modelo.
 

@@ -103,6 +103,25 @@ De 65 a 81 de 129: 18 ganados y 2 perdidos (`js-iniciales` con Qwen2.5 y `js-ran
 Gemma). En los 16 encargos de proyectos nuevos y de otros lenguajes (`nuevo-*`, `otro-*`) no hay
 mejora: 27 de 48 antes y ahora. Lo ganado viene de los demás.
 
+### El nombre en las instrucciones, 31-12-2026
+
+Al pasar a LILI se cambió también el nombre en las instrucciones internas del modelo. Nada más.
+Medido frente a la 1.25.0 en la CI (`52905011496`), 43 encargos por modelo:
+
+| Modelo | 1.25.0 | Con «LILI Code» | Falsos «verificado» |
+|---|---|---|---|
+| Gemma 4 E2B | 30 | 28 | 0 |
+| Qwen2.5 Coder 3B | 22 | 16 | 1 (antes 0) |
+| Qwen3.5 4B | 35 | 34 | 0 |
+
+De 87 a 78 de 129: 16 perdidos y 7 ganados (p = 0,09). Puede ser variación, porque cualquier palabra
+distinta cambia lo que escribe un modelo pequeño, pero no cumple la regla. La 1.26.0 lleva en esas dos
+frases el texto de la 1.25.0, así que el agente es el mismo y no se ha vuelto a medir. La persona no las ve;
+donde el modelo habla con ella (modo de consulta) dice LILI.
+
+El falso (`go-intervalos`, Qwen2.5) sale de la comprobación, que es igual en la 1.25.0: descartó un caso del
+encargo y dio por demostrado el resto. Queda pendiente.
+
 ### Comparación con OpenCode, 30-12-2026
 
 Los mismos 43 encargos, modelos, tiempo y juez, en la CI (`52772609304`). OpenCode 1.19.6 va con su
@@ -373,8 +392,10 @@ enseñar y cambiar solo la función afectada, sin que el modelo tenga que devolv
 3. Reconocer más código correcto sin volver a dar falsos. Es lo que más falta: la mayoría
    de las soluciones buenas se quedan en duda. Escribir otra solución desde cero ante una
    duda no compensó: 29 % más de tiempo y ninguna mejora.
-4. Que el concurso de propuestas gaste menos cuando el modelo repite la misma respuesta.
-5. Ejecutar pruebas desde la terminal en Windows y macOS.
+4. El falso «verificado» de `go-intervalos`: si la corrección descarta un caso del encargo, no puede contar
+   como demostrado sin otro que lo sustituya. Y probar instrucciones sin ningún nombre, midiendo.
+5. Que el concurso de propuestas gaste menos cuando el modelo repite la misma respuesta.
+6. Ejecutar pruebas desde la terminal en Windows y macOS.
 
 ## Código adaptado de OpenCode y VS Code
 

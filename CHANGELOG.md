@@ -7,7 +7,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
-## [1.26.0]
+## [1.26.0] - 2026-12-31
 
 ### LILI
 - La app pasa a llamarse **LILI**, en todas las plataformas. La orden de terminal es `lili-code`; las anteriores desaparecen.
