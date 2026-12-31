@@ -322,7 +322,12 @@ class _EditorDocumentoState extends State<EditorDocumento> {
                       maxLines: null,
                       cursorColor: _tinta,
                       style: estilo,
-                      decoration: InputDecoration.collapsed(
+                      decoration: InputDecoration(
+                          isCollapsed: true,
+                          filled: false,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
                           hintText: i == _i || _bloques.length < 3
                               ? b.tipo.nombre
                               : null,
@@ -388,7 +393,9 @@ class _EditorDocumentoState extends State<EditorDocumento> {
             ]),
         if (_edita)
           Theme(
-            data: ThemeData.light(),
+            data: ThemeData(
+                textButtonTheme: TextButtonThemeData(
+                    style: TextButton.styleFrom(foregroundColor: _tinta))),
             child: Wrap(children: [
               TextButton(
                   onPressed: () => cambia(
