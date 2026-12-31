@@ -452,7 +452,8 @@ Ctrl+C para el encargo en curso.''';
     _guardados.clear();
     resultado = null;
     sesion = s;
-    final (:conflictos, :unidos) = CopiaGuardada.aplicar(repo, s.copia);
+    final (:conflictos, :unidos, :sinBorrar) = CopiaGuardada.aplicar(repo, s.copia);
+    if (sinBorrar.isNotEmpty) decir('Han cambiado en el proyecto y ya no se borran: ${sinBorrar.join(', ')}.');
     if (unidos.isNotEmpty) decir('Han cambiado también en el proyecto y se han unido: ${unidos.join(', ')}.');
     if (conflictos.isNotEmpty) {
       // Se sigue en otra: guardar encima perdería lo que no se ha recuperado.

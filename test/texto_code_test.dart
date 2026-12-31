@@ -177,6 +177,16 @@ void main() {
         f().writeAsStringSync(base.replaceFirst('a = 1', 'a = 7'));
         expect(CopiaGuardada.aplicar(await LocalRepo.open(d.path), copia).conflictos.keys, ['x.py']);
       });
+
+      test('un borrado no se repite si el archivo ha cambiado, y se dice', () async {
+        final uno = await LocalRepo.open(d.path);
+        uno.files.delete('x.py', uno.original('x.py'));
+        final copia = CopiaGuardada.de(uno);
+        f().writeAsStringSync('$base# nuevo\n');
+        final otra = await LocalRepo.open(d.path);
+        expect(CopiaGuardada.aplicar(otra, copia).sinBorrar, ['x.py']);
+        expect(otra.files.names, contains('x.py'));
+      });
     }, skip: LocalRepo.supported ? false : 'Escritorio');
   });
 

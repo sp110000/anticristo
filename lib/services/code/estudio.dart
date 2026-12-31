@@ -1472,7 +1472,11 @@ class Estudio extends ChangeNotifier {
       borrador = '${j['borrador'] ?? ''}';
       interrumpida = j['interrumpida'] as String?;
       // Lo que se comprobó era otra cosa si el proyecto ha cambiado.
-      final igual = conflictos.isEmpty && puesta.unidos.isEmpty;
+      final igual = conflictos.isEmpty && puesta.unidos.isEmpty && puesta.sinBorrar.isEmpty;
+      if (puesta.sinBorrar.isNotEmpty) {
+        mensajes.add(MensajeCode(TipoMensaje.aviso,
+            'Han cambiado en el proyecto y ya no se borran: ${puesta.sinBorrar.join(', ')}.'));
+      }
       verificado = j['verificado'] == true && igual;
       duda = j['duda'] == true && igual;
       evidencia = verificado || duda ? (j['evidencia'] as List? ?? []).cast<String>() : const [];

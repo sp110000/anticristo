@@ -851,7 +851,11 @@ class DiskRepo implements LocalRepo {
           : 'Han quedado a medias: ${quedan.join(', ')}. $e');
     } finally {
       for (final t in temporales) {
-        t.deleteSync(recursive: true);
+        try {
+          t.deleteSync(recursive: true);
+        } on FileSystemException {
+          // Un antivirus la tiene abierta: lo guardado está bien y no se anula por esto.
+        }
       }
     }
     for (final c in cambios) {

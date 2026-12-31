@@ -28,11 +28,12 @@ abstract final class CopiaGuardada {
 
   /// Vuelve a poner la copia en [r]. Devuelve lo que no se ha aplicado porque el
   /// archivo ha cambiado en las mismas líneas (ruta → lo que tenía la copia) y lo
-  /// que sí se ha podido unir con los cambios del proyecto.
-  static ({Map<String, String> conflictos, List<String> unidos}) aplicar(
+  /// que sí se ha podido unir con los cambios del proyecto. Un borrado no se repite si
+  /// el archivo ha cambiado: va en `sinBorrar`.
+  static ({Map<String, String> conflictos, List<String> unidos, List<String> sinBorrar}) aplicar(
       LocalRepo r, Map<String, dynamic> j) {
     final conflictos = <String, String>{};
-    final unidos = <String>[];
+    final unidos = <String>[], sinBorrar = <String>[];
     final cambios = (j['cambios'] as Map? ?? {}).cast<String, String>();
     final creados = {...(j['creados'] as List? ?? []).cast<String>()};
     final antes = (j['antes'] as Map? ?? {}).cast<String, String>();
@@ -60,10 +61,10 @@ abstract final class CopiaGuardada {
       }
     });
     for (final n in (j['borrados'] as List? ?? []).cast<String>()) {
-      // Si alguien lo ha cambiado después, no se borra.
-      if (f.names.contains(n) && r.original(n) == antes[n]) f.delete(n, antes[n]!);
+      if (!f.names.contains(n)) continue;
+      r.original(n) == antes[n] ? f.delete(n, antes[n]!) : sinBorrar.add(n);
     }
     f.porRevisar.addAll((j['porRevisar'] as List? ?? []).cast<String>());
-    return (conflictos: conflictos, unidos: unidos);
+    return (conflictos: conflictos, unidos: unidos, sinBorrar: sinBorrar);
   }
 }

@@ -23,6 +23,7 @@ class DocumentosLocales {
   final _origen = <String, String>{};
   final _indice = ProjectIndex();
   final nombres = <String>{};
+  final _leidos = <String>{};
 
   /// Lee [ruta], o todo lo que se pueda leer dentro si es una carpeta. Devuelve
   /// avisos de lo que no se ha podido.
@@ -49,8 +50,12 @@ class DocumentosLocales {
   }
 
   Future<String?> _leer(File f) async {
-    final nombre = p.basename(f.path);
-    if (nombres.contains(nombre)) return null;
+    final ruta = p.normalize(p.absolute(f.path));
+    if (_leidos.contains(ruta)) return null;
+    // Dos carpetas pueden tener un «notas.txt»: el segundo lleva la suya delante.
+    var nombre = p.basename(ruta);
+    if (nombres.contains(nombre)) nombre = p.join(p.basename(p.dirname(ruta)), nombre);
+    if (nombres.contains(nombre)) nombre = ruta;
     if (f.lengthSync() > 60000000) return '$nombre: pasa de 60 MB.';
     try {
       final Extraccion e;
@@ -72,6 +77,7 @@ class DocumentosLocales {
       }
       if (i == 0) return '$nombre: no tiene texto.';
       nombres.add(nombre);
+      _leidos.add(ruta);
       return null;
     } on DocumentoIlegible catch (e) {
       return '$nombre: ${e.mensaje}';

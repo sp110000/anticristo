@@ -231,6 +231,11 @@ void main() {
     expect(avisos.join(), contains('imágenes'));
     expect(await docs.buscar('descuento verano'), allOf(contains('[normas.md]'), contains('15 %')));
     expect(await docs.anadir('/no/existe'), ['No existe /no/existe']);
+    final otra = Directory('${datos.path}/2024')..createSync();
+    File('${otra.path}/normas.md').writeAsStringSync('El descuento de invierno es del 40 %.\n');
+    await docs.anadir(datos.path);
+    expect(docs.nombres, {'normas.md', '2024${Platform.pathSeparator}normas.md'});
+    expect(await docs.buscar('descuento invierno'), contains('40 %'));
   });
 
   test('una herramienta externa pide permiso cada vez; sin respuesta, no', () async {
