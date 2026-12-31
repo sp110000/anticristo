@@ -15,6 +15,7 @@ import '../services/model_manager.dart';
 import '../services/platform/descargas.dart';
 import 'movimiento.dart';
 import 'inicio_acciones.dart';
+import '../screens/crear_screen.dart';
 
 enum _Modo {
   preguntar('Preguntar', Icons.chat_bubble_outline_rounded,
@@ -75,6 +76,9 @@ class PrimerosPasosState extends State<PrimerosPasos> {
     if (nombre == 'Crear app') {
       widget.alProgramar();
       return;
+    }
+    for (final que in Creacion.values) {
+      if (nombre == que.nombre) return abrirCreacion(context, que);
     }
     final pista = ideasInicio[nombre] ?? '';
     if (pista.isNotEmpty && entrada.text.isEmpty) {
@@ -277,16 +281,6 @@ class PrimerosPasosState extends State<PrimerosPasos> {
                                                 style: TextStyle(
                                                     fontSize: 13,
                                                     color: AppColors.placeholder))))),
-                            if (!estrecho)
-                              IconButton(
-                                  tooltip: 'Dictado',
-                                  icon:
-                                      const IconoLili(Icons.mic_none, size: 17),
-                                  onPressed: () => ScaffoldMessenger.maybeOf(
-                                          context)
-                                      ?.showSnackBar(const SnackBar(
-                                          content: Text(
-                                              'Usa el dictado del teclado de tu dispositivo para escribir aquí.')))),
                             ValueListenableBuilder(
                                 valueListenable: entrada,
                                 builder: (_, valor, __) => IconButton.filled(

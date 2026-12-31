@@ -156,7 +156,11 @@ class LLMEngine {
   /// Petición suelta (sin historial ni instrucciones de chat), para los pasos
   /// intermedios: resumir una parte, decidir qué buscar.
   static Future<Stream<String>> pedir(String peticion,
-      {int maxTokens = 400}) async {
+      {int maxTokens = 400,
+      String sistema = 'Eres un ayudante preciso. Haz solo lo que se pide.',
+      double temperatura = 0.2,
+      String? gramatica,
+      GenerationUsage? uso}) async {
     final m = ModelManager.instance;
     final ctx = await m.getContext(ModelId.general);
     m.markUsed(ModelId.general);
@@ -164,11 +168,12 @@ class LLMEngine {
         usuario: UsuarioModelo.chat,
         contextId: ctx,
         prompt: const PromptBuilder().build(
-            systemPrompt: 'Eres un ayudante preciso. Haz solo lo que se pide.',
+            systemPrompt: sistema,
             history: const [],
             userMessage: peticion,
             template: m.activeTemplate),
-        options: GenerationOptions(maxTokens: maxTokens, temperature: 0.2));
+        options: GenerationOptions(
+            maxTokens: maxTokens, temperature: temperatura, gramatica: gramatica, usage: uso));
   }
 
   /// Construye el mensaje completo para el LLM, incluyendo el contexto RAG.

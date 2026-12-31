@@ -650,7 +650,7 @@ class _MenuLateral extends StatelessWidget {
                           fontWeight:
                               activo ? FontWeight.w500 : FontWeight.w400,
                   color: activo ? AppColors.teal : AppColors.text))),
-                  if(texto=='3D Make')const Text('  New',style:TextStyle(fontSize:12,color:Color(0xff999999)))]),
+                  ]),
                 ),
               ]),
             ),
@@ -741,7 +741,8 @@ class _MenuLateral extends StatelessWidget {
                     Expanded(child:Text('Chats',style:TextStyle(fontSize:13,color:AppColors.placeholder))),
                     if(recientes.isNotEmpty)IconoLili(Icons.search,size:16,color:AppColors.placeholder)
                   ]))),
-                  if(recientes.isEmpty)_fila('Inicia sesión para sincronizar …',()=>sesionLocal(context)),
+                  if(recientes.isEmpty)Padding(padding:const EdgeInsets.symmetric(horizontal:8),child:Text('Se guardan solo en este dispositivo.',
+                    style:TextStyle(fontSize:13,color:AppColors.muted))),
                   Expanded(
                     child: ListView.builder(
                       padding: EdgeInsets.zero,
@@ -751,10 +752,7 @@ class _MenuLateral extends StatelessWidget {
                           activo: recientes[i].id == abierta.value),
                     ),
                   ),
-              Row(children:[
-                Expanded(child:_fila('Iniciar sesión',()=>sesionLocal(context),icono:Icons.account_circle_outlined)),
-                IconButton(tooltip:'Descargar LILI',onPressed:()=>descargaInicio(context),icon:const IconoLili(Icons.download_rounded,size:17))
-              ]),
+              if(kIsWeb)_fila('Descargar LILI',()=>descargaInicio(context),icono:Icons.download_rounded),
                 ],
               );
             },

@@ -4,6 +4,7 @@
 // lib/screens/conversations_screen.dart
 import '../widgets/logo_intelligence.dart';
 import '../widgets/icono_lili.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -90,7 +91,7 @@ class ConversationsScreenState extends State<ConversationsScreen> {
                 tooltip: 'Nuevo chat',
                 icon: const IconoLili(Icons.edit_square),
                 onPressed: () => _historial ? mostrarHistorial(false) : _newChat(context)),
-          if (ancho && !_historial) accionesEscritorio(context),
+          if (kIsWeb && ancho && !_historial) accionesEscritorio(context),
         ],
       ),
       body: !_historial

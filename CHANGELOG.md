@@ -16,6 +16,12 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - Las citas se abren junto al chat en su documento.
 - Los proyectos nuevos se crean en `Documentos/LILI`.
 
+### Crear
+- **Diapositivas:** LILI escribe las láminas y las notas de lo que dirás. Se presentan a pantalla completa, se corrigen hablando o a mano y se guardan en PowerPoint.
+- **3D Make:** describe un objeto y LILI lo construye con piezas. Se gira, se cambia y se guarda en GLB (Blender, Unity) o en STL para imprimir. Con un modelo pequeño salen figuras sencillas.
+- Todo se hace en el dispositivo, también en el navegador.
+- Fuera del menú lo que no existe: iniciar sesión, sincronizar y dictado.
+
 ## [1.25.0] - 2026-12-31
 
 ### Code

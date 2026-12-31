@@ -11,26 +11,12 @@ import 'code/dialogo_mcp.dart';
 import 'icono_lili.dart';
 
 const ideasInicio = <String, String>{
-  '3D Make':
-      'Diseña una escena 3D interactiva en HTML con controles de cámara. Tema: ',
-  'Diapositivas':
-      'Prepara una presentación con títulos, contenido y notas para cada diapositiva sobre ',
+  '3D Make': '',
+  'Diapositivas': '',
   'Investigación profunda': '',
   'Crear app': '',
   'Documentación': 'Redacta una guía con ejemplos de uso para ',
 };
-
-Future<void> sesionLocal(BuildContext context) => showDialog<void>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-            title: const Text('Sesión local'),
-            content: const Text(
-                'Esta versión guarda los chats en este dispositivo. El inicio de sesión y la sincronización en la nube no están disponibles.'),
-            actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Continuar sin cuenta'))
-            ]));
 
 void descargaInicio(BuildContext context) {
   final app = descargaPara(defaultTargetPlatform);
@@ -85,32 +71,21 @@ Future<void> complementosInicio(
                   }),
             ])));
 
-Widget accionesEscritorio(BuildContext context) {
-  Widget boton(String titulo, VoidCallback pulsar, {bool claro = false}) =>
-      TextButton(
-          style: TextButton.styleFrom(
-              minimumSize: const Size(0, 26),
-              visualDensity: VisualDensity.standard,
-              padding: const EdgeInsets.symmetric(horizontal: 9),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(7)),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              foregroundColor: claro ? AppColors.black : AppColors.text,
-              backgroundColor: claro ? AppColors.text : AppColors.surface2,
-              textStyle: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontWeight: FontWeight.w400,
-                  fontSize: 12)),
-          onPressed: pulsar,
-          child: Text(titulo));
-  return Padding(
-      padding: const EdgeInsets.only(right: 10),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (kIsWeb) ...[
-          boton(
-              'Descargar LILI para escritorio', () => descargaInicio(context)),
-          const SizedBox(width: 5)
-        ],
-        boton('Iniciar sesión', () => sesionLocal(context), claro: true)
-      ]));
-}
+Widget accionesEscritorio(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(right: 10),
+    child: TextButton(
+        style: TextButton.styleFrom(
+            minimumSize: const Size(0, 26),
+            visualDensity: VisualDensity.standard,
+            padding: const EdgeInsets.symmetric(horizontal: 9),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            foregroundColor: AppColors.text,
+            backgroundColor: AppColors.surface2,
+            textStyle: const TextStyle(
+                fontFamily: 'Inter',
+                fontWeight: FontWeight.w400,
+                fontSize: 12)),
+        onPressed: () => descargaInicio(context),
+        child: const Text('Descargar LILI para escritorio')));
