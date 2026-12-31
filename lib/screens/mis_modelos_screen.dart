@@ -323,7 +323,7 @@ class _MisModelosScreenState extends State<MisModelosScreen> {
       builder: (ctx) => AlertDialog(
         title: Text('Quitar ${f.nombre}'),
         content: const Text(
-            'Si el archivo está en la carpeta de Intelligence se borrará. Si lo '
+            'Si el archivo está en la carpeta de Lili se borrará. Si lo '
             'abriste desde otra carpeta, solo se quita de la lista.'),
         actions: [
           TextButton(

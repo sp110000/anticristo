@@ -12,101 +12,212 @@ import '../app_colors.dart';
 import '../screens/mis_modelos_screen.dart';
 import '../services/model_manager.dart';
 import '../services/platform/descargas.dart';
+import 'movimiento.dart';
 import 'logo_intelligence.dart';
 
-class PrimerosPasos extends StatelessWidget {
+enum _Modo {
+  preguntar('Preguntar', Icons.chat_bubble_outline_rounded, '¿Qué quieres hacer hoy?'),
+  programar('Programar', Icons.code_rounded, 'Describe el cambio que quieres hacer…'),
+  investigar(
+      'Investigar', Icons.menu_book_outlined, 'Pregunta sobre tus documentos o busca en internet…');
+
+  const _Modo(this.nombre, this.icono, this.pista);
+  final String nombre, pista;
+  final IconData icono;
+}
+
+class PrimerosPasos extends StatefulWidget {
   const PrimerosPasos({
     super.key,
     required this.alProgramar,
     required this.alPreguntar,
     required this.alInvestigar,
+    this.alAnadir,
     this.entrada,
     this.web = kIsWeb,
   });
   final VoidCallback alProgramar, alPreguntar, alInvestigar;
+  final VoidCallback? alAnadir;
   final bool web;
   final TextEditingController? entrada;
 
   @override
-  Widget build(BuildContext context) {
-    final app = descargaPara(defaultTargetPlatform);
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 620),
-          child: Column(children: [
-            const LogoIntelligence(size: 164),
-            const SizedBox(height: 14),
-            Text('¿Qué quieres hacer?', textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.text, fontSize: 34,
-                height: 1.1, letterSpacing: -1.3, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 24),
-            Material(
-              color: AppColors.surface2,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26),
-                side: BorderSide(color: AppColors.lineStrong)),
-              elevation: 6, shadowColor: Colors.black.withValues(alpha: .13),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
-                child: Row(children: [
-                  Expanded(child: TextField(
-                    key: const ValueKey('primer-mensaje'),
-                    controller: entrada,
-                    textInputAction: TextInputAction.send,
-                    onSubmitted: (_) => alPreguntar(),
-                    style: TextStyle(color: AppColors.text, fontSize: 17),
-                    decoration: InputDecoration(
-                      hintText: 'Escribe un mensaje…',
-                      hintStyle: TextStyle(color: AppColors.placeholder),
-                      filled: false, border: InputBorder.none,
-                      enabledBorder: InputBorder.none, focusedBorder: InputBorder.none,
-                    ),
-                  )),
-                  IconButton.filled(tooltip: 'Enviar mensaje', onPressed: alPreguntar,
-                    icon: const Icon(Icons.arrow_forward_rounded)),
-                ]),
-              ),
-            ),
-            const SizedBox(height: 18),
-            Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 6, children: [
-              _opcion(Icons.chat_bubble_outline_rounded, 'Preguntar',
-                  'Conversa con el modelo', alPreguntar),
-              _opcion(Icons.code_rounded, 'Programar',
-                  'Abre o crea un proyecto y edítalo con la IA', alProgramar),
-              _opcion(Icons.folder_outlined, 'Investigar',
-                  'En tus documentos o en internet', alInvestigar),
-            ]),
-            const SizedBox(height: 30),
-            const PrepararIA(),
-            if (web) ...[
-              const SizedBox(height: 16),
-              if (app != null)
-                OutlinedButton.icon(
-                    onPressed: () => abrirDescarga(app.$2),
-                    icon: const Icon(Icons.download_rounded, size: 18),
-                    label: Text(app.$1))
-              else
-                Text(
-                    'Para tenerla como app, usa «Añadir a pantalla de inicio» o '
-                    '«Instalar» en el menú de tu navegador.',
-                    style: TextStyle(color: AppColors.textMuted, height: 1.45)),
-            ],
-          ]),
-        ),
-      ),
-    );
+  State<PrimerosPasos> createState() => _PrimerosPasosState();
+}
+
+class _PrimerosPasosState extends State<PrimerosPasos> {
+  final _propio = TextEditingController();
+  TextEditingController get entrada => widget.entrada ?? _propio;
+  _Modo modo = _Modo.preguntar;
+
+  @override
+  void dispose() {
+    _propio.dispose();
+    super.dispose();
   }
 
-  Widget _opcion(IconData i, String titulo, String detalle, VoidCallback f) =>
-      Tooltip(message: detalle, child: ActionChip(
-        backgroundColor: AppColors.surface,
-        side: BorderSide.none,
-        shape: const StadiumBorder(),
-        avatar: Icon(i, color: AppColors.teal, size: 19),
-        label: Text(titulo),
-        onPressed: f,
-      ));
+  void enviar() {
+    if (entrada.text.trim().isEmpty) return;
+    switch (modo) {
+      case _Modo.preguntar:
+        widget.alPreguntar();
+      case _Modo.programar:
+        widget.alProgramar();
+      case _Modo.investigar:
+        widget.alInvestigar();
+    }
+  }
+
+  void fuentes() {
+    setState(() => modo = _Modo.investigar);
+    (widget.alAnadir ?? widget.alInvestigar)();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = descargaPara(defaultTargetPlatform);
+    final mm = ModelManager.instance;
+    final estrecho = MediaQuery.sizeOf(context).width < 520;
+    final teclado = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return Center(
+        child: SingleChildScrollView(
+            padding: EdgeInsets.all(estrecho ? 12 : 24),
+            child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 780),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  if (!teclado) ...[
+                    Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 14,
+                        children: [
+                          LogoIntelligence(size: estrecho ? 60 : 86, escritura: entrada),
+                          Text('Lili',
+                              style: TextStyle(
+                                  color: AppColors.text,
+                                  fontSize: estrecho ? 48 : 68,
+                                  letterSpacing: -2.6,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1.12)),
+                        ]),
+                    const SizedBox(height: 28),
+                  ],
+                  MarcoEntrada(
+                      child: Column(children: [
+                    TextField(
+                        key: const ValueKey('primer-mensaje'),
+                        controller: entrada,
+                        minLines: 2,
+                        maxLines: 5,
+                        textInputAction: TextInputAction.send,
+                        onSubmitted: (_) => enviar(),
+                        style: TextStyle(color: AppColors.text, fontSize: 17),
+                        decoration: InputDecoration(
+                            hintText: modo.pista,
+                            hintMaxLines: 2,
+                            hintStyle: TextStyle(color: AppColors.placeholder),
+                            filled: false,
+                            contentPadding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none)),
+                    Row(children: [
+                      IconButton(
+                          tooltip: 'Adjuntar documentos',
+                          onPressed: fuentes,
+                          icon: const Icon(Icons.add)),
+                      Expanded(
+                          flex: 4,
+                          child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: PopupMenuButton<_Modo>(
+                                  tooltip: 'Cambiar modo',
+                                  initialValue: modo,
+                                  onSelected: (m) => setState(() => modo = m),
+                                  itemBuilder: (_) => [
+                                        for (final m in _Modo.values)
+                                          PopupMenuItem(
+                                              value: m,
+                                              child: Row(children: [
+                                                Icon(m.icono, size: 18),
+                                                const SizedBox(width: 10),
+                                                Text(m.nombre)
+                                              ]))
+                                      ],
+                                  child: SizedBox(
+                                      height: 48,
+                                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                        Icon(modo.icono, color: AppColors.teal, size: 19),
+                                        const SizedBox(width: 7),
+                                        Flexible(
+                                            child:
+                                                Text(modo.nombre, overflow: TextOverflow.ellipsis)),
+                                        const Icon(Icons.expand_more, size: 17)
+                                      ]))))),
+                      Expanded(
+                          flex: estrecho ? 2 : 4,
+                          child: Align(
+                              alignment: Alignment.centerRight,
+                              child: ListenableBuilder(
+                                  listenable: mm,
+                                  builder: (_, __) => TextButton(
+                                      onPressed: () => Navigator.push(
+                                          context,
+                                          MaterialPageRoute<void>(
+                                              builder: (_) => const MisModelosScreen())),
+                                      child: estrecho
+                                          ? const Tooltip(
+                                              message: 'Mis modelos',
+                                              child: Icon(Icons.memory_rounded))
+                                          : Row(mainAxisSize: MainAxisSize.min, children: [
+                                              Flexible(
+                                                  child: Text(mm.activeModelName ?? 'Elegir modelo',
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                      style: TextStyle(color: AppColors.text))),
+                                              const Icon(Icons.expand_more, size: 17)
+                                            ]))))),
+                      ValueListenableBuilder(
+                          valueListenable: entrada,
+                          builder: (_, valor, __) => IconButton.filled(
+                              tooltip: 'Enviar mensaje',
+                              onPressed: valor.text.trim().isEmpty ? null : enviar,
+                              style: IconButton.styleFrom(
+                                  backgroundColor: AppColors.orange, foregroundColor: Colors.black),
+                              icon: const Icon(Icons.arrow_upward_rounded))),
+                    ]),
+                  ])),
+                  Container(
+                      width: double.infinity,
+                      margin: EdgeInsets.symmetric(horizontal: estrecho ? 6 : 20),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(18))),
+                      child: Wrap(children: [
+                        TextButton.icon(
+                            onPressed: widget.alProgramar,
+                            icon: const Icon(Icons.folder_open_outlined, size: 18),
+                            label: const Text('Abrir proyecto')),
+                        TextButton.icon(
+                            onPressed: fuentes,
+                            icon: const Icon(Icons.attach_file, size: 18),
+                            label: const Text('Añadir fuentes')),
+                      ])),
+                  if (!teclado) ...[
+                    const SizedBox(height: 18),
+                    PrepararIA(codigo: modo == _Modo.programar),
+                    if (widget.web && app != null)
+                      TextButton.icon(
+                          onPressed: () => abrirDescarga(app.$2),
+                          icon: const Icon(Icons.download_rounded, size: 16),
+                          label: Text(app.$1)),
+                    if (widget.web && app == null)
+                      Text('Para instalar Lili, usa «Añadir a pantalla de inicio» en tu navegador.',
+                          style: TextStyle(color: AppColors.muted)),
+                  ]
+                ]))));
+  }
 }
 
 /// Un botón que descarga el modelo recomendado para este dispositivo. No
@@ -138,8 +249,8 @@ class PrepararIA extends StatelessWidget {
         return Container(
           width: double.infinity,
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-              color: AppColors.surface, borderRadius: BorderRadius.circular(12)),
+          decoration:
+              BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(12)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(
                 bajando
@@ -169,12 +280,11 @@ class PrepararIA extends StatelessWidget {
                       }
                     },
                     icon: const Icon(Icons.download_rounded, size: 18),
-                    label: Text(codigo
-                        ? 'Descargar ${rec.displayName} ($peso)'
-                        : 'Descargar IA ($peso)')),
+                    label: Text(
+                        codigo ? 'Descargar ${rec.displayName} ($peso)' : 'Descargar IA ($peso)')),
                 TextButton(
-                    onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                        builder: (_) => const MisModelosScreen())),
+                    onPressed: () => Navigator.of(context)
+                        .push(MaterialPageRoute<void>(builder: (_) => const MisModelosScreen())),
                     child: const Text('Elegir otra')),
               ]),
             ],

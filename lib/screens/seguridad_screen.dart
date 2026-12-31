@@ -5,7 +5,7 @@
 //
 // Revisión de seguridad del proyecto abierto en Code, sin modelo y sin red. Busca
 // con reglas, compara las dependencias con los fallos conocidos e intenta
-// demostrar cada fallo. El arreglo lo hace Intelligence Code, con sus pruebas y la
+// demostrar cada fallo. El arreglo lo hace Lili Code, con sus pruebas y la
 // revisión de la persona: aquí solo se prepara el encargo.
 
 import 'package:flutter/foundation.dart' show compute;
@@ -133,7 +133,7 @@ class _SeguridadScreenState extends State<SeguridadScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Intelligence'), actions: [
+    appBar: AppBar(title: const Text('Lili'), actions: [
           IconButton(
               tooltip: 'Revisar otra vez',
               onPressed: (_grupos == null || _avance != null) && _error == null ? null : _empezar,
@@ -216,7 +216,7 @@ class _SeguridadScreenState extends State<SeguridadScreen> {
             if (_textos.keys.any((r) => RevisorDependencias.ecosistema(r).isNotEmpty))
               'Las dependencias se comparan con los avisos publicados hasta el '
                   '${f.day}/${f.month}/${f.year}, que van dentro de la app. Los posteriores no salen'
-                  '${DateTime.now().difference(f).inDays > 90 ? ': actualiza Intelligence para tener los nuevos' : ''}.',
+                  '${DateTime.now().difference(f).inDays > 90 ? ': actualiza Lili para tener los nuevos' : ''}.',
             'No se revisan los archivos y carpetas que empiezan por punto, salvo los flujos de '
                 'GitHub, ni los que Code no abre.',
             ...widget.estudio.repo!.avisos,

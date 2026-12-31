@@ -3,7 +3,7 @@
 //
 // lib/screens/code_screen.dart
 //
-// Intelligence Code: estudio de programación local.
+// Lili Code: estudio de programación local.
 //   ≥960 px  explorador | editor y cambios | agente, consola abajo
 //   700–960  vista dividida con separador ajustable
 //   <700      Proyecto · Editor · Agente · Cambios
@@ -49,23 +49,30 @@ class CodeScreen extends StatefulWidget {
   const CodeScreen({super.key, this.estudio});
 
   @override
-  State<CodeScreen> createState() => _CodeScreenState();
+  State<CodeScreen> createState() => CodeScreenState();
 }
 
 enum _Panel { proyecto, editor, agente, cambios, vista }
 
-class _CodeScreenState extends State<CodeScreen> {
+class CodeScreenState extends State<CodeScreen> {
   late final Estudio e = widget.estudio ?? Estudio();
   final _tarea = TextEditingController();
   final _foco = FocusNode();
   var _panel = _Panel.agente;
   bool _consola = false;
-  double _corte = .55, _izquierda = 250, _derecha = 380;
+  double _corte = .55, _derecha = 380;
   int? _linea;
   int _salto = 0;
 
   /// Qué enseña la zona central: el editor, los cambios o la vista previa.
   var _centroVe = _Panel.editor;
+
+  // El borrador del inicio nunca ejecuta código ni sustituye una tarea pendiente.
+  void recibir(String texto) {
+    final previo = _tarea.text.trimRight();
+    _arreglar(previo.isEmpty ? texto : '$previo\n\n$texto');
+    e.borrador = _tarea.text;
+  }
 
   @override
   void initState() {
@@ -76,7 +83,7 @@ class _CodeScreenState extends State<CodeScreen> {
     _tarea.text = e.borrador;
     if (e.repo == null) {
       e.recuperar().then((ok) {
-        if (ok && mounted) setState(() => _tarea.text = e.borrador);
+        if (ok && mounted && _tarea.text.isEmpty) setState(() => _tarea.text = e.borrador);
       });
     }
   }
@@ -192,8 +199,10 @@ class _CodeScreenState extends State<CodeScreen> {
 
   void _trasAbrir() {
     if (!mounted || e.repo == null) return;
+    final pendiente = _tarea.text;
     _tarea.text = e.borrador;
-    setState(() => _panel = _Panel.proyecto);
+    if (pendiente.isNotEmpty && pendiente != e.borrador) recibir(pendiente);
+    setState(() => _centroVe = _panel = _Panel.proyecto);
   }
 
   Future<void> _sesion(bool nueva) async {
@@ -406,7 +415,7 @@ class _CodeScreenState extends State<CodeScreen> {
                 const SizedBox(width: 10),
                 const Flexible(
                   child: Text(
-                'Intelligence',
+                'Lili Code',
                 style: TextStyle(fontSize: 20),
                 overflow: TextOverflow.ellipsis),
                 ),
@@ -425,7 +434,7 @@ class _CodeScreenState extends State<CodeScreen> {
           if (MediaQuery.viewInsetsOf(context).bottom == 0 && MediaQuery.sizeOf(context).height > 480)
             Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Row(children: [
-                Text('Code', style: TextStyle(fontSize: ancho < 380 ? 22 : 30, fontWeight: FontWeight.w700, letterSpacing: -1)),
+                if(e.repo == null) const Icon(Icons.code_rounded),
                 if (e.repo != null) ...[
                   const SizedBox(width: 14),
                   Flexible(child: Material(
@@ -434,7 +443,7 @@ class _CodeScreenState extends State<CodeScreen> {
                       side: BorderSide(color: AppColors.lineStrong)),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(10),
-                      onTap: ancho >= 960 ? null : () => setState(() => _panel = _Panel.proyecto),
+                      onTap: () => setState(() => _centroVe = _panel = _Panel.proyecto),
                       child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       if (ancho >= 500) ...[
@@ -550,11 +559,12 @@ class _CodeScreenState extends State<CodeScreen> {
 
   Widget _escritorio() => Row(children: [
         if (e.repo != null) ...[
-          SizedBox(width: _izquierda, child: _proyecto()),
-          _tirador((d) => _izquierda = (_izquierda + d).clamp(180, 420)),
           Expanded(child: _centro()),
-          _tirador((d) => _derecha = (_derecha - d).clamp(300, 640)),
-          SizedBox(width: _derecha, child: _agente(conInicio: false)),
+          _tirador((d) => _derecha = (_derecha - d).clamp(300, 540)),
+          SizedBox(width: _derecha,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            const Padding(padding:EdgeInsets.fromLTRB(18,13,18,12),child:Text('Agente',style:TextStyle(fontSize:17,fontWeight:FontWeight.w600))),
+            Expanded(child:_agente(conInicio:false)),
+          ])),
         ] else
           Expanded(
             child: Center(
@@ -664,22 +674,23 @@ class _CodeScreenState extends State<CodeScreen> {
         decoration: BoxDecoration(
             border: Border(bottom: BorderSide(color: AppColors.line))),
         padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: Row(children: [
-          for (final (v, t) in [
-            (_Panel.editor, 'Editor'),
-            (_Panel.cambios, n == 0 ? 'Cambios' : 'Cambios ($n)'),
-            (_Panel.vista, 'Vista previa'),
+        child: SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children: [
+          for (final (v,t,icono) in [
+            (_Panel.proyecto,'Proyecto',Icons.folder_outlined),
+            (_Panel.editor,'Editor',Icons.code),
+            (_Panel.cambios,n==0?'Cambios':'Cambios ($n)',Icons.difference_outlined),
+            (_Panel.vista,'Vista previa',Icons.play_arrow_outlined),
           ])
-            TextButton(
-                onPressed: () => setState(() => _centroVe = v),
-                style: TextButton.styleFrom(
-                    foregroundColor:
-                        _centroVe == v ? AppColors.orange : AppColors.textMuted),
-                child: Text(t)),
-        ]),
+            Container(decoration:BoxDecoration(border:Border(bottom:BorderSide(width:3,color:_centroVe==v?AppColors.orange:Colors.transparent))),
+              child:TextButton.icon(
+                onPressed:()=>setState(()=>_centroVe=v),
+                style:TextButton.styleFrom(foregroundColor:_centroVe==v?AppColors.text:AppColors.muted),
+                icon:Icon(icono,size:18),label:Text(t))),
+        ])),
       ),
       Expanded(
           child: Entrada(key: ValueKey(_centroVe), child: switch (_centroVe) {
+        _Panel.proyecto => _proyecto(),
         _Panel.cambios => _cambios(),
         _Panel.vista => _vista(),
         _ => _editor(),

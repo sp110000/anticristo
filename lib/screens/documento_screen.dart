@@ -27,7 +27,8 @@ class DocumentoScreen extends StatefulWidget {
 
   /// Fragmento que se quiere ver.
   final String? chunkId;
-  const DocumentoScreen({super.key, required this.documentId, this.chunkId});
+  final VoidCallback? cerrar;
+  const DocumentoScreen({super.key, required this.documentId, this.chunkId, this.cerrar});
 
   @override
   State<DocumentoScreen> createState() => _DocumentoScreenState();
@@ -38,13 +39,12 @@ class _DocumentoScreenState extends State<DocumentoScreen> {
   final _citado = GlobalKey();
   final _centro = GlobalKey();
   int _inicio = 0;
+  bool _original = false;
 
   @override
   void initState() {
     super.initState();
-    DatabaseService.instance
-        .getDocumentChunks(widget.documentId)
-        .then((l) {
+    DatabaseService.instance.getDocumentChunks(widget.documentId).then((l) {
       if (!mounted) return;
       setState(() {
         _chunks = l;
@@ -57,35 +57,40 @@ class _DocumentoScreenState extends State<DocumentoScreen> {
   @override
   Widget build(BuildContext context) {
     final l = _chunks;
-    final doc = context
-        .read<AppState>()
-        .documents
-        .where((d) => d.id == widget.documentId)
-        .firstOrNull;
-    final pagina = l == null || l.isEmpty
-        ? null
-        : (l[_inicio].metadata?['pagina'] as num?)?.toInt();
+    final doc =
+        context.read<AppState>().documents.where((d) => d.id == widget.documentId).firstOrNull;
+    final pagina =
+        l == null || l.isEmpty ? null : (l[_inicio].metadata?['pagina'] as num?)?.toInt();
+    if (_original && doc != null) {
+      return _Original(
+          documento: doc, pagina: pagina ?? 1, volver: () => setState(() => _original = false));
+    }
     return Scaffold(
+      primary: widget.cerrar == null,
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        title: Entrada(child: Text(doc?.name ?? 'Documento',
-            maxLines: 1, overflow: TextOverflow.ellipsis)),
+        automaticallyImplyLeading: widget.cerrar == null,
+        title: Entrada(
+            child: Text(doc?.name ?? 'Documento', maxLines: 1, overflow: TextOverflow.ellipsis)),
         actions: [
           if (doc != null &&
               doc.path.isNotEmpty &&
               !doc.path.startsWith('web://') &&
-              ((Formatos.extension(doc.name) == 'pdf' &&
-                      createPdfRasterizer().isSupported) ||
+              ((Formatos.extension(doc.name) == 'pdf' && createPdfRasterizer().isSupported) ||
                   Formatos.imagen.contains(Formatos.extension(doc.name))))
             IconButton(
               tooltip: 'Ver la página original',
               icon: const Icon(Icons.find_in_page_outlined),
-              onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                      builder: (_) =>
-                          _Original(documento: doc, pagina: pagina ?? 1))),
+              onPressed: widget.cerrar != null
+                  ? () => setState(() => _original = true)
+                  : () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                          builder: (_) => _Original(documento: doc, pagina: pagina ?? 1))),
             ),
+          if (widget.cerrar != null)
+            IconButton(
+                tooltip: 'Cerrar fuente', onPressed: widget.cerrar, icon: const Icon(Icons.close)),
         ],
       ),
       body: l == null
@@ -99,8 +104,7 @@ class _DocumentoScreenState extends State<DocumentoScreen> {
                     center: _centro,
                     slivers: [
                       SliverList.builder(
-                          itemCount: _inicio,
-                          itemBuilder: (_, i) => _parte(l, _inicio - 1 - i)),
+                          itemCount: _inicio, itemBuilder: (_, i) => _parte(l, _inicio - 1 - i)),
                       SliverList.builder(
                           key: _centro,
                           itemCount: l.length - _inicio,
@@ -118,10 +122,8 @@ class _DocumentoScreenState extends State<DocumentoScreen> {
     final citado = c.id == widget.chunkId;
     final ruta = m?['ruta_titulos'] as String? ?? m?['ruta'] as String?;
     final sitio = m?['pagina'] != null ? 'Página ${m!['pagina']}' : m?['lugar'];
-    final sitioAntes =
-        antes?['pagina'] != null ? 'Página ${antes!['pagina']}' : antes?['lugar'];
-    final nuevaRuta = ruta != null &&
-        ruta != (antes?['ruta_titulos'] ?? antes?['ruta']);
+    final sitioAntes = antes?['pagina'] != null ? 'Página ${antes!['pagina']}' : antes?['lugar'];
+    final nuevaRuta = ruta != null && ruta != (antes?['ruta_titulos'] ?? antes?['ruta']);
     // El principio repetido del fragmento anterior no se vuelve a enseñar.
     final solape = (m?['solape'] as num?)?.toInt() ?? 0;
     final texto = solape > 0 && solape < c.content.length && !citado
@@ -138,15 +140,13 @@ class _DocumentoScreenState extends State<DocumentoScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 14, bottom: 4),
               child: Text('$sitio',
-                  style: TextStyle(
-                      color: AppColors.teal, fontSize: 13, fontWeight: FontWeight.w600)),
+                  style:
+                      TextStyle(color: AppColors.teal, fontSize: 13, fontWeight: FontWeight.w600)),
             ),
           if (nuevaRuta)
             Padding(
               padding: const EdgeInsets.only(top: 8, bottom: 4),
-              child: Text(ruta,
-                  style: const TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w600)),
+              child: Text(ruta, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
             ),
           Container(
             width: double.infinity,
@@ -158,19 +158,13 @@ class _DocumentoScreenState extends State<DocumentoScreen> {
                     border: Border.all(color: AppColors.orange))
                 : null,
             child: m?['tipo'] == 'codigo'
-                ? Text(texto,
-                    style: const TextStyle(
-                        fontFamily: 'JetBrainsMono', fontSize: 12.5))
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (final (tabla, t) in partirTablas(texto))
-                        tabla
-                            ? _tabla(t)
-                            : Text(t,
-                                style:
-                                    const TextStyle(fontSize: 18, height: 1.72)),
-                    ]),
+                ? Text(texto, style: const TextStyle(fontFamily: 'JetBrainsMono', fontSize: 12.5))
+                : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    for (final (tabla, t) in partirTablas(texto))
+                      tabla
+                          ? _tabla(t)
+                          : Text(t, style: const TextStyle(fontSize: 18, height: 1.72)),
+                  ]),
           ),
         ]),
       ),
@@ -187,8 +181,8 @@ class _DocumentoScreenState extends State<DocumentoScreen> {
                 child: MarkdownBody(
                     data: t,
                     sizedImageBuilder: (c) => Text(c.alt ?? ''),
-                    styleSheet: MarkdownStyleSheet(
-                        tableColumnWidth: const IntrinsicColumnWidth()))),
+                    styleSheet:
+                        MarkdownStyleSheet(tableColumnWidth: const IntrinsicColumnWidth()))),
           ),
         ),
       );
@@ -215,7 +209,8 @@ List<(bool, String)> partirTablas(String texto) {
 class _Original extends StatefulWidget {
   final KnowledgeDocument documento;
   final int pagina;
-  const _Original({required this.documento, required this.pagina});
+  final VoidCallback? volver;
+  const _Original({required this.documento, required this.pagina, this.volver});
 
   @override
   State<_Original> createState() => _OriginalState();
@@ -250,6 +245,7 @@ class _OriginalState extends State<_Original> {
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: AppColors.surfaceGrey,
         appBar: AppBar(
+          leading: widget.volver == null ? null : BackButton(onPressed: widget.volver),
           title: Text(Formatos.extension(widget.documento.name) == 'pdf'
               ? 'Página $_pagina'
               : widget.documento.name),
@@ -272,16 +268,58 @@ class _OriginalState extends State<_Original> {
               ? const Center(child: CircularProgressIndicator())
               : s.data == null
                   ? const Center(child: Text('No hay más páginas que enseñar.'))
-                  : InteractiveViewer(
-                      maxScale: 6, child: Center(child: Image.memory(s.data!))),
+                  : InteractiveViewer(maxScale: 6, child: Center(child: Image.memory(s.data!))),
         ),
       );
 }
 
-/// Abre el documento de una cita por el fragmento citado.
-Future<void> abrirCita(BuildContext context, SourceCitation c) =>
-    Navigator.push(
-        context,
-        MaterialPageRoute<void>(
-            builder: (_) =>
-                DocumentoScreen(documentId: c.documentId, chunkId: c.chunkId)));
+/// Dentro del chat el lector usa el ancho disponible después del menú.
+class LectorCitas extends StatefulWidget {
+  const LectorCitas({super.key, required this.child});
+  final Widget child;
+  @override
+  State<LectorCitas> createState() => _LectorCitasState();
+}
+
+class _LectorCitasState extends State<LectorCitas> {
+  SourceCitation? seleccion;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final ancho = box.maxWidth >= 850;
+        final cita = seleccion;
+        return Row(children: [
+          Expanded(
+              child: _DestinoCita(
+                  abrir: ancho ? (c) => setState(() => seleccion = c) : null, child: widget.child)),
+          if (ancho && cita != null) ...[
+            VerticalDivider(width: 1, color: AppColors.line),
+            SizedBox(
+                width: (box.maxWidth * .42).clamp(350.0, 620.0),
+                child: DocumentoScreen(
+                    key: ValueKey((cita.documentId, cita.chunkId)),
+                    documentId: cita.documentId,
+                    chunkId: cita.chunkId,
+                    cerrar: () => setState(() => seleccion = null))),
+          ],
+        ]);
+      });
+}
+
+class _DestinoCita extends InheritedWidget {
+  const _DestinoCita({required this.abrir, required super.child});
+  final ValueChanged<SourceCitation>? abrir;
+  @override
+  bool updateShouldNotify(_DestinoCita old) => old.abrir != abrir;
+}
+
+Future<void> abrirCita(BuildContext context, SourceCitation c) async {
+  final abrir = context.getInheritedWidgetOfExactType<_DestinoCita>()?.abrir;
+  if (abrir != null) {
+    abrir(c);
+    return;
+  }
+  await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+          builder: (_) => DocumentoScreen(documentId: c.documentId, chunkId: c.chunkId)));
+}

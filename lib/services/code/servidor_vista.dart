@@ -47,7 +47,7 @@ class ServidorVista extends Ejecucion {
       return fin(302);
     }
     if (!q.cookies.any((c) => c.name == 'anticristo_vista' && c.value == _token)) {
-      return fin(403, 'Abre la vista previa desde Intelligence.');
+      return fin(403, 'Abre la vista previa desde Lili.');
     }
     if (ruta == '/__anticristo/version') return fin(200, '$_version');
     if (ruta == '/__anticristo/consola') {

@@ -1,4 +1,4 @@
-# Intelligence
+# Lili
 
 IA que funciona en tu propio dispositivo, para programar, preguntar e investigar.
 Usa modelos abiertos en formato GGUF. Una vez descargado el modelo, no necesita
@@ -25,7 +25,7 @@ Los archivos conservan el nombre anterior del proyecto, `vierordt`.
 
 ## Qué hace
 
-### Programar: Intelligence Code
+### Programar: Lili Code
 
 - Un agente lee tu proyecto, propone cambios y ejecuta tus pruebas. Trabaja sobre
   una copia: tu proyecto no cambia hasta que aceptas.
@@ -43,7 +43,7 @@ Los archivos conservan el nombre anterior del proyecto, `vierordt`.
   En Linux hace falta Bubblewrap (`sudo apt install bubblewrap`).
 - Hay también una orden de terminal, `intelligence-code`, en el paquete de Linux.
 
-Guía completa: [Intelligence Code](docs/anticristo-code.md).
+Guía completa: [Lili Code](docs/anticristo-code.md).
 
 ### Preguntar
 

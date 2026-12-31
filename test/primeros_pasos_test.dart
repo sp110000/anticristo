@@ -41,8 +41,17 @@ void main() {
       await t.pump();
       expect(pulsados.removeLast(), 'q');
       for (final x in ['Programar', 'Preguntar', 'Investigar']) {
-        await t.ensureVisible(find.text(x));
-        await t.tap(find.text(x));
+        final modo = find.byTooltip('Cambiar modo');
+        await t.ensureVisible(modo);
+        await t.tap(modo);
+        await t.pumpAndSettle();
+        await t.tap(find.text(x).last);
+        await t.pumpAndSettle();
+        expect(find.text('Mi pregunta'), findsOneWidget);
+        final enviar = find.byTooltip('Enviar mensaje');
+        await t.ensureVisible(enviar);
+        await t.tap(enviar);
+        await t.pumpAndSettle();
       }
       expect(pulsados, ['p', 'q', 'i']);
       expect(find.text('Descargar IA (468 MB)'), findsOneWidget);

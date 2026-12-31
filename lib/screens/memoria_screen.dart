@@ -52,7 +52,7 @@ class _MemoriaScreenState extends State<MemoriaScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bg,
-      appBar: AppBar(title: const Text('Intelligence')),
+      appBar: AppBar(title: const Text('Lili')),
       body: ListenableBuilder(
         listenable: Memoria.instance,
         builder: (context, _) {
@@ -67,7 +67,7 @@ class _MemoriaScreenState extends State<MemoriaScreen> {
                 ]),
               const SizedBox(height: 12),
               Text(
-                'Intelligence tiene en cuenta estos datos en todas las '
+                'Lili tiene en cuenta estos datos en todas las '
                 'conversaciones. Escribe en el chat «Recuerda que …» o '
                 'añádelos aquí. Se guardan solo en este dispositivo.',
                 style: TextStyle(

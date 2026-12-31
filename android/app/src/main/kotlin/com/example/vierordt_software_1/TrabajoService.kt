@@ -110,7 +110,7 @@ class TrabajoService : Service() {
                     .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_IMMUTABLE)
             return b.setSmallIcon(R.drawable.ic_trabajo)
-                .setContentTitle("Intelligence")
+                .setContentTitle("Lili")
                 .setContentText(que)
                 .setContentIntent(abrir)
                 .setOngoing(fijo)

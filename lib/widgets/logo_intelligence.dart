@@ -3,7 +3,7 @@
 //
 // lib/widgets/logo_intelligence.dart
 //
-// Logotipo de Intelligence: la cara de robot, dibujada (sin imágenes) con las
+// Logotipo de Lili: la cara de robot, dibujada (sin imágenes) con las
 // medidas del vídeo original, y sus cinco movimientos. Los iconos de cada
 // plataforma salen de este mismo dibujo (tool/iconos.dart).
 import 'dart:async';
@@ -175,7 +175,7 @@ class _LogoIntelligenceState extends State<LogoIntelligence> with WidgetsBinding
 
   @override
   Widget build(BuildContext context) => Semantics(
-        label: 'Intelligence',
+        label: 'Lili',
         image: true,
         child: MouseRegion(
           onEnter: (event) {

@@ -46,7 +46,7 @@ class _MarcoEntradaState extends State<MarcoEntrada> {
       padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
       decoration: BoxDecoration(
         color: AppColors.surface2,
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(24),
         border: Border.all(color: foco ? AppColors.orange : AppColors.lineStrong),
         boxShadow: [BoxShadow(
           color: (foco ? AppColors.orange : Colors.black).withValues(alpha: 0.08),

@@ -3,7 +3,7 @@
 //
 // lib/app_colors.dart
 //
-// Paleta de Intelligence: el naranja #FF6A13 de historiasclinicas.net sobre
+// Paleta de Lili: el naranja #FF6A13 de historiasclinicas.net sobre
 // neutros, en claro y en oscuro. Lo que cambia con el tema es un getter que
 // mira [oscuro]; quien lo cambia es `TemaApp` (services/tema_app.dart), que
 // además repinta la app. Los nombres antiguos (teal, surface…) se conservan.
@@ -29,14 +29,14 @@ class AppColors {
   static const onBlackText = Color(0xFFD4D4D4);
 
   // ── Según el tema ─────────────────────────────────────────────────────────
-  static Color get bg => _c(0xFFFFFFFF, 0xFF131416);
-  static Color get surface => _c(0xFFF6F7F9, 0xFF1C1E21);
-  static Color get surface2 => _c(0xFFFFFFFF, 0xFF222428);
-  static Color get surfaceGrey => _c(0xFFF0F1F3, 0xFF292B30);
+  static Color get bg => _c(0xFFFFFFFF, 0xFF111111);
+  static Color get surface => _c(0xFFF6F7F9, 0xFF181818);
+  static Color get surface2 => _c(0xFFFFFFFF, 0xFF212121);
+  static Color get surfaceGrey => _c(0xFFF0F1F3, 0xFF292929);
   static Color get text => _c(0xFF0A0A0A, 0xFFF2F2F2);
-  static Color get muted => _c(0xFF555960, 0xFFB5BAC3);
+  static Color get muted => _c(0xFF555960, 0xFFBDBDBD);
   static Color get placeholder => _c(0xFF666A72, 0xFFA3A8B2);
-  static Color get line => _c(0xFFE6E8EB, 0xFF34373C);
+  static Color get line => _c(0xFFE6E8EB, 0xFF343434);
   static Color get lineStrong => _c(0xFFD6D3D1, 0xFF3D3D3D);
 
   /// El naranja como TEXTO: el de la marca no llega al contraste mínimo

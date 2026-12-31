@@ -29,7 +29,7 @@ import 'package:vierordt/services/seguridad/informe.dart';
 import 'package:vierordt_llm/vierordt_llm.dart';
 
 const usage = '''
-Intelligence Code $kAppVersion · Linux
+Lili Code $kAppVersion · Linux
 intelligence-code test
 intelligence-code seguridad                       (busca fallos de seguridad, los
     demuestra y revisa las dependencias; sin modelo. Sale con 1 si confirma alguno)

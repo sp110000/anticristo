@@ -62,7 +62,7 @@ class MessageBubble extends StatelessWidget {
                           child: Row(children: [
                             LogoIntelligence(size: 30, animate: false, estado: EstadoCara.contenta),
                             SizedBox(width: 8),
-                            Expanded(child: Text('Intelligence', style: TextStyle(
+                            Expanded(child: Text('Lili', style: TextStyle(
                               fontWeight: FontWeight.w700, fontSize: 17))),
                           ]),
                         ),

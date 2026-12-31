@@ -1,9 +1,9 @@
 name: vierordt
 description: >-
-  Intelligence · plataforma de IA local: ejecuta modelos GGUF y consulta tus
+  Lili · plataforma de IA local: ejecuta modelos GGUF y consulta tus
   documentos 100% offline, en el navegador o en app nativa.
 publish_to: 'none'
-version: 1.24.5+47
+version: 1.26.0+50
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -105,6 +105,7 @@ flutter:
   assets:
     - assets/licencias/
     - assets/seguridad/
+    - assets/fonts/OFL-Inter.txt
     - assets/fonts/OFL-InstrumentSans.txt
     - assets/fonts/LICENSE-Roboto.txt
     - assets/fonts/OFL-JetBrainsMono.txt
@@ -118,6 +119,9 @@ flutter:
   # Instrument Sans: la letra del diseño de Vierordt (OFL,
   # assets/fonts/OFL-InstrumentSans.txt), también empaquetada por lo mismo.
   fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter.ttf
     # Letra monoespaciada de los bloques de código (OFL,
     # assets/fonts/OFL-JetBrainsMono.txt). Empaquetada: en web no se descarga.
     - family: JetBrainsMono

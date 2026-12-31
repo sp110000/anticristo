@@ -16,7 +16,7 @@ import 'package:provider/provider.dart';
 import 'app_colors.dart';
 import 'widgets/marca_autor.dart';
 import 'app_state.dart';
-import 'app_version.dart';
+
 import 'widgets/logo_intelligence.dart';
 import 'services/tema_app.dart';
 import 'legal/licencias_terceros.dart';
@@ -211,11 +211,11 @@ class VierordtApp extends StatelessWidget {
       brightness: brillo,
       colorScheme: scheme,
       scaffoldBackgroundColor: AppColors.bg,
-      fontFamily: 'InstrumentSans',
+      fontFamily: 'Inter',
       fontFamilyFallback: const ['Roboto'],
       appBarTheme: AppBarTheme(
         centerTitle: false,
-        titleTextStyle: TextStyle(fontFamily: 'InstrumentSans',
+        titleTextStyle: TextStyle(fontFamily: 'Inter',
           fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -0.8,
             color: AppColors.text),
         backgroundColor: AppColors.bg,
@@ -251,7 +251,7 @@ class VierordtApp extends StatelessWidget {
           backgroundColor: AppColors.orange,
           foregroundColor: AppColors.onOrange,
           textStyle: const TextStyle(
-              fontFamily: 'InstrumentSans', fontWeight: FontWeight.w600),
+              fontFamily: 'Inter', fontWeight: FontWeight.w600),
           shape: pill,
         ),
       ),
@@ -345,7 +345,7 @@ class VierordtApp extends StatelessWidget {
         child: ListenableBuilder(
           listenable: TemaApp.instance,
           builder: (_, __) => MaterialApp(
-            title: 'Intelligence',
+            title: 'Lili',
             debugShowCheckedModeBanner: false,
             theme: _buildTheme(),
             // 3. MainScreenWrapper ya no necesita crear el provider.
@@ -434,7 +434,7 @@ class _MainScreenState extends State<MainScreen> {
     _seccion.value = i;
   }
 
-  void _abrirChat(String id, {bool buscar = false, String inicial = ''}) {
+  void _abrirChat(String id, {bool buscar = false, bool investigar = false, String inicial = ''}) {
     final nav = _nav.currentState;
     if (nav == null || (_abierta.value == id && nav.canPop())) return;
     nav.popUntil((r) => r.isFirst);
@@ -443,16 +443,23 @@ class _MainScreenState extends State<MainScreen> {
     nav
         .push(MaterialPageRoute<void>(
             builder: (_) => ChatScreen(
-                key: ValueKey(id), conversationId: id, buscar: buscar, inicial: inicial)))
+                key: ValueKey(id), conversationId: id, buscar: buscar, investigar: investigar, inicial: inicial)))
         .then((_) {
       if (mounted && _abierta.value == id) _abierta.value = null;
     });
   }
 
-  Future<void> _nuevoChat() async {
-    final state = context.read<AppState>();
-    final conv = await state.newConversation();
-    if (mounted) _abrirChat(conv.id);
+  final _inicio = GlobalKey<ConversationsScreenState>();
+  final _codigo = GlobalKey<CodeScreenState>();
+
+  void _inicioChat({bool historial = false}) {
+    _ir(0);
+    _inicio.currentState?.mostrarHistorial(historial);
+  }
+
+  void _programar(String borrador) {
+    _ir(1);
+    if (borrador.isNotEmpty) _codigo.currentState?.recibir(borrador);
   }
 
   @override
@@ -478,7 +485,7 @@ class _MainScreenState extends State<MainScreen> {
                 abierta: _abierta,
                 alElegir: _ir,
                 alAbrir: _abrirChat,
-                alCrear: _nuevoChat)),
+                alCrear: _inicioChat, alBuscar: () => _inicioChat(historial: true))),
           Expanded(
             // Sin este límite, el navegador oculta el menú a los lectores de
             // pantalla (su barrera tapa todo lo pintado antes).
@@ -491,11 +498,12 @@ class _MainScreenState extends State<MainScreen> {
                   valueListenable: _seccion,
                   builder: (_, i, __) => IndexedStack(index: i, children: [
                     ConversationsScreen(
+                        key: _inicio,
                         onOpenChat: _abrirChat,
-                        alEnviar: (id, texto) => _abrirChat(id, inicial: texto),
-                        alProgramar: () => _seccion.value = 1,
+                        alEnviar: (id, texto, {required buscar, required investigar}) => _abrirChat(id, inicial: texto, buscar:buscar, investigar:investigar),
+                        alProgramar: _programar,
                         alInvestigar: () => _seccion.value = 2),
-                    CodeScreen(estudio: Estudio.app),
+                    CodeScreen(key: _codigo, estudio: Estudio.app),
                     const KnowledgeScreen(),
                     const SettingsScreen(),
                   ].asMap().entries.map((entry) => AnimatedSlide(
@@ -575,7 +583,7 @@ const _destinos = [
   _Destino('Ajustes', Icons.settings_outlined, Icons.settings_rounded),
 ];
 
-/// Menú lateral (268 px): chat nuevo, secciones y conversaciones recientes.
+/// Menú lateral (240 px): chat nuevo, secciones y conversaciones recientes.
 class _MenuLateral extends StatelessWidget {
   final bool compacto;
   final VoidCallback alternar;
@@ -584,24 +592,25 @@ class _MenuLateral extends StatelessWidget {
       required this.abierta,
       required this.alElegir,
       required this.alAbrir,
-      required this.alCrear});
+      required this.alBuscar, required this.alCrear});
   final ValueNotifier<int> seccion;
   final ValueNotifier<String?> abierta;
   final ValueChanged<int> alElegir;
   final void Function(String) alAbrir;
-  final VoidCallback alCrear;
+  final VoidCallback alCrear, alBuscar;
 
   Widget _fila(String texto, VoidCallback f,
           {IconData? icono, bool activo = false}) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 2),
         child: Material(
-        color: activo ? AppColors.fondoAviso : Colors.transparent,
+        color: activo ? AppColors.surfaceGrey : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
           child: InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: f,
-            child: Padding(
+            child: Container(
+              decoration: BoxDecoration(border: activo ? const Border(left: BorderSide(color: AppColors.orange, width: 3)) : null),
               padding: EdgeInsets.symmetric(
                   horizontal: 12, vertical: icono == null ? 8 : 10),
               child: Row(children: [
@@ -630,10 +639,9 @@ class _MenuLateral extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final control = IconButton.filled(
+    final control = IconButton(
       tooltip: compacto ? 'Expandir menú' : 'Minimizar menú',
-      style: IconButton.styleFrom(backgroundColor: AppColors.orange,
-        foregroundColor: Colors.black, minimumSize: const Size.square(40)),
+      style: IconButton.styleFrom(foregroundColor: AppColors.muted, minimumSize: const Size.square(40)),
       onPressed: alternar,
       icon: AnimatedRotation(turns: compacto ? .5 : 0,
         duration: ritmo(context), child: const Icon(Icons.menu_open_rounded, size: 23)),
@@ -650,10 +658,11 @@ class _MenuLateral extends StatelessWidget {
             builder: (_, actual, __) => Column(children: [
               control,
               const SizedBox(height: 16),
-              IconButton(tooltip: 'Chat nuevo', onPressed: alCrear,
+              IconButton(tooltip: 'Nuevo chat', onPressed: alCrear,
                 icon: const Icon(Icons.add_rounded)),
               const Divider(indent: 8, endIndent: 8),
-              for (final (i, destino) in _destinos.indexed)
+              IconButton(tooltip: 'Buscar chats', onPressed: alBuscar, icon: const Icon(Icons.search)),
+              for (final (i, destino) in _destinos.indexed.skip(1))
                 IconButton(tooltip: destino.label, isSelected: actual == i,
                   onPressed: () => alElegir(i),
                   icon: Icon(destino.icon),
@@ -663,12 +672,12 @@ class _MenuLateral extends StatelessWidget {
       );
     }
     return Container(
-      width: 268,
+      width: 240,
       decoration: BoxDecoration(color: AppColors.surface,
         border: Border(right: BorderSide(color: AppColors.line))),
       child: SafeArea(
         right: false,
-        child: Padding(
+        child: LayoutBuilder(builder: (context, constraints) => SingleChildScrollView(child: SizedBox(height: constraints.maxHeight.clamp(510.0 * MediaQuery.textScalerOf(context).scale(14) / 14, double.infinity),child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 18, 12, 12),
           child: ListenableBuilder(
             listenable: Listenable.merge([
@@ -688,7 +697,7 @@ class _MenuLateral extends StatelessWidget {
                   const LogoIntelligence(size: 38),
                   const SizedBox(width: 8),
                       Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
-                        child: Text('Intelligence',
+                        child: Text('Lili',
                           style: TextStyle(
                       color: AppColors.text,
                               fontSize: 19,
@@ -698,17 +707,10 @@ class _MenuLateral extends StatelessWidget {
                       control,
                     ]),
                   ),
-                  Padding(padding: const EdgeInsets.only(left: 50, bottom: 10),
-                    child: Text('v$kAppVersion', style: TextStyle(color: AppColors.muted, fontSize: 11))),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                        onPressed: alCrear,
-                        icon: const Icon(Icons.add_rounded, size: 20),
-                        label: const Text('Chat nuevo')),
-                  ),
-                  const SizedBox(height: 14),
-                  for (var i = 0; i < _destinos.length; i++)
+                  const SizedBox(height: 20),
+                  _fila('Nuevo chat', alCrear, icono: Icons.edit_square),
+                  _fila('Buscar chats', alBuscar, icono: Icons.search),
+                  for (var i = 1; i <= 2; i++)
                     _fila(_destinos[i].label, () => alElegir(i),
                         icono: i == seccion.value
                             ? _destinos[i].activeIcon
@@ -733,7 +735,8 @@ class _MenuLateral extends StatelessWidget {
                           activo: recientes[i].id == abierta.value),
                     ),
                   ),
-              Divider(color: AppColors.line, height: 20),
+              _fila('Ajustes', () => alElegir(3), icono: Icons.settings_outlined, activo: seccion.value == 3),
+              Divider(color: AppColors.line, height: 16),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: Row(children: [
@@ -754,7 +757,7 @@ class _MenuLateral extends StatelessWidget {
               );
             },
           ),
-        ),
+        )))),
       ),
     );
   }

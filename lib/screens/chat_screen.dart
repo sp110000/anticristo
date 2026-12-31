@@ -14,6 +14,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../services/code/estudio.dart';
 import 'code_screen.dart';
+import 'documento_screen.dart';
 import 'mis_modelos_screen.dart';
 import '../app_colors.dart';
 import '../app_state.dart';
@@ -36,7 +37,7 @@ class ChatScreen extends StatefulWidget {
   final String inicial;
 
   /// Abrir directamente la búsqueda en internet.
-  final bool buscar;
+  final bool buscar, investigar;
 
   /// Guía de estudio que se crea nada más abrir.
   final Guia? guia;
@@ -44,7 +45,7 @@ class ChatScreen extends StatefulWidget {
   const ChatScreen({
     super.key,
     required this.conversationId,
-    this.buscar = false,
+    this.buscar = false, this.investigar = false,
     this.inicial = '',
     this.guia,
   });
@@ -67,6 +68,7 @@ class _ChatScreenState extends State<ChatScreen> {
   void initState() {
     super.initState();
     final state = _state = Provider.of<AppState>(context, listen: false);
+    _aFondo = widget.investigar;
     final cargados = state.loadMessages(widget.conversationId);
     if (widget.inicial.isNotEmpty) {
       _controller.text = widget.inicial;
@@ -75,7 +77,7 @@ class _ChatScreenState extends State<ChatScreen> {
         if (mounted && ModalRoute.of(context)?.isCurrent == true &&
             state.activeConversationId == widget.conversationId &&
             _controller.text == widget.inicial) {
-          await _send();
+          if(widget.buscar){await _buscar();} else {await _send();}
         }
       });
     }
@@ -85,7 +87,7 @@ class _ChatScreenState extends State<ChatScreen> {
         if (mounted) await _enviar(widget.guia!.nombre, guia: widget.guia);
       });
     }
-    if (widget.buscar) {
+    if (widget.buscar && widget.inicial.isEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _buscar());
     }
     // Escucha los `.gguf` soltados sobre la ventana. Es idempotente y los
@@ -331,7 +333,7 @@ class _ChatScreenState extends State<ChatScreen> {
           onPopInvokedWithResult: (didPop, result) async {
             if (didPop) await state.resetGeneration();
           },
-          child: Scaffold(
+          child: LectorCitas(child: Scaffold(
             backgroundColor: AppColors.bg,
             appBar: AppBar(
               leading: IconButton(
@@ -353,7 +355,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    ModelManager.instance.activeModelName ?? conv?.title ?? 'Conversación',
+                    conv?.title ?? ModelManager.instance.activeModelName ?? 'Conversación',
                     style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
@@ -401,7 +403,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   itemBuilder: (_) => [
                     PopupMenuItem(value: 'modelos', enabled: !state.isLoadingModel, child: const Text('Mis modelos')),
                     PopupMenuItem(value: 'code', enabled: !state.isLoading && !state.isLoadingModel,
-                      child: const Text('Intelligence Code')),
+                      child: const Text('Lili Code')),
                     PopupMenuItem(value: 'exportar', enabled: state.activeMessages.isNotEmpty,
                       child: const Text('Exportar conversación')),
                   ],
@@ -449,7 +451,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 _buildInput(state),
               ],
             ),
-          ),
+          )),
         );
       },
     );
@@ -731,7 +733,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 autofocus: _conTeclado || state.activeMessages.isEmpty && state.nativeModelAvailable,
                 style: TextStyle(color: AppColors.text, fontSize: 16),
                 decoration: InputDecoration(
-                  hintText: 'Escribe tu mensaje…',
+                  hintText: _aFondo ? 'Pregunta sobre tus documentos…' : 'Escribe tu mensaje…',
                   hintStyle:
                       TextStyle(color: AppColors.placeholder, fontSize: 16),
                   filled: false,

@@ -47,20 +47,21 @@ class _SourceCitationsState extends State<SourceCitations> {
         children: [
           InkWell(
             onTap: _toggle,
-            borderRadius: BorderRadius.circular(6),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              decoration: BoxDecoration(border:Border.all(color:AppColors.teal),borderRadius:BorderRadius.circular(10)),
+              padding: const EdgeInsets.symmetric(vertical: 7,horizontal:10),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Icon(Icons.menu_book_rounded,
-                      size: 12, color: AppColors.orange),
+                      size: 16, color: AppColors.orange),
                   const SizedBox(width: 4),
                   Flexible(
                     child: Text(
                       'Fuentes: ${docs.join(', ')}',
                       style: TextStyle(
-                          color: AppColors.textMuted, fontSize: 10),
+                          color: AppColors.teal, fontSize: 13),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),

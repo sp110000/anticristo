@@ -81,7 +81,7 @@ class _DiagnosticoNavegadorScreenState
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        title: const Entrada(child: Text('Intelligence')),
+        title: const Entrada(child: Text('Lili')),
         actions: [
           if (d == null) IconButton(onPressed: _leer, icon: const Icon(Icons.refresh)),
 
@@ -136,7 +136,7 @@ class _DiagnosticoNavegadorScreenState
                       ('Almacenamiento persistente', _siNo(d['persistente'])),
                     ]),
                     _bloque('NAVEGADOR', [
-                      ('Versión de Intelligence', kAppVersion),
+                      ('Versión de Lili', kAppVersion),
                       ('Núcleos', '${d['nucleos'] ?? '—'}'),
                       (
                         'Memoria (aprox.)',

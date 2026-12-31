@@ -36,7 +36,7 @@ class SettingsScreen extends StatelessWidget {
       backgroundColor: AppColors.bg,
       appBar: AppBar(title: const Row(children: [
         LogoIntelligence(size: 36), SizedBox(width: 8),
-        Flexible(child: Text('Intelligence', style: TextStyle(fontSize: 20))),
+        Flexible(child: Text('Lili', style: TextStyle(fontSize: 20))),
       ])),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -69,7 +69,7 @@ class SettingsScreen extends StatelessWidget {
             const _LegalSection(),
             const SizedBox(height: 22),
 
-            Center(child: Text('Intelligence v$kAppVersion', style: TextStyle(color: AppColors.muted))),
+            Center(child: Text('Lili v$kAppVersion', style: TextStyle(color: AppColors.muted))),
             Center(child: MarcaAutor(color: AppColors.muted)),
           ],
         ),
@@ -220,7 +220,7 @@ class _LegalSection extends StatelessWidget {
       child: Column(
         children: [
           fila(Icons.psychology_outlined, 'Memoria',
-              'Lo que Intelligence recuerda en todas las conversaciones', () {
+              'Lo que Lili recuerda en todas las conversaciones', () {
             Navigator.push(context,
                 MaterialPageRoute(builder: (_) => const MemoriaScreen()));
           }),
@@ -233,7 +233,7 @@ class _LegalSection extends StatelessWidget {
               'llama.cpp, wllama, pdf.js, tesseract.js, Flutter…', () {
             showLicensePage(
               context: context,
-              applicationName: 'Intelligence',
+              applicationName: 'Lili',
               applicationVersion: 'v$kAppVersion',
               applicationLegalese:
                   '© 2026 Santiago Polo Ballesteros. Todos los derechos reservados.',
@@ -329,16 +329,16 @@ class _GpuSection extends StatelessWidget {
         final String estado;
         if (gpu.crashedLastTime) {
           estado = 'La app se cerró la última vez que usó la GPU, así que se '
-              'ha desactivado. Intelligence usa el procesador.';
+              'ha desactivado. Lili usa el procesador.';
         } else if (gpu.activeThisRun && gpu.devices.isNotEmpty) {
           estado = ['${gpu.enProcesador ? 'Detectada' : 'En uso'}: ${gpu.devices}.', if (gpu.reparto case final r?) '$r.'].join(' ');
         } else if (gpu.activeThisRun) {
-          estado = 'No se detectó ninguna GPU compatible (Vulkan). Intelligence '
+          estado = 'No se detectó ninguna GPU compatible (Vulkan). Lili '
               'usa el procesador.';
         } else if (gpu.enabled) {
           estado = 'Se aplicará al reiniciar la app.';
         } else {
-          estado = 'Intelligence usa el procesador.';
+          estado = 'Lili usa el procesador.';
         }
         final pendiente = gpu.enabled != gpu.activeThisRun;
         return Container(
@@ -364,7 +364,7 @@ class _GpuSection extends StatelessWidget {
                 'Con una tarjeta gráfica compatible con Vulkan las respuestas '
                 'pueden ser varias veces más rápidas. Aún no se ha probado en '
                 'muchos equipos: si la app se cierra, se desactiva sola.'
-                '${pendiente ? ' Cierra y vuelve a abrir Intelligence para aplicar el cambio.' : ''}',
+                '${pendiente ? ' Cierra y vuelve a abrir Lili para aplicar el cambio.' : ''}',
                 style: TextStyle(
                     color: AppColors.textMuted, fontSize: 12, height: 1.5),
               ),
