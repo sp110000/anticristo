@@ -31,9 +31,9 @@ class _NativoPdfTextReader implements PdfTextReader {
         return [
           for (final p in await leerPdf(bytes, onPagina: onPagina)) _pagina(p)
         ];
-      } on PdfNoLeido catch (e) {
-        if (e.motivo == ErrorPdf.conClave) rethrow;
-        _log.warning('El lector nativo no puede con este PDF: $e');
+      } catch (e, st) {
+        if (e is PdfNoLeido && e.motivo == ErrorPdf.conClave) rethrow;
+        _log.warning('El lector nativo no puede con este PDF', e, st);
       }
     }
     final paginas = await Isolate.run(() => extraerConSyncfusion(

@@ -82,15 +82,20 @@ Future<List<PaginaLeida>> leerPdf(Uint8List pdf,
   }
   final dir = avance.address;
   try {
-    return await Isolate.run(() => _paginas(_llama(
-        pdf,
-        (l, d, s, t) => l.lookupFunction<_LeeC, _LeeD>('lili_pdf_lee')(
-            d, pdf.length, Pointer.fromAddress(dir), s, t))));
+    return await _leerAparte(pdf, dir);
   } finally {
     reloj?.cancel();
     calloc.free(avance);
   }
 }
+
+/// En su propia función: el cierre que se manda al isolate arrastra lo que haya
+/// alrededor, y con `onPagina` iría la app entera, que no se puede enviar.
+Future<List<PaginaLeida>> _leerAparte(Uint8List pdf, int avance) =>
+    Isolate.run(() => _paginas(_llama(
+        pdf,
+        (l, d, s, t) => l.lookupFunction<_LeeC, _LeeD>('lili_pdf_lee')(
+            d, pdf.length, Pointer.fromAddress(avance), s, t))));
 
 /// La página [pagina] (desde 0) en PNG. Con [escala] 1, 72 puntos por pulgada.
 Future<Uint8List> pintarPagina(Uint8List pdf, int pagina,

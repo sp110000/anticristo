@@ -21,6 +21,7 @@ import 'package:lili/services/documentos/contexto_documentos.dart';
 import 'package:lili/services/import/document_importer.dart';
 import 'package:lili/widgets/message_bubble.dart';
 import 'package:lili/models/message.dart';
+import 'package:lili_pdf/lili_pdf.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -134,6 +135,25 @@ void main() {
     await t.pumpAndSettle();
     expect(find.textContaining('38 metros'), findsOneWidget);
   });
+
+  testWidgets('en Linux se ve la página original de un PDF importado', (t) async {
+    final pdf = File('test/rag_eval/archivos/informe_ventas.pdf').readAsBytesSync();
+    await t.runAsync(() => s.importarArchivos([
+          ArchivoElegido('informe.pdf', pdf.length, () async => pdf)
+        ], onError: fail));
+    final doc = s.documents.firstWhere((d) => d.name == 'informe.pdf');
+    addTearDown(() => t.runAsync(() => s.deleteDocument(doc.id)));
+    await t.pumpWidget(app(DocumentoScreen(documentId: doc.id)));
+    for (var i = 0; i < 40 && find.byType(Image).evaluate().isEmpty; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await t.pump();
+    }
+    final img = t.widget<Image>(find.byType(Image)).image as MemoryImage;
+    await t.runAsync(() => precacheImage(img, t.element(find.byType(Image))));
+    await t.pump();
+    expect(img.bytes.sublist(1, 4), 'PNG'.codeUnits);
+    expect(t.takeException(), isNull);
+  }, skip: !Platform.isLinux || !lectorPdfDisponible);
 
   testWidgets('la marca de una respuesta abre el documento citado', (t) async {
     final ch =

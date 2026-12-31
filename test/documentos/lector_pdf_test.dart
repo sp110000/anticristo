@@ -5,6 +5,7 @@
 //   LILI_PDF_LIB=…/liblili_pdf.so flutter test test/documentos/lector_pdf_test.dart
 
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 import 'dart:ui' show Rect;
 
@@ -96,10 +97,15 @@ void main() {
             bounds: const Rect.fromLTWH(0, 0, 500, 700));
       }
     });
-    final p = await createPdfTextReader()
-        .leerPaginas(b, onPagina: (h, t) => expect(h <= t, isTrue));
+    // Como la app: el aviso lleva consigo algo que no puede ir a otro isolate.
+    final puerto = ReceivePort();
+    addTearDown(puerto.close);
+    final p = await leerPdf(b, onPagina: (h, t) {
+      expect(puerto.isBroadcast, isFalse);
+      expect(h <= t, isTrue);
+    });
     expect(p, hasLength(40));
-    expect(p.last.palabras.length, greaterThan(300));
+    expect(p.last.textos.length, greaterThan(300));
   }, skip: falta);
 
   test('con contraseña o dañado, un error claro y nada se cierra', () async {
