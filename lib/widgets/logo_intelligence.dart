@@ -376,7 +376,7 @@ class PintorCara extends CustomPainter {
     final p = pose.value;
     canvas.save();
     canvas.scale(size.width / ancho, size.height / alto);
-    final naranja = Paint()..color = AppColors.orange;
+    final naranja = Paint()..color = AppColors.robot;
     final pantalla = RRect.fromLTRBR(
         36, 36, ancho - 36, alto - 36, const Radius.circular(62));
     if (marco) {
@@ -439,7 +439,7 @@ class PintorCara extends CustomPainter {
             ..moveTo(-24, 296)
             ..quadraticBezierTo(0, 296 + 40 * p.sonrisa, 24, 296),
           Paint()
-            ..color = AppColors.orange
+            ..color = AppColors.robot
             ..style = PaintingStyle.stroke
             ..strokeWidth = 17
             ..strokeCap = StrokeCap.round);

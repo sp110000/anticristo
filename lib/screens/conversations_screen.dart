@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../app_colors.dart';
 import '../widgets/primeros_pasos.dart';
+import '../widgets/inicio_acciones.dart';
 
 import '../app_state.dart';
 
@@ -31,6 +32,13 @@ class ConversationsScreen extends StatefulWidget {
 
 class ConversationsScreenState extends State<ConversationsScreen> {
   final _entrada = TextEditingController();
+  final _inicio=GlobalKey<PrimerosPasosState>();
+  void sugerir(String nombre){
+    mostrarHistorial(false);
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(mounted)_inicio.currentState?.sugerir(nombre);
+    });
+  }
   bool _creando = false;
   final _searchController = TextEditingController();
   String _query = '';
@@ -65,6 +73,7 @@ class ConversationsScreenState extends State<ConversationsScreen> {
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
+        toolbarHeight:ancho&&!_historial?36:56,
         leading: _historial ? BackButton(onPressed: () => mostrarHistorial(false)) : null,
         title: _historial ? const Text('Buscar chats') : null,
         actions: [
@@ -78,21 +87,12 @@ class ConversationsScreenState extends State<ConversationsScreen> {
                 tooltip: 'Nuevo chat',
                 icon: const Icon(Icons.edit_square),
                 onPressed: () => _historial ? mostrarHistorial(false) : _newChat(context)),
-          if (ancho && !_historial)
-            Padding(
-                padding: const EdgeInsets.only(right: 22),
-                child: Row(children: [
-                  Icon(Icons.circle,
-                      size: 9,
-                      color: state.nativeModelAvailable ? AppColors.success : AppColors.muted),
-                  const SizedBox(width: 8),
-                  Text(state.nativeModelAvailable ? 'Modelo local' : 'Sin modelo activo',
-                      style: TextStyle(color: AppColors.muted, fontSize: 13))
-                ])),
+          if (ancho && !_historial) accionesEscritorio(context),
         ],
       ),
       body: !_historial
           ? PrimerosPasos(
+              key:_inicio,
               alProgramar: _codigo,
               entrada: _entrada,
               alAnadir: widget.alInvestigar,

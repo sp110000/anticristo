@@ -44,8 +44,7 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
         title: Row(children: [
           LogoIntelligence(size: 36, estado: state.isImportingDocument
               ? EstadoCara.pensando : EstadoCara.espera),
-          const SizedBox(width: 8),
-          const Flexible(child: Text('Lili', style: TextStyle(fontSize: 20))),
+
         ]),
         actions: [
           IconButton(tooltip: 'Añadir', icon: const IconoLili(Icons.note_add_outlined),

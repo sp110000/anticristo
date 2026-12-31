@@ -23,6 +23,7 @@ import '../../services/model_manager.dart';
 import 'dialogo_mcp.dart';
 
 class PanelAgente extends StatefulWidget {
+  final bool amplio;
   final Estudio estudio;
   final TextEditingController tarea;
   final FocusNode foco;
@@ -33,6 +34,7 @@ class PanelAgente extends StatefulWidget {
   final Widget vacio;
   const PanelAgente(
       {super.key,
+      this.amplio=false,
       required this.estudio,
       required this.tarea,
       required this.foco,
@@ -124,7 +126,13 @@ class _PanelAgenteState extends State<PanelAgente> {
       });
     }
     return Column(children: [
-      _cabecera(),
+      if(widget.amplio) Padding(padding:const EdgeInsets.only(left:16,right:6),
+        child:Row(children:[
+          const Expanded(child:Text('Agente',style:TextStyle(fontSize:17,fontWeight:FontWeight.w500))),
+          Tooltip(message:e.modelos.fichaActiva?.nombre??e.modelos.activeModelName??'Sin modelo',
+            child:IconButton(tooltip:'Opciones del agente',onPressed:e.bloqueado?null:_opciones,
+              icon:const IconoLili(Icons.tune,size:18))),
+        ])) else _cabecera(),
       const Divider(height: 1),
       Expanded(
         child: SelectionArea(
@@ -147,7 +155,7 @@ class _PanelAgenteState extends State<PanelAgente> {
                 },
               )),
               if (!e.ocupado && e.interrumpida != null) _continuar(),
-              if (!e.ocupado && e.hayCambios && e.mensajes.isNotEmpty)
+              if (!e.ocupado && e.hayCambios && e.mensajes.isNotEmpty && !widget.amplio)
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
@@ -159,7 +167,6 @@ class _PanelAgenteState extends State<PanelAgente> {
           ),
         ),
       ),
-      const Divider(height: 1),
       _redactor(),
     ]);
   }
@@ -308,13 +315,13 @@ class _PanelAgenteState extends State<PanelAgente> {
       final m = e.mensajes[i];
       switch (m.tipo) {
         case TipoMensaje.persona:
-          out.add(Container(
+          out.add(Align(alignment:Alignment.centerRight,child:Container(
             margin: const EdgeInsets.only(left:32, top: 12, bottom: 8),
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
                 color: AppColors.userBubble, borderRadius: BorderRadius.circular(16)),
             child: Text(m.texto, style: const TextStyle(fontSize: 14)),
-          ));
+          )));
         case TipoMensaje.paso:
           var fin=i;
           while(fin+1<e.mensajes.length && e.mensajes[fin+1].tipo==TipoMensaje.paso){
@@ -384,6 +391,16 @@ class _PanelAgenteState extends State<PanelAgente> {
                       _ => AppColors.text,
                     })),
           ));
+      }
+    }
+    // Los detalles de ejecución siguen a un toque durante la revisión.
+    if(widget.amplio && !e.ocupado && ultima>=0 && e.mensajes.last.tipo==TipoMensaje.agente){
+      final ini=ultima==0?1:2;
+      if(out.length>ini+1){
+        final actividad=out.sublist(ini,out.length-1);
+        out.replaceRange(ini,out.length-1,[ExpansionTile(
+          key:PageStorageKey('pasos-$ultima'),dense:true,tilePadding:EdgeInsets.zero,
+          title:Text('Actividad',style:TextStyle(color:AppColors.muted,fontSize:13)),children:actividad)]);
       }
     }
     return out;
@@ -513,13 +530,13 @@ class _PanelAgenteState extends State<PanelAgente> {
                   t.value=TextEditingValue(text:nuevo,selection:TextSelection.collapsed(offset:pos+1));
                   widget.foco.requestFocus();
                 }),
-            const IconoLili(Icons.code,size:19,color:AppColors.orange),
+            if(widget.amplio)const IconoLili(Icons.code,size:19,color:AppColors.orange),
             const SizedBox(width:6),
             Expanded(child:
-          DropdownButtonHideUnderline(
+          Align(alignment:Alignment.centerLeft,child:DropdownButtonHideUnderline(
             child: DropdownButton<ModoCode>(
               value: e.modo,
-              isDense:true,isExpanded:true,
+              isDense:true,isExpanded:!widget.amplio,icon:const IconoLili(Icons.expand_more,size:17),
               style: TextStyle(fontSize: 14, color: AppColors.teal),
               onChanged: e.ocupado
                   ? null
@@ -533,9 +550,11 @@ class _PanelAgenteState extends State<PanelAgente> {
                 DropdownMenuItem(value: ModoCode.programar, child: Text('Programar')),
               ],
             ),
-          )),
+          ))),
           IconButton.filled(
             tooltip: e.ocupado ? 'Detener' : 'Ejecutar agente',
+            style:IconButton.styleFrom(backgroundColor:e.ocupado||widget.tarea.text.trim().isNotEmpty?AppColors.orange:AppColors.surfaceGrey,
+              foregroundColor:e.ocupado||widget.tarea.text.trim().isNotEmpty?AppColors.black:AppColors.muted),
             onPressed: e.ocupado ? e.detener : e.abriendo ? null : _enviar,
             icon: AnimatedSwitcher(duration: ritmo(context),
               child: IconoLili(e.ocupado ? Icons.stop_rounded : Icons.arrow_upward_rounded,

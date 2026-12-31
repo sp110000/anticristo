@@ -79,7 +79,7 @@ async function pdfRenderPng(id, index, cita = "") {
     const normalizar = t => t.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase();
     const texto = normalizar(cita);
     const contenido = await page.getTextContent();
-    ctx.fillStyle = 'rgba(255, 178, 24, .29)';
+    ctx.fillStyle = 'rgba(115, 115, 115, .29)';
     ctx.globalCompositeOperation = 'multiply';
     for (const it of contenido.items) {
       if (!it.str || !it.transform || !it.width) continue;

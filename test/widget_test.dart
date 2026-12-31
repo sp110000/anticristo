@@ -179,6 +179,14 @@ void main() {
     t.view.physicalSize = const Size(1280, 720);
     addTearDown(t.view.reset);
     await launchApp(t);
+    expect(find.text('LILI'), findsOneWidget);
+    expect(find.text('Lili'), findsNothing);
+    expect(find.text('Biblioteca'), findsOneWidget);
+    expect(find.text('Centro de tareas'), findsOneWidget);
+    expect(find.text('Seleccionar proyecto'), findsOneWidget);
+    expect(find.text('Explorar inspiración'), findsOneWidget);
+    await t.tap(find.text('Más'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Code').first);
     await t.pumpAndSettle();
     final campo = find.byType(TextField).last;
@@ -249,7 +257,7 @@ void main() {
   // ── V1: Smoke test ──────────────────────────────────────────
   testWidgets('V1 - App arranca y muestra pantalla principal', (tester) async {
     await launchApp(tester);
-    expect(find.text('Lili'), findsWidgets);
+    expect(find.text('LILI'), findsOneWidget);
     expect(find.byType(LogoIntelligence), findsNothing);
     expect(find.byType(NavigationBar), findsOneWidget);
   });
@@ -258,7 +266,7 @@ void main() {
   testWidgets('V2 - Crear conversación y navegar', (tester) async {
     await launchApp(tester);
 
-    expect(find.text('¿Qué quieres hacer hoy?'), findsOneWidget);
+    expect(find.text('Pregunta lo que quieras...'), findsOneWidget);
     await tester.tap(preguntar);
     await tester.pumpAndSettle();
 

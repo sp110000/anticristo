@@ -198,7 +198,19 @@ class _Trazo extends CustomPainter {
               p);
           linea([12 + 3 * s, 10, 12 + 7 * s, 9 - t]);
         }
-      case Icons.add || Icons.add_rounded || Icons.add_comment_outlined:
+      case Icons.add_comment_outlined:
+        c.drawPath(
+            Path()
+              ..moveTo(4, 21)
+              ..lineTo(5, 16)
+              ..cubicTo(-3, 5, 12, -2, 20, 6)
+              ..cubicTo(26, 14, 17, 22, 9, 20)
+              ..close(),
+            p);
+        girar(1.57);
+        linea([9, 11, 15, 11]);
+        linea([12, 8, 12, 14]);
+      case Icons.add || Icons.add_rounded:
         girar(math.pi / 2);
         linea([4, 12, 20, 12]);
         linea([12, 4, 12, 20]);
@@ -383,6 +395,66 @@ class _Trazo extends CustomPainter {
         girar(.3);
         linea([8, 12, 16, 12]);
         linea([12, 8, 12, 16]);
+      case Icons.face_outlined:
+        aro(12, 12, 9.5);
+        linea([10, 10, 10, 13 - 2 * t]);
+        linea([14, 10, 14, 13 - 2 * t]);
+      case Icons.mic_none:
+        caja(9, 2, 6, 13, 3);
+        c.drawArc(const Rect.fromLTWH(5, 4, 14, 14), 0, math.pi, false, p);
+        linea([12, 18, 12, 22]);
+      case Icons.view_in_ar:
+        girar(.25);
+        linea([12, 2, 21, 7, 21, 17, 12, 22, 3, 17, 3, 7, 12, 2]);
+        linea([3, 7, 12, 12, 21, 7]);
+        linea([12, 12, 12, 22]);
+      case Icons.slideshow:
+        caja(3, 4, 18, 12, 1);
+        linea([12, 16, 12, 18, 8, 21]);
+        linea([12, 18, 16, 21]);
+        linea([10 + t, 8, 14 + t, 10, 10 + t, 12, 10 + t, 8]);
+      case Icons.extension_outlined:
+        girar(.2);
+        linea([3, 21, 8, 16]);
+        linea([15, 3, 12, 6]);
+        linea([21, 9, 18, 12]);
+        linea([10, 5, 19, 14]);
+        c.drawPath(
+            Path()
+              ..moveTo(11, 6)
+              ..lineTo(6, 11)
+              ..cubicTo(3, 16, 10, 21, 14, 17)
+              ..lineTo(18, 13),
+            p);
+      case Icons.alarm_on_outlined:
+        aro(12, 13, 8.5);
+        linea([3, 6, 6, 3]);
+        linea([18, 3, 21, 6]);
+        linea([8, 13, 11, 16, 16 + t, 10 - t]);
+      case Icons.create_new_folder_outlined:
+        linea([10, 19, 3, 19, 3, 5, 10, 5, 13, 8, 21, 8, 21, 12]);
+        linea([13, 17, 21, 17]);
+        linea([17, 13, 17, 21]);
+      case Icons.account_circle_outlined:
+        aro(12, 12, 10);
+        aro(12, 9, 3);
+        c.drawArc(
+            const Rect.fromLTWH(5, 15, 14, 11), math.pi, math.pi, false, p);
+      case Icons.download_rounded:
+        c.translate(0, t);
+        linea([12, 3, 12, 15]);
+        linea([8, 11, 12, 15, 16, 11]);
+        linea([4, 16, 4, 20, 20, 20, 20, 16]);
+      case Icons.biotech:
+        girar(.12);
+        linea([4, 21, 20, 21]);
+        linea([10, 3, 16, 8, 13, 11, 7, 6, 10, 3]);
+        linea([5, 15, 12, 15]);
+        c.drawArc(const Rect.fromLTWH(6, 8, 13, 13), -1, 2.6, false, p);
+      case Icons.build_outlined:
+        girar(.3);
+        linea([3, 20, 12, 11, 14, 13, 5, 22, 3, 20]);
+        linea([7, 7, 12, 2, 22, 12, 17, 17, 7, 7]);
       default:
         linea([5, 21, 5, 3, 14, 3, 19, 8, 19, 21, 5, 21]);
         linea([14, 3, 14, 8, 19, 8]);

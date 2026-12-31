@@ -44,7 +44,16 @@ void main() {
     }
     await t.pumpWidget(MaterialApp(home: CodeScreen(estudio: e)));
     await t.pump();
-    await t.tap(find.byTooltip('Revisar la seguridad del proyecto'));
+    if (s.width >= 960) {
+      await t.tap(find.byTooltip('Herramientas del proyecto'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      await t.tap(find.text('Revisar la seguridad del proyecto'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+    } else {
+      await t.tap(find.byTooltip('Revisar la seguridad del proyecto'));
+    }
     await t.pump();
     await t.pump(const Duration(milliseconds: 400));
     final espera = find.byWidgetPredicate((w) => w is Text &&

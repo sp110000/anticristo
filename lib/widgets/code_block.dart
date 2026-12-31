@@ -120,9 +120,13 @@ List<TextSpan> resaltar(String codigo, String? lenguaje) {
 
 /// En oscuro, el mismo tono más claro.
 Color? _color(String? clase) {
-  final c = _colores[clase];
-  if (c == null || !AppColors.oscuro) return c;
-  return HSLColor.fromColor(c).withLightness(0.74).toColor();
+  if (!_colores.containsKey(clase)) return null;
+  if (!AppColors.oscuro) return const Color(0xff262626);
+  return switch(clase) {
+    'comment' => const Color(0xff999999),
+    'keyword' || 'title' => const Color(0xffffffff),
+    _ => const Color(0xffcccccc),
+  };
 }
 
 List<TextSpan> _spans(List<Node> nodos, Color? heredado) {

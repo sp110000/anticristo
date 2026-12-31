@@ -128,13 +128,13 @@ class _DocumentoScreenState extends State<DocumentoScreen> {
                       padding: const EdgeInsets.symmetric(
                           vertical: 20, horizontal: 6),
                       decoration: BoxDecoration(
-                          color: const Color(0xfffaf8f2),
+                          color: const Color(0xff171717),
                           borderRadius: BorderRadius.circular(4)),
                       child: Theme(
-                          data: ThemeData.light(useMaterial3: true),
+                          data: Theme.of(context),
                           child: DefaultTextStyle(
                               style: const TextStyle(
-                                  color: Color(0xff212121),
+                                  color: Color(0xffe4e4e4),
                                   fontFamily: 'serif'),
                               child: SelectionArea(
                                 child: CustomScrollView(
@@ -185,7 +185,7 @@ class _DocumentoScreenState extends State<DocumentoScreen> {
               padding: const EdgeInsets.only(top: 14, bottom: 4),
               child: Text('$sitio',
                   style: const TextStyle(
-                      color: Color(0xff9c4200),
+                      color: Color(0xffcccccc),
                       fontSize: 13,
                       fontWeight: FontWeight.w600)),
             ),
@@ -201,7 +201,7 @@ class _DocumentoScreenState extends State<DocumentoScreen> {
             padding: EdgeInsets.all(citado ? 12 : 0),
             decoration: citado
                 ? BoxDecoration(
-                    color: const Color(0xffffe6a6),
+                    color: const Color(0xff333333),
                     borderRadius: BorderRadius.circular(4))
                 : null,
             child: m?['tipo'] == 'codigo'

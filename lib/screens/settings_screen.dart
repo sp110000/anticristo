@@ -21,7 +21,7 @@ import '../services/enlace/enlace.dart';
 import 'enlace_section.dart';
 import '../services/internet/busqueda_internet.dart';
 import '../services/gpu/gpu_settings.dart';
-import '../services/tema_app.dart';
+
 import '../services/server/local_api_server.dart';
 import '../services/diagnostico/diagnostico_navegador.dart';
 import 'aviso_legal_screen.dart';
@@ -35,8 +35,7 @@ class SettingsScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(title: const Row(children: [
-        LogoIntelligence(size: 36), SizedBox(width: 8),
-        Flexible(child: Text('Lili', style: TextStyle(fontSize: 20))),
+        LogoIntelligence(size: 36),
       ])),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -54,8 +53,7 @@ class SettingsScreen extends StatelessWidget {
               ],
             )),
             const SizedBox(height: 16),
-            const _Apariencia(),
-            const SizedBox(height: 16),
+
             _fila(context, Icons.smart_toy_outlined, 'Mis modelos', const MisModelosScreen()),
             _fila(context, Icons.tune, 'Ajustes del motor', const MisModelosScreen(soloMotor: true)),
             _fila(context, Icons.download_outlined, 'Catálogo de modelos', const ModelManagementScreen()),
@@ -252,46 +250,6 @@ class _LegalSection extends StatelessWidget {
     );
   }
 }
-
-class _Apariencia extends StatelessWidget {
-  const _Apariencia();
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-        listenable: TemaApp.instance,
-        builder: (_, __) => SizedBox(
-          width: double.infinity,
-          child: SegmentedButton<ThemeMode>(
-            style: SegmentedButton.styleFrom(
-              selectedBackgroundColor: AppColors.orange,
-              selectedForegroundColor: AppColors.black,
-          backgroundColor: AppColors.surface,
-          side: BorderSide.none,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
-            ),
-            segments: const [
-              ButtonSegment(
-                  value: ThemeMode.system,
-                  icon: Icon(Icons.brightness_auto_outlined),
-                  label: Text('Sistema')),
-              ButtonSegment(
-                  value: ThemeMode.light,
-                  icon: Icon(Icons.light_mode_outlined),
-                  label: Text('Claro')),
-              ButtonSegment(
-                  value: ThemeMode.dark,
-                  icon: Icon(Icons.dark_mode_outlined),
-                  label: Text('Oscuro')),
-            ],
-            showSelectedIcon: false,
-            selected: {TemaApp.instance.modo},
-            onSelectionChanged: (s) => TemaApp.instance.cambiar(s.first),
-          ),
-        ),
-      );
-}
-
-
 
 /// «Usar GPU (experimental)». Se aplica al reiniciar la app (ver GpuSettings).
 class _InternetSection extends StatelessWidget {

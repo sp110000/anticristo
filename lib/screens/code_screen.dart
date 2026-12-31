@@ -33,8 +33,7 @@ import '../widgets/code/editor_codigo.dart';
 import '../widgets/code/terminal_code.dart';
 import '../widgets/code/panel_agente.dart';
 import '../widgets/code/marco_vista.dart';
-import '../widgets/cara_viva.dart';
-import '../widgets/logo_intelligence.dart';
+
 import '../widgets/code/dialogo_mcp.dart';
 import '../widgets/code/panel_cambios.dart';
 import '../services/ruta_local.dart';
@@ -62,7 +61,7 @@ class CodeScreenState extends State<CodeScreen> {
   final _foco = FocusNode();
   var _panel = _Panel.agente;
   bool _consola = false;
-  double _corte = .55, _derecha = 420;
+  double _corte = .55, _derecha = 390;
   int? _linea;
   int _salto = 0;
 
@@ -189,6 +188,15 @@ class CodeScreenState extends State<CodeScreen> {
     if (m.isNotEmpty) await e.abrirArchivos(m);
     if (omitidos.isNotEmpty) _decir('Omitidos: ${omitidos.join(', ')}');
     _trasAbrir();
+  }
+
+  Future<void> nuevoProyecto() async {
+    if(e.bloqueado)return;
+    if(e.repo!=null){
+      await _cerrar();
+      if(!mounted || e.repo!=null)return;
+    }
+    await _nuevo();
   }
 
   Future<void> _nuevo() async {
@@ -405,27 +413,14 @@ class CodeScreenState extends State<CodeScreen> {
           final ancho = box.maxWidth;
           return Scaffold(
             appBar: AppBar(
-              title: ancho >= 960 && e.repo!=null ? InkWell(
+              toolbarHeight:46,
+              shape: Border(bottom: BorderSide(color:AppColors.line)),
+              title: e.repo!=null && ancho>=960 ? InkWell(
                 onTap:()=>setState(()=>_centroVe=_Panel.proyecto),
-                child:Row(children:[const IconoLili(Icons.folder_outlined),const SizedBox(width:12),
-                  Flexible(child:Text(e.repo!.nombre,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:18,fontWeight:FontWeight.w500)))]))
-                : Row(children: [
-                CaraViva(
-                    cambios: e,
-              size: 36,
-                    codigo: true,
-                    estado: () => e.ocupado
-                        ? EstadoCara.pensando
-                        : EstadoCara.espera,
-                    salioBien: () => e.verificado && !e.detenido),
-                const SizedBox(width: 10),
-                const Flexible(
-                  child: Text(
-                'Lili Code',
-                style: TextStyle(fontSize: 20),
-                overflow: TextOverflow.ellipsis),
-                ),
-              ]),
+                child:Row(children:[const IconoLili(Icons.folder_outlined,size:21),const SizedBox(width:12),
+                  Flexible(child:Text(e.repo!.nombre,overflow:TextOverflow.ellipsis,
+                   style:const TextStyle(fontSize:17,fontWeight:FontWeight.w500)))]))
+                : const Text('Code'),
           actions: e.repo == null ? [
             if (LocalRepo.supported || kIsWeb)
               IconButton(tooltip: 'Abrir carpeta', icon: const IconoLili(Icons.folder_outlined),
@@ -434,14 +429,13 @@ class CodeScreenState extends State<CodeScreen> {
               onPressed: e.bloqueado ? null : _nuevo),
             ..._acciones(ancho),
           ] : [
-              if(ancho>=960)...[_botonSesion(true,false),_botonSesion(false,false)],
-              ..._acciones(ancho),
-              if(ancho>=1060 && e.modelos.activeModelName!=null)
+              if(ancho>=960) _menuProyecto() else ..._acciones(ancho),
+              if(ancho>=960)
                 TextButton(onPressed:e.bloqueado?null:_modelos,child:Row(mainAxisSize:MainAxisSize.min,children:[
                   Container(width:7,height:7,decoration:BoxDecoration(shape:BoxShape.circle,
                     color:e.modelos.isModelReady(ModelId.general)?AppColors.success:AppColors.muted)),
                   const SizedBox(width:8),
-                  Text('Modelo local',style:TextStyle(color:AppColors.muted,fontSize:13)),
+                  Text(e.modelos.activeModelName==null?'Elegir modelo':'Modelo local',style:TextStyle(color:AppColors.muted,fontSize:13)),
                   const SizedBox(width:10),
                 ])),
             ],
@@ -489,12 +483,32 @@ class CodeScreenState extends State<CodeScreen> {
                           ? _tableta(ancho)
                           : _telefono(),
                 ),
-                if (ancho >= 700 && e.repo != null) _barraConsola(box.maxHeight),
+                if (ancho >= 700 && e.repo != null && (ancho<960 || _consola)) _barraConsola(box.maxHeight),
               ]),
             ),
           );
         }),
       );
+
+  Widget _menuProyecto() {
+    final acciones=<(String,VoidCallback?)>[
+      if(e.repo!.canTest) ('Ejecutar pruebas',e.bloqueado?null:_probar),
+      ('Consola',()=>setState(()=>_consola=!_consola)),
+      ('Abrir terminal',_terminalCompleta),
+      ('Deshacer',e.puedeDeshacer?e.deshacer:null),
+      ('Rehacer',e.puedeRehacer?e.rehacer:null),
+      ('Revisar la seguridad del proyecto',e.bloqueado?null:_seguridad),
+      ('Preparar para trabajar sin internet',()=>Navigator.push(context,
+        MaterialPageRoute<void>(builder:(_)=>SinConexionScreen(estudio:e)))),
+      ('Nueva sesión',e.bloqueado?null:()=>_sesion(true)),
+      ('Cerrar sesión',e.bloqueado?null:()=>_sesion(false)),
+    ];
+    return PopupMenuButton<int>(tooltip:'Herramientas del proyecto',
+      icon:const IconoLili(Icons.more_horiz,size:20),
+      onSelected:(i)=>acciones[i].$2?.call(),
+      itemBuilder:(_)=>[for(final (i,a) in acciones.indexed)
+        PopupMenuItem(value:i,enabled:a.$2!=null,child:Text(a.$1))]);
+  }
 
   List<Widget> _acciones(double ancho) => [
         if (e.repo != null) ...[
@@ -574,23 +588,16 @@ class CodeScreenState extends State<CodeScreen> {
         ),
       );
 
-  Widget _escritorio() => Row(children: [
-        if (e.repo != null) ...[
-          Expanded(child: _centro()),
-          _tirador((d) => _derecha = (_derecha - d).clamp(300, 540)),
-          SizedBox(width: _derecha,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-            const Padding(padding:EdgeInsets.fromLTRB(18,13,18,12),child:Text('Agente',style:TextStyle(fontSize:17,fontWeight:FontWeight.w600))),
-            Expanded(child:_agente(conInicio:false)),
+  Widget _escritorio() => e.repo==null
+      ? Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:760),child:_agente(conInicio:true)))
+      : Column(children:[
+          _pestanasGrandes(),
+          Expanded(child:Row(children:[
+            Expanded(child:_centro()),
+            _tirador((d)=>_derecha=(_derecha-d).clamp(300,540)),
+            SizedBox(width:_derecha,child:_agente(conInicio:false,amplio:true)),
           ])),
-        ] else
-          Expanded(
-            child: Center(
-              child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 760),
-                  child: _agente(conInicio: true)),
-            ),
-          ),
-      ]);
+        ]);
 
   Widget _tableta(double ancho) {
     if (e.repo == null) return _agente(conInicio: true);
@@ -684,10 +691,9 @@ class CodeScreenState extends State<CodeScreen> {
 
   Widget _vista() => PanelVista(estudio: e, alPedir: _arreglar);
 
-  Widget _centro() {
+  Widget _pestanasGrandes() {
     final n = e.files!.modified.length + e.conflictos.length;
-    return Column(children: [
-      Container(
+    return Container(
         alignment: Alignment.centerLeft,
         decoration: BoxDecoration(
             border: Border(bottom: BorderSide(color: AppColors.line))),
@@ -702,19 +708,18 @@ class CodeScreenState extends State<CodeScreen> {
             Container(decoration:BoxDecoration(border:Border(bottom:BorderSide(width:3,color:_centroVe==v?AppColors.orange:Colors.transparent))),
               child:TextButton.icon(
                 onPressed:()=>setState(()=>_centroVe=v),
-                style:TextButton.styleFrom(foregroundColor:_centroVe==v?AppColors.text:AppColors.muted),
+                style:TextButton.styleFrom(visualDensity:VisualDensity.standard,minimumSize:const Size(74,42),padding:const EdgeInsets.symmetric(horizontal:15),foregroundColor:_centroVe==v?AppColors.text:AppColors.muted),
                 icon:IconoLili(icono,size:18),label:Text(t))),
         ])),
-      ),
-      Expanded(
-          child: Entrada(key: ValueKey(_centroVe), child: switch (_centroVe) {
-        _Panel.proyecto => _proyecto(),
-        _Panel.cambios => _cambios(),
-        _Panel.vista => _vista(),
-        _ => _editor(),
-      })),
-    ]);
+      );
   }
+
+  Widget _centro()=>Entrada(key: ValueKey(_centroVe), child: switch (_centroVe) {
+    _Panel.proyecto => _proyecto(),
+    _Panel.cambios => _cambios(),
+    _Panel.vista => _vista(),
+    _ => _editor(),
+  });
 
   Widget _editor() {
     final f = e.files!;
@@ -801,7 +806,8 @@ class CodeScreenState extends State<CodeScreen> {
     return r;
   }
 
-  Widget _agente({required bool conInicio}) => PanelAgente(
+  Widget _agente({required bool conInicio,bool amplio=false}) => PanelAgente(
+      amplio:amplio,
       estudio: e,
       tarea: _tarea,
       foco: _foco,
@@ -826,10 +832,10 @@ class CodeScreenState extends State<CodeScreen> {
     constraints: const BoxConstraints(maxWidth: 420),
     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [
       const SizedBox(height: 10),
-      Entrada(child: IconoLili(Icons.folder_open_outlined, size: 72, color: AppColors.text)),
+      Entrada(child: IconoLili(Icons.folder_open_outlined, size: 46, color: AppColors.text)),
       const SizedBox(height: 4),
       const Text('Abre un proyecto', textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -.7)),
+          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w500, letterSpacing: -.7)),
       const SizedBox(height: 8),
         Text(
             'Explora, edita y prueba tu código en una copia. '
