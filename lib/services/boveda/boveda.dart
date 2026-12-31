@@ -80,7 +80,11 @@ class Boveda {
 
   Future<void> _abre({bool nueva = false}) async {
     final c = custodia;
-    if (c == null) return;
+    if (c == null) {
+      _clave = null;
+      _guarda = Guarda.ninguna;
+      return;
+    }
     try {
       final (clave, guarda) = await c(nueva: nueva);
       if (clave.length != 32) throw const ClaveInaccesible('La clave guardada está dañada.');

@@ -383,6 +383,16 @@ class _Trazo extends CustomPainter {
         c.drawArc(Rect.fromCircle(center: const Offset(12, 12), radius: 8), 0,
             5.5, false, p);
         linea([13, 7, 18, 7, 18, 2]);
+      case Icons.lock_outline:
+        caja(5, 11, 14, 10);
+        c.drawPath(
+            Path()
+              ..moveTo(8, 11)
+              ..lineTo(8, 7.5 - t)
+              ..arcToPoint(Offset(16, 7.5 - t), radius: const Radius.circular(4))
+              ..lineTo(16, 11),
+            p);
+        linea([12, 15, 12, 17]);
       case Icons.delete_outline || Icons.delete_outline_rounded:
         linea([5, 9, 6, 21, 18, 21, 19, 9]);
         linea([4, 6 - t, 20, 6 - t]);

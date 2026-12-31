@@ -12,6 +12,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lili/screens/cifrado_screen.dart';
 import 'package:lili/services/boveda/boveda.dart';
 import 'package:lili/services/boveda/custodia_sistema.dart';
+import 'package:lili/services/code/consola/sesiones.dart';
+import 'package:lili/services/code/repository.dart';
 
 class _Lleno implements Llavero {
   final File f;
@@ -107,6 +109,29 @@ void main() {
     expect(registro().readAsStringSync(), isNot(contains(base64.encode(k))));
     expect((await CustodiaSistema(d, 'x', sello: sello).clave()).$1, k);
     await expectLater(CustodiaSistema(d, 'x', sello: (_, __) async => throw StateError('otro equipo')).clave(), espera);
+  });
+
+  test('las sesiones de la terminal: lo nuevo y lo anterior, cifrado', () async {
+    Directory('${d.path}/p').createSync();
+    File('${d.path}/p/a.py').writeAsStringSync('x = 1\n');
+    final repo = await LocalRepo.open('${d.path}/p');
+    final s = SesionesConsola('/p', datos: d.path);
+    void guarda(String t) => s.guardar(s.nueva()..titulo = t..dicho.add((true, t)), repo);
+    List<String> archivos() => [for (final f in s.carpeta.listSync()) File(f.path).readAsStringSync()];
+    guarda('secreto uno');
+    expect(archivos().single, contains('secreto uno'));
+    Boveda.instance.custodia = ({bool nueva = false}) async => (Uint8List(32), Guarda.sistema);
+    await Boveda.instance.reintenta();
+    try {
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+      guarda('secreto dos');
+      expect(s.lista().map((x) => x.dicho.single.$2), ['secreto dos', 'secreto uno']);
+      expect(archivos(), hasLength(2));
+      expect(archivos().every(Boveda.cifrado), isTrue);
+    } finally {
+      Boveda.instance.custodia = null;
+      await Boveda.instance.reintenta();
+    }
   });
 
   test('dos a la vez acaban con la misma', () async {
