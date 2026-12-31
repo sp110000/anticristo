@@ -22,7 +22,13 @@ cuesta 0,04 ms: pasar a C lo que rodea al motor no acelera las respuestas.
 
 1. **Hecha.** Vectores en binario, búsqueda vectorizada y hojas sin repetir lecturas.
 2. **Hecha.** Suma de los modelos en C++, fuera del hilo de la interfaz. iOS y web siguen con Dart.
-3. **Pendiente.** Motor: varios fragmentos por lote al indexar documentos, GPU en equipos reales, iOS con
-   `lili_llm`.
+3. **En curso.** Motor.
+   - *Varios fragmentos por lote al indexar documentos: descartado.* Con e5 en CPU, 155-168 ms por fragmento
+     de uno en uno y 171 en lotes de 4 (2 hilos); con 4 hilos, 93-103 frente a 103.
+   - *Otro formato de e5: descartado.* Q8 va casi igual que el Q5 actual y ocupa un 37 % más; Q4 es un 20-25 %
+     más rápido, pero pierde precisión y también ocupa más.
+   - *Indexar con todos los hilos en vez de la mitad:* un 35-40 % más rápido en el servidor. Sin aplicar: en un
+     teléfono metería los núcleos lentos y hay que medirlo allí.
+   - *Faltan equipos reales:* GPU, e iOS con `lili_llm`.
 4. **Pendiente.** Lector de PDF nativo: prototipos en C++ y Rust frente al actual, en velocidad y en aciertos
    (`docs/21-evaluacion-rag.md`). Solo entra si no empeora las respuestas.
