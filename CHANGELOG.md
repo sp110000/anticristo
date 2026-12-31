@@ -7,6 +7,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.25.0] - 2026-12-31
+
 ### Code
 - `intelligence-code` sin argumentos abre una conversación con el modelo cargado: plan, diff, pruebas, deshacer, guardar, commit, documentos y sesiones.
 - El agente borra, mueve y renombra archivos, y corrige los imports. Las órdenes claras se cumplen sin modelo.

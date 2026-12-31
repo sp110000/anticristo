@@ -1,6 +1,6 @@
 # Intelligence Code
 
-## Sin publicar: lo que viene después de la 1.24.5
+## Novedades de la 1.25.0
 
 ### Conversación en la terminal
 
