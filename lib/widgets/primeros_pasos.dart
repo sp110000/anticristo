@@ -7,6 +7,7 @@
 // y, en la web, la app de su dispositivo.
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
+import 'icono_lili.dart';
 
 import '../app_colors.dart';
 import '../screens/mis_modelos_screen.dart';
@@ -80,7 +81,7 @@ class _PrimerosPasosState extends State<PrimerosPasos> {
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   PrepararIA(codigo: modo == _Modo.programar),
                   ListTile(
-                      leading: const Icon(Icons.memory),
+                      leading: const IconoLili(Icons.memory),
                       title: const Text('Mis modelos'),
                       onTap: () {
                         Navigator.pop(ctx);
@@ -122,7 +123,7 @@ class _PrimerosPasosState extends State<PrimerosPasos> {
                             color: AppColors.text,
                             fontSize: estrecho ? 52 : 64,
                             letterSpacing: -1.7,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w600,
                             height: 1.10)),
                     SizedBox(height: estrecho ? 24 : 36),
                   ],
@@ -135,7 +136,7 @@ class _PrimerosPasosState extends State<PrimerosPasos> {
                         maxLines: 5,
                         textInputAction: TextInputAction.send,
                         onSubmitted: (_) => enviar(),
-                        style: TextStyle(color: AppColors.text, fontSize: estrecho ? 16 : 19),
+                        style: TextStyle(color: AppColors.text, fontSize: estrecho ? 16 : 17),
                         decoration: InputDecoration(
                             hintText: modo.pista,
                             hintMaxLines: 2,
@@ -149,7 +150,7 @@ class _PrimerosPasosState extends State<PrimerosPasos> {
                       IconButton(
                           tooltip: 'Adjuntar documentos',
                           onPressed: fuentes,
-                          icon: const Icon(Icons.add)),
+                          icon: const IconoLili(Icons.add)),
                       Expanded(
                           flex: 4,
                           child: Align(
@@ -163,7 +164,7 @@ class _PrimerosPasosState extends State<PrimerosPasos> {
                                           PopupMenuItem(
                                               value: m,
                                               child: Row(children: [
-                                                Icon(m.icono, size: 18),
+                                                IconoLili(m.icono, size: 18),
                                                 const SizedBox(width: 10),
                                                 Text(m.nombre)
                                               ]))
@@ -171,12 +172,12 @@ class _PrimerosPasosState extends State<PrimerosPasos> {
                                   child: SizedBox(
                                       height: 48,
                                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                        Icon(modo.icono, color: AppColors.teal, size: 19),
+                                        IconoLili(modo.icono, color: AppColors.teal, size: 19),
                                         const SizedBox(width: 7),
                                         Flexible(
                                             child:
                                                 Text(modo.nombre, overflow: TextOverflow.ellipsis)),
-                                        const Icon(Icons.expand_more, size: 17)
+                                        const IconoLili(Icons.expand_more, size: 17)
                                       ]))))),
                       Expanded(
                           flex: estrecho ? 2 : 4,
@@ -190,14 +191,14 @@ class _PrimerosPasosState extends State<PrimerosPasos> {
                                       child: estrecho
                                           ? const Tooltip(
                                               message: 'Mis modelos',
-                                              child: Icon(Icons.memory_rounded))
+                                              child: IconoLili(Icons.memory_rounded))
                                           : Row(mainAxisSize: MainAxisSize.min, children: [
                                               Flexible(
                                                   child: Text(mm.activeModelName ?? 'Modelo local',
                                                       maxLines: 1,
                                                       overflow: TextOverflow.ellipsis,
                                                       style: TextStyle(color: AppColors.text))),
-                                              const Icon(Icons.expand_more, size: 17)
+                                              const IconoLili(Icons.expand_more, size: 17)
                                             ]))))),
                       ValueListenableBuilder(
                           valueListenable: entrada,
@@ -206,7 +207,7 @@ class _PrimerosPasosState extends State<PrimerosPasos> {
                               onPressed: valor.text.trim().isEmpty ? null : enviar,
                               style: IconButton.styleFrom(
                                   backgroundColor: AppColors.orange, foregroundColor: Colors.black),
-                              icon: const Icon(Icons.arrow_upward_rounded))),
+                              icon: const IconoLili(Icons.arrow_upward_rounded))),
                     ]),
                   ])),
                   Container(
@@ -219,11 +220,11 @@ class _PrimerosPasosState extends State<PrimerosPasos> {
                       child: Wrap(children: [
                         TextButton.icon(
                             onPressed: widget.alProgramar,
-                            icon: const Icon(Icons.folder_open_outlined, size: 18),
+                            icon: const IconoLili(Icons.folder_open_outlined, size: 18),
                             label: const Text('Abrir proyecto')),
                         TextButton.icon(
                             onPressed: fuentes,
-                            icon: const Icon(Icons.attach_file, size: 18),
+                            icon: const IconoLili(Icons.attach_file, size: 18),
                             label: const Text('Añadir fuentes')),
                       ])),
                 ]))));

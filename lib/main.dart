@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'widgets/icono_lili.dart';
 
 import 'widgets/movimiento.dart';
 import 'package:flutter/services.dart';
@@ -213,10 +214,15 @@ class VierordtApp extends StatelessWidget {
       scaffoldBackgroundColor: AppColors.bg,
       fontFamily: 'Inter',
       fontFamilyFallback: const ['Roboto'],
+      textTheme: ThemeData(brightness:brillo,useMaterial3:true).textTheme.apply(
+        fontFamily:'Inter',fontFamilyFallback:const ['Roboto'],
+        bodyColor:AppColors.text,displayColor:AppColors.text).merge(const TextTheme(
+          bodyMedium:TextStyle(letterSpacing:-.16,height:1.48),bodyLarge:TextStyle(letterSpacing:-.22,height:1.5),
+          labelLarge:TextStyle(letterSpacing:-.12,fontWeight:FontWeight.w500))),
       appBarTheme: AppBarTheme(
         centerTitle: false,
         titleTextStyle: TextStyle(fontFamily: 'Inter',
-          fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -0.8,
+          fontSize: 19, fontWeight: FontWeight.w500, letterSpacing: -0.45,
             color: AppColors.text),
         backgroundColor: AppColors.bg,
         foregroundColor: AppColors.text,
@@ -533,8 +539,8 @@ class _MainScreenState extends State<MainScreen> {
                     destinations: [
                       for (final d in _destinos)
                         NavigationDestination(
-                            icon: Icon(d.icon),
-                            selectedIcon: Icon(d.activeIcon),
+                            icon: IconoLili(d.icon),
+                            selectedIcon: IconoLili(d.activeIcon),
                             label: d.label),
                     ],
                   ),
@@ -612,11 +618,11 @@ class _MenuLateral extends StatelessWidget {
             child: Container(
               decoration: BoxDecoration(border: activo ? const Border(left: BorderSide(color: AppColors.orange, width: 3)) : null),
               padding: EdgeInsets.symmetric(
-                  horizontal: 10, vertical: icono == null ? 10 : 13),
+                  horizontal: 10, vertical: icono == null ? 9 : 10),
               child: Row(children: [
                 if (icono != null) ...[
-                  Icon(icono,
-                      size: 20,
+                  IconoLili(icono,
+                      size: 18,
                       color:
                   activo ? AppColors.teal : AppColors.text),
                   const SizedBox(width: 12),
@@ -626,9 +632,9 @@ class _MenuLateral extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                          fontSize: 15,
+                          fontSize: 14.5,
                           fontWeight:
-                              activo ? FontWeight.w600 : FontWeight.w400,
+                              activo ? FontWeight.w500 : FontWeight.w400,
                   color: activo ? AppColors.teal : AppColors.text)),
                 ),
               ]),
@@ -644,7 +650,7 @@ class _MenuLateral extends StatelessWidget {
       style: IconButton.styleFrom(foregroundColor: AppColors.muted, minimumSize: const Size.square(40)),
       onPressed: alternar,
       icon: AnimatedRotation(turns: compacto ? .5 : 0,
-        duration: ritmo(context), child: const Icon(Icons.menu_open_rounded, size: 23)),
+        duration: ritmo(context), child: const IconoLili(Icons.menu_open_rounded, size: 23)),
     );
     if (compacto) {
       return Container(
@@ -659,14 +665,14 @@ class _MenuLateral extends StatelessWidget {
               control,
               const SizedBox(height: 16),
               IconButton(tooltip: 'Nuevo chat', onPressed: alCrear,
-                icon: const Icon(Icons.add_rounded)),
+                icon: const IconoLili(Icons.add_rounded)),
               const Divider(indent: 8, endIndent: 8),
-              IconButton(tooltip: 'Buscar chats', onPressed: alBuscar, icon: const Icon(Icons.search)),
+              IconButton(tooltip: 'Buscar chats', onPressed: alBuscar, icon: const IconoLili(Icons.search)),
               for (final (i, destino) in _destinos.indexed.skip(1))
                 IconButton(tooltip: destino.label, isSelected: actual == i,
                   onPressed: () => alElegir(i),
-                  icon: Icon(destino.icon),
-                  selectedIcon: Icon(destino.activeIcon, color: AppColors.teal)),
+                  icon: IconoLili(destino.icon),
+                  selectedIcon: IconoLili(destino.activeIcon, color: AppColors.teal)),
             ])),
         )),
       );

@@ -1,0 +1,403 @@
+// Copyright (c) 2026 Santiago Polo Ballesteros. Ver LICENSE.
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+
+/// Trazos de Lili en cuadrícula de 24 unidades. Conserva la semántica de Icon.
+class IconoLili extends Icon {
+  const IconoLili(super.icon,
+      {super.key, super.size, super.color, super.semanticLabel});
+  @override
+  Widget build(BuildContext context) {
+    final tema = IconTheme.of(context);
+    final lado = size ?? tema.size ?? 20;
+    final tinta =
+        color ?? tema.color ?? Theme.of(context).colorScheme.onSurface;
+    return Semantics(
+        label: semanticLabel,
+        child: SizedBox.square(
+            dimension: lado,
+            child: _Gesto(icon!,
+                tinta.withValues(alpha: tinta.a * (tema.opacity ?? 1)))));
+  }
+}
+
+class _Gesto extends StatefulWidget {
+  final IconData tipo;
+  final Color tinta;
+  const _Gesto(this.tipo, this.tinta);
+  @override
+  State<_Gesto> createState() => _GestoState();
+}
+
+class _GestoState extends State<_Gesto> with SingleTickerProviderStateMixin {
+  late final pulso = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 460));
+  void mover() {
+    if (!MediaQuery.disableAnimationsOf(context)) pulso.forward(from: 0);
+  }
+
+  @override
+  void didUpdateWidget(_Gesto oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.tipo != widget.tipo || oldWidget.tinta != widget.tinta) {
+      mover();
+    }
+  }
+
+  @override
+  void dispose() {
+    pulso.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+      onEnter: (_) => mover(),
+      child: Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: (_) => mover(),
+          child:
+              CustomPaint(painter: _Trazo(widget.tipo, widget.tinta, pulso))));
+}
+
+class _Trazo extends CustomPainter {
+  final IconData tipo;
+  final Color color;
+  final Animation<double> pulso;
+  _Trazo(this.tipo, this.color, this.pulso) : super(repaint: pulso);
+  @override
+  void paint(Canvas c, Size size) {
+    final t = math.sin(pulso.value * math.pi);
+    c.scale(size.width / 24);
+    c.translate(12, 12);
+    c.scale(1 + .07 * t);
+    c.translate(-12, -12);
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.65
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    void linea(List<double> a) {
+      final trazo = Path()..moveTo(a[0], a[1]);
+      for (int i = 2; i < a.length; i += 2) {
+        trazo.lineTo(a[i], a[i + 1]);
+      }
+      c.drawPath(trazo, p);
+    }
+
+    void caja(double x, double y, double w, double h, [double r = 3]) =>
+        c.drawRRect(
+            RRect.fromRectAndRadius(
+                Rect.fromLTWH(x, y, w, h), Radius.circular(r)),
+            p);
+    void aro(double x, double y, double r) => c.drawCircle(Offset(x, y), r, p);
+    void girar(double a) {
+      c.translate(12, 12);
+      c.rotate(a * t);
+      c.translate(-12, -12);
+    }
+
+    switch (tipo) {
+      case Icons.code ||
+            Icons.code_rounded ||
+            Icons.code_outlined ||
+            Icons.data_object:
+        linea([7 - t, 7, 2 - t, 12, 7 - t, 17]);
+        linea([17 + t, 7, 22 + t, 12, 17 + t, 17]);
+        linea([14, 4 + t * 3, 10, 20 - t * 3]);
+      case Icons.edit_note_rounded || Icons.edit_square:
+        c.drawPath(
+            Path()
+              ..moveTo(11, 4)
+              ..lineTo(6, 4)
+              ..quadraticBezierTo(3, 4, 3, 7)
+              ..lineTo(3, 18)
+              ..quadraticBezierTo(3, 21, 6, 21)
+              ..lineTo(17, 21)
+              ..quadraticBezierTo(20, 21, 20, 18)
+              ..lineTo(20, 13),
+            p);
+        c.translate(-2 * t, 2 * t);
+        linea([9, 15, 10, 11, 18, 3, 21, 6, 13, 14, 9, 15]);
+      case Icons.search || Icons.search_rounded:
+        girar(-.27);
+        aro(10, 10, 7 + t);
+        linea([15 + t, 15 + t, 21, 21]);
+      case Icons.settings_outlined || Icons.settings_rounded:
+        girar(.62);
+        aro(12, 12, 3);
+        final path = Path();
+        for (int i = 0; i < 32; i++) {
+          final a = math.pi * (i + .5) / 16;
+          final r = i % 4 < 2 ? 8 : 10;
+          final x = 12 + r * math.cos(a), y = 12 + r * math.sin(a);
+          if (i == 0) {
+            path.moveTo(x, y);
+          } else {
+            path.lineTo(x, y);
+          }
+        }
+        c.drawPath(path..close(), p);
+      case Icons.folder_outlined ||
+            Icons.folder_rounded ||
+            Icons.folder_open_outlined ||
+            Icons.folder_open_rounded ||
+            Icons.folder_open ||
+            Icons.folder_zip_outlined:
+        c.drawPath(
+            Path()
+              ..moveTo(2, 8)
+              ..lineTo(2, 6)
+              ..quadraticBezierTo(2, 4, 4, 4)
+              ..lineTo(9, 4)
+              ..lineTo(12, 7)
+              ..lineTo(20, 7)
+              ..quadraticBezierTo(22, 7, 22, 9)
+              ..lineTo(22, 12),
+            p);
+        caja(2, 9 - 2 * t, 20, 11 + 2 * t, 2);
+        linea([15, 16, 18, 16]);
+      case Icons.menu_open_rounded:
+        caja(2, 4, 20, 16, 4);
+        linea([9 - 2 * t, 4, 9 - 2 * t, 20]);
+        linea([16, 9, 13, 12, 16, 15]);
+      case Icons.chat_bubble_outline_rounded || Icons.chat_bubble_rounded:
+        c.drawPath(
+            Path()
+              ..moveTo(4, 21)
+              ..lineTo(5, 16)
+              ..cubicTo(-3, 5, 12, -2, 20, 6)
+              ..cubicTo(26, 14, 17, 22, 9, 18)
+              ..close(),
+            p);
+        linea([9, 10 - t, 15, 10 - t]);
+        linea([9, 13, 12, 13]);
+      case Icons.difference_outlined || Icons.account_tree_outlined:
+        aro(6, 5, 2.4);
+        aro(6, 19, 2.4);
+        aro(18, 5 + t * 2, 2.4);
+        linea([6, 8, 6, 16]);
+        c.drawPath(
+            Path()
+              ..moveTo(6, 16)
+              ..cubicTo(6, 10, 18, 16, 18, 8 + 2 * t),
+            p);
+      case Icons.menu_book_outlined ||
+            Icons.library_books_outlined ||
+            Icons.travel_explore_rounded ||
+            Icons.library_books_rounded:
+        for (final s in [-1.0, 1.0]) {
+          c.drawPath(
+              Path()
+                ..moveTo(12, 20)
+                ..quadraticBezierTo(12 + 4 * s, 17, 12 + 10 * s, 18 - t)
+                ..lineTo(12 + 10 * s, 5 - t)
+                ..quadraticBezierTo(12 + 4 * s, 4, 12, 7)
+                ..close(),
+              p);
+          linea([12 + 3 * s, 10, 12 + 7 * s, 9 - t]);
+        }
+      case Icons.add || Icons.add_rounded || Icons.add_comment_outlined:
+        girar(math.pi / 2);
+        linea([4, 12, 20, 12]);
+        linea([12, 4, 12, 20]);
+      case Icons.close || Icons.close_rounded:
+        girar(.4);
+        linea([6, 6, 18, 18]);
+        linea([6, 18, 18, 6]);
+      case Icons.arrow_downward_rounded:
+        c.translate(0, 2 * t);
+        linea([5, 13, 12, 20, 19, 13]);
+        linea([12, 4, 12, 20]);
+      case Icons.file_download_outlined || Icons.upload_file_rounded:
+        linea([3, 16, 3, 21, 21, 21, 21, 16]);
+        c.translate(0, -t);
+        if (tipo == Icons.file_download_outlined) {
+          c.translate(0, 17);
+          c.scale(1, -1);
+        }
+        linea([7, 8, 12, 3, 17, 8]);
+        linea([12, 3, 12, 15]);
+      case Icons.lightbulb_outline_rounded:
+        aro(12, 9, 6 + t);
+        linea([10, 18, 14, 18]);
+        linea([11, 21, 13, 21]);
+      case Icons.edit_outlined:
+        girar(.13);
+        linea([4, 20, 5, 15, 17, 3, 21, 7, 9, 19, 4, 20]);
+        linea([15, 5, 19, 9]);
+      case Icons.open_in_full:
+        linea([4, 13, 4, 20, 11, 20]);
+        linea([4, 20, 20, 4]);
+        linea([13, 4, 20, 4, 20, 11]);
+      case Icons.arrow_upward_rounded:
+        c.translate(0, -2 * t);
+        linea([5, 11, 12, 4, 19, 11]);
+        linea([12, 4, 12, 20]);
+      case Icons.stop_rounded:
+        caja(6, 6, 12, 12);
+      case Icons.expand_more:
+        c.translate(0, 2 * t);
+        linea([6, 9, 12, 15, 18, 9]);
+      case Icons.expand_less:
+        c.translate(0, -2 * t);
+        linea([6, 15, 12, 9, 18, 15]);
+      case Icons.chevron_left || Icons.arrow_back_ios_rounded:
+        c.translate(-2 * t, 0);
+        linea([15, 5, 8, 12, 15, 19]);
+      case Icons.chevron_right:
+        c.translate(2 * t, 0);
+        linea([9, 5, 16, 12, 9, 19]);
+      case Icons.play_arrow_outlined || Icons.play_arrow:
+        c.translate(2 * t, 0);
+        linea([6, 4, 20, 12, 6, 20, 6, 4]);
+      case Icons.memory || Icons.memory_rounded:
+        girar(.14);
+        caja(4, 4, 16, 16, 5);
+        caja(9 - t, 9 - t, 6 + 2 * t, 6 + 2 * t, 2);
+        for (int i = 0; i < 4; i++) {
+          girarFijo(c);
+          linea([10, 2, 10, 4]);
+          linea([14, 2, 14, 4]);
+        }
+      case Icons.tune:
+        for (final y in [7.0, 17.0]) {
+          final x = y == 7 ? 8 + 5 * t : 16 - 5 * t;
+          linea([3, y, x - 2.5, y]);
+          aro(x, y, 2.5);
+          linea([x + 2.5, y, 21, y]);
+        }
+      case Icons.more_horiz:
+        for (final x in [5.0, 12.0, 19.0]) {
+          aro(x, x == 12 ? 12 - 3 * t : 12, 1);
+        }
+      case Icons.check_circle || Icons.check_circle_outline:
+        aro(12, 12, 9);
+        linea([8, 12, 11, 15, 16 + 2 * t, 9 - 2 * t]);
+      case Icons.undo || Icons.redo:
+        if (tipo == Icons.redo) {
+          c.translate(24, 0);
+          c.scale(-1, 1);
+        }
+        c.translate(-t, 0);
+        linea([9, 5, 3, 11, 9, 17]);
+        c.drawPath(
+            Path()
+              ..moveTo(4, 11)
+              ..quadraticBezierTo(21, 6, 21, 19),
+            p);
+      case Icons.attach_file:
+        girar(.25);
+        c.drawPath(
+            Path()
+              ..moveTo(10, 12)
+              ..lineTo(16, 6)
+              ..cubicTo(22, 2, 24, 9, 20, 12)
+              ..lineTo(12, 20)
+              ..cubicTo(6, 25, -2, 17, 4, 11)
+              ..lineTo(13, 2),
+            p);
+      case Icons.shield_outlined:
+        linea([12, 2, 20, 5, 19, 16, 12, 22, 5, 16, 4, 5, 12, 2]);
+        linea([9, 12, 11, 14, 15 + t, 9 - t]);
+      case Icons.airplanemode_active:
+        girar(.3);
+        linea([
+          12,
+          2,
+          14,
+          10,
+          21,
+          14,
+          21,
+          16,
+          13,
+          14,
+          14,
+          20,
+          10,
+          20,
+          11,
+          14,
+          3,
+          16,
+          3,
+          14,
+          10,
+          10,
+          12,
+          2
+        ]);
+      case Icons.terminal:
+        caja(2, 4, 20, 16);
+        linea([6, 9, 9, 12, 6, 15]);
+        linea([12, 15, 16 + t, 15]);
+      case Icons.notes || Icons.list_alt:
+        for (final y in [6.0, 12.0, 18.0]) {
+          linea([4, y, 5, y]);
+          linea([9, y, y == 18 ? 16 + 3 * t : 20, y]);
+        }
+      case Icons.copy_rounded:
+        caja(8 - t, 8 - t, 13, 13);
+        linea([4, 16, 3, 16, 3, 3, 16, 3, 16, 4]);
+      case Icons.volume_up_outlined:
+        linea([3, 9, 7, 9, 12, 5, 12, 19, 7, 15, 3, 15, 3, 9]);
+        c.drawArc(Rect.fromCircle(center: const Offset(12, 12), radius: 6 + t),
+            -.7, 1.4, false, p);
+        c.drawArc(Rect.fromCircle(center: const Offset(12, 12), radius: 9 + t),
+            -.7, 1.4, false, p);
+      case Icons.stop_circle_outlined:
+        aro(12, 12, 9);
+        caja(9, 9, 6, 6, 1);
+      case Icons.refresh_rounded:
+        girar(.6);
+        c.drawArc(Rect.fromCircle(center: const Offset(12, 12), radius: 8), 0,
+            5.5, false, p);
+        linea([13, 7, 18, 7, 18, 2]);
+      case Icons.delete_outline_rounded:
+        linea([5, 9, 6, 21, 18, 21, 19, 9]);
+        linea([4, 6 - t, 20, 6 - t]);
+        linea([10, 3 - t, 14, 3 - t]);
+        linea([10, 11, 10, 17]);
+        linea([14, 11, 14, 17]);
+      case Icons.link:
+        girar(.25);
+        caja(2, 8, 8, 8);
+        caja(14, 8, 8, 8);
+        linea([7, 12, 17, 12]);
+      case Icons.error_outline ||
+            Icons.help_outline ||
+            Icons.error ||
+            Icons.timelapse:
+        aro(12, 12, 9);
+        linea([12, 7 - t, 12, 13]);
+        linea([12, 16, 12, 16.5]);
+      case Icons.groups_outlined:
+        aro(12, 8, 4);
+        aro(4, 11, 2);
+        aro(20, 11, 2);
+        caja(6, 15, 12, 6);
+      case Icons.note_add_outlined || Icons.library_add_rounded:
+        caja(4, 3, 16, 18);
+        girar(.3);
+        linea([8, 12, 16, 12]);
+        linea([12, 8, 12, 16]);
+      default:
+        linea([5, 21, 5, 3, 14, 3, 19, 8, 19, 21, 5, 21]);
+        linea([14, 3, 14, 8, 19, 8]);
+        linea([9, 12, 15, 12]);
+        linea([9, 16, 13 + t * 2, 16]);
+    }
+  }
+
+  void girarFijo(Canvas c) {
+    c.translate(12, 12);
+    c.rotate(math.pi / 2);
+    c.translate(-12, -12);
+  }
+
+  @override
+  bool shouldRepaint(_Trazo old) =>
+      old.tipo != tipo || old.color != color || old.pulso != pulso;
+}

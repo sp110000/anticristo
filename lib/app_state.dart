@@ -795,16 +795,16 @@ class AppState extends ChangeNotifier {
               // F8: sincronizar el contador con la BD.
               conv.messageCount =
                   enMemoria ? activeMessages.length : await DatabaseService.instance.saveMessage(finalMsg);
+              // La etiqueta de la fuente consulta la BD al dibujarse.
+              if (!enMemoria) {
+                await _logCitationTrace(
+                  messageId: aiMsgId,
+                  userQuery: text,
+                  aiResponse: accumulated,
+                  chunks: usados,
+                );
+              }
               notifyListeners();
-
-              // Registrar los fragmentos citados (alimenta las citas de la UI).
-              if (enMemoria) return;
-              await _logCitationTrace(
-                messageId: aiMsgId,
-                userQuery: text,
-                aiResponse: accumulated,
-                chunks: usados,
-              );
             }
           } catch (e, stackTrace) {
             _log.severe('Error al finalizar generación', e, stackTrace);

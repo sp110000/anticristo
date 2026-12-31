@@ -13,6 +13,7 @@ import '../services/database_service.dart';
 import '../services/documentos/citador.dart';
 import '../services/voz/voz.dart';
 import 'code_block.dart';
+import 'icono_lili.dart';
 import 'enlace.dart';
 import 'source_citations.dart';
 
@@ -56,14 +57,6 @@ class MessageBubble extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      if (!isUser && message.content.isNotEmpty)
-                        const Padding(
-                          padding: EdgeInsets.only(bottom: 10),
-                          child: Row(children: [
-                            Expanded(child: Text('Lili', style: TextStyle(
-                              fontWeight: FontWeight.w700, fontSize: 17))),
-                          ]),
-                        ),
                       if (message.content.isNotEmpty)
                         MarkdownBody(
                           data: message.content,
@@ -90,8 +83,8 @@ class MessageBubble extends StatelessWidget {
                             codeblockDecoration: const BoxDecoration(),
                             p: TextStyle(
                               color: AppColors.text,
-                              fontSize: 16,
-                              height: 1.6,
+                              fontSize: 15.5, letterSpacing:-.12,
+                              height: 1.55,
                             ),
                             strong: TextStyle(
                               fontWeight: FontWeight.bold,
@@ -149,7 +142,7 @@ class MessageBubble extends StatelessWidget {
                               iconSize: 17,
                               color:
                                   esta ? AppColors.orange : AppColors.textMuted,
-                              icon: Icon(esta
+                              icon: IconoLili(esta
                                   ? Icons.stop_circle_outlined
                                   : Icons.volume_up_outlined),
                               onPressed: () => esta
@@ -166,7 +159,7 @@ class MessageBubble extends StatelessWidget {
                         visualDensity: VisualDensity.compact,
                         iconSize: 16,
                         color: AppColors.textMuted,
-                        icon: const Icon(Icons.copy_rounded),
+                        icon: const IconoLili(Icons.copy_rounded),
                         onPressed: () {
                           Clipboard.setData(
                               ClipboardData(text: sinMarcas(message.content)));

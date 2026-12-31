@@ -4,8 +4,7 @@
 // lib/services/import/document_importer_web.dart
 //
 // Variante WEB del importador: `file_picker` entrega los bytes en el navegador.
-// No hay almacenamiento en disco: el documento se indexa en la DB pero sin
-// fichero físico (ruta sintética `web://`).
+// Conserva los PDF en OPFS cuando está disponible. El texto se indexa aparte.
 
 import 'dart:convert';
 import 'dart:js_interop';
@@ -13,6 +12,7 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 
+import '../platform/file_ops_web.dart';
 import '../code/code_chunker.dart';
 import '../documentos/formatos.dart';
 import '../storage/model_source_picker_factory.dart';
@@ -54,15 +54,23 @@ class WebDocumentImporter implements DocumentImporter {
                   (await requireGlue().leerFichero(f.token).toDart).toDart));
 
   @override
-  Future<Uint8List?> leerCopia(String path) async => null;
+  Future<Uint8List?> leerCopia(String path) => leerPdf(path);
 
   @override
-  Future<String> guardarCopia(String nombre, Uint8List bytes) async =>
-      'web://$nombre';
+  Future<String> guardarCopia(String nombre, Uint8List bytes) async {
+    if (Formatos.extension(nombre) == 'pdf') {
+      try {
+        return await guardarPdf(bytes);
+      } catch (_) {
+        // Sin cuota o sin OPFS la lectura del texto sigue disponible.
+      }
+    }
+    return 'web://$nombre';
+  }
 
   @override
   Future<void> deleteStored(String? path) async {
-    // No-op: no hay ficheros almacenados en web.
+    if (path != null) await deleteFileIfExists(path);
   }
 
   @override

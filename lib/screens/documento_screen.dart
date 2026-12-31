@@ -9,6 +9,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../widgets/icono_lili.dart';
 
 import '../widgets/movimiento.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
@@ -28,7 +29,8 @@ class DocumentoScreen extends StatefulWidget {
   /// Fragmento que se quiere ver.
   final String? chunkId;
   final VoidCallback? cerrar;
-  const DocumentoScreen({super.key, required this.documentId, this.chunkId, this.cerrar});
+  const DocumentoScreen(
+      {super.key, required this.documentId, this.chunkId, this.cerrar});
 
   @override
   State<DocumentoScreen> createState() => _DocumentoScreenState();
@@ -39,7 +41,7 @@ class _DocumentoScreenState extends State<DocumentoScreen> {
   final _citado = GlobalKey();
   final _centro = GlobalKey();
   int _inicio = 0;
-  bool _original = false;
+  bool _original = true;
 
   @override
   void initState() {
@@ -57,13 +59,28 @@ class _DocumentoScreenState extends State<DocumentoScreen> {
   @override
   Widget build(BuildContext context) {
     final l = _chunks;
-    final doc =
-        context.read<AppState>().documents.where((d) => d.id == widget.documentId).firstOrNull;
-    final pagina =
-        l == null || l.isEmpty ? null : (l[_inicio].metadata?['pagina'] as num?)?.toInt();
-    if (_original && doc != null) {
+    final doc = context
+        .read<AppState>()
+        .documents
+        .where((d) => d.id == widget.documentId)
+        .firstOrNull;
+    final pagina = l == null || l.isEmpty
+        ? null
+        : (l[_inicio].metadata?['pagina'] as num?)?.toInt();
+    final pdf = doc != null &&
+        Formatos.extension(doc.name) == 'pdf' &&
+        doc.path.isNotEmpty &&
+        !doc.path.startsWith('web://') &&
+        createPdfRasterizer().isSupported;
+    if (_original && pdf && l != null) {
       return _Original(
-          documento: doc, pagina: pagina ?? 1, volver: () => setState(() => _original = false));
+          documento: doc,
+          pagina: pagina ?? 1,
+          cita: l.isNotEmpty && l[_inicio].id == widget.chunkId
+              ? l[_inicio].content
+              : '',
+          cerrar: widget.cerrar,
+          volver: () => setState(() => _original = false));
     }
     return Scaffold(
       primary: widget.cerrar == null,
@@ -71,26 +88,31 @@ class _DocumentoScreenState extends State<DocumentoScreen> {
       appBar: AppBar(
         automaticallyImplyLeading: widget.cerrar == null,
         title: Entrada(
-            child: Text(doc?.name ?? 'Documento', maxLines: 1, overflow: TextOverflow.ellipsis)),
+            child: Text(doc?.name ?? 'Documento',
+                maxLines: 1, overflow: TextOverflow.ellipsis)),
         actions: [
           if (doc != null &&
               doc.path.isNotEmpty &&
               !doc.path.startsWith('web://') &&
-              ((Formatos.extension(doc.name) == 'pdf' && createPdfRasterizer().isSupported) ||
+              ((Formatos.extension(doc.name) == 'pdf' &&
+                      createPdfRasterizer().isSupported) ||
                   Formatos.imagen.contains(Formatos.extension(doc.name))))
             IconButton(
               tooltip: 'Ver la página original',
               icon: const Icon(Icons.find_in_page_outlined),
-              onPressed: widget.cerrar != null
+              onPressed: pdf || widget.cerrar != null
                   ? () => setState(() => _original = true)
                   : () => Navigator.push(
                       context,
                       MaterialPageRoute<void>(
-                          builder: (_) => _Original(documento: doc, pagina: pagina ?? 1))),
+                          builder: (_) =>
+                              _Original(documento: doc, pagina: pagina ?? 1))),
             ),
           if (widget.cerrar != null)
             IconButton(
-                tooltip: 'Cerrar fuente', onPressed: widget.cerrar, icon: const Icon(Icons.close)),
+                tooltip: 'Cerrar fuente',
+                onPressed: widget.cerrar,
+                icon: const IconoLili(Icons.close)),
         ],
       ),
       body: l == null
@@ -103,25 +125,32 @@ class _DocumentoScreenState extends State<DocumentoScreen> {
                   child: Container(
                       constraints: const BoxConstraints(maxWidth: 780),
                       margin: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-                      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 6),
+                      padding: const EdgeInsets.symmetric(
+                          vertical: 20, horizontal: 6),
                       decoration: BoxDecoration(
-                          color: const Color(0xfffaf8f2), borderRadius: BorderRadius.circular(4)),
+                          color: const Color(0xfffaf8f2),
+                          borderRadius: BorderRadius.circular(4)),
                       child: Theme(
                           data: ThemeData.light(useMaterial3: true),
                           child: DefaultTextStyle(
-                              style: const TextStyle(color: Color(0xff212121), fontFamily: 'serif'),
+                              style: const TextStyle(
+                                  color: Color(0xff212121),
+                                  fontFamily: 'serif'),
                               child: SelectionArea(
                                 child: CustomScrollView(
                                   center: _centro,
                                   slivers: [
                                     SliverList.builder(
                                         itemCount: _inicio,
-                                        itemBuilder: (_, i) => _parte(l, _inicio - 1 - i)),
+                                        itemBuilder: (_, i) =>
+                                            _parte(l, _inicio - 1 - i)),
                                     SliverList.builder(
                                         key: _centro,
                                         itemCount: l.length - _inicio,
-                                        itemBuilder: (_, i) => _parte(l, _inicio + i)),
-                                    const SliverToBoxAdapter(child: SizedBox(height: 60)),
+                                        itemBuilder: (_, i) =>
+                                            _parte(l, _inicio + i)),
+                                    const SliverToBoxAdapter(
+                                        child: SizedBox(height: 60)),
                                   ],
                                 ),
                               ))))),
@@ -134,8 +163,11 @@ class _DocumentoScreenState extends State<DocumentoScreen> {
     final citado = c.id == widget.chunkId;
     final ruta = m?['ruta_titulos'] as String? ?? m?['ruta'] as String?;
     final sitio = m?['pagina'] != null ? 'Página ${m!['pagina']}' : m?['lugar'];
-    final sitioAntes = antes?['pagina'] != null ? 'Página ${antes!['pagina']}' : antes?['lugar'];
-    final nuevaRuta = ruta != null && ruta != (antes?['ruta_titulos'] ?? antes?['ruta']);
+    final sitioAntes = antes?['pagina'] != null
+        ? 'Página ${antes!['pagina']}'
+        : antes?['lugar'];
+    final nuevaRuta =
+        ruta != null && ruta != (antes?['ruta_titulos'] ?? antes?['ruta']);
     // El principio repetido del fragmento anterior no se vuelve a enseñar.
     final solape = (m?['solape'] as num?)?.toInt() ?? 0;
     final texto = solape > 0 && solape < c.content.length && !citado
@@ -153,28 +185,39 @@ class _DocumentoScreenState extends State<DocumentoScreen> {
               padding: const EdgeInsets.only(top: 14, bottom: 4),
               child: Text('$sitio',
                   style: const TextStyle(
-                      color: Color(0xff9c4200), fontSize: 13, fontWeight: FontWeight.w600)),
+                      color: Color(0xff9c4200),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600)),
             ),
           if (nuevaRuta && !texto.trimLeft().startsWith(ruta))
             Padding(
               padding: const EdgeInsets.only(top: 8, bottom: 4),
-              child: Text(ruta, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              child: Text(ruta,
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w600)),
             ),
           Container(
             width: double.infinity,
             padding: EdgeInsets.all(citado ? 12 : 0),
             decoration: citado
                 ? BoxDecoration(
-                    color: const Color(0xffffe6a6), borderRadius: BorderRadius.circular(4))
+                    color: const Color(0xffffe6a6),
+                    borderRadius: BorderRadius.circular(4))
                 : null,
             child: m?['tipo'] == 'codigo'
-                ? Text(texto, style: const TextStyle(fontFamily: 'JetBrainsMono', fontSize: 12.5))
-                : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    for (final (tabla, t) in partirTablas(texto))
-                      tabla
-                          ? _tabla(t)
-                          : Text(t, style: const TextStyle(fontSize: 18, height: 1.72)),
-                  ]),
+                ? Text(texto,
+                    style: const TextStyle(
+                        fontFamily: 'JetBrainsMono', fontSize: 12.5))
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                        for (final (tabla, t) in partirTablas(texto))
+                          tabla
+                              ? _tabla(t)
+                              : Text(t,
+                                  style: const TextStyle(
+                                      fontSize: 18, height: 1.72)),
+                      ]),
           ),
         ]),
       ),
@@ -191,8 +234,8 @@ class _DocumentoScreenState extends State<DocumentoScreen> {
                 child: MarkdownBody(
                     data: t,
                     sizedImageBuilder: (c) => Text(c.alt ?? ''),
-                    styleSheet:
-                        MarkdownStyleSheet(tableColumnWidth: const IntrinsicColumnWidth()))),
+                    styleSheet: MarkdownStyleSheet(
+                        tableColumnWidth: const IntrinsicColumnWidth()))),
           ),
         ),
       );
@@ -219,68 +262,125 @@ List<(bool, String)> partirTablas(String texto) {
 class _Original extends StatefulWidget {
   final KnowledgeDocument documento;
   final int pagina;
-  final VoidCallback? volver;
-  const _Original({required this.documento, required this.pagina, this.volver});
-
+  final VoidCallback? volver, cerrar;
+  final String cita;
+  const _Original(
+      {required this.documento,
+      required this.pagina,
+      this.volver,
+      this.cerrar,
+      this.cita = ''});
   @override
   State<_Original> createState() => _OriginalState();
 }
 
 class _OriginalState extends State<_Original> {
   late int _pagina = widget.pagina;
-  late Future<Uint8List?> _imagen = _dibujar();
-  Uint8List? _bytes;
+  int? _total;
+  late final Future<Uint8List?> _bytes =
+      context.read<AppState>().originalDe(widget.documento);
+  late Future<Uint8List?> _imagen = _dibujar(_pagina);
 
-  Future<Uint8List?> _dibujar() async {
-    _bytes ??= await context.read<AppState>().originalDe(widget.documento);
-    if (_bytes == null) return null;
-    if (Formatos.extension(widget.documento.name) != 'pdf') return _bytes;
-    final pdf = await createPdfRasterizer().open(_bytes!);
+  Future<Uint8List?> _dibujar(int numero) async {
+    final bytes = await _bytes;
+    if (bytes == null || !mounted) return null;
+    if (Formatos.extension(widget.documento.name) != 'pdf') return bytes;
+    final pdf = await createPdfRasterizer().open(bytes);
+    if (pdf == null) return null;
     try {
-      return await pdf?.renderPagePng(_pagina - 1);
+      if (mounted && _total != pdf.paginas) {
+        setState(() => _total = pdf.paginas);
+      }
+      if (numero < 1 || numero > pdf.paginas) return null;
+      return await pdf.renderPagePng(numero - 1,
+          cita: numero == widget.pagina ? widget.cita : '');
     } finally {
-      await pdf?.close();
+      await pdf.close();
     }
   }
 
   void _ir(int n) {
-    if (_pagina + n < 1) return;
+    if (n < 1 || n > (_total ?? 0)) return;
     setState(() {
-      _pagina += n;
-      _imagen = _dibujar();
+      _pagina = n;
+      _imagen = _dibujar(n);
     });
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: AppColors.surfaceGrey,
-        appBar: AppBar(
-          leading: widget.volver == null ? null : BackButton(onPressed: widget.volver),
-          title: Text(Formatos.extension(widget.documento.name) == 'pdf'
-              ? 'Página $_pagina'
-              : widget.documento.name),
+      primary: widget.cerrar == null,
+      backgroundColor: AppColors.surface,
+      appBar: AppBar(
+          automaticallyImplyLeading: widget.cerrar == null,
+          title: Row(children: [
+            const IconoLili(Icons.description_outlined, size: 19),
+            const SizedBox(width: 10),
+            Expanded(
+                child: Text(widget.documento.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 17, letterSpacing: 0)))
+          ]),
           actions: [
-            if (Formatos.extension(widget.documento.name) == 'pdf') ...[
+            if (widget.volver != null)
               IconButton(
-                  tooltip: 'Página anterior',
-                  onPressed: _pagina > 1 ? () => _ir(-1) : null,
-                  icon: const Icon(Icons.chevron_left_rounded)),
+                  tooltip: 'Leer texto',
+                  onPressed: widget.volver,
+                  icon: const IconoLili(Icons.notes)),
+            if (widget.cerrar != null)
               IconButton(
-                  tooltip: 'Página siguiente',
-                  onPressed: () => _ir(1),
-                  icon: const Icon(Icons.chevron_right_rounded)),
-            ]
-          ],
-        ),
-        body: FutureBuilder<Uint8List?>(
-          future: _imagen,
-          builder: (_, s) => s.connectionState != ConnectionState.done
-              ? const Center(child: CircularProgressIndicator())
-              : s.data == null
-                  ? const Center(child: Text('No hay más páginas que enseñar.'))
-                  : InteractiveViewer(maxScale: 6, child: Center(child: Image.memory(s.data!))),
-        ),
-      );
+                  tooltip: 'Cerrar fuente',
+                  onPressed: widget.cerrar,
+                  icon: const IconoLili(Icons.close))
+          ]),
+      body: SafeArea(
+          child: Column(children: [
+        if (_total != null)
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            IconButton(
+                tooltip: 'Página anterior',
+                onPressed: _pagina > 1 ? () => _ir(_pagina - 1) : null,
+                icon: const IconoLili(Icons.chevron_left)),
+            Text('$_pagina / $_total'),
+            IconButton(
+                tooltip: 'Página siguiente',
+                onPressed: _pagina < _total! ? () => _ir(_pagina + 1) : null,
+                icon: const IconoLili(Icons.chevron_right)),
+            if (widget.cita.isNotEmpty && _pagina != widget.pagina)
+              IconButton(
+                  tooltip: 'Volver a la cita',
+                  onPressed: () => _ir(widget.pagina),
+                  icon: const Icon(Icons.format_quote)),
+          ]),
+        Expanded(
+            child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 14),
+                child: FutureBuilder<Uint8List?>(
+                    future: _imagen,
+                    builder: (_, s) {
+                      if (s.connectionState != ConnectionState.done) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      if (s.data == null) {
+                        return Center(
+                            child: widget.volver == null
+                                ? const Text('No se pudo abrir el original.')
+                                : TextButton(
+                                    onPressed: widget.volver,
+                                    child: const Text(
+                                        'Original no disponible. Leer texto')));
+                      }
+                      return InteractiveViewer(
+                          key: ValueKey(_pagina),
+                          maxScale: 6,
+                          child: Center(
+                              child: Image.memory(s.data!,
+                                  fit: BoxFit.contain,
+                                  semanticLabel:
+                                      'Página $_pagina de ${widget.documento.name}')));
+                    }))),
+      ])));
 }
 
 /// Dentro del chat el lector usa el ancho disponible después del menú.
@@ -300,7 +400,8 @@ class _LectorCitasState extends State<LectorCitas> {
         return Row(children: [
           Expanded(
               child: _DestinoCita(
-                  abrir: ancho ? (c) => setState(() => seleccion = c) : null, child: widget.child)),
+                  abrir: ancho ? (c) => setState(() => seleccion = c) : null,
+                  child: widget.child)),
           if (ancho && cita != null) ...[
             VerticalDivider(width: 1, color: AppColors.line),
             SizedBox(
@@ -331,5 +432,6 @@ Future<void> abrirCita(BuildContext context, SourceCitation c) async {
   await Navigator.push(
       context,
       MaterialPageRoute<void>(
-          builder: (_) => DocumentoScreen(documentId: c.documentId, chunkId: c.chunkId)));
+          builder: (_) =>
+              DocumentoScreen(documentId: c.documentId, chunkId: c.chunkId)));
 }
