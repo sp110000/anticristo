@@ -334,8 +334,8 @@ traza contiene el código del proyecto: no la compartas.
 
 ## Encargos ajenos: fallos reales de bibliotecas, 31-12-2026
 
-`tool/banco_real.py`: 12 fallos ya corregidos en bibliotecas publicadas, con la descripción que escribió su autor y,
-como juez, las pruebas que añadió. Nadie los había usado para mejorar Code. CI `52883046462`, 900 s por encargo,
+`tool/banco_real.py`: 12 errores y mejoras que sus autores ya resolvieron en bibliotecas publicadas. El código y las
+pruebas que juzgan son suyos; el texto de cada encargo lo escribimos nosotros. CI `52883046462`, 900 s por encargo,
 los mismos tres modelos. «Antes» es `4d18235`; «1.25.0» es `80cb245`.
 
 | Modelo | OpenCode 1.19.6 | Antes | 1.25.0 |
