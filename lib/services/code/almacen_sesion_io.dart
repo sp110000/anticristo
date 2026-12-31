@@ -7,13 +7,14 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../platform/nombres_anteriores.dart';
+
 class AlmacenSesion {
   const AlmacenSesion();
 
   Future<File> _archivo(String clave) async {
     final base = await getApplicationSupportDirectory();
-    final dir = Directory(p.join(base.path, 'anticristo_code'));
-    await dir.create(recursive: true);
+    final dir = await carpetaPropia(base, 'lili_code', 'anticristo_code');
     return File(p.join(dir.path, '$clave.json'));
   }
 

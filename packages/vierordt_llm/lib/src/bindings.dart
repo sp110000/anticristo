@@ -230,22 +230,22 @@ class VllmBindings {
   final void Function(Pointer<Void>) visionStop;
   final void Function(Pointer<Void>) visionFree;
 
-  /// Abre la librería nativa. `VIERORDT_LLM_LIB` permite apuntar a un binario
+  /// Abre la librería nativa. `LILI_LLM_LIB` permite apuntar a un binario
   /// concreto (tests fuera de Flutter).
   static VllmBindings open() {
-    final override = Platform.environment['VIERORDT_LLM_LIB'];
+    final override = Platform.environment['LILI_LLM_LIB'];
     final DynamicLibrary lib;
     if (override != null && override.isNotEmpty) {
       lib = DynamicLibrary.open(override);
     } else if (Platform.isWindows) {
-      lib = DynamicLibrary.open('vierordt_llm.dll');
+      lib = DynamicLibrary.open('lili_llm.dll');
     } else if (Platform.isMacOS) {
       // En Contents/Frameworks (scripts/build_macos.sh).
-      lib = DynamicLibrary.open('@rpath/libvierordt_llm.dylib');
+      lib = DynamicLibrary.open('@rpath/liblili_llm.dylib');
     } else if (Platform.isIOS) {
       lib = DynamicLibrary.process();
     } else {
-      lib = DynamicLibrary.open('libvierordt_llm.so');
+      lib = DynamicLibrary.open('liblili_llm.so');
     }
     final b = VllmBindings(lib);
     final abi = b.abiVersion();

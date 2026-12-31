@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 
-// El informe de `anticristo-code seguridad`.
+// El informe de `lili-code seguridad`.
 import 'dart:io';
 
 import 'package:test/test.dart';

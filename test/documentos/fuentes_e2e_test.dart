@@ -5,7 +5,7 @@
 // (`AppState.sendMessage`). Preguntas que cruzan documentos, con búsqueda normal
 // y «Leer a fondo». Sin las variables se omite:
 //
-//   VIERORDT_LLM_LIB=… VIERORDT_TEST_MODEL=… [VIERORDT_EMBED_MODEL=…]
+//   LILI_LLM_LIB=… LILI_TEST_MODEL=… [LILI_EMBED_MODEL=…]
 //   [CASOS=0,3] [MODOS=normal,fondo] flutter test test/documentos/fuentes_e2e_test.dart
 
 import 'dart:async';
@@ -90,9 +90,9 @@ final _cadenas = <(String, List<String>)>[
 
 void main() {
   final e = Platform.environment;
-  final modelo = e['VIERORDT_TEST_MODEL'];
-  final skip = modelo == null || e['VIERORDT_LLM_LIB'] == null
-      ? 'define VIERORDT_LLM_LIB y VIERORDT_TEST_MODEL'
+  final modelo = e['LILI_TEST_MODEL'];
+  final skip = modelo == null || e['LILI_LLM_LIB'] == null
+      ? 'define LILI_LLM_LIB y LILI_TEST_MODEL'
       : null;
 
   test('cuaderno: respuesta citada, guía y a fondo', () async {

@@ -7,7 +7,7 @@
 - **ORM:** `drift` (^2.15.0) con generación de código (`build_runner` + `drift_dev`).
 - **Backend:** SQLite nativo (`NativeDatabase`, `sqlite3_flutter_libs`).
 - **Búsqueda de texto completo:** FTS5.
-- **Fichero:** `vierordt_v2.db` en `getApplicationDocumentsDirectory()` (`database.dart:79-85`).
+- **Fichero:** `lili.db` (`vierordt_v2.db` hasta la 1.26.0; se le cambia el nombre al abrir) en `getApplicationDocumentsDirectory()` (`database.dart:79-85`).
 - **Versión de esquema:** `schemaVersion = 3` (`onCreate` + `onUpgrade`).
 
 ## Tablas
@@ -127,7 +127,7 @@ de los fragmentos que ya había y rehace el índice FTS5 con `unicode61`. Probad
 una base creada por la 1.9.0 (`test/migracion_v3_test.dart`): se conservan
 conversaciones, documentos, fragmentos y vectores.
 
-- El fichero de base de datos es `vierordt_v2.db` (el nombre no cambia con el esquema).
+- El fichero de base de datos es `lili.db` (el nombre no cambia con el esquema).
 - Cualquier cambio de esquema futuro exige incrementar `schemaVersion` y añadir el
   bloque `onUpgrade` correspondiente.
 

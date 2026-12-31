@@ -38,7 +38,7 @@ void main() {
     var runs = 0;
     Future<TestResult> fixture() async {
       runs++;
-      if (Platform.environment['ANTICRISTO_BWRAP_TEST'] == '1') {
+      if (Platform.environment['LILI_BWRAP_TEST'] == '1') {
         return repo.test();
       }
       // Only the hard-coded test fixture, never user projects.

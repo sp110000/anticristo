@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
+import '../platform/nombres_anteriores.dart';
 import 'package:crypto/crypto.dart';
 
 
@@ -191,7 +192,10 @@ class DiskRepo implements LocalRepo {
     final dir = Platform.environment['XDG_DATA_HOME'] ?? p.join(home,'.local','share');
     if (!p.isAbsolute(dir)) throw StateError('Directorio de datos no válido');
     final key = sha256.convert(utf8.encode(root));
-    return File(p.join(dir, 'anticristo', 'code-memory', '$key.json'));
+    final memoria = await carpetaPropia(
+        await Directory(p.join(dir, 'lili')).create(recursive: true), 'code-memory',
+        p.join('..', 'anticristo', 'code-memory'));
+    return File(p.join(memoria.path, '$key.json'));
   }
 
   @override
@@ -543,7 +547,7 @@ class DiskRepo implements LocalRepo {
       await tmp.delete(recursive: true);
     }
   }
-  static const _guion = 'anticristo_testigo.py';
+  static const _guion = 'lili_testigo.py';
 
   /// Archivos que Code no abre por llevar credenciales, con ellas tapadas.
   final Map<String, String> _conSecretos = {};
@@ -581,7 +585,7 @@ class DiskRepo implements LocalRepo {
     final base = _modulosWindows == null
         ? Directory.systemTemp
         : await Directory(p.join(herramientas.cache().path, 'copia')).create(recursive: true);
-    final tmp = await base.createTemp('anticristo-');
+    final tmp = await base.createTemp('lili-');
     try {
       for (final entry in contenidos.entries) {
         if (_cancelled) throw StateError('Cancelado');
@@ -825,7 +829,7 @@ class DiskRepo implements LocalRepo {
         if (c.despues == null) continue;
         final destino = File(p.join(root, c.ruta));
         destino.parent.createSync(recursive: true);
-        final tmp = destino.parent.createTempSync('.anticristo-');
+        final tmp = destino.parent.createTempSync('.lili-');
         temporales.add(tmp);
         final f = listos[c.ruta] = File(p.join(tmp.path, 'new'));
         if (c.antes != null) destino.copySync(f.path); // conserva los permisos

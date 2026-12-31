@@ -4,7 +4,7 @@
 // lib/services/conversation_exporter_io.dart
 //
 // Variante NATIVA del exportador (escritorio/móvil): escribe PDF (syncfusion) o
-// texto plano en `VierordtExports/`. Única pieza del exportador que arrastra
+// texto plano en `LILIExportaciones/`. Única pieza del exportador que arrastra
 // `dart:io`. La selecciona `conversation_exporter_factory.dart`.
 
 import 'dart:io';
@@ -18,6 +18,7 @@ import '../models/message.dart';
 import 'conversation_exporter.dart';
 import 'conversation_render.dart';
 import 'platform/carpeta_documentos.dart';
+import 'platform/nombres_anteriores.dart';
 
 ConversationExporter createConversationExporter() => IoConversationExporter();
 
@@ -43,7 +44,7 @@ class IoConversationExporter implements ConversationExporter {
   /// Carpeta propia de la app para las exportaciones (crea si no existe).
   ///
   /// Usa el almacenamiento **externo** de la app cuando existe (Android:
-  /// `Android/data/<pkg>/files/VierordtExports`, visible en el explorador de
+  /// `Android/data/<pkg>/files/LILIExportaciones`, visible en el explorador de
   /// archivos); si no, cae al almacenamiento interno (iOS / no disponible).
   Future<Directory> _exportsDir() async {
     Directory base;
@@ -53,9 +54,7 @@ class IoConversationExporter implements ConversationExporter {
     } catch (_) {
       base = await carpetaDocumentos();
     }
-    final dir = Directory(p.join(base.path, 'VierordtExports'));
-    await dir.create(recursive: true);
-    return dir;
+    return carpetaPropia(base, 'LILIExportaciones', 'VierordtExports');
   }
 
   /// Texto plano legible de la conversación (fuente del .txt y del PDF).

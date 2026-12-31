@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['feat/anticristo-code-1-6']
-    paths: ['.github/workflows/compat16.yml','lib/services/code/parallel_repair.dart','tool/autonomy16.py','bin/anticristo_code.dart']
+    paths: ['.github/workflows/compat16.yml','lib/services/code/parallel_repair.dart','tool/autonomy16.py','bin/lili_code.dart']
 permissions:
   contents: read
 jobs:
@@ -21,7 +21,7 @@ jobs:
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y bubblewrap
           flutter pub get --enforce-lockfile
-          dart compile exe bin/anticristo_code.dart -o /tmp/ac
+          dart compile exe bin/lili_code.dart -o /tmp/ac
       - name: CPU engine
         run: |
           cmake -S packages/vierordt_llm/src -B /tmp/native -DVLLM_SINGLE_CPU=ON -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE="-O2 -DNDEBUG" -DCMAKE_C_FLAGS_RELEASE="-O2 -DNDEBUG"
@@ -40,7 +40,7 @@ jobs:
           PY
       - name: Generate with three text families
         env:
-          VIERORDT_LLM_LIB: /tmp/native/libvierordt_llm.so
+          LILI_LLM_LIB: /tmp/native/liblili_llm.so
         run: |
           set -eu
           for model in /tmp/weights/*.gguf; do
@@ -49,5 +49,5 @@ jobs:
           done
       - name: Independent agents on fresh projects
         env:
-          VIERORDT_LLM_LIB: /tmp/native/libvierordt_llm.so
+          LILI_LLM_LIB: /tmp/native/liblili_llm.so
         run: python3 tool/autonomy16.py /tmp/ac /tmp/weights/qwen2.5-3b-instruct-q4_k_m.gguf

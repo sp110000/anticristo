@@ -57,8 +57,10 @@ class AjustesConsola {
       }
     }
     for (final d in documentos) {
-      final c = Directory(p.join(d, 'VierordtModels'));
-      if (c.existsSync()) return c;
+      for (final nombre in const ['LILIModelos', 'VierordtModels']) {
+        final c = Directory(p.join(d, nombre));
+        if (c.existsSync()) return c;
+      }
     }
     return null;
   }

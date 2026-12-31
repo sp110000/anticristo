@@ -67,8 +67,8 @@ void main() {
   }
 
   test('cada sistema recibe su descarga; iOS y macOS usan el navegador', () {
-    expect(descargaPara(TargetPlatform.windows)!.$2, endsWith('vierordt-windows-x64.zip'));
-    expect(descargaPara(TargetPlatform.linux)!.$2, endsWith('vierordt-linux-x64.tar.gz'));
+    expect(descargaPara(TargetPlatform.windows)!.$2, endsWith('lili-windows-x64.zip'));
+    expect(descargaPara(TargetPlatform.linux)!.$2, endsWith('lili-linux-x64.tar.gz'));
     expect(descargaPara(TargetPlatform.iOS), isNull);
     expect(descargaPara(TargetPlatform.macOS), isNull);
   });

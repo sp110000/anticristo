@@ -10,7 +10,7 @@ target_include_directories(anticristo_js PRIVATE quickjs)
 target_compile_definitions(anticristo_js PRIVATE QUICKJS_NG_BUILD _GNU_SOURCE)
 set_target_properties(anticristo_js PROPERTIES
   C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS ON
-  C_VISIBILITY_PRESET hidden OUTPUT_NAME anticristo_js)
+  C_VISIBILITY_PRESET hidden OUTPUT_NAME lili_js)
 if(MSVC)
   target_compile_options(anticristo_js PRIVATE /experimental:c11atomics /utf-8 /w)
 else()

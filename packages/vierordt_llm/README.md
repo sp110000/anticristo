@@ -36,8 +36,8 @@ pasó a `llama_process` y los lotes a `llama_batch_ext`). Dart solo conoce
 ```bash
 bash scripts/actualizar_llama.sh     # o con una versión: actualizar_llama.sh bNNNNN
 flutter build linux --release        # si falla, adapta SOLO los .cpp de src/
-VIERORDT_LLM_LIB=$PWD/build/linux/x64/release/bundle/lib/libvierordt_llm.so \
-VIERORDT_TEST_MODEL=/ruta/qwen2.5-0.5b-instruct-q4_k_m.gguf \
+LILI_LLM_LIB=$PWD/build/linux/x64/release/bundle/lib/liblili_llm.so \
+LILI_TEST_MODEL=/ruta/qwen2.5-0.5b-instruct-q4_k_m.gguf \
   flutter test packages/vierordt_llm/test/llama_e2e_test.dart test/llama_cpp_engine_test.dart
 git commit -m "build: llama.cpp bNNNNN"
 ```
@@ -101,8 +101,8 @@ CPU (portable, `GGML_NATIVE=OFF`); para Vulkan compila con `-DGGML_VULKAN=ON`
 
 `nGpuLayers = -1` pone en la GPU lo que quepa y deja el resto en RAM
 (`src/reparto.cpp`, con el cálculo de `common/fit.cpp` de llama.cpp, que mide sin
-cargar los pesos). Deja 1 GB libre por GPU; `VIERORDT_GPU_RESERVA_MB` lo cambia y
-`VIERORDT_GPU_TRAZA=1` cuenta por la consola qué memoria ve y cómo decide. Si no
+cargar los pesos). Deja 1 GB libre por GPU; `LILI_GPU_RESERVA_MB` lo cambia y
+`LILI_GPU_TRAZA=1` cuenta por la consola qué memoria ve y cómo decide. Si no
 cabe ninguna capa, `load` falla y la app carga en CPU. `LlamaModel.memoria` dice dónde
 quedó: `GPU Vulkan0=14200;RAM Host=6100`. De `common` solo se compilan `fit`, `log` y
 `json`; lo que piden del resto está escrito en `reparto.cpp`. Al actualizar llama.cpp,
@@ -110,22 +110,22 @@ si piden algo más, el enlazado falla. Probado solo con Mesa llvmpipe, no con un
 
 También se carga en CPU si la GPU no puede con los pesos. Le pasa a la GPU virtual de los
 Mac de GitHub, que no multiplica matrices: la CI prueba allí ese aviso y las operaciones
-sueltas de Metal (`VIERORDT_TEST_GPU=debil`), no un modelo entero.
+sueltas de Metal (`LILI_TEST_GPU=debil`), no un modelo entero.
 
 
 ## Embeddings y GPU
 
 ```bash
 # Embeddings (multilingual-e5-small; ver .github/workflows/modelos.yml)
-VIERORDT_LLM_LIB=… VIERORDT_EMBED_MODEL=/ruta/multilingual-e5-small-q5_0.gguf \
+LILI_LLM_LIB=… LILI_EMBED_MODEL=/ruta/multilingual-e5-small-q5_0.gguf \
   flutter test packages/vierordt_llm/test/embed_e2e_test.dart
 
 # GPU: compila con VLLM_VULKAN=1 (glslc + cabeceras de Vulkan y SPIR-V). Sin GPU
 # real sirve Mesa llvmpipe (apt install mesa-vulkan-drivers), que ggml-vulkan
 # solo usa con GGML_VK_VISIBLE_DEVICES=0.
-GGML_VK_VISIBLE_DEVICES=0 VIERORDT_LLM_LIB=… VIERORDT_TEST_MODEL=… VIERORDT_TEST_GPU=1 \
+GGML_VK_VISIBLE_DEVICES=0 LILI_LLM_LIB=… LILI_TEST_MODEL=… LILI_TEST_GPU=1 \
   flutter test packages/vierordt_llm/test/gpu_e2e_test.dart
 # Y que sin permiso no se abre Vulkan:
-VIERORDT_LLM_LIB=… VIERORDT_TEST_MODEL=… VIERORDT_TEST_GPU=0 \
+LILI_LLM_LIB=… LILI_TEST_MODEL=… LILI_TEST_GPU=0 \
   flutter test packages/vierordt_llm/test/gpu_e2e_test.dart
 ```

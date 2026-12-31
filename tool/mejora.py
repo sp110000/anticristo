@@ -96,7 +96,7 @@ def veredicto(c, examen):
 
 
 def compila(carpeta, parche):
-    """Copia de HEAD, con [parche] si lo hay, y su `anticristo-code`."""
+    """Copia de HEAD, con [parche] si lo hay, y su `lili-code`."""
     head = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=RAIZ, text=True).strip()
     firma = head[:12] + ('-' + hashlib.sha256(Path(parche).read_bytes()).hexdigest()[:12] if parche else '')
     cli = carpeta / f'cli-{firma}'
@@ -117,7 +117,7 @@ def compila(carpeta, parche):
             orden('git', 'apply', str(Path(parche).resolve()))
             orden('dart', 'analyze', '--fatal-warnings', 'lib/services/code')
             orden('flutter', 'test', '--no-pub', '--no-color', *PRUEBAS)
-        orden('dart', 'compile', 'exe', 'bin/anticristo_code.dart', '-o', str(cli))
+        orden('dart', 'compile', 'exe', 'bin/lili_code.dart', '-o', str(cli))
     return cli
 
 

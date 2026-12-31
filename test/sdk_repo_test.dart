@@ -4,7 +4,7 @@ import 'package:test/test.dart';
 import 'package:vierordt/services/code/repository.dart';
 
 void main() {
-  if (Platform.environment['ANTICRISTO_BWRAP_TEST'] != '1') return;
+  if (Platform.environment['LILI_BWRAP_TEST'] != '1') return;
   test('Flutter sobre el propio proyecto', () async {
     final repo = await LocalRepo.open(Directory.current.path);
     expect(repo.editable('lib/services/code/code_agent.dart'), isTrue);

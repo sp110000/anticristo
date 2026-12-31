@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Guía para Claude Code al trabajar en el repositorio **LILI** (`sp110000/intelligence`, antes `sp110000/anticristo`; antes Anticristo y Vierordt, nombres que conservan el paquete, las carpetas de datos, los canales y las descargas): IA de propósito general, offline y local (modelos GGUF + RAG sobre documentos del usuario), una sola app Flutter para Android, iOS, web, macOS, Windows y Linux.
+Guía para Claude Code al trabajar en el repositorio **LILI** (`sp110000/intelligence`, antes `sp110000/anticristo`; antes Anticristo y Vierordt, nombres que conservan por dentro el paquete, los complementos y los canales): IA de propósito general, offline y local (modelos GGUF + RAG sobre documentos del usuario), una sola app Flutter para Android, iOS, web, macOS, Windows y Linux.
 
 > Historia: Vierordt nació como asistente médico clínico; pasó por una fase
 > llamada **dropGGUF** (port multiplataforma y retirada del dominio clínico, ver
@@ -33,7 +33,7 @@ Guía para Claude Code al trabajar en el repositorio **LILI** (`sp110000/intelli
   - `docs/19-vision.md` · **visión del proyecto**: LILI como sustrato de la inteligencia electrónica (léela antes de decisiones de arquitectura)
   - `docs/21-evaluacion-rag.md` · medidas de la búsqueda en documentos y cómo repetirlas
   - `docs/25-mejora-recursiva.md` · cómo LILI Code propone y mide cambios de su propio código
-  - `docs/anticristo-code.md` y `docs/23-continuar-code.md` · **LILI Code**: uso, mapa de archivos, medidas y pendientes
+  - `docs/lili-code.md` y `docs/23-continuar-code.md` · **LILI Code**: uso, mapa de archivos, medidas y pendientes
   - `docs/24-api-local.md` · API local compatible con OpenAI y `lili-code serve`
   - `docs/26-enlace-y-servidor.md` · usar el modelo de otro equipo (**apagado**): cómo probarlo y qué falta
   - `docs/28-seguridad.md` · revisión de seguridad: cómo se demuestra y se arregla un fallo
@@ -135,7 +135,7 @@ Claves para leer la traza (detalle y árbol de decisión en `docs/14` §6.2):
 - **Variantes de CPU x86 (Windows y Linux):** módulos `ggml-cpu-*` que `vierordt_llm.cpp` puntúa y carga desde la carpeta de la propia librería. En Linux se quitan las versiones del nombre (`libllama.so`) y el RUNPATH es `$ORIGIN`: Flutter copia los ficheros sin los enlaces de versión.
 - **Documentos (RAG):** `lib/services/documentos/` lee, trocea, busca y cita; léelo en `docs/04-rag-pipeline.md`. Si tocas algo de ahí, mide antes y después con `test/rag_eval/rag_eval_test.dart` (`docs/21-evaluacion-rag.md`): solo se queda lo que suba la cifra.
 - **Embeddings (búsqueda por significado):** dos modelos en `EmbeddingModel`: e5 (92 MB, por defecto) y EmbeddingGemma (334 MB, más preciso). Cada uno con sus prefijos y su umbral. En web, segunda instancia de wllama. Los vectores se marcan con el SHA del modelo y la versión del formato (`:c2`): al cambiar uno u otro se re-indexan. ⚠️ Los GGUF de e5 de Hugging Face traen el tokenizador mal: conviértelo con `modelos.yml`.
-- **Leer imágenes:** PaddleOCR-VL 1.8 (`lib/services/vision/`), opcional. Nativo: mtmd (`vllm_vision_*` de `vierordt_llm`; `libmtmd` va en el paquete). Web: otra instancia de wllama. iOS no lo tiene; en macOS compila, sin probar con modelo. Prueba con modelo real: `test/documentos/vision_test.dart` con `VIERORDT_VISION_DIR`.
+- **Leer imágenes:** PaddleOCR-VL 1.8 (`lib/services/vision/`), opcional. Nativo: mtmd (`vllm_vision_*` de `vierordt_llm`; `libmtmd` va en el paquete). Web: otra instancia de wllama. iOS no lo tiene; en macOS compila, sin probar con modelo. Prueba con modelo real: `test/documentos/vision_test.dart` con `LILI_VISION_DIR`.
 - **Crear (documento, hoja, diapositivas, 3D):** `docs/32-crear.md`. El modelo escribe un guion con gramática y nuestro código lo dibuja, lo calcula y lo guarda. Se llaman Documentos, Hojas de cálculo, Diapositivas y 3D Make: no nombres programas de otras empresas ni en la app ni en los textos; el formato, por su extensión. No le pidas coordenadas, referencias de celda ni cuentas: los modelos pequeños no saben.
 - **Crear imágenes:** `docs/31-imagenes.md`. `vierordt_imagen` (stable-diffusion.cpp sobre nuestro ggml), solo si se compila con `VLLM_IMAGENES=1`. Prueba con modelo real: `packages/vierordt_llm/test/imagen_e2e_test.dart`. Ninguna API de imágenes de fuera sin permiso del propietario.
 - **T5 resuelto:** memoria conversacional. `PromptBuilder` (`lib/services/prompt_builder.dart`) mete el historial en el prompt ChatML, recortado por presupuesto (2400 chars, los turnos más antiguos salen primero); tests en `test/prompt_builder_test.dart`.
@@ -143,7 +143,7 @@ Claves para leer la traza (detalle y árbol de decisión en `docs/14` §6.2):
 - **Multi-familia:** no asumas ChatML. El formato lo decide `ModelManager.activeTemplate` (detectado al cargar: Jinja del GGUF → nombre → ChatML) y lo aplica `formatChat` en `lib/services/chat_template.dart`. Para una familia nueva: añade el valor a `ChatTemplate`, su rama en `formatChat`, su detección y sus fines de turno en `allStopSequences`, con tests.
 - **Herramientas en la API local:** `vllm_chat` (`src/conversacion.cpp`) usa el formato propio de cada modelo; `GenerationOptions.nativa` lo pide y el motor que no sabe lo ignora. El formato de Hermes de `api_openai.dart` es la reserva: no lo quites (iOS y plantillas sin herramientas).
 - **Lenguajes de Code:** la tabla está en `lib/services/code/lenguajes.dart`. Cada lenguaje con `prueba` necesita su caso real en `test/lenguajes_test.dart` y su paquete en `.github/workflows/lenguajes.yml`.
-- **LILI Code:** la app y `bin/anticristo_code.dart` comparten `TareaCode` (`lib/services/code/tarea_code.dart`). El modelo solo propone archivos: las órdenes de prueba son fijas (`herramientas_proyecto.dart`) y las pruebas existentes están protegidas. Sus instrucciones internas conservan el nombre anterior a propósito (`docs/23`). Si tocas el agente, mide con `tool/banco_code.py` antes y después: varias ideas razonables empeoraron los modelos pequeños (están anotadas en el código).
+- **LILI Code:** la app y `bin/lili_code.dart` comparten `TareaCode` (`lib/services/code/tarea_code.dart`). El modelo solo propone archivos: las órdenes de prueba son fijas (`herramientas_proyecto.dart`) y las pruebas existentes están protegidas. Sus instrucciones internas conservan el nombre anterior a propósito (`docs/23`). Si tocas el agente, mide con `tool/banco_code.py` antes y después: varias ideas razonables empeoraron los modelos pequeños (están anotadas en el código).
 - **Seguridad:** `lib/services/seguridad/` busca, demuestra y arregla fallos del código propio (`docs/28-seguridad.md`). Sin ataque autónomo ni pruebas contra terceros. Antes de cada versión, `python3 tool/paquete_cve.py`.
 - ⚠️ **El enlace con otros equipos está hecho y apagado** (`lib/services/enlace/`, `ANTICRISTO_ENLACE`, `docs/26`). No lo enciendas en una versión publicada, ni lo enseñes en la app, sin permiso expreso del propietario.
 - **Cuerpo (robots, autos, drones, planeadores):** `packages/anticristo_cuerpo`, fuera de la app y solo en simulador (`docs/27-cuerpo.md`). No subas `nivelMaximo` (`lib/src/ficha.dart`) ni conectes una máquina real sin instrucción expresa. El modelo nunca da órdenes: escribe un plan que se comprueba y aprueba una persona.
@@ -179,8 +179,12 @@ Claves para leer la traza (detalle y árbol de decisión en `docs/14` §6.2):
 - ⚠️ **No uses `withData: true` / `readAsBytes` para modelos.** Es lo que hacía
   imposible el rango de 2–8 GB; la ruta correcta es `ModelSourcePicker` →
   `ModelStore.importFile` (streaming).
-- Identificadores internos que **no** se renombran (romperían instalaciones
-  existentes): `vierordt_v2` (BD web), `VierordtModels`, `VierordtDocs`.
+- **Nada visible lleva los nombres anteriores** (Vierordt, Anticristo, Intelligence): ni textos, ni
+  descargas, ni ejecutables, ni librerías, ni carpetas, ni variables (`LILI_…`). Lo comprueba
+  `test/nombre_visible_test.dart`. Las carpetas de versiones anteriores se renombran al usarlas
+  (`lib/services/platform/nombres_anteriores.dart`): no quites ese paso. Siguen igual, por dentro, el
+  paquete de Dart, los complementos, los canales, la base del navegador (`vierordt_v2`) y el
+  identificador de Android (`com.example.vierordt_software_1`: cambiarlo es instalar otra app).
 
 ## Comandos útiles
 

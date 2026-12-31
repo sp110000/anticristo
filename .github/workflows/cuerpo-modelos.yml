@@ -56,9 +56,9 @@ jobs:
           find /tmp/native -name '*.so' -exec cp -L {} motor/ \;
           cmake -S packages/anticristo_js/src -B /tmp/js -DCMAKE_BUILD_TYPE=Release > /dev/null
           cmake --build /tmp/js -j 4 > /dev/null
-          cp "$(find /tmp/js -name 'libanticristo_js.so' | head -1)" motor/
+          cp "$(find /tmp/js -name 'liblili_js.so' | head -1)" motor/
           flutter pub get --enforce-lockfile > /dev/null
-          dart compile exe bin/anticristo_code.dart -o motor/anticristo-code
+          dart compile exe bin/lili_code.dart -o motor/lili-code
 
   examen:
     name: ${{ matrix.nombre }}
@@ -82,7 +82,7 @@ jobs:
       run:
         working-directory: packages/anticristo_cuerpo
     env:
-      ANTICRISTO_TOKEN: solo-para-esta-prueba
+      LILI_TOKEN: solo-para-esta-prueba
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache/restore@v4
@@ -101,8 +101,8 @@ jobs:
           bash guardian/compila.sh
           dart pub get > /dev/null && dart compile exe bin/cuerpo.dart -o /tmp/cuerpo && dart compile exe bin/examen.dart -o /tmp/examen
           m="$GITHUB_WORKSPACE/motor"
-          LD_LIBRARY_PATH="$m" VIERORDT_LLM_LIB="$m/libvierordt_llm.so" ANTICRISTO_JS_LIB="$m/libanticristo_js.so" \
-            nohup "$m/anticristo-code" serve /tmp/modelo.gguf 8091 > /tmp/servidor.txt 2>&1 &
+          LD_LIBRARY_PATH="$m" LILI_LLM_LIB="$m/liblili_llm.so" LILI_JS_LIB="$m/liblili_js.so" \
+            nohup "$m/lili-code" serve /tmp/modelo.gguf 8091 > /tmp/servidor.txt 2>&1 &
           for _ in $(seq 90); do (exec 3<>/dev/tcp/127.0.0.1/8091) 2>/dev/null && exit 0; sleep 1; done
           cat /tmp/servidor.txt; exit 1
       - name: Examen
@@ -116,5 +116,5 @@ jobs:
         run: |
           /tmp/cuerpo planea fichas/dron.json "Sube a 12 metros, ve a x=-30, y=40, espera 5 segundos y vuelve." \
             --api http://127.0.0.1:8091/v1 --guarda /tmp/mision.json
-          pkill anticristo-code || true
+          pkill lili-code || true
           MISION=/tmp/mision.json bash ensayo/ensayo.sh dron mision 3

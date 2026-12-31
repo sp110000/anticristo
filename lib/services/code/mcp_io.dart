@@ -53,7 +53,7 @@ class ClienteMcp implements SesionMcp {
       montajes = e.montajes;
       variables = e.variables;
     }
-    final copia = await Directory.systemTemp.createTemp('anticristo-mcp-');
+    final copia = await Directory.systemTemp.createTemp('lili-mcp-');
     try {
       for (final n in repo.files.names) {
         final f = File(p.join(copia.path, n));

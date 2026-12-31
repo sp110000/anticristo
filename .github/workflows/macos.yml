@@ -38,15 +38,15 @@ jobs:
           echo "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db  /tmp/m.gguf" | shasum -a 256 -c
       - name: Generar con un modelo real
         env:
-          VIERORDT_LLM_LIB: ${{ github.workspace }}/build/motor/libvierordt_llm.dylib
-          ANTICRISTO_JS_LIB: ${{ github.workspace }}/build/js/libanticristo_js.dylib
-          VIERORDT_TEST_MODEL: /tmp/m.gguf
+          LILI_LLM_LIB: ${{ github.workspace }}/build/motor/liblili_llm.dylib
+          LILI_JS_LIB: ${{ github.workspace }}/build/js/liblili_js.dylib
+          LILI_TEST_MODEL: /tmp/m.gguf
         run: |
           # Los programas de la GPU se buscan en la app o junto al ejecutable.
           cp build/motor/bin/default.metallib "$(dirname "$(find "$FLUTTER_ROOT" -name flutter_tester -type f | head -1)")/"
           flutter test packages/vierordt_llm/test/llama_e2e_test.dart packages/vierordt_llm/test/candidatos_e2e_test.dart test/llama_cpp_engine_test.dart \
             test/device_info_test.dart test/js_local_test.dart
-          VIERORDT_GPU_TRAZA=1 VIERORDT_TEST_GPU=debil flutter test packages/vierordt_llm/test/gpu_e2e_test.dart
+          LILI_GPU_TRAZA=1 LILI_TEST_GPU=debil flutter test packages/vierordt_llm/test/gpu_e2e_test.dart
       - name: Compilar la app
         run: bash scripts/build_macos.sh
       - name: La app se ve a los diez segundos
@@ -55,7 +55,7 @@ jobs:
           open "$app"; sleep 10; screencapture -x -t bmp /tmp/app.bmp; sleep 15; screencapture -x /tmp/app.png
           sips -s format png /tmp/app.bmp --out /tmp/app10.png > /dev/null
           p=$(pgrep -x "$(basename "$app" .app)")
-          vmmap "$p" | grep -E "libvierordt_llm|default.metallib" | head -4
+          vmmap "$p" | grep -E "liblili_llm|default.metallib" | head -4
           log show --last 1m --style compact --predicate "processID == $p" > /tmp/app.log
           kill "$p"
           # El diseño es oscuro: si la interfaz está parada no hay letras, que son lo único claro.
@@ -78,7 +78,7 @@ jobs:
         with:
           name: macos
           path: |
-            build/macos/vierordt-macos-arm64.zip
+            build/macos/lili-macos-arm64.zip
             /tmp/app.png
             /tmp/app10.png
             /tmp/app.log

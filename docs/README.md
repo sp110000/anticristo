@@ -1,6 +1,6 @@
 # Documentación técnica · LILI
 
-Índice de la documentación de **LILI** (IA de propósito general, offline y local, en Flutter; antes Vierordt).
+Índice de la documentación de **LILI** (IA de propósito general, offline y local, en Flutter).
 
 > Toda la documentación está basada exclusivamente en el código fuente del repositorio. Los hallazgos distinguen entre *confirmado por lectura*, *muy probable (requiere ejecución)*, *hipótesis* y *falso positivo*.
 

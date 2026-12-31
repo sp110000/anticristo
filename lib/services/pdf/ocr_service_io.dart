@@ -32,7 +32,7 @@ class IoOcrService implements OcrService {
     try {
       // ML Kit en Android exige una ruta de fichero (la ruta de bytes crudos
       // `bgra8888` no es válida): se escribe un PNG temporal.
-      tmpDir = await Directory.systemTemp.createTemp('vierordt_ocr');
+      tmpDir = await Directory.systemTemp.createTemp('lili_ocr');
       final imgFile = File('${tmpDir.path}/page.png');
       await imgFile.writeAsBytes(pngBytes);
 

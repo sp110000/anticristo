@@ -1,12 +1,12 @@
-# Compila los instaladores de Vierordt y los publica como GitHub Release.
+# Compila los instaladores de LILI y los publica como GitHub Release.
 #
 # Nombres FIJOS de los ficheros: la pantalla «Descargas» de historiasclinicas.net
 # enlaza a https://github.com/sp110000/intelligence/releases/latest/download/<nombre>,
 # que siempre apunta a la última release. No los cambies sin cambiar esa pantalla.
 #
-#   vierordt-android-arm64.apk   Android de 64 bits
-#   vierordt-windows-x64.zip     Windows x64 (descomprimir y ejecutar vierordt/vierordt.exe)
-#   vierordt-linux-x64.tar.gz    Linux x64 (descomprimir y ejecutar vierordt/vierordt)
+#   lili-android-arm64.apk   Android de 64 bits
+#   lili-windows-x64.zip     Windows x64 (descomprimir y ejecutar lili/lili.exe)
+#   lili-linux-x64.tar.gz    Linux x64 (descomprimir y ejecutar lili/lili)
 #
 # Se lanza con una etiqueta v* (git tag v1.2.0 && git push origin v1.2.0) o a
 # mano (Actions → Release → Run workflow), que usa la versión del pubspec.
@@ -72,11 +72,11 @@ jobs:
       - run: flutter build apk --release --target-platform android-arm64
         env:
           VLLM_VULKAN: '1' # módulo ggml-vulkan (opcional; Android 10+)
-      - run: mv build/app/outputs/flutter-apk/app-release.apk vierordt-android-arm64.apk
+      - run: mv build/app/outputs/flutter-apk/app-release.apk lili-android-arm64.apk
       - uses: actions/upload-artifact@v4
         with:
           name: android
-          path: vierordt-android-arm64.apk
+          path: lili-android-arm64.apk
 
   linux:
     # Fijado: con ubuntu-latest (26.04) el motor exigía glibc 2.43 y no cargaba en
@@ -108,19 +108,19 @@ jobs:
       - name: Terminal local de LILI Code
         run: |
           bundle=build/linux/x64/release/bundle
-          dart compile exe bin/anticristo_code.dart -o "$bundle/lili-code.bin"
+          dart compile exe bin/lili_code.dart -o "$bundle/lili-code.bin"
           cat >"$bundle/lili-code" <<'SCRIPT'
           #!/bin/sh
           set -eu
           root=$(dirname "$(readlink -f "$0")")
-          export VIERORDT_LLM_LIB="$root/lib/libvierordt_llm.so"
-          export ANTICRISTO_JS_LIB="$root/lib/libanticristo_js.so"
+          export LILI_LLM_LIB="$root/lib/liblili_llm.so"
+          export LILI_JS_LIB="$root/lib/liblili_js.so"
           exec "$root/lili-code.bin" "$@"
           SCRIPT
           chmod +x "$bundle/lili-code"
-          test -s "$bundle/lib/libvierordt_llm.so"
-          test -s "$bundle/lib/libvierordt_imagen.so"
-          test -s "$bundle/lib/libanticristo_js.so"
+          test -s "$bundle/lib/liblili_llm.so"
+          test -s "$bundle/lib/liblili_imagen.so"
+          test -s "$bundle/lib/liblili_js.so"
           "$bundle/lili-code" --help
           test -s "$bundle/data/flutter_assets/assets/seguridad/vulnerabilidades.json.gz"
       - name: Glibc que exige el paquete (máximo 2.39, la de Ubuntu 24.04)
@@ -131,11 +131,11 @@ jobs:
           echo "Exige $max"
           test -n "$max"
           test "$(printf '%s\nGLIBC_2.39\n' "$max" | sort -V | tail -1)" = GLIBC_2.39
-      - run: tar -czf vierordt-linux-x64.tar.gz -C build/linux/x64/release bundle --transform 's/^bundle/vierordt/'
+      - run: tar -czf lili-linux-x64.tar.gz -C build/linux/x64/release bundle --transform 's/^bundle/lili/'
       - uses: actions/upload-artifact@v4
         with:
           name: linux
-          path: vierordt-linux-x64.tar.gz
+          path: lili-linux-x64.tar.gz
 
   windows:
     runs-on: windows-latest
@@ -176,7 +176,7 @@ jobs:
           $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory | Sort-Object FullName | Select-Object -Last 1
           if (-not $crt) { throw "No se encontró el runtime de VC++ en $vs" }
           Copy-Item "$($crt.FullName)\*.dll" "build/windows/x64/runner/Release/"
-          # vierordt_llm.dll (llama.cpp) usa OpenMP: VCOMP140.DLL viene aparte.
+          # lili_llm.dll (llama.cpp) usa OpenMP: VCOMP140.DLL viene aparte.
           $omp = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.OpenMP" -Directory | Sort-Object FullName | Select-Object -Last 1
           if (-not $omp) { throw "No se encontró el runtime OpenMP en $vs" }
           Copy-Item "$($omp.FullName)\*.dll" "build/windows/x64/runner/Release/"
@@ -186,14 +186,14 @@ jobs:
           }
       - name: Empaquetar
         shell: pwsh
-        # Todo dentro de una carpeta «vierordt»: al descomprimir no queda regado.
+        # Todo dentro de una carpeta «lili»: al descomprimir no queda regado.
         run: |
-          Copy-Item -Recurse "build/windows/x64/runner/Release" "vierordt"
-          Compress-Archive -Path "vierordt" -DestinationPath vierordt-windows-x64.zip
+          Copy-Item -Recurse "build/windows/x64/runner/Release" "lili"
+          Compress-Archive -Path "lili" -DestinationPath lili-windows-x64.zip
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: vierordt-windows-x64.zip
+          path: lili-windows-x64.zip
 
   publicar:
     if: github.event_name != 'pull_request'
@@ -209,12 +209,12 @@ jobs:
       - name: Validar paquetes y generar sumas
         run: |
           set -eu
-          unzip -tq vierordt-android-arm64.apk
-          unzip -tq vierordt-windows-x64.zip
-          tar -tzf vierordt-linux-x64.tar.gz > /tmp/linux-files
-          grep -Fx vierordt/vierordt /tmp/linux-files
-          grep -Fx vierordt/lili-code /tmp/linux-files
-          sha256sum vierordt-android-arm64.apk vierordt-windows-x64.zip vierordt-linux-x64.tar.gz > SHA256SUMS.txt
+          unzip -tq lili-android-arm64.apk
+          unzip -tq lili-windows-x64.zip
+          tar -tzf lili-linux-x64.tar.gz > /tmp/linux-files
+          grep -Fx lili/lili /tmp/linux-files
+          grep -Fx lili/lili-code /tmp/linux-files
+          sha256sum lili-android-arm64.apk lili-windows-x64.zip lili-linux-x64.tar.gz > SHA256SUMS.txt
       - name: Etiqueta
         id: etiqueta
         run: |
@@ -235,14 +235,14 @@ jobs:
             LILI con LILI Code y modelos GGUF locales.
             Linux permite verificar repositorios con Bubblewrap y el SDK local. Windows trabaja sobre copias y Android con archivos seleccionados.
 
-            - **Android** (64 bits): `vierordt-android-arm64.apk`
-            - **Windows** (x64): `vierordt-windows-x64.zip` → descomprimir y ejecutar `vierordt/vierordt.exe`
-            - **Linux** (x64): `vierordt-linux-x64.tar.gz` → descomprimir y ejecutar `vierordt/vierordt`
+            - **Android** (64 bits): `lili-android-arm64.apk`
+            - **Windows** (x64): `lili-windows-x64.zip` → descomprimir y ejecutar `lili/lili.exe`
+            - **Linux** (x64): `lili-linux-x64.tar.gz` → descomprimir y ejecutar `lili/lili`
             - **Web**: https://lili.historiasclinicas.net/
 
             Sin firmar: Windows SmartScreen y Android pedirán confirmación.
           files: |
             SHA256SUMS.txt
-            vierordt-android-arm64.apk
-            vierordt-windows-x64.zip
-            vierordt-linux-x64.tar.gz
+            lili-android-arm64.apk
+            lili-windows-x64.zip
+            lili-linux-x64.tar.gz

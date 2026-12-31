@@ -5,7 +5,7 @@
 //
 // [Embedder] NATIVO: un [EmbeddingModel] en GGUF ejecutado por llama.cpp
 // (`vierordt_llm`). Sustituye a MiniLM/ONNX: no va en el instalador, se
-// descarga bajo demanda (reanudable y con SHA-256) a `VierordtEmbed/`.
+// descarga bajo demanda (reanudable y con SHA-256) a `LILIBusqueda/`.
 
 import 'dart:io';
 
@@ -17,6 +17,7 @@ import 'package:vierordt_llm/vierordt_llm.dart';
 import '../model_downloader.dart';
 import 'embedder.dart';
 import 'embedding_model.dart';
+import '../platform/nombres_anteriores.dart';
 
 class GgufEmbedder implements Embedder {
   GgufEmbedder([this.modelo = EmbeddingModel.e5]);
@@ -29,8 +30,7 @@ class GgufEmbedder implements Embedder {
 
   Future<File> _file() async {
     final base = await getApplicationSupportDirectory();
-    final dir = Directory(p.join(base.path, 'VierordtEmbed'));
-    await dir.create(recursive: true);
+    final dir = await carpetaPropia(base, 'LILIBusqueda', 'VierordtEmbed');
     return File(p.join(dir.path, modelo.fileName));
   }
 

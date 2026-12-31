@@ -90,7 +90,7 @@ void main() {
     final p = await pide('/index.html', cookie: cookie);
     expect(p.statusCode, 200);
     expect(p.headers.value('content-security-policy'), startsWith("default-src 'self'"));
-    expect(await utf8.decodeStream(p), contains('__anticristo/version'));
+    expect(await utf8.decodeStream(p), contains('__lili/version'));
     final img = await pide('/img/a.png', cookie: cookie);
     expect(img.headers.contentType!.mimeType, 'image/png');
     expect((await pide('/../../etc/passwd', cookie: cookie)).statusCode, 404);
@@ -99,6 +99,6 @@ void main() {
     r.files.updateCopy('otra.html', '<p>Nueva</p>', r.original('otra.html'));
     s.actualizar({'otra.html': '<p>Nueva</p>'});
     expect(await utf8.decodeStream(await pide('/otra.html', cookie: cookie)), contains('Nueva'));
-    expect(await utf8.decodeStream(await pide('/__anticristo/version', cookie: cookie)), '2');
+    expect(await utf8.decodeStream(await pide('/__lili/version', cookie: cookie)), '2');
   });
 }

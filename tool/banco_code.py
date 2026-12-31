@@ -4,7 +4,7 @@ Cada tarea es un proyecto pequeño en una carpeta desechable. El binario recibe
 solo el objetivo. Después se aplica SU parche a la copia, se añaden pruebas
 reservadas que el modelo nunca vio y se ejecuta la suite.
 
-  python3 tool/banco_code.py <anticristo-code> <salida.json> <modelo.gguf>... \
+  python3 tool/banco_code.py <lili-code> <salida.json> <modelo.gguf>... \
       [--tareas a,b] [--segundos 420] [--grande 30]
 
 `--grande N` mete la misma tarea en un proyecto con N módulos más que no tienen

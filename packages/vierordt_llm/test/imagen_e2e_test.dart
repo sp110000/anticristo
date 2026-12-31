@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 //
-// Con modelo real: VIERORDT_LLM_LIB (con libvierordt_imagen.so al lado) y
-// VIERORDT_IMAGEN_DIR con los tres ficheros. Deja las imágenes en esa carpeta.
+// Con modelo real: LILI_LLM_LIB (con liblili_imagen.so al lado) y
+// LILI_IMAGEN_DIR con los tres ficheros. Deja las imágenes en esa carpeta.
 @Timeout(Duration(minutes: 40))
 library;
 
@@ -13,9 +13,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vierordt_llm/imagen.dart';
 
 void main() {
-  final dir = Platform.environment['VIERORDT_IMAGEN_DIR'];
-  final skip = dir == null ? 'define VIERORDT_IMAGEN_DIR' : null;
-  final lado = int.parse(Platform.environment['VIERORDT_IMAGEN_LADO'] ?? '256');
+  final dir = Platform.environment['LILI_IMAGEN_DIR'];
+  final skip = dir == null ? 'define LILI_IMAGEN_DIR' : null;
+  final lado = int.parse(Platform.environment['LILI_IMAGEN_LADO'] ?? '256');
   late MotorImagen m;
   setUpAll(() async {
     if (dir == null) return;

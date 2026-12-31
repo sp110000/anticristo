@@ -57,8 +57,8 @@ cmake --build build-img --target vierordt_llm
 # Reúne en una carpeta las .so de build-img y build-img/bin, y los tres ficheros
 # del modelo con los nombres que lee la prueba.
 cd packages/vierordt_llm
-VIERORDT_LLM_LIB=<carpeta>/libvierordt_llm.so LD_LIBRARY_PATH=<carpeta> \
-  VIERORDT_IMAGEN_DIR=<modelos> VIERORDT_IMAGEN_LADO=256 flutter test test/imagen_e2e_test.dart
+LILI_LLM_LIB=<carpeta>/liblili_llm.so LD_LIBRARY_PATH=<carpeta> \
+  LILI_IMAGEN_DIR=<modelos> LILI_IMAGEN_LADO=256 flutter test test/imagen_e2e_test.dart
 ```
 
 ## Lo que falta

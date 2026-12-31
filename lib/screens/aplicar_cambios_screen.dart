@@ -5,7 +5,7 @@
 //
 // Muestra las diferencias entre un fichero del proyecto y lo que propone el
 // modelo, y solo lo escribe si el usuario pulsa «Aplicar». Antes de escribir
-// se guarda una copia `.vierordt.bak` del original.
+// se guarda una copia `.lili.bak` del original.
 
 import 'package:flutter/material.dart';
 
@@ -111,7 +111,7 @@ class _AplicarCambiosScreenState extends State<AplicarCambiosScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_nuevo
               ? '${widget.ruta} creado'
-              : '${widget.ruta} actualizado (copia en .vierordt.bak)')));
+              : '${widget.ruta} actualizado (copia en .lili.bak)')));
       Navigator.pop(context);
     } catch (e) {
       setState(() {

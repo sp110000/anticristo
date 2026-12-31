@@ -189,7 +189,7 @@ class HerramientasProyecto {
             paquete,
             Platform.isWindows
                 ? AislamientoWindows.ordenModulo(p.join(cache().path, 'node_modules'), ruta,
-                    [for (final a in args) a.replaceFirst('/tmp/', '.tmp-anticristo/')])
+                    [for (final a in args) a.replaceFirst('/tmp/', '.tmp-lili/')])
                 : [node, 'node_modules/$ruta', ...args],
             exito,
             montajes: {
@@ -433,7 +433,7 @@ class HerramientasProyecto {
     final id = RegExp(r'^[UG]id:\s+(\d+)', multiLine: true)
         .allMatches(File('/proc/self/status').readAsStringSync()).map((m) => m[1]).join(':');
     return (File(p.join(cache().path, 'passwd'))
-          ..writeAsStringSync('anticristo:x:$id::/tmp:/bin/sh\n'))
+          ..writeAsStringSync('lili:x:$id::/tmp:/bin/sh\n'))
         .path;
   }
 
@@ -802,7 +802,7 @@ class HerramientasProyecto {
     final base = Platform.isWindows
         ? env['LOCALAPPDATA'] ?? Directory.systemTemp.path
         : env['XDG_CACHE_HOME'] ?? '${env['HOME']}/.cache';
-    final todas = Directory(p.join(base, 'anticristo', 'code-build'));
+    final todas = Directory(p.join(base, 'lili', 'code-build'));
     final d = Directory(p.join(todas.path,
         '${sha256.convert(utf8.encode(root))}'.substring(0, 24)));
     d.createSync(recursive: true);

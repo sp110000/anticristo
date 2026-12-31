@@ -3,12 +3,12 @@
 //
 // Probar el enlace entre equipos con un modelo de verdad, sin la app (docs/26).
 // No va en ninguna versión publicada. Necesita la biblioteca del motor: la de la app
-// de Linux vale (VIERORDT_LLM_LIB=…/lib/libvierordt_llm.so).
+// de Linux vale (LILI_LLM_LIB=…/lib/liblili_llm.so).
 //
 //   dart run tool/enlace.dart prueba modelo.gguf        todo en este equipo, con medidas
 //   dart run tool/enlace.dart pc modelo.gguf            comparte y enseña el código
 //   dart run tool/enlace.dart telefono 192.168.1.20:8766 ABCD-EFGH-JKMN "Pregunta"
-//   ANTICRISTO_CLAVE=… dart run tool/enlace.dart servidor https://mi.servidor "Pregunta"
+//   LILI_CLAVE=… dart run tool/enlace.dart servidor https://mi.servidor "Pregunta"
 
 import 'dart:async';
 import 'dart:io';
@@ -38,7 +38,7 @@ Future<void> main(List<String> a) async {
     }
     if (uso == 'servidor' && a.length >= 2) {
       final d = DestinoRemoto(nombre: 'servidor', url: Uri.parse(a[1]),
-          token: Platform.environment['ANTICRISTO_CLAVE'] ?? '');
+          token: Platform.environment['LILI_CLAVE'] ?? '');
       await _preguntar(d, a.length > 2 ? a[2] : _pregunta);
       return;
     }
@@ -52,7 +52,7 @@ Future<void> main(List<String> a) async {
 
 Future<(LlamaModel, ServidorEnlace)> _abrir(String gguf, Directory carpeta, [InternetAddress? en]) async {
   final modelo = await LlamaModel.load(File(gguf).absolute.path, nCtx: 8192,
-      nThreads: int.tryParse(Platform.environment['ANTICRISTO_THREADS'] ?? '') ?? hilosRecomendados());
+      nThreads: int.tryParse(Platform.environment['LILI_THREADS'] ?? '') ?? hilosRecomendados());
   final nombre = p.basenameWithoutExtension(gguf);
   final plantilla = resolveTemplate(jinja: modelo.chatTemplate, name: nombre);
   if (plantilla == ChatTemplate.propia) {
@@ -107,7 +107,7 @@ void _medida(Stopwatch reloj, int? primero, int? tokens) {
 }
 
 Future<void> _pc(String gguf) async {
-  final carpeta = Directory(p.join(Platform.environment['HOME'] ?? '.', '.local/share/anticristo-enlace'));
+  final carpeta = Directory(p.join(Platform.environment['HOME'] ?? '.', '.local/share/lili-enlace'));
   final (modelo, s) = await _abrir(gguf, carpeta);
   final dir = [
     for (final r in await NetworkInterface.list(type: InternetAddressType.IPv4))

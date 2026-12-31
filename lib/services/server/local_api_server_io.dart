@@ -55,7 +55,7 @@ class LocalApiServer {
   Future<void> regenerarToken() async {
     final r = Random.secure();
     _token =
-        'vierordt-${List.generate(24, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
+        'lili-${List.generate(24, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
     await writeCatalogFile(_kToken, _token);
   }
 

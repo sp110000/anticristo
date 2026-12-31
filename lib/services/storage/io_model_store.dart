@@ -22,6 +22,7 @@ import '../partes_gguf.dart';
 import 'model_file_ref.dart';
 import 'model_store.dart';
 import '../platform/carpeta_documentos.dart';
+import '../platform/nombres_anteriores.dart';
 
 class IoModelStore implements ModelStore {
   final _log = Logger('IoModelStore');
@@ -48,10 +49,7 @@ class IoModelStore implements ModelStore {
     }
 
     if (dir != null) {
-      final modelsPath =
-          p.join(dir.path, 'VierordtModels'); // Nombre de carpeta claro
-      await Directory(modelsPath).create(recursive: true);
-      return modelsPath;
+      return (await carpetaPropia(dir, 'LILIModelos', 'VierordtModels')).path;
     }
     throw Exception("No se pudo obtener un directorio de almacenamiento.");
   }

@@ -2,8 +2,8 @@
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 //
 // Prueba de extremo a extremo con un GGUF real. Requiere:
-//   VIERORDT_LLM_LIB=/ruta/libvierordt_llm.so
-//   VIERORDT_TEST_MODEL=/ruta/modelo.gguf   (p. ej. Qwen2.5 0.5B Instruct)
+//   LILI_LLM_LIB=/ruta/liblili_llm.so
+//   LILI_TEST_MODEL=/ruta/modelo.gguf   (p. ej. Qwen2.5 0.5B Instruct)
 // Sin esas variables se omite.
 import 'dart:io';
 
@@ -11,10 +11,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vierordt_llm/vierordt_llm.dart';
 
 void main() {
-  final model = Platform.environment['VIERORDT_TEST_MODEL'];
-  final lib = Platform.environment['VIERORDT_LLM_LIB'];
+  final model = Platform.environment['LILI_TEST_MODEL'];
+  final lib = Platform.environment['LILI_LLM_LIB'];
   final skip = (model == null || lib == null)
-      ? 'define VIERORDT_LLM_LIB y VIERORDT_TEST_MODEL'
+      ? 'define LILI_LLM_LIB y LILI_TEST_MODEL'
       : null;
 
   const prompt = '<|im_start|>system\nEres un asistente conciso.<|im_end|>\n'

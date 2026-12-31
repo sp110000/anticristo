@@ -22,7 +22,7 @@ class ServidorVista extends Ejecucion {
       List.generate(24, (_) => math.Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0')).join();
   int _version = 1;
   ServidorVista._(this.repo, this.entrada, this._s) {
-    url = Uri.parse('http://localhost:${_s.port}/__anticristo/$_token');
+    url = Uri.parse('http://localhost:${_s.port}/__lili/$_token');
     _s.listen((q) => _atender(q).catchError((_) {}));
   }
 
@@ -41,16 +41,16 @@ class ServidorVista extends Ejecucion {
     final host = q.headers.value('host');
     if (host != 'localhost:${_s.port}' && host != '127.0.0.1:${_s.port}') return fin(403);
     final ruta = q.uri.path;
-    if (ruta == '/__anticristo/$_token') {
-      r.headers.set('set-cookie', 'anticristo_vista=$_token; Path=/; HttpOnly; SameSite=Strict');
+    if (ruta == '/__lili/$_token') {
+      r.headers.set('set-cookie', 'lili_vista=$_token; Path=/; HttpOnly; SameSite=Strict');
       r.headers.set('location', '/${Uri.encodeFull(entrada)}');
       return fin(302);
     }
-    if (!q.cookies.any((c) => c.name == 'anticristo_vista' && c.value == _token)) {
+    if (!q.cookies.any((c) => c.name == 'lili_vista' && c.value == _token)) {
       return fin(403, 'Abre la vista previa desde LILI.');
     }
-    if (ruta == '/__anticristo/version') return fin(200, '$_version');
-    if (ruta == '/__anticristo/consola') {
+    if (ruta == '/__lili/version') return fin(200, '$_version');
+    if (ruta == '/__lili/consola') {
       final b = <int>[];
       await for (final t in q) {
         b.addAll(t);

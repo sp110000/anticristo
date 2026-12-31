@@ -6,8 +6,8 @@ siguiente. Juzgan las pruebas de la versión siguiente, que el agente no ve. El 
 ajeno no se guarda aquí: se baja de PyPI o del proxy de Go y se comprueba su huella.
 
   python3 tool/banco_real.py --bajar                    # una vez, con internet
-  python3 tool/banco_real.py --comprobar anticristo-code # sin modelo: ¿es justo el juez?
-  python3 tool/banco_real.py anticristo-code medidas.json modelo.gguf --segundos 1200
+  python3 tool/banco_real.py --comprobar lili-code # sin modelo: ¿es justo el juez?
+  python3 tool/banco_real.py lili-code medidas.json modelo.gguf --segundos 1200
 
 Un modelo pudo ver estas bibliotecas al entrenarse. Sirve para comparar agentes y
 versiones con el mismo modelo, no para presumir de una cifra suelta.
@@ -28,7 +28,7 @@ from pathlib import Path
 
 import banco_code
 
-DEPOSITO = Path(os.environ.get('ANTICRISTO_BANCO', Path.home() / '.cache/anticristo-banco'))
+DEPOSITO = Path(os.environ.get('LILI_BANCO', Path.home() / '.cache/anticristo-banco'))
 
 # nombre: (biblioteca, antes, después, archivos con pruebas que juzgan, encargo)
 ENCARGOS = {

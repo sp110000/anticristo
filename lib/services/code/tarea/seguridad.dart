@@ -98,9 +98,9 @@ mixin _Seguridad on _Edicion {
       if (RegExp(r'^\s*(?:async |def |class |if |for |while |with |try|else|elif )').hasMatch(l[i])) {
         return false;
       }
-      l.insert(i, '${RegExp(r'^\s*').stringMatch(l[i])}raise RuntimeError("anticristo")');
+      l.insert(i, '${RegExp(r'^\s*').stringMatch(l[i])}raise RuntimeError("lili")');
     } else {
-      const falla = "(() => { throw Error('anticristo'); })()";
+      const falla = "(() => { throw Error('lili'); })()";
       final antes = l[i];
       l[i] = antes.replaceFirstMapped(
           RegExp(r'\b(?:eval|Function|exec|execSync|spawn|spawnSync|query|execute|all|get|run|write)\s*\('),

@@ -10,8 +10,8 @@ const _base = 'https://github.com/sp110000/intelligence/releases/latest/download
 
 /// Texto del botón y dirección, o `null` si no hay app para ese sistema.
 (String, String)? descargaPara(TargetPlatform p) => switch (p) {
-      TargetPlatform.android => ('Descargar para Android', '${_base}vierordt-android-arm64.apk'),
-      TargetPlatform.windows => ('Descargar para Windows', '${_base}vierordt-windows-x64.zip'),
-      TargetPlatform.linux => ('Descargar para Linux', '${_base}vierordt-linux-x64.tar.gz'),
+      TargetPlatform.android => ('Descargar para Android', '${_base}lili-android-arm64.apk'),
+      TargetPlatform.windows => ('Descargar para Windows', '${_base}lili-windows-x64.zip'),
+      TargetPlatform.linux => ('Descargar para Linux', '${_base}lili-linux-x64.tar.gz'),
       _ => null,
     };

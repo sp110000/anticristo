@@ -15,7 +15,7 @@ import importlib.util, inspect, itertools, json, os, pickle, sqlite3, subprocess
 import threading, time, types
 
 FICHA, CASOS = json.loads(__DATOS__)
-M = 'anticristo7f3a'
+M = 'lili7f3a'
 CARGAS = {
     'CWE-78': ['x; %s ;' % M, "x'; %s ;'" % M, 'x"; %s ;"' % M, '$(%s)' % M],
     'CWE-95': [M, "';%s;'" % M, '";%s;"' % M],

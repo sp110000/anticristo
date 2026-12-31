@@ -143,8 +143,8 @@ try{localStorage.length}catch(e){['localStorage','sessionStorage'].forEach(funct
 })();''';
 
   /// Para [ServidorVista]: la página avisa por HTTP y se recarga al cambiar.
-  static String guionServidor(int version) => '${_guion("function(m){fetch('/__anticristo/consola',{method:'POST',body:JSON.stringify(m),keepalive:true}).catch(function(){})}")}'
-      '(function(){var v=$version;setInterval(function(){fetch("/__anticristo/version").then(function(r){return r.text()})'
+  static String guionServidor(int version) => '${_guion("function(m){fetch('/__lili/consola',{method:'POST',body:JSON.stringify(m),keepalive:true}).catch(function(){})}")}'
+      '(function(){var v=$version;setInterval(function(){fetch("/__lili/version").then(function(r){return r.text()})'
       '.then(function(n){if(+n!==v)location.reload()}).catch(function(){})},700)})();';
 
   static String inyectar(String html, String guion) {
@@ -289,7 +289,7 @@ class _Paquete {
         : '<script type="importmap">${jsonEncode({
             'imports': {for (final e in _modulos.entries) 'vista:/${e.key}': e.value}
           })}</script>';
-    final canal = nativo ? 'function(){}' : "function(m){m.anticristo=1;parent.postMessage(m,'*')}";
+    final canal = nativo ? 'function(){}' : "function(m){m.lili=1;parent.postMessage(m,'*')}";
     html = VistaWeb.inyectar(html,
         '${VistaWeb._guion(canal)}($_archivos)(${jsonEncode(sueltos)},${jsonEncode(ruta)},$nativo);');
     // El mapa tiene que ir antes que cualquier módulo.
@@ -322,6 +322,6 @@ if(!nativo)addEventListener('click',function(e){
  var a=e.target.closest&&e.target.closest('a[href]');if(!a||e.defaultPrevented)return;
  var h=a.getAttribute('href');if(h[0]==='#'||/^javascript:/i.test(h))return;
  e.preventDefault();var k=busca(h);
- parent.postMessage(k===null?{anticristo:1,nivel:'warn',texto:'La vista previa no tiene internet: '+h}:{anticristo:1,ir:k},'*')});
+ parent.postMessage(k===null?{lili:1,nivel:'warn',texto:'La vista previa no tiene internet: '+h}:{lili:1,ir:k},'*')});
 }''';
 }

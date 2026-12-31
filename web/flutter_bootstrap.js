@@ -13,7 +13,7 @@
 // hacia arriba y la cabecera y los mensajes desaparecían. El motor de Flutter
 // escribe su propia meta de viewport al arrancar, así que se añade después y se
 // vigila por si la reescribe.
-function vierordtAjustarViewport() {
+function ajustarViewport() {
   const meta = document.querySelector('meta[name="viewport"]');
   if (!meta) return;
   const c = meta.getAttribute('content') || '';
@@ -21,7 +21,7 @@ function vierordtAjustarViewport() {
     meta.setAttribute('content', c + ', interactive-widget=resizes-content');
   }
 }
-new MutationObserver(vierordtAjustarViewport).observe(document.head, {
+new MutationObserver(ajustarViewport).observe(document.head, {
   childList: true,
   subtree: true,
   attributes: true,
@@ -36,6 +36,6 @@ _flutter.loader.load({
       fontFallbackBaseUrl: new URL('fuentes/', document.baseURI).href,
     });
     await appRunner.runApp();
-    vierordtAjustarViewport();
+    ajustarViewport();
   },
 });

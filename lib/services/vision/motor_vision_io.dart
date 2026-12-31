@@ -12,6 +12,7 @@ import 'package:vierordt_llm/vierordt_llm.dart';
 
 import '../model_downloader.dart';
 import 'vision_model.dart';
+import '../platform/nombres_anteriores.dart';
 
 /// `null` donde no hay motor (iOS).
 MotorVision? crearMotorVision() =>
@@ -26,8 +27,7 @@ class MotorVisionIo implements MotorVision {
 
   Future<(File, File)> _ficheros() async {
     final dir = carpeta ??
-        Directory(p.join(
-            (await getApplicationSupportDirectory()).path, 'VierordtVision'));
+        await carpetaPropia(await getApplicationSupportDirectory(), 'LILIVision', 'VierordtVision');
     await dir.create(recursive: true);
     return (
       File(p.join(dir.path, VisionModel.fileName)),

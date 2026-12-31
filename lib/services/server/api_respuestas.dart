@@ -146,7 +146,7 @@ class FormatoRespuestas extends FormatoApi {
         'object': 'response',
         'created_at': creado,
         'status': estado,
-        'model': 'vierordt',
+        'model': 'lili',
         'output': salida,
         'error': error == null ? null : {'code': 'server_error', 'message': error},
         'incomplete_details': estado == 'incomplete' ? {'reason': 'max_output_tokens'} : null,

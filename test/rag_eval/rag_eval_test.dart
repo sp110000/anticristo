@@ -7,8 +7,8 @@
 //
 //   flutter test test/rag_eval/rag_eval_test.dart
 //
-// Por significado: VIERORDT_LLM_LIB=… VIERORDT_EMBED_MODEL=…/e5.gguf
-// Con lector de imágenes: además VIERORDT_VISION_MODEL y VIERORDT_VISION_MMPROJ.
+// Por significado: LILI_LLM_LIB=… LILI_EMBED_MODEL=…/e5.gguf
+// Con lector de imágenes: además LILI_VISION_MODEL y LILI_VISION_MMPROJ.
 // FALLOS=1 lista las preguntas falladas.
 
 import 'dart:convert';

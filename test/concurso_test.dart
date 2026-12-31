@@ -21,7 +21,7 @@ MemoryRepo proyecto() => MemoryRepo({
     });
 
 void main() {
-  final skip = JsLocal.disponible ? null : 'define ANTICRISTO_JS_LIB';
+  final skip = JsLocal.disponible ? null : 'define LILI_JS_LIB';
   const encargo = 'Haz que doble trate los textos numéricos como números';
 
   Future<(MemoryRepo, TareaCode, List<String>, List<List<double>>)> corre(

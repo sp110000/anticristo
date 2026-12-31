@@ -4,7 +4,7 @@
 #
 #   bash scripts/prueba_enlace.sh app.apk modelo.gguf [dirección del PC vista por el Android]
 #
-# El APK es el de tool/enlace_android.dart. Hace falta VIERORDT_LLM_LIB con la
+# El APK es el de tool/enlace_android.dart. Hace falta LILI_LLM_LIB con la
 # biblioteca del motor. En el emulador, el PC es 10.0.2.2.
 set -euo pipefail
 apk=$1 modelo=$2 pc=${3:-10.0.2.2}

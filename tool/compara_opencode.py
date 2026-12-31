@@ -8,7 +8,7 @@ llama.cpp (`--servidor`), que da a cada modelo su formato de herramientas; sin �
 Necesita `rg` (ripgrep): OpenCode lo descarga si falta, y sin internet se queda sin buscar.
 La primera comparación corrió sin él y con nuestro servidor, y por eso no vale.
 
-  unshare -rn python3 tool/compara_opencode.py anticristo-code \\
+  unshare -rn python3 tool/compara_opencode.py lili-code \\
       node_modules/opencode-linux-x64/bin/opencode medidas.json modelo.gguf --reales
 
 `unshare -n` deja sin internet a todo, también al servidor. Con `--reales` usa los encargos de
@@ -114,11 +114,11 @@ def evalua(cli, opencode, url, ventana, t, fila, limite, registro):
             'provider': {'local': {
                 'npm': '@ai-sdk/openai-compatible',
                 'options': {'baseURL': url, 'apiKey': CLAVE, 'timeout': False},
-                'models': {'vierordt': {'name': 'local', 'tool_call': True,
+                'models': {'lili': {'name': 'local', 'tool_call': True,
                                         'limit': {'context': ventana, 'output': 4096}}}}}}))
         ini = time.monotonic()
         rc, sal, err = banco_code.corre(copia, encierra(opencode, copia, casa, [
-            str(Path(opencode).resolve()), 'run', '--model', 'local/vierordt', t['objetivo']]), limite)
+            str(Path(opencode).resolve()), 'run', '--model', 'local/lili', t['objetivo']]), limite)
         fila.update(segundos=round(time.monotonic() - ini, 1), salida=rc)
         registro.write_text(f'{sal}\n----\n{err}')
         subprocess.run([*GIT, 'add', '-A'], cwd=copia, check=True)
@@ -171,7 +171,7 @@ if __name__ == '__main__':
             raise SystemExit('llama-server no contesta.')
     elif not a.url:
         servidor = subprocess.Popen([cli, 'serve', a.modelo, '8917'], stderr=subprocess.PIPE, text=True,
-                                    env={**os.environ, 'ANTICRISTO_TOKEN': CLAVE, 'ANTICRISTO_CTX': str(a.ventana)})
+                                    env={**os.environ, 'LILI_TOKEN': CLAVE, 'LILI_CTX': str(a.ventana)})
         for linea in servidor.stderr:
             if 'Ctrl+C' in linea:
                 break

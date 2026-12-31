@@ -138,7 +138,7 @@ class Guardian {
             : 'libguardian.so';
     final sitios = [
       ruta,
-      Platform.environment['ANTICRISTO_GUARDIAN_LIB'],
+      Platform.environment['LILI_GUARDIAN_LIB'],
       '${File(Platform.resolvedExecutable).parent.path}/$n',
       'guardian/build/$n',
     ];

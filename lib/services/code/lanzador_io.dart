@@ -55,7 +55,7 @@ class Lanzador {
   /// Un proyecto en memoria no tiene carpeta: se usa una vacía y fija.
   static String _vacia() {
     final env = Platform.environment;
-    final d = Directory(p.join(env['XDG_CACHE_HOME'] ?? '${env['HOME']}/.cache', 'anticristo', 'vacio'));
+    final d = Directory(p.join(env['XDG_CACHE_HOME'] ?? '${env['HOME']}/.cache', 'lili', 'vacio'));
     d.createSync(recursive: true);
     return d.path;
   }
@@ -285,7 +285,7 @@ class Lanzador {
     if (repo is DiskRepo) {
       copia = await repo.copiar(contenidos, completa: true);
     } else {
-      copia = await Directory.systemTemp.createTemp('anticristo-');
+      copia = await Directory.systemTemp.createTemp('lili-');
       contenidos.forEach((n, t) => File(p.join(copia.path, n))
         ..createSync(recursive: true)
         ..writeAsStringSync(t));
@@ -420,7 +420,7 @@ class _EjecucionLocal extends Ejecucion {
     final vivo = puertos.where(_proxies.containsKey).firstOrNull;
     url = vivo == null
         ? null
-        : Uri.parse('http://localhost:${_proxies[vivo]!.port}/__anticristo/$_token');
+        : Uri.parse('http://localhost:${_proxies[vivo]!.port}/__lili/$_token');
     avisar();
   }
 
@@ -445,19 +445,19 @@ class _EjecucionLocal extends Ejecucion {
         return await cliente.close();
       }
       final ruta = lineas.first.split(' ').elementAtOrNull(1) ?? '/';
-      if (ruta == '/__anticristo/$_token') {
-        responder('302 Found', 'Location: /\r\nSet-Cookie: anticristo_vista=$_token; Path=/; HttpOnly; SameSite=Strict\r\n');
+      if (ruta == '/__lili/$_token') {
+        responder('302 Found', 'Location: /\r\nSet-Cookie: lili_vista=$_token; Path=/; HttpOnly; SameSite=Strict\r\n');
         return await cliente.close();
       }
       final galletas = (campo('cookie') ?? '').split(';').map((x) => x.trim()).toList();
       final origen = campo('origin');
-      if (!galletas.contains('anticristo_vista=$_token') &&
+      if (!galletas.contains('lili_vista=$_token') &&
           !(origen != null && propios.contains(origen.replaceFirst('http://', '')))) {
         responder('403 Forbidden', '', 'Abre la vista previa desde LILI.');
         return await cliente.close();
       }
       final ws = campo('upgrade') != null;
-      galletas.removeWhere((x) => x.isEmpty || x.startsWith('anticristo_vista='));
+      galletas.removeWhere((x) => x.isEmpty || x.startsWith('lili_vista='));
       final nueva = [
         lineas.first,
         for (final x in lineas.skip(1))

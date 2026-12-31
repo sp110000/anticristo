@@ -58,8 +58,8 @@ patas: cilindro marrón 0.2 2 0.2 cuatro debajo de tablero
 Hoja y carta con Gemma: 14 y 29 s, con las fórmulas bien puestas. Con Qwen2.5 Coder, una hoja de notas en 43 s, con una columna
 calculada de cabeza y mal: de ahí el aviso.
 
-Son ejemplos sueltos, no una medida de calidad. Pruebas: `test/oficina_test.dart`, `test/crear_test.dart` (con `VIERORDT_TEST_MODEL` y
-`VIERORDT_LLM_LIB`, también con un modelo real) y `test/crear_screen_test.dart`.
+Son ejemplos sueltos, no una medida de calidad. Pruebas: `test/oficina_test.dart`, `test/crear_test.dart` (con `LILI_TEST_MODEL` y
+`LILI_LLM_LIB`, también con un modelo real) y `test/crear_screen_test.dart`.
 
 Los `.docx`, `.xlsx` y `.pptx` se han abierto con LibreOffice y con python-docx, openpyxl y python-pptx; LibreOffice recalcula
 las mismas cifras. Con otros programas están **sin probar**, y el STL no se ha impreso.

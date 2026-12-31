@@ -14,8 +14,7 @@
          build.gradle NO se renombra a propósito: es la identidad de la app en
          el dispositivo, y cambiarlo convertiría una actualización en una
          instalación nueva, dejando inaccesibles la base de datos, los modelos
-         por sideload y los PDFs ya importados. Mismo criterio que
-         `vierordt_v2.db` y `VierordtModels`. -->
+         por sideload y los PDFs ya importados. -->
     <application
         android:label="${nombreApp}"
         android:name="${applicationName}"

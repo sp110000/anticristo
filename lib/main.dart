@@ -28,6 +28,8 @@ import 'services/diagnostico/diagnostico_navegador.dart';
 import 'services/diagnostics.dart';
 import 'services/generation_trace.dart';
 import 'services/model_manager.dart';
+import 'services/platform/nombres_anteriores_web.dart'
+    if (dart.library.io) 'services/platform/nombres_anteriores.dart';
 import 'services/platform/trabajo_en_curso.dart';
 import 'screens/conversations_screen.dart';
 import 'screens/chat_screen.dart';
@@ -41,6 +43,7 @@ void main() {
   // Toda la app corre dentro de una zona protegida para capturar CUALQUIER
   // error asíncrono no controlado (que antes moría en silencio).
   runZonedGuarded<Future<void>>(() async {
+    traerDatosAnteriores();
     WidgetsFlutterBinding.ensureInitialized();
 
     // Enrutar los logs del paquete `logging` a la consola (logcat / `flutter logs`).

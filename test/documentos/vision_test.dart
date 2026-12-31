@@ -94,9 +94,9 @@ void main() {
     expect(tablaDeOtsl('sin tabla'), isNull);
   });
 
-  // Con el modelo de verdad: VIERORDT_LLM_LIB y VIERORDT_VISION_DIR (carpeta
+  // Con el modelo de verdad: LILI_LLM_LIB y LILI_VISION_DIR (carpeta
   // con los dos ficheros, con sus nombres de descarga).
-  final dir = Platform.environment['VIERORDT_VISION_DIR'];
+  final dir = Platform.environment['LILI_VISION_DIR'];
   for (final (archivo, dato) in [
     ('horario_trenes.png', '| C2 | 10:40 | 11:25 | 7 |'),
     ('museo_con_figura.pdf', '| Agosto | 3975 |'),

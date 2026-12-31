@@ -11,7 +11,7 @@ import 'package:anticristo_cuerpo/anticristo_cuerpo.dart';
 const _ayuda = '''
 cuerpo revisa  <ficha.json> <misión.json>      ¿se puede hacer? Enseña los pasos y la huella
 cuerpo planea  <ficha.json> "<encargo>"        se lo pide a un modelo de este equipo
-    --api http://127.0.0.1:8080/v1             (la clave, en ANTICRISTO_TOKEN)
+    --api http://127.0.0.1:8080/v1             (la clave, en LILI_TOKEN)
     --guarda <misión.json>
 cuerpo ejecuta <ficha.json> <misión.json> --aprobada <huella>
     --conecta 127.0.0.1:5760                   simulador de ArduPilot
@@ -55,7 +55,7 @@ Future<void> main(List<String> args) async {
         final p = await Planificador(
                 f,
                 modeloLocal(Uri.parse(o['api'] ?? 'http://127.0.0.1:8080/v1'),
-                    clave: Platform.environment['ANTICRISTO_TOKEN']))
+                    clave: Platform.environment['LILI_TOKEN']))
             .planea(sueltos[2]);
         if (p.noPuedo != null) sal('No se puede: ${p.noPuedo}', 3);
         final m = p.mision;

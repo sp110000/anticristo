@@ -9,7 +9,7 @@ caso="$1"
 source "/opt/ros/${ROS_DISTRO:-jazzy}/setup.bash"
 set -u
 export TURTLEBOT3_MODEL=burger ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST LIBGL_ALWAYS_SOFTWARE=1 PYTHONUNBUFFERED=1
-export ANTICRISTO_GUARDIAN_LIB="$raiz/guardian/build/libguardian.so"
+export LILI_GUARDIAN_LIB="$raiz/guardian/build/libguardian.so"
 d="$(mktemp -d)"
 tb="$(ros2 pkg prefix turtlebot3_gazebo)/share/turtlebot3_gazebo"
 export GZ_SIM_RESOURCE_PATH="$tb/models"

@@ -174,7 +174,7 @@ void main() {
       expect(r.files.modified, {'src/uso.js'});
       expect(t.verificado, isFalse);
     });
-  }, skip: JsLocal.disponible ? false : 'Falta libanticristo_js');
+  }, skip: JsLocal.disponible ? false : 'Falta liblili_js');
 
   group('respuestas que no caben', () {
     Future<(List<String>, MemoryRepo)> cortando(List<String> salidas) async {
@@ -212,7 +212,7 @@ void main() {
       expect(r.files.contents('src/uso.js'), contains('Eva'));
       expect(r.files.names, isNot(contains('src/nuevo.js')));
     });
-  }, skip: JsLocal.disponible ? false : 'Falta libanticristo_js');
+  }, skip: JsLocal.disponible ? false : 'Falta liblili_js');
 
   test('la ventana se calcula con lo que ocupa el texto de verdad', () {
     const p = ContextPolicy(8192), corta = ContextPolicy(4096);
@@ -295,7 +295,7 @@ void main() {
       expect(File('${d.path}/src/saludo.js').readAsStringSync(), contains('Hola'));
       expect(File('${d.path}/src/uso.js').readAsStringSync(), '// de otro\n');
       expect(r.files.modified, hasLength(2));
-      expect(d.listSync(recursive: true).where((f) => f.path.contains('.anticristo-')), isEmpty);
+      expect(d.listSync(recursive: true).where((f) => f.path.contains('.lili-')), isEmpty);
     });
     test('un proyecto Dart se ve entero y se prueba lo que hay en la copia', () async {
       d.deleteSync(recursive: true);

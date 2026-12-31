@@ -162,7 +162,7 @@ Lo que manda es que no suban los falsos «verificado». Para V1, además, el tie
 |---|---|
 | P1 | Repetir M1–M3 y publicar antes, después y OpenCode en la misma tabla |
 | P2 | Prueba completa en Android, Windows y Linux reales |
-| P3 | Actualizar `docs/09`, `docs/23`, `docs/anticristo-code.md` y `CHANGELOG.md`; proponer la versión |
+| P3 | Actualizar `docs/09`, `docs/23`, `docs/lili-code.md` y `CHANGELOG.md`; proponer la versión |
 
 Solo se dice «compite con OpenCode» si lo enseña esa tabla, y con los modelos medidos.
 

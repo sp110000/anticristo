@@ -35,9 +35,9 @@ const _prompt = '<|im_start|>system\nEres un programador. Responde solo con cód
 const _fin = ['<|im_end|>'];
 
 void main() {
-  final ruta = Platform.environment['VIERORDT_TEST_MODEL'];
-  final skip = ruta == null || Platform.environment['VIERORDT_LLM_LIB'] == null
-      ? 'define VIERORDT_LLM_LIB y VIERORDT_TEST_MODEL'
+  final ruta = Platform.environment['LILI_TEST_MODEL'];
+  final skip = ruta == null || Platform.environment['LILI_LLM_LIB'] == null
+      ? 'define LILI_LLM_LIB y LILI_TEST_MODEL'
       : null;
   late LlamaModel m;
 

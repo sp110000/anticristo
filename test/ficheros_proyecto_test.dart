@@ -11,13 +11,13 @@ void main() {
   setUp(() async => raiz = await Directory.systemTemp.createTemp('proy_'));
   tearDown(() => raiz.delete(recursive: true));
 
-  test('actualiza un fichero y guarda copia .vierordt.bak', () async {
+  test('actualiza un fichero y guarda copia .lili.bak', () async {
     final f = File('${raiz.path}/lib/a.dart')
       ..createSync(recursive: true)
       ..writeAsStringSync('viejo');
     await escribirFicheroProyecto(raiz.path, 'lib/a.dart', 'nuevo');
     expect(f.readAsStringSync(), 'nuevo');
-    expect(File('${f.path}.vierordt.bak').readAsStringSync(), 'viejo');
+    expect(File('${f.path}.lili.bak').readAsStringSync(), 'viejo');
   });
 
   test('crea un fichero nuevo con sus carpetas', () async {

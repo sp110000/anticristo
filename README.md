@@ -12,16 +12,15 @@ internet y nada sale de tu equipo.
 
    | Sistema | Descarga | Requisitos |
    |---|---|---|
-   | Android | [APK](https://github.com/sp110000/intelligence/releases/latest/download/vierordt-android-arm64.apk) | Android 7 o posterior, 64 bits |
-   | Windows | [ZIP](https://github.com/sp110000/intelligence/releases/latest/download/vierordt-windows-x64.zip): descomprime y abre `vierordt.exe` | 64 bits |
-   | Linux | [tar.gz](https://github.com/sp110000/intelligence/releases/latest/download/vierordt-linux-x64.tar.gz): descomprime y abre `vierordt` | 64 bits, glibc 2.39 (Ubuntu 24.04 o posterior) |
+   | Android | [APK](https://github.com/sp110000/intelligence/releases/latest/download/lili-android-arm64.apk) | Android 7 o posterior, 64 bits |
+   | Windows | [ZIP](https://github.com/sp110000/intelligence/releases/latest/download/lili-windows-x64.zip): descomprime y abre `lili.exe` | 64 bits |
+   | Linux | [tar.gz](https://github.com/sp110000/intelligence/releases/latest/download/lili-linux-x64.tar.gz): descomprime y abre `lili` | 64 bits, glibc 2.39 (Ubuntu 24.04 o posterior) |
    | iPhone, iPad, Mac y otros | [Web](https://lili.historiasclinicas.net/), que se puede instalar desde el navegador | Navegador actualizado |
 
 2. Pulsa **Descargar IA**. La app elige un modelo adecuado para la memoria de tu
    equipo; también puedes usar tu propio archivo `.gguf`.
 3. Elige **Programar**, **Preguntar** o **Investigar**.
 
-Los archivos conservan el nombre anterior del proyecto, `vierordt`.
 
 ## Qué hace
 
@@ -44,7 +43,7 @@ Los archivos conservan el nombre anterior del proyecto, `vierordt`.
 - En el paquete de Linux está también `lili-code`, para trabajar con un proyecto
   desde la terminal.
 
-Guía completa: [LILI Code](docs/anticristo-code.md).
+Guía completa: [LILI Code](docs/lili-code.md).
 
 ### Preguntar
 
@@ -105,8 +104,8 @@ flutter test
 - Requisitos por plataforma y normas: [CLAUDE.md](CLAUDE.md). Documentación técnica:
   [docs/](docs/README.md).
 
-El paquete de Dart, los identificadores internos y los archivos de descarga siguen
-llamándose `vierordt` para no romper las instalaciones existentes.
+El paquete de Dart, los complementos nativos y los identificadores internos conservan nombres
+anteriores (`vierordt`, `anticristo`).
 
 ## Licencia
 

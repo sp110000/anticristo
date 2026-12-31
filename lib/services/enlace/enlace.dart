@@ -45,7 +45,7 @@ class DestinoRemoto {
 
   /// Con lo que `ModelManager` lo nombra, como si fuera la ruta de un modelo.
   String get locator => '$esquema$url';
-  static const esquema = 'anticristo-enlace:';
+  static const esquema = 'lili-enlace:';
   static bool es(String locator) => locator.startsWith(esquema);
 
   Uri ruta(String r) =>

@@ -72,8 +72,8 @@ class _Nativo {
             'vimg_free_rgb');
 
   static _Nativo abrir() {
-    final junto = Platform.environment['VIERORDT_LLM_LIB'];
-    final nombre = Platform.isWindows ? 'vierordt_imagen.dll' : 'libvierordt_imagen.so';
+    final junto = Platform.environment['LILI_LLM_LIB'];
+    final nombre = Platform.isWindows ? 'lili_imagen.dll' : 'liblili_imagen.so';
     final l = DynamicLibrary.open(
         junto == null || junto.isEmpty ? nombre : '${File(junto).parent.path}/$nombre');
     final v = l.lookupFunction<Int32 Function(), int Function()>('vimg_abi_version')();

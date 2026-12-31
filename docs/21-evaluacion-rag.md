@@ -6,11 +6,11 @@ trocea, lo indexa y busca. Una pregunta acierta si el fragmento con la respuesta
 entre los N primeros.
 
 ```bash
-VIERORDT_LLM_LIB=… VIERORDT_EMBED_MODEL=e5.gguf VIERORDT_VISION_DIR=carpeta FALLOS=1 \
+LILI_LLM_LIB=… LILI_EMBED_MODEL=e5.gguf LILI_VISION_DIR=carpeta FALLOS=1 \
   flutter test test/rag_eval/rag_eval_test.dart
 ```
 
-Sin las variables mide solo la búsqueda por palabras. `VIERORDT_VISION_DIR` lleva los
+Sin las variables mide solo la búsqueda por palabras. `LILI_VISION_DIR` lleva los
 dos ficheros de PaddleOCR-VL con sus nombres de descarga.
 
 ## Resultado

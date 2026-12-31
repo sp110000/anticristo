@@ -1,6 +1,6 @@
 """Intelligence Code repara una regresión de una copia aislada de Intelligence.
 
-  python3 tool/autorreparar.py <anticristo-code> <modelo.gguf> <salida.json>
+  python3 tool/autorreparar.py <lili-code> <modelo.gguf> <salida.json>
 
 Clona HEAD en una carpeta desechable, introduce una regresión que detectan las
 pruebas existentes y pide al binario que la repare. El encargo solo dice qué

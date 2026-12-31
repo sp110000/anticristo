@@ -18,6 +18,7 @@ import '../code/proyectos.dart';
 import '../documentos/formatos.dart';
 import 'document_importer.dart';
 import '../platform/carpeta_documentos.dart';
+import '../platform/nombres_anteriores.dart';
 
 DocumentImporter createDocumentImporter() => IoDocumentImporter();
 
@@ -45,8 +46,17 @@ class IoDocumentImporter implements DocumentImporter {
 
   @override
   Future<Uint8List?> leerCopia(String path) async {
+    if (path.isEmpty) return null;
+    final f = await _copia(path);
+    return await f.exists() ? f.readAsBytes() : null;
+  }
+
+  /// La base guarda la ruta entera, y la carpeta puede haber cambiado de nombre
+  /// (o de sitio, como hace iOS al actualizar): el nombre del fichero no cambia.
+  Future<File> _copia(String path) async {
     final f = File(path);
-    return path.isNotEmpty && await f.exists() ? f.readAsBytes() : null;
+    if (await f.exists()) return f;
+    return File(p.join(await _documentsStorageDir(), p.basename(path)));
   }
 
   @override
@@ -62,7 +72,7 @@ class IoDocumentImporter implements DocumentImporter {
   Future<void> deleteStored(String? path) async {
     if (path == null) return;
     try {
-      final f = File(path);
+      final f = await _copia(path);
       if (await f.exists()) await f.delete();
     } catch (_) {/* ignorar */}
   }
@@ -126,8 +136,6 @@ class IoDocumentImporter implements DocumentImporter {
   /// Directorio propio de la app para los documentos importados (crea si no existe).
   Future<String> _documentsStorageDir() async {
     final base = await carpetaDocumentos();
-    final dir = Directory(p.join(base.path, 'VierordtDocs'));
-    await dir.create(recursive: true);
-    return dir.path;
+    return (await carpetaPropia(base, 'LILIDocumentos', 'VierordtDocs')).path;
   }
 }

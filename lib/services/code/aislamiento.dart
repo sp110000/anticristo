@@ -94,8 +94,8 @@ exit $codigo
   /// el archivo del sistema, que puede llevar nombres de otros equipos.
   static final String _hosts = () {
     final casa = Platform.environment['XDG_CACHE_HOME'] ??
-        '${Platform.environment['HOME'] ?? Directory.systemTemp.createTempSync('anticristo-').path}/.cache';
-    final f = File('$casa/anticristo/hosts');
+        '${Platform.environment['HOME'] ?? Directory.systemTemp.createTempSync('lili-').path}/.cache';
+    final f = File('$casa/lili/hosts');
     const texto = '127.0.0.1 localhost\n';
     if (!f.existsSync() || f.readAsStringSync() != texto) {
       f

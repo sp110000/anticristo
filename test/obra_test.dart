@@ -93,7 +93,7 @@ void main() {
     expect(res.verificado || res.duda, isFalse);
   });
 
-  final modelo = Platform.environment['VIERORDT_TEST_MODEL'];
+  final modelo = Platform.environment['LILI_TEST_MODEL'];
   test('Chromium prueba las gramáticas que usa Code', () {
     expect(File('tool/e2e_web/gramaticas.json').readAsStringSync(), gramaticasCode(),
         reason: 'dart run tool/gramaticas_code.dart tool/e2e_web/gramaticas.json');
@@ -120,5 +120,5 @@ void main() {
     } finally {
       await m.dispose();
     }
-  }, skip: modelo == null ? 'define VIERORDT_TEST_MODEL' : false, timeout: const Timeout(Duration(minutes: 3)));
+  }, skip: modelo == null ? 'define LILI_TEST_MODEL' : false, timeout: const Timeout(Duration(minutes: 3)));
 }

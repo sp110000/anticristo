@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 //
-// Embeddings con modelo real. Requiere VIERORDT_LLM_LIB y VIERORDT_EMBED_MODEL
+// Embeddings con modelo real. Requiere LILI_LLM_LIB y LILI_EMBED_MODEL
 // (p. ej. multilingual-e5-small-Q8_0.gguf); si faltan, se omite.
 import 'dart:io';
 import 'dart:math';
@@ -18,7 +18,7 @@ double cos(List<double> a, List<double> b) {
 }
 
 void main() {
-  final model = Platform.environment['VIERORDT_EMBED_MODEL'];
+  final model = Platform.environment['LILI_EMBED_MODEL'];
   test('e5: similitud semántica en español', () async {
     final e = await LlamaEmbedder.load(model!);
     expect(e.dimension, 384);
@@ -33,6 +33,6 @@ void main() {
     print('relevante=${cos(q, bien)} ajeno=${cos(q, mal)}');
     expect(cos(q, bien), greaterThan(cos(q, mal) + 0.05));
     await e.dispose();
-  }, skip: model == null ? 'sin VIERORDT_EMBED_MODEL' : false,
+  }, skip: model == null ? 'sin LILI_EMBED_MODEL' : false,
       timeout: const Timeout(Duration(minutes: 3)));
 }

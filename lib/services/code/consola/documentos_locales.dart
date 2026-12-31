@@ -90,7 +90,7 @@ class DocumentosLocales {
   static Future<Uint8List?> _pdf(File f) async {
     final exe = ['/usr/bin/pdftotext', '/usr/local/bin/pdftotext'].where((x) => File(x).existsSync()).firstOrNull;
     if (!Aislamiento.disponible || exe == null) return null;
-    final d = await Directory.systemTemp.createTemp('intelligence-pdf-');
+    final d = await Directory.systemTemp.createTemp('lili-pdf-');
     try {
       f.copySync('${d.path}/a.pdf');
       final r = await Process.run('/usr/bin/prlimit', Aislamiento.argumentos(d.path,

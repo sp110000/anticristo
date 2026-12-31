@@ -1,12 +1,12 @@
 // Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 //
-// web/coi_sw.js — service worker de Vierordt web.
+// web/coi_sw.js — service worker de LILI web.
 //
 // ── Por qué existe ─────────────────────────────────────────────────────────
 // wllama solo usa varios hilos con `SharedArrayBuffer`, que el navegador solo
 // expone si la página está "cross-origin isolated" (cabeceras COOP/COEP).
-// GitHub Pages (historiasclinicas.net/vierordt/) NO permite cabeceras propias,
+// GitHub Pages (lili.historiasclinicas.net) NO permite cabeceras propias,
 // así que la IA corría en UN hilo: medido en Chromium, el prefill de ~700
 // tokens pasaba de 80 s (3 hilos) a 240 s (1 hilo), y con un PDF + un modelo
 // de 3B se agotaba el vigilante de 3 min (`TimeoutException`).
@@ -24,13 +24,13 @@
 //
 // Sin red nueva: solo intercepta peticiones que la app ya hace.
 
-const CACHE = 'vierordt-shell-v2';
+const CACHE = 'lili-shell-v1';
 
-// Vista previa de Intelligence Code. La página de la app deja aquí el documento
+// Vista previa de LILI Code. La página de la app deja aquí el documento
 // con su Content-Security-Policy (`sandbox`, sin red) y un <iframe> lo abre. Es
 // la única forma de dar a ese marco una política propia: `srcdoc` y `blob:`
 // heredan la de la app, y GitHub Pages no admite cabeceras.
-const VISTA = 'anticristo-vista';
+const VISTA = 'lili-vista';
 const RUTA_VISTA = new URL('vista/', self.registration.scope).pathname;
 
 async function vista(request) {

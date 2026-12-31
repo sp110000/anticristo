@@ -44,10 +44,10 @@ jobs:
         run: |
           cmake -S packages/anticristo_js/src -B /tmp/js -DCMAKE_BUILD_TYPE=Release
           cmake --build /tmp/js -j 3
-          test -s /tmp/js/libanticristo_js.so
+          test -s /tmp/js/liblili_js.so
       - run: flutter test
         env:
-          ANTICRISTO_JS_LIB: /tmp/js/libanticristo_js.so
+          LILI_JS_LIB: /tmp/js/liblili_js.so
 
   web:
     name: Web y motor (e2e)
@@ -109,12 +109,12 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - name: Probar terminal sobre el repositorio (solo lectura)
         run: |
-          dart compile exe bin/anticristo_code.dart -o /tmp/anticristo-code
-          /tmp/anticristo-code --help
-          /tmp/anticristo-code map lib/services/code/code_agent.dart 2>&1 | grep -F 'CodeAgent:'
-          /tmp/anticristo-code git status
-          /tmp/anticristo-code search 'class CodeWorkspace' 2>&1 | grep -F 'lib/services/code/code_agent.dart'
-          /tmp/anticristo-code seguridad | grep -F 'Fallos confirmados: 0'
+          dart compile exe bin/lili_code.dart -o /tmp/lili-code
+          /tmp/lili-code --help
+          /tmp/lili-code map lib/services/code/code_agent.dart 2>&1 | grep -F 'CodeAgent:'
+          /tmp/lili-code git status
+          /tmp/lili-code search 'class CodeWorkspace' 2>&1 | grep -F 'lib/services/code/code_agent.dart'
+          /tmp/lili-code seguridad | grep -F 'Fallos confirmados: 0'
           git diff --exit-code
       - run: python3 -m unittest discover -s tool -p '*_test.py'
       - name: VM de JavaScript nativa
@@ -138,8 +138,8 @@ jobs:
           test/comprobador_test.dart test/mcp_test.dart test/panel_vista_test.dart
           test/seguridad test/seguridad_screen_test.dart --timeout 6m
         env:
-          ANTICRISTO_BWRAP_TEST: '1'
-          ANTICRISTO_JS_LIB: /tmp/js/libanticristo_js.so
+          LILI_BWRAP_TEST: '1'
+          LILI_JS_LIB: /tmp/js/liblili_js.so
 
   agent-gguf:
     if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'feat/anticristo-')

@@ -61,7 +61,7 @@ Stream<Map> mensajesLsp(Stream<List<int>> entrada) async* {
 
 Future<String> sintaxis(String ruta, String texto) async {
   if (!admiteSintaxis(ruta) || texto.length > 500000) throw UnsupportedError(ruta);
-  final dir = await Directory.systemTemp.createTemp('intelligence-lsp-');
+  final dir = await Directory.systemTemp.createTemp('lili-lsp-');
   Process? proceso;
   try {
     final dart = _dart!;

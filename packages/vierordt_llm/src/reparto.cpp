@@ -43,7 +43,7 @@ llama_model *common_model_load(const std::vector<std::string> &rutas,
 }
 
 bool gpu_traza() {
-  const char *e = std::getenv("VIERORDT_GPU_TRAZA");
+  const char *e = std::getenv("LILI_GPU_TRAZA");
   return e && *e == '1';
 }
 
@@ -66,7 +66,7 @@ std::string repartir(const char *path, llama_model_params &mp, llama_context_par
   const auto nivel = gpu_traza() ? GGML_LOG_LEVEL_DEBUG : GGML_LOG_LEVEL_ERROR;
   traza_memoria("antes de repartir");
   size_t reserva = 1024;               // MiB libres por GPU
-  if (const char *e = std::getenv("VIERORDT_GPU_RESERVA_MB")) {
+  if (const char *e = std::getenv("LILI_GPU_RESERVA_MB")) {
     reserva = std::strtoull(e, nullptr, 10);
   }
   r.split.assign(llama_max_devices(), 0.0f);

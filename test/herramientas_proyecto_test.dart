@@ -20,7 +20,7 @@ void main() {
           '${p.relative(e.path, from: dir.path)}:${e is File ? e.readAsStringSync() : ''}'
       ]..sort();
 
-  final aislado = Platform.environment['ANTICRISTO_BWRAP_TEST'] == '1';
+  final aislado = Platform.environment['LILI_BWRAP_TEST'] == '1';
 
   void lenguaje(String nombre, String fuente, String bien, String mal,
       Map<String, String> archivos) {
@@ -37,7 +37,7 @@ void main() {
       final ko = await (await repo.open(dir.path)).test();
       expect(ko.passed, isFalse, reason: ko.output);
     },
-        skip: aislado ? false : 'define ANTICRISTO_BWRAP_TEST=1',
+        skip: aislado ? false : 'define LILI_BWRAP_TEST=1',
         timeout: const Timeout(Duration(minutes: 4)));
   }
 
@@ -200,7 +200,7 @@ class SumaTest { @Test fun suma() = assertEquals(3, suma(1, 2)) }
     final ok = await r.test();
     expect(ok.passed, isTrue, reason: ok.output);
     expect(File(p.join(dir.path, 'test_suma.c')).existsSync(), isFalse);
-  }, skip: aislado ? false : 'define ANTICRISTO_BWRAP_TEST=1');
+  }, skip: aislado ? false : 'define LILI_BWRAP_TEST=1');
 
   test('no ejecuta el Python del proyecto ni monta enlaces', () {
     final testigo = p.join(dir.path, 'ejecutado');
@@ -221,7 +221,7 @@ class SumaTest { @Test fun suma() = assertEquals(3, suma(1, 2)) }
   });
 
   test('la caché de un proyecto olvidado se borra; las demás carpetas, no', () {
-    final base = '${dir.path}/c/anticristo/code-build';
+    final base = '${dir.path}/c/lili/code-build';
     final antes = DateTime.now().subtract(const Duration(days: 40));
     Directory con(String nombre, {DateTime? usada}) {
       final d = Directory('$base/$nombre')..createSync(recursive: true);

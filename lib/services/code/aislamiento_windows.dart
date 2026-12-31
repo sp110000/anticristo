@@ -102,7 +102,7 @@ require('module').syncBuiltinESMExports();
 
   /// Orden para un programa de [modulos], la copia que hizo [copiarModulos].
   static List<String> ordenModulo(String modulos, String programa, List<String> args) =>
-      ordenNode(['-r', p.join(modulos, '.anticristo.cjs'), p.joinAll([modulos, ...programa.split('/')]), ...args]);
+      ordenNode(['-r', p.join(modulos, '.lili.cjs'), p.joinAll([modulos, ...programa.split('/')]), ...args]);
 
   /// Deja en [destino] una copia de `node_modules` que las pruebas pueden leer y no cambiar.
   /// La de la persona conserva sus permisos. Solo se repite tras otro `npm install`.
@@ -113,7 +113,7 @@ require('module').syncBuiltinESMExports();
       final f = File(p.join(origen, n));
       if (f.existsSync()) clave += '$n ${f.lengthSync()} ${f.lastModifiedSync().microsecondsSinceEpoch}\n';
     }
-    final rutas = File(p.join(destino, '.anticristo.cjs'));
+    final rutas = File(p.join(destino, '.lili.cjs'));
     if (clave.isNotEmpty && marca.existsSync() && marca.readAsStringSync() == clave) {
       return rutas.writeAsStringSync(_rutas);
     }
@@ -178,7 +178,7 @@ require('module').syncBuiltinESMExports();
 
   static _P _identidad(Arena m) {
     if (_sid case final s?) return s;
-    final nombre = 'Anticristo.Code.Pruebas'.toNativeUtf16(allocator: m);
+    final nombre = 'LILI.Code.Pruebas'.toNativeUtf16(allocator: m);
     final out = m<_P>();
     final r = _crearPerfil(nombre, nombre, nombre, nullptr, 0, out);
     // 0x800700B7: el perfil ya existe de otra vez.
@@ -205,7 +205,7 @@ require('module').syncBuiltinESMExports();
   /// pruebas ya compiladas sí van aisladas.
   static Future<({int codigo, String salida})> probarGo(String dir, Map<String, String> variables,
       {required bool Function() cancelado}) async {
-    final compiladas = await Directory(p.join(dir, '.tmp-anticristo', 'pruebas')).create(recursive: true);
+    final compiladas = await Directory(p.join(dir, '.tmp-lili', 'pruebas')).create(recursive: true);
     final fin = DateTime.now().add(const Duration(minutes: 7));
     Future<({int codigo, String salida})> compila(List<String> args) async {
       final proc = await Process.start(go!, args,
@@ -261,14 +261,14 @@ require('module').syncBuiltinESMExports();
       int memoria = 2 << 30,
       Map<String, String> variables = const {},
       String? desde}) async {
-    final registro = await Directory.systemTemp.createTemp('anticristo-salida-');
+    final registro = await Directory.systemTemp.createTemp('lili-salida-');
     final salida = File(p.join(registro.path, 'salida.txt'));
     final m = Arena();
     var trabajo = 0;
     final abiertos = <int>[];
     try {
       final sid = _identidad(m);
-      final tmp = await Directory(p.join(dir, '.tmp-anticristo')).create();
+      final tmp = await Directory(p.join(dir, '.tmp-lili')).create();
       final permisos = await Process.run('icacls', [dir, '/grant', '*$_sidLegible:(OI)(CI)M', '/T', '/Q']);
       if (permisos.exitCode != 0) throw StateError('No se pudo preparar la copia: ${permisos.stderr}');
 

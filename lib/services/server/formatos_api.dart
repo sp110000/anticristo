@@ -59,7 +59,7 @@ class FormatoChat extends FormatoApi {
         'id': _id,
         'object': crudo ? 'text_completion' : 'chat.completion.chunk',
         'created': creado,
-        'model': 'vierordt',
+        'model': 'lili',
         'choices': [
           {'index': 0, if (crudo) 'text': delta['content'] ?? '' else 'delta': delta, 'finish_reason': fin},
         ],
@@ -80,20 +80,20 @@ class FormatoChat extends FormatoApi {
         if (conUso && !crudo)
           FormatoApi.datos({
             'id': _id, 'object': 'chat.completion.chunk', 'created': creado, //
-            'model': 'vierordt', 'choices': const [], 'usage': _uso(uso),
+            'model': 'lili', 'choices': const [], 'usage': _uso(uso),
           }),
         'data: [DONE]\n\n',
       ];
   @override
   List<String> error(String mensaje) =>
-      [FormatoApi.datos({'error': {'message': mensaje, 'type': 'vierordt_error'}})];
+      [FormatoApi.datos({'error': {'message': mensaje, 'type': 'lili_error'}})];
 
   @override
   Map<String, dynamic> completa(String texto, LectorLlamadas l, GenerationUsage uso) => {
         'id': _id,
         'object': crudo ? 'text_completion' : 'chat.completion',
         'created': creado,
-        'model': 'vierordt',
+        'model': 'lili',
         'choices': [
           {
             'index': 0,

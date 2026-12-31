@@ -10,6 +10,9 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ## [1.26.1] - 2026-12-31
 
 - La web está en **https://lili.historiasclinicas.net/**. La app busca ahí las novedades del catálogo de modelos.
+- El icono nuevo sale también en los navegadores que ya habían abierto la web: seguían enseñando el anterior.
+- Todo lo que se ve se llama LILI: descargas (`lili-windows-x64.zip`…), programa (`lili.exe`, `lili`), librerías, carpetas de modelos y documentos, copias de seguridad de Code, modelo y errores de la API local (`lili`) y variables de la terminal (`LILI_…`).
+- Las carpetas y conversaciones de versiones anteriores cambian de nombre solas al abrir la app. En la API local y en la terminal hay que usar los nombres nuevos.
 
 ## [1.26.0] - 2026-12-31
 

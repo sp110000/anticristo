@@ -12,7 +12,7 @@ La versión está en `lib/app_version.dart`, y qué cambió en cada una, en `CHA
 | Parte | Qué es | Detalle |
 |---|---|---|
 | Chat | Conversación con el modelo, con memoria y herramientas exactas (cuentas, fechas) | `05` |
-| Code | Agente que edita un proyecto en una copia, lo prueba y espera a que la persona acepte. También como orden de terminal, `lili-code` | `anticristo-code.md`, `23` |
+| Code | Agente que edita un proyecto en una copia, lo prueba y espera a que la persona acepte. También como orden de terminal, `lili-code` | `lili-code.md`, `23` |
 | Fuentes | Preguntas sobre documentos propios, con citas que abren la página | `04` |
 | Internet | Búsqueda apagada por defecto; la persona aprueba cada texto que sale | `lib/services/internet/` |
 | Imágenes | Crear y retocar, en Windows y Linux | `31` |

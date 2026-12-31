@@ -9,10 +9,10 @@ OpenCode o cualquiera que hable con la API de OpenAI). Está apagada hasta que l
 | Terminal (Linux) | `lili-code serve <modelo.gguf> [puerto]` |
 
 - Dirección: `http://127.0.0.1:8765/v1`
-- Clave: la que enseña Ajustes o la terminal (`ANTICRISTO_TOKEN` la fija)
-- Modelo: `vierordt`
+- Clave: la que enseña Ajustes o la terminal (`LILI_TOKEN` la fija)
+- Modelo: `lili`
 
-En la terminal, `ANTICRISTO_CTX` cambia la ventana (16384 tokens si no se dice). Los
+En la terminal, `LILI_CTX` cambia la ventana (16384 tokens si no se dice). Los
 agentes externos mandan instrucciones de miles de tokens: con menos de 16384 suelen
 quedarse sin sitio.
 
@@ -58,19 +58,19 @@ no termina el encargo.
 Codex solo habla con `/v1/responses`. En `~/.codex/config.toml`:
 
 ```toml
-model = "vierordt"
-model_provider = "intelligence"
+model = "lili"
+model_provider = "lili"
 model_context_window = 16384
 web_search = "disabled"
 
-[model_providers.intelligence]
+[model_providers.lili]
 name = "LILI"
 base_url = "http://127.0.0.1:8765/v1"
-env_key = "INTELLIGENCE_TOKEN"
+env_key = "LILI_TOKEN"
 wire_api = "responses"
 ```
 
-y `INTELLIGENCE_TOKEN=<clave> codex`. Probado con Codex 0.180.0: pide una orden, recibe su
+y `LILI_TOKEN=<clave> codex`. Probado con Codex 0.180.0: pide una orden, recibe su
 resultado y termina. La prueba usa respuestas fijas, así que mide la conexión, no lo bien que
 trabaja un modelo pequeño dentro de Codex: sus instrucciones ocupan unos 35 000 caracteres.
 

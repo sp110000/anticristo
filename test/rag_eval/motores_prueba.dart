@@ -18,12 +18,12 @@ String motoresActivos() => _activos.join(' + ');
 
 Future<void> prepararMotores() async {
   final e = Platform.environment;
-  final emb = e['VIERORDT_EMBED_MODEL'];
-  if (emb != null && e['VIERORDT_LLM_LIB'] != null) {
+  final emb = e['LILI_EMBED_MODEL'];
+  if (emb != null && e['LILI_LLM_LIB'] != null) {
     RagService.instance.usarEmbedder(_Emb(await LlamaEmbedder.load(emb)));
     _activos.add('significado (${emb.split('/').last})');
   }
-  final vision = e['VIERORDT_VISION_DIR'];
+  final vision = e['LILI_VISION_DIR'];
   if (vision != null) {
     final l = LectorVision(MotorVisionIo(carpeta: Directory(vision)));
     ProcesadorDocumentos.lectorImagenes = () => l;

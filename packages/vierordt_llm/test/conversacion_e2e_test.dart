@@ -2,7 +2,7 @@
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 //
 // Herramientas en el formato propio del modelo, con un modelo real:
-//   VIERORDT_LLM_LIB=…/libvierordt_llm.so VIERORDT_TEST_MODEL=…/modelo.gguf \
+//   LILI_LLM_LIB=…/liblili_llm.so LILI_TEST_MODEL=…/modelo.gguf \
 //     flutter test test/conversacion_e2e_test.dart
 // ignore_for_file: avoid_print
 import 'dart:convert';
@@ -12,9 +12,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vierordt_llm/vierordt_llm.dart';
 
 void main() {
-  final ruta = Platform.environment['VIERORDT_TEST_MODEL'];
+  final ruta = Platform.environment['LILI_TEST_MODEL'];
   if (ruta == null || !File(ruta).existsSync()) {
-    test('sin modelo', () {}, skip: 'define VIERORDT_TEST_MODEL');
+    test('sin modelo', () {}, skip: 'define LILI_TEST_MODEL');
     return;
   }
 

@@ -211,7 +211,7 @@ void main() {
       final d = (await demo.probar([h])).single!;
       expect(d.dispara, isTrue);
       expect(d.funcion, 'v_concat');
-      expect(d.explicacion, contains('wc -l < x; anticristo'));
+      expect(d.explicacion, contains('wc -l < x; lili7f3a'));
       Future<EstadoDemostracion> con(String linea) async => (await demo.repetir(d, {
             'src/app.py': _py.replaceFirst(
                 'return int(subprocess.run("wc -l < " + ruta, shell=True, capture_output=True, text=True).stdout)',

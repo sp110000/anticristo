@@ -5,7 +5,7 @@ Cada fichero empieza con un comentario que dice para qué sirve; aquí solo va e
 | Carpeta | Contenido |
 |---|---|
 | `lib/` | La app |
-| `bin/anticristo_code.dart` | La orden `lili-code` |
+| `bin/lili_code.dart` | La orden `lili-code` |
 | `packages/vierordt_llm/` | Motor nativo: llama.cpp (sin tocar), nuestra capa en C++ y su puente a Dart. También imágenes |
 | `packages/anticristo_js/` | QuickJS para ejecutar JavaScript aislado |
 | `packages/anticristo_cuerpo/` | Robots y vehículos en simulador, fuera de la app |

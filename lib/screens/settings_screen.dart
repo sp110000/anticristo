@@ -178,7 +178,7 @@ class _ApiSectionState extends State<_ApiSection> {
                 children: [
                   fila('URL base', _api.baseUrl),
                   fila('Token', _api.token),
-                  fila('Modelo', 'vierordt'),
+                  fila('Modelo', 'lili'),
                   const SizedBox(height: 14),
                   TextButton(
                     onPressed: () async {

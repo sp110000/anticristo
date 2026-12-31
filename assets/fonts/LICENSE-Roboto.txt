@@ -25,5 +25,5 @@ solo iconos y rectángulos de color. No es un aviso cosmético; la app queda
 inutilizable.
 
 Empaquetarlas también cierra la última salida de red no deseada del arranque:
-Vierordt es offline por diseño, y la única red esperada es la descarga de un
+LILI es offline por diseño, y la única red esperada es la descarga de un
 modelo si el usuario la pide.

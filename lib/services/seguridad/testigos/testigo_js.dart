@@ -13,7 +13,7 @@ const assert = require('node:assert/strict');
 test('testigo', async () => {
   const [FICHA, CASOS, FUENTES, SIN_LINEAS] = JSON.parse(__DATOS__);
   const Fn = Function, decir = console.log, HUECO = 20000;
-  const M = 'anticristo7f3a';
+  const M = 'lili7f3a';
   const CARGAS = {
     'CWE-78': ['x; ' + M + ' ;', "x'; " + M + " ;'", 'x"; ' + M + ' ;"', '$(' + M + ')'],
     'CWE-95': [M, "';" + M + ";'", '";' + M + ';"', '`;' + M + ';`'],
@@ -96,7 +96,7 @@ test('testigo', async () => {
     let mal = texto.includes(M);
     if (mal && tipo === 'CWE-79') {
       mal = CARGAS[tipo].slice(0, 1).some((c) => texto.includes(c)) ||
-        /<[^<>]*"\s*onerror=anticristo7f3a/.test(texto);
+        /<[^<>]*"\s*onerror=lili7f3a/.test(texto);
     } else if (mal) mal = fuera(texto, tipo);
     golpes.push([l, mal, texto.slice(0, 200), carga]);
   }

@@ -1,4 +1,4 @@
-// La VM nativa necesita la librería compilada: ANTICRISTO_JS_LIB=…/libanticristo_js.so
+// La VM nativa necesita la librería compilada: LILI_JS_LIB=…/liblili_js.so
 import 'dart:io';
 
 import 'package:test/test.dart';
@@ -80,5 +80,5 @@ void main() {
         'x.test.js': "require('node:test')('x',()=>new Promise(()=>{}))"
       })).$1, isFalse);
     });
-  }, skip: sinMotor ? 'Falta ANTICRISTO_JS_LIB' : false);
+  }, skip: sinMotor ? 'Falta LILI_JS_LIB' : false);
 }

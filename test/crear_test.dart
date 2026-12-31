@@ -1,5 +1,5 @@
-// Guiones, mallas y archivos de presentaciones y objetos 3D. Con VIERORDT_TEST_MODEL y
-// VIERORDT_LLM_LIB, además, un modelo real los escribe; CREAR_SALIDA guarda lo hecho.
+// Guiones, mallas y archivos de presentaciones y objetos 3D. Con LILI_TEST_MODEL y
+// LILI_LLM_LIB, además, un modelo real los escribe; CREAR_SALIDA guarda lo hecho.
 import 'dart:convert';
 import 'dart:io';
 
@@ -172,7 +172,7 @@ void main() {
     expect((arbol.single.en.$1 > 1.5, arbol.single.en.$2), (true, .5));
   });
 
-  final modelo = Platform.environment['VIERORDT_TEST_MODEL'];
+  final modelo = Platform.environment['LILI_TEST_MODEL'];
   test('un modelo real escribe los dos guiones', () async {
     final m = await LlamaModel.load(modelo!, nCtx: 4096);
     addTearDown(m.dispose);
@@ -206,6 +206,6 @@ void main() {
       File('${salida.path}/${q.split(' ')[1]}.txt').writeAsStringSync(e);
     }
   },
-      skip: modelo == null ? 'define VIERORDT_TEST_MODEL' : null,
+      skip: modelo == null ? 'define LILI_TEST_MODEL' : null,
       timeout: const Timeout(Duration(minutes: 8)));
 }

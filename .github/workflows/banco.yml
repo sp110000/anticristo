@@ -56,16 +56,16 @@ jobs:
           find /tmp/native -name '*.so' -exec cp -L {} banco/lib-ahora/ \;
           cmake -S packages/anticristo_js/src -B /tmp/js -DCMAKE_BUILD_TYPE=Release > /dev/null
           cmake --build /tmp/js -j 4 > /dev/null
-          cp "$(find /tmp/js -name 'libanticristo_js.so' | head -1)" banco/lib-ahora/
+          cp "$(find /tmp/js -name 'liblili_js.so' | head -1)" banco/lib-ahora/
           ls banco/lib-ahora
       - name: El programa, y el de la versión con la que se compara
         run: |
           flutter pub get --enforce-lockfile > /dev/null
-          dart compile exe bin/anticristo_code.dart -o banco/ahora
+          dart compile exe bin/lili_code.dart -o banco/ahora
           antes=$(jq -r '.comparar_con // ""' tool/banco_ci.json)
           if [ -n "$antes" ]; then
             git worktree add -q /tmp/antes "$antes"
-            (cd /tmp/antes && flutter pub get --enforce-lockfile > /dev/null && dart compile exe bin/anticristo_code.dart -o "$GITHUB_WORKSPACE/banco/antes")
+            (cd /tmp/antes && flutter pub get --enforce-lockfile > /dev/null && dart compile exe "$(ls bin/{lili,anticristo}_code.dart 2>/dev/null | head -1)" -o "$GITHUB_WORKSPACE/banco/antes")
             # Cada versión con su motor: la ABI cambia entre versiones.
             mkdir -p banco/lib-antes
             cmake -S /tmp/antes/packages/vierordt_llm/src -B /tmp/native-antes -DCMAKE_BUILD_TYPE=Release > /dev/null
@@ -73,7 +73,7 @@ jobs:
             find /tmp/native-antes -name '*.so' -exec cp -L {} banco/lib-antes/ \;
             cmake -S /tmp/antes/packages/anticristo_js/src -B /tmp/js-antes -DCMAKE_BUILD_TYPE=Release > /dev/null
             cmake --build /tmp/js-antes -j 4 > /dev/null
-            cp "$(find /tmp/js-antes -name 'libanticristo_js.so' | head -1)" banco/lib-antes/
+            cp "$(find /tmp/js-antes -name 'lib*_js.so' | head -1)" banco/lib-antes/
           fi
           cp tool/banco_code.py tool/banco_real.py tool/compara_opencode.py banco/
           oc=$(jq -r '.opencode // ""' tool/banco_ci.json)
@@ -149,8 +149,8 @@ jobs:
           python3 banco/banco_real.py --bajar
           # ¿Es justo el juez en esta máquina? Rechaza lo de antes y acepta lo del autor.
           chmod +x banco/ahora
-          LD_LIBRARY_PATH="$PWD/banco/lib-ahora" VIERORDT_LLM_LIB="$PWD/banco/lib-ahora/libvierordt_llm.so" \
-            ANTICRISTO_JS_LIB="$PWD/banco/lib-ahora/libanticristo_js.so" python3 banco/banco_real.py --comprobar banco/ahora
+          LD_LIBRARY_PATH="$PWD/banco/lib-ahora" LILI_LLM_LIB="$PWD/banco/lib-ahora/liblili_llm.so" \
+            LILI_JS_LIB="$PWD/banco/lib-ahora/liblili_js.so" python3 banco/banco_real.py --comprobar banco/ahora
       - name: Los lenguajes del banco funcionan aquí
         run: node --version; python3 --version; go version; ruby --version; cargo --version; dart --version
       - name: Medir, sin red
@@ -164,14 +164,17 @@ jobs:
             chmod +x banco/ahora "banco/$v"; [ "$v" != opencode ] || chmod +x banco/llama/llama-server
             # A OpenCode le sirve el modelo, y le juzga, esta versión.
             lib="$PWD/banco/lib-ahora"; [ "$v" != antes ] || lib="$PWD/banco/lib-antes"
+            # Las versiones hasta la 1.26.0 usan los nombres anteriores.
+            motor=$(ls "$lib"/lib{lili,vierordt}_llm.so 2>/dev/null | head -1 || true)
+            js=$(ls "$lib"/lib{lili,anticristo}_js.so 2>/dev/null | head -1 || true)
             if [ "$v" = opencode ]; then
               orden=(python3 banco/compara_opencode.py "$PWD/banco/ahora" "$PWD/banco/opencode" "res/$v/p$PARTE.json" "$NOMBRE.gguf" --servidor "$PWD/banco/llama/llama-server" $reales)
             else
               orden=(python3 "banco/$nuestro" "banco/$v" "res/$v/p$PARTE.json" "$NOMBRE.gguf")
             fi
             sudo unshare -n -- sh -c 'ip link set lo up; exec "$@"' sh runuser -u "$(id -un)" -- env HOME="$HOME" PATH="$DART_SDK/bin:$PATH" \
-              LD_LIBRARY_PATH="$lib" VIERORDT_LLM_LIB="$lib/libvierordt_llm.so" ANTICRISTO_JS_LIB="$lib/libanticristo_js.so" \
-              DART_SDK="$DART_SDK" ANTICRISTO_TRACE="$PWD/res/$v/traza-$PARTE.txt" \
+              LD_LIBRARY_PATH="$lib" LILI_LLM_LIB="$motor" LILI_JS_LIB="$js" VIERORDT_LLM_LIB="$motor" ANTICRISTO_JS_LIB="$js" ANTICRISTO_TRACE="$PWD/res/$v/traza-$PARTE.txt" \
+              DART_SDK="$DART_SDK" LILI_TRACE="$PWD/res/$v/traza-$PARTE.txt" \
               "${orden[@]}" --tareas "$TAREAS" --segundos "$SEGUNDOS" || fallo=1
           done
           exit $fallo

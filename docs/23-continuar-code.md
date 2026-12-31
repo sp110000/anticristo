@@ -2,7 +2,7 @@
 
 Versión 1.26.1; estado del plan en
 [30-plan-code.md](30-plan-code.md). [Auditoría de la 1.14.0 y resultados por tarea](https://github.com/sp110000/anticristo/blob/a97854c8adfe9323921d399d88149c87e398dd13/docs/auditoria-intelligence.md). Uso:
-[anticristo-code.md](anticristo-code.md).
+[lili-code.md](lili-code.md).
 
 > Fusionar en `main` actualiza la web (`pages.yml`); si además cambia
 > `lib/app_version.dart`, `release.yml` **publica** una versión. Hazlo solo con
@@ -20,7 +20,7 @@ Versión 1.26.1; estado del plan en
 | Límites de respuestas y tiempo de cada parte | `medidor.dart`, `context_policy.dart` |
 | Buscar los archivos de un encargo | `indice_proyecto.dart` (medir con `tool/mide_busqueda.dart`) |
 | Ejemplo de la persona convertido en prueba | `ejemplo_persona.dart` |
-| Conversación en la terminal | `lib/services/code/consola/`, `bin/anticristo_code.dart` |
+| Conversación en la terminal | `lib/services/code/consola/`, `bin/lili_code.dart` |
 | Guardar en el proyecto, común a app y terminal | `guardado.dart`, `copia_guardada.dart` |
 | Pruebas de contraste escritas desde el encargo | `lib/services/code/contraste.dart` |
 | Cambios mecánicos para saber qué comprueba cada prueba | `lib/services/code/mutantes.dart` |
@@ -348,7 +348,7 @@ python3 tool/autorreparar.py lili-code modelo.gguf informe.json
 python3 tool/acceptance_linux16.py lili-code modelo.gguf task
 ```
 
-`ANTICRISTO_TRACE=archivo` guarda cada petición y respuesta del modelo. La
+`LILI_TRACE=archivo` guarda cada petición y respuesta del modelo. La
 traza contiene el código del proyecto: no la compartas.
 
 ## Encargos ajenos: fallos reales de bibliotecas, 31-12-2026

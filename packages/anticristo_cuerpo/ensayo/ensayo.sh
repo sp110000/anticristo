@@ -23,8 +23,8 @@ if ! echo "$sha  $sitl/$b" | sha256sum -c --quiet 2>/dev/null; then
   echo "$sha  $sitl/$b" | sha256sum -c --quiet || { echo "El simulador no es el esperado"; exit 2; }
 fi
 chmod +x "$sitl/$b"
-export ANTICRISTO_GUARDIAN_LIB="${ANTICRISTO_GUARDIAN_LIB:-$raiz/guardian/build/libguardian.so}"
-[ -e "$ANTICRISTO_GUARDIAN_LIB" ] || bash "$raiz/guardian/compila.sh" >/dev/null
+export LILI_GUARDIAN_LIB="${LILI_GUARDIAN_LIB:-$raiz/guardian/build/libguardian.so}"
+[ -e "$LILI_GUARDIAN_LIB" ] || bash "$raiz/guardian/compila.sh" >/dev/null
 cuerpo() { if [ -n "${CUERPO:-}" ]; then exec "$CUERPO" "$@"; else cd "$raiz" && exec dart run bin/cuerpo.dart "$@"; fi; }
 ficha="$raiz/fichas/$tipo.json" mision="${MISION:-$raiz/ensayo/$tipo.json}"
 d="$(mktemp -d)"; puerto=$((5760 + 10 * n))

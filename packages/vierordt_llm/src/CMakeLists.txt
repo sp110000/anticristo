@@ -249,7 +249,7 @@ if (VLLM_IMAGENES)
   add_subdirectory("${vllm_sd_SOURCE_DIR}" sd_build EXCLUDE_FROM_ALL)
   add_library(vierordt_imagen SHARED imagen.cpp)
   target_link_libraries(vierordt_imagen PRIVATE stable-diffusion)
-  set_target_properties(vierordt_imagen PROPERTIES CXX_VISIBILITY_PRESET hidden)
+  set_target_properties(vierordt_imagen PROPERTIES OUTPUT_NAME "lili_imagen" CXX_VISIBILITY_PRESET hidden)
   if (UNIX AND NOT APPLE)
     # Fuera solo se ve vimg_*: ni stable-diffusion ni sus dependencias.
     target_link_options(vierordt_imagen PRIVATE -Wl,--no-undefined -Wl,--exclude-libs,ALL)
@@ -272,7 +272,7 @@ if (VLLM_CPU_VARIANTS_DIR AND NOT WIN32)
 endif()
 set_target_properties(vierordt_llm PROPERTIES
   PUBLIC_HEADER vierordt_llm.h
-  OUTPUT_NAME "vierordt_llm"
+  OUTPUT_NAME "lili_llm"
   CXX_VISIBILITY_PRESET hidden)
 
 if (ANDROID)

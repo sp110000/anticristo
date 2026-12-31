@@ -39,8 +39,8 @@ void main() => testWidgets('iconos', (t) => t.runAsync(() async {
         await guardar('web/icons/Icon-$n.png', n, 0.86, fondoOscuro);
         await guardar('web/icons/Icon-maskable-$n.png', n, 0.7, fondoOscuro);
       }
-      await guardar('assets/brand/intelligence-icono-1024.png', 1024, 0.8, fondoOscuro);
-      await guardar('assets/brand/intelligence-logo-1024.png', 1024, 1);
+      await guardar('assets/brand/lili-icono-1024.png', 1024, 0.8, fondoOscuro);
+      await guardar('assets/brand/lili-logo-1024.png', 1024, 1);
       // Fondo opaco para que se distinga el contorno blanco al arrancar.
       for (final ruta in [
         'ios/Runner/Assets.xcassets/LaunchBackground.imageset/background.png',

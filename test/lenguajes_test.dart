@@ -2,7 +2,7 @@
 // código bueno, falla con el malo y se avisa de un error de sintaxis nuevo.
 //
 // Los que no estén instalados se saltan, salvo los que nombre
-// ANTICRISTO_LENGUAJES (separados por comas), que entonces son obligatorios.
+// LILI_LENGUAJES (separados por comas), que entonces son obligatorios.
 import 'dart:io';
 
 import 'package:test/test.dart';
@@ -146,7 +146,7 @@ void main() {
   });
 
   if (!Aislamiento.disponible) return;
-  final obligados = (Platform.environment['ANTICRISTO_LENGUAJES'] ?? '').split(',').where((x) => x.isNotEmpty).toSet();
+  final obligados = (Platform.environment['LILI_LENGUAJES'] ?? '').split(',').where((x) => x.isNotEmpty).toSet();
   test('los lenguajes pedidos existen', () => expect(casos.keys, containsAll(obligados)));
   final h = HerramientasProyecto(Directory.systemTemp.createTempSync('lenguajes-').path);
 

@@ -28,14 +28,14 @@ bool get motorJsSoportado =>
     Platform.isAndroid || Platform.isLinux || Platform.isWindows || Platform.isMacOS;
 
 DynamicLibrary _abrir() {
-  // `ANTICRISTO_JS_LIB` lo fija el lanzador de la CLI y los tests.
-  final ruta = Platform.environment['ANTICRISTO_JS_LIB'];
+  // `LILI_JS_LIB` lo fija el lanzador de la CLI y los tests.
+  final ruta = Platform.environment['LILI_JS_LIB'];
   if (ruta != null && ruta.isNotEmpty) return DynamicLibrary.open(ruta);
   return DynamicLibrary.open(Platform.isWindows
-      ? 'anticristo_js.dll'
+      ? 'lili_js.dll'
       : Platform.isMacOS
-          ? '@rpath/libanticristo_js.dylib'
-          : 'libanticristo_js.so');
+          ? '@rpath/liblili_js.dylib'
+          : 'liblili_js.so');
 }
 
 /// Versión de QuickJS, o `null` si la librería no se puede cargar.

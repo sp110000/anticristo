@@ -57,15 +57,15 @@ class MotorLocal implements MotorConsola {
     final ruta = (await GgufFile.inspect(File(gguf).absolute.path)).path;
     final reloj = Stopwatch()..start();
     final m = await LlamaModel.load(ruta,
-        nCtx: int.tryParse(_entorno['ANTICRISTO_CTX'] ?? '') ?? contexto,
-        nThreads: int.tryParse(_entorno['ANTICRISTO_THREADS'] ?? '') ?? hilos ?? hilosRecomendados(),
+        nCtx: int.tryParse(_entorno['LILI_CTX'] ?? '') ?? contexto,
+        nThreads: int.tryParse(_entorno['LILI_THREADS'] ?? '') ?? hilos ?? hilosRecomendados(),
         nGpuLayers: gpu ? -1 : 0);
     return MotorLocal._(m, ruta, plantillaDe(m.chatTemplate, ruta), reloj.elapsedMilliseconds, penaliza);
   }
 
   /// Plantilla del GGUF; si su familia es desconocida se interpreta su Jinja.
   static ChatTemplate plantillaDe(String? jinja, String ruta) {
-    if (_entorno['ANTICRISTO_TEMPLATE'] case final pedida?) return ChatTemplate.values.byName(pedida);
+    if (_entorno['LILI_TEMPLATE'] case final pedida?) return ChatTemplate.values.byName(pedida);
     final t = resolveTemplate(jinja: jinja, name: ruta.split(Platform.pathSeparator).last);
     if (t == ChatTemplate.propia) {
       final f = File(ruta).openSync();
@@ -84,7 +84,7 @@ class MotorLocal implements MotorConsola {
   @override
   ContextPolicy get policy => ContextPolicy(modelo.nCtx);
   @override
-  GenerarGuiado? get guiado => _entorno['ANTICRISTO_SIN_GRAMATICA'] != null
+  GenerarGuiado? get guiado => _entorno['LILI_SIN_GRAMATICA'] != null
       ? null
       : (s, x, g, {maxTokens, temperatura}) =>
           _generar(s, x, maxTokens: maxTokens, temperatura: temperatura, gramatica: g);
@@ -94,7 +94,7 @@ class MotorLocal implements MotorConsola {
       _generar(system, input, maxTokens: maxTokens, temperatura: temperatura);
 
   @override
-  GenerarVarios? get varios => _entorno['ANTICRISTO_CANDIDATOS'] == '1' ? null : _varios;
+  GenerarVarios? get varios => _entorno['LILI_CANDIDATOS'] == '1' ? null : _varios;
 
   Future<List<Respuesta>> _varios(String system, String input, List<double> temperaturas,
       {String? gramatica, int? maxTokens}) async {
@@ -110,7 +110,7 @@ class MotorLocal implements MotorConsola {
               nPredict: maxTokens ?? policy.salida,
               repeatPenalty: penaliza,
               seed: 0xC0FFEE + i,
-              gramatica: _entorno['ANTICRISTO_SIN_GRAMATICA'] != null ? '' : gramatica ?? ''),
+              gramatica: _entorno['LILI_SIN_GRAMATICA'] != null ? '' : gramatica ?? ''),
       ], stops: allStopSequences);
     } on LlamaException {
       return const []; // no cabe en memoria: se sigue de una en una
@@ -133,7 +133,7 @@ class MotorLocal implements MotorConsola {
       ..copiados += modelo.lastAcceptedTokens
       ..prefillMs += prefill
       ..genMs += total - prefill;
-    if (_entorno['ANTICRISTO_TRACE'] case final traza?) {
+    if (_entorno['LILI_TRACE'] case final traza?) {
       File(traza).writeAsStringSync(
           '##### ENTRADA ${cuenta.llamadas}\n$prompt\n##### SALIDA ${cuenta.llamadas}\n$salida\n',
           mode: FileMode.append);

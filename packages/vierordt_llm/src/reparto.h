@@ -14,7 +14,7 @@ struct reparto {
   std::vector<llama_model_tensor_buft_override> sitios;
 };
 
-// VIERORDT_GPU_TRAZA=1: el motor cuenta por la consola qué ve en cada GPU.
+// LILI_GPU_TRAZA=1: el motor cuenta por la consola qué ve en cada GPU.
 bool gpu_traza();
 
 // Ajusta `mp` a la memoria libre de las GPU. Devuelve por qué hay que cargar en la

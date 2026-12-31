@@ -24,7 +24,7 @@ cierran el hueco o rompen cosas. Aquí cada hallazgo lleva **estado**
 
 1. **Buscar** (sin modelo): reglas por CWE, credenciales, configuración y dependencias.
 2. **Demostrar** (`demostrador.dart`): un *testigo* llama a la función con un dato
-   trampa (`anticristo7f3a`) y mira si llega sin proteger a la shell, al SQL, a `eval`,
+   trampa (`lili7f3a`) y mira si llega sin proteger a la shell, al SQL, a `eval`,
    a `innerHTML`, a `pickle` o a `yaml.load`. Esos puntos están sustituidos: la orden,
    la consulta o el código **no se ejecutan nunca**. Python corre en la copia aislada
    de Code; JavaScript, en QuickJS (también en el teléfono y en el navegador).

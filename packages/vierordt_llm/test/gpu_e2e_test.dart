@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 //
-// GPU con modelo real. Requiere VIERORDT_LLM_LIB (compilada con
-// -DVLLM_VULKAN=ON), VIERORDT_TEST_MODEL y VIERORDT_TEST_GPU=1. Sin GPU real
+// GPU con modelo real. Requiere LILI_LLM_LIB (compilada con
+// -DVLLM_VULKAN=ON), LILI_TEST_MODEL y LILI_TEST_GPU=1. Sin GPU real
 // sirve lavapipe/llvmpipe de Mesa (Vulkan por software): prueba la ruta
 // completa (carga del módulo, reparto de capas, generación), no la velocidad.
 import 'dart:ffi';
@@ -13,10 +13,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vierordt_llm/vierordt_llm.dart';
 
 void main() {
-  final model = Platform.environment['VIERORDT_TEST_MODEL'];
-  final on = Platform.environment['VIERORDT_TEST_GPU'] == '1';
-  final off = Platform.environment['VIERORDT_TEST_GPU'] == '0';
-  final debil = Platform.environment['VIERORDT_TEST_GPU'] == 'debil';
+  final model = Platform.environment['LILI_TEST_MODEL'];
+  final on = Platform.environment['LILI_TEST_GPU'] == '1';
+  final off = Platform.environment['LILI_TEST_GPU'] == '0';
+  final debil = Platform.environment['LILI_TEST_GPU'] == 'debil';
 
   // Mismo prompt y muestreo voraz: GPU y CPU deben coincidir (salvo diferencias
   // numéricas mínimas, que en 12 tokens no cambian el texto).
@@ -44,7 +44,7 @@ void main() {
     expect(await m.generate('Hola', sampling: const LlamaSampling(nPredict: 2)).join(),
         isNotEmpty);
     await m.dispose();
-  }, skip: (model == null || !off) ? 'sin VIERORDT_TEST_GPU=0' : false);
+  }, skip: (model == null || !off) ? 'sin LILI_TEST_GPU=0' : false);
 
   test('GPU: detecta el dispositivo y genera con todas las capas en GPU',
       () async {
@@ -60,7 +60,7 @@ void main() {
     expect(gpu, cpu);
     expect(gpu.toLowerCase(), contains('paris'));
   },
-      skip: (model == null || !on) ? 'sin VIERORDT_TEST_GPU=1' : false,
+      skip: (model == null || !on) ? 'sin LILI_TEST_GPU=1' : false,
       timeout: const Timeout(Duration(minutes: 5)));
 
   // La GPU virtual de los Mac de GitHub no multiplica matrices: llama.cpp deja en
@@ -74,10 +74,10 @@ void main() {
     expect(gpu, await capital(0));
     expect(gpu.toLowerCase(), contains('paris'));
   },
-      skip: (model == null || !debil) ? 'sin VIERORDT_TEST_GPU=debil' : false,
+      skip: (model == null || !debil) ? 'sin LILI_TEST_GPU=debil' : false,
       timeout: const Timeout(Duration(minutes: 5)));
 
-  // VIERORDT_GPU_RESERVA_MB simula una GPU pequeña. Dart no puede cambiar su
+  // LILI_GPU_RESERVA_MB simula una GPU pequeña. Dart no puede cambiar su
   // propio entorno, pero la función de C sí, y el motor la lee en cada carga.
   test('GPU pequeña: reparte el modelo, y si no cabe nada avisa', () async {
     final setenv = DynamicLibrary.process().lookupFunction<
@@ -86,7 +86,7 @@ void main() {
     llamaConfigure(allowGpu: true);
     expect(llamaGpuInfo(), isNotEmpty);
     Future<LlamaModel?> con(int reserva) async {
-      final k = 'VIERORDT_GPU_RESERVA_MB'.toNativeUtf8(), v = '$reserva'.toNativeUtf8();
+      final k = 'LILI_GPU_RESERVA_MB'.toNativeUtf8(), v = '$reserva'.toNativeUtf8();
       setenv(k, v, 1);
       calloc
         ..free(k)
@@ -134,6 +134,6 @@ void main() {
     expect(r, contains('Paris'));
     await parcial.dispose();
   },
-      skip: (model == null || !on) ? 'sin VIERORDT_TEST_GPU=1' : false,
+      skip: (model == null || !on) ? 'sin LILI_TEST_GPU=1' : false,
       timeout: const Timeout(Duration(minutes: 5)));
 }

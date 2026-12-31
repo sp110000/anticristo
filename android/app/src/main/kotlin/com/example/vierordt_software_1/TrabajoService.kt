@@ -45,7 +45,7 @@ class TrabajoService : Service() {
             // Con la pantalla apagada la CPU se dormiría a mitad de la tarea. El
             // límite evita gastar batería si algo se queda colgado.
             cerrojo = (getSystemService(Context.POWER_SERVICE) as PowerManager)
-                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "anticristo:trabajo")
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "lili:trabajo")
                 .apply { acquire(LIMITE_MS) }
         }
         // Si el sistema cierra la app no hay tarea que retomar aquí: se reanuda

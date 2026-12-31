@@ -111,8 +111,8 @@ class ServidorOpenAi {
       return _json(res, 200, {
         'object': 'list',
         'data': [
-          {'id': 'vierordt', 'object': 'model', 'owned_by': 'local',
-            if (ficha != null) 'anticristo': ficha},
+          {'id': 'lili', 'object': 'model', 'owned_by': 'local',
+            if (ficha != null) 'lili': ficha},
         ],
       });
     }
@@ -250,7 +250,7 @@ class ServidorOpenAi {
 
   Future<void> _error(HttpResponse res, int code, String msg) =>
       _json(res, code, {
-        'error': {'message': msg, 'type': 'vierordt_error', 'code': code},
+        'error': {'message': msg, 'type': 'lili_error', 'code': code},
       });
 }
 

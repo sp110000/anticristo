@@ -7,19 +7,15 @@
 // fichero de disco. Única pieza de la DB que arrastra `dart:io` + `sqlite3` FFI;
 // la selecciona `connection.dart`. Lógica movida verbatim desde `database.dart`.
 
-import 'dart:io';
-
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
-import 'package:path/path.dart' as p;
 import '../../platform/carpeta_documentos.dart';
+import '../../platform/nombres_anteriores.dart';
 
 /// Abre la base de datos sobre un fichero en el directorio de documentos.
 QueryExecutor openConnection() {
   return LazyDatabase(() async {
     final dbFolder = await carpetaDocumentos();
-    // Nombre `_v2` para forzar una DB nueva (ver historia de migración FTS).
-    final file = File(p.join(dbFolder.path, 'vierordt_v2.db'));
-    return NativeDatabase(file);
+    return NativeDatabase(await baseDeDatos(dbFolder, 'lili.db', 'vierordt_v2.db'));
   });
 }

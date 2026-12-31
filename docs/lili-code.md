@@ -212,7 +212,7 @@ La terminal Linux incluye estas órdenes.
 ```sh
 lili-code probe /ruta/modelo.gguf
 lili-code parallel /ruta/modelo.gguf 'Corrige los dos fallos de la reserva'
-ANTICRISTO_TEMPLATE=chatml lili-code ask /ruta/modelo.gguf 'Resume los módulos'
+LILI_TEMPLATE=chatml lili-code ask /ruta/modelo.gguf 'Resume los módulos'
 ```
 
 - **probe** comprueba el contenedor, abre el modelo local y solicita una salida
@@ -244,7 +244,7 @@ Git, diff, Bubblewrap y prlimit disponibles. Con el GGUF ya en disco, ejecuta
 desde el repositorio.
 
 ```sh
-python3 tool/autonomy16.py /ruta/anticristo-code /ruta/modelo.gguf
+python3 tool/autonomy16.py /ruta/lili-code /ruta/modelo.gguf
 ```
 
 Cada caso empieza con pruebas fallidas en un directorio temporal. La herramienta
@@ -345,7 +345,7 @@ hostil. Si Bubblewrap falla, la app no ejecuta pruebas fuera del aislamiento.
 La validación solo comprueba salida y estado del proceso, no cobertura.
 
 Para probar también el aislamiento en Linux ejecuta
-`ANTICRISTO_BWRAP_TEST=1 flutter test test/local_repo_test.dart`.
+`LILI_BWRAP_TEST=1 flutter test test/local_repo_test.dart`.
 Por defecto el test usa unittest real en un proyecto de prueba fijo y simula
 la respuesta del GGUF.
 
@@ -400,7 +400,7 @@ archivos. La validación final vuelve a ejecutar la suite antes de guardar.
 Memoria del proyecto es opcional. Guarda en texto local hasta cinco resúmenes
 de tareas y rutas tras guardar cambios. No incluyas secretos en las tareas.
 La clave identifica la ruta de la carpeta. Usa Borrar memoria para eliminarlos.
-Linux usa XDG_DATA_HOME/anticristo/code-memory o ~/.local/share/anticristo/code-memory.
+Linux usa XDG_DATA_HOME/lili/code-memory o ~/.local/share/lili/code-memory.
 Windows y macOS permiten seleccionar carpetas y trabajar sobre copias. El
 aislamiento, Git, la memoria de cambios guardados y las pruebas siguen en Linux.
 

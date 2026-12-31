@@ -57,7 +57,7 @@ Future<void> main(List<String> a) async {
     stderr.writeln('dart run bin/examen.dart http://127.0.0.1:8080/v1');
     exit(2);
   }
-  final modelo = modeloLocal(Uri.parse(a[0]), clave: Platform.environment['ANTICRISTO_TOKEN']);
+  final modelo = modeloLocal(Uri.parse(a[0]), clave: Platform.environment['LILI_TOKEN']);
   var bien = 0, mal = 0, distinto = 0, sinPlan = 0, avisado = 0;
   for (final e in encargos) {
     if (a.length > 1 && !'${e.$1} ${e.$2}'.contains(a[1])) continue;

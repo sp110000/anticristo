@@ -32,7 +32,7 @@ Certificado crearCertificado() {
   ASN1Sequence sec(List<ASN1Object> e) => ASN1Sequence(elements: e);
   final algoritmo = sec([oid('1.2.840.10045.4.3.2')]); // ecdsa-with-SHA256
   final nombre = sec([
-    ASN1Set(elements: [sec([oid('2.5.4.3'), ASN1UTF8String(utf8StringValue: 'Intelligence')])]),
+    ASN1Set(elements: [sec([oid('2.5.4.3'), ASN1UTF8String(utf8StringValue: 'LILI')])]),
   ]);
   final hoy = DateTime.now().toUtc();
   final datos = sec([

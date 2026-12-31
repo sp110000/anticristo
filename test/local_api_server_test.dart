@@ -91,7 +91,7 @@ void main() {
     final (code, j) = await pedir('GET', '/v1/models',
         cabeceras: {'authorization': 'Bearer ${api.token}'});
     expect(code, 200);
-    expect(j['data'][0]['id'], 'vierordt');
+    expect(j['data'][0]['id'], 'lili');
   });
 
   test('un cuerpo que no es un objeto JSON → 400', () async {

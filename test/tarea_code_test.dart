@@ -294,7 +294,7 @@ void main() {
     expect(r.files.modified, isEmpty);
   });
 
-  final sinMotor = JsLocal.disponible ? null : 'requiere ANTICRISTO_JS_LIB';
+  final sinMotor = JsLocal.disponible ? null : 'requiere LILI_JS_LIB';
 
   group('encargos de seguridad', () {
     const eval_ = 'module.exports = (t) => eval(t);\n';

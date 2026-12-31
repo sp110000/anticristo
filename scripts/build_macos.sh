@@ -2,7 +2,7 @@
 # Compila LILI para macOS (Apple Silicon) con su motor: llama.cpp con Metal y
 # QuickJS. Hace falta un Mac con Xcode, CMake y el Flutter de CLAUDE.md.
 #
-#   bash scripts/build_macos.sh          → build/macos/vierordt-macos-arm64.zip
+#   bash scripts/build_macos.sh          → build/macos/lili-macos-arm64.zip
 #
 # Las librerías se compilan aparte y se copian en Contents/Frameworks: así no hace falta
 # un podspec. La app queda firmada «ad hoc», sin cuenta de Apple: la primera vez hay que
@@ -22,7 +22,7 @@ cmake --build build/js --target anticristo_js -j "$(sysctl -n hw.ncpu)"
 
 flutter build macos --release
 app=$(ls -d build/macos/Build/Products/Release/*.app)
-for l in build/motor/libvierordt_llm.dylib build/js/libanticristo_js.dylib; do
+for l in build/motor/liblili_llm.dylib build/js/liblili_js.dylib; do
   cp "$l" "$app/Contents/Frameworks/"
   # Nada de rutas del equipo donde se compiló.
   install_name_tool -id "@rpath/$(basename "$l")" "$app/Contents/Frameworks/$(basename "$l")"
@@ -31,4 +31,4 @@ done
 cp build/motor/bin/default.metallib "$app/Contents/Resources/"
 codesign --force --sign - --entitlements macos/Runner/Release.entitlements "$app"
 codesign --verify --deep --strict "$app"
-ditto -c -k --keepParent "$app" build/macos/vierordt-macos-arm64.zip
+ditto -c -k --keepParent "$app" build/macos/lili-macos-arm64.zip

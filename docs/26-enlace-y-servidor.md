@@ -14,8 +14,8 @@ Con `--dart-define=ANTICRISTO_ENLACE=true` al compilar. Sin instalar nada:
 
 1. En GitHub: Actions → **Enlace (prueba)** → Run workflow. (El botón aparece cuando el
    archivo está en `main`.)
-2. Al acabar, descarga de esa misma página `anticristo-enlace-android` y
-   `anticristo-enlace-windows` (o `-linux`).
+2. Al acabar, descarga de esa misma página `lili-enlace-android` y
+   `lili-enlace-windows` (o `-linux`).
 
 El de Android se llama «LILI (enlace)» y se instala al lado de la app normal, sin
 tocar sus datos. El de Windows y Linux comparte los modelos y las conversaciones con la app
@@ -96,7 +96,7 @@ dart test test/enlace_test.dart
 flutter test --dart-define=ANTICRISTO_ENLACE=true test/enlace_app_test.dart
 ```
 ```bash
-VIERORDT_LLM_LIB=/ruta/lib/libvierordt_llm.so dart run tool/enlace.dart prueba modelo.gguf
+LILI_LLM_LIB=/ruta/lib/liblili_llm.so dart run tool/enlace.dart prueba modelo.gguf
 ```
 
 `tool/enlace.dart` también hace de PC (`pc`), de teléfono (`telefono`) o de cliente de un

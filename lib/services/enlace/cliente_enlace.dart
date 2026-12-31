@@ -155,7 +155,7 @@ class ClienteEnlace {
         try {
           final m = await _leer(await (await _abre(c, 'GET', '/v1/models')).close().timeout(_espera));
           final d = (m['data'] as List).first as Map;
-          if (d['anticristo'] case final Map a) {
+          if (d['lili'] case final Map a) {
             if (a['aviso'] case final String x) throw EnlaceException(x);
             return (modelo: '${a['modelo']}', jinja: a['jinja'] as String?,
                 bos: '${a['bos'] ?? ''}', eos: '${a['eos'] ?? ''}',

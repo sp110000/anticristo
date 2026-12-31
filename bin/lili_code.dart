@@ -41,7 +41,7 @@ lili-code seguridad                       (busca fallos de seguridad, los
     demuestra y revisa las dependencias; sin modelo. Sale con 1 si confirma alguno)
 lili-code probe <modelo.gguf>
 lili-code parallel <modelo.gguf> <objetivo>
-ANTICRISTO_TEMPLATE admite chatml, llama3, gemma, mistral, qwen4, phi3, deepseek, deepseek4,
+LILI_TEMPLATE admite chatml, llama3, gemma, mistral, qwen4, phi3, deepseek, deepseek4,
 zephyr, falcon y plain.
 lili-code map <ruta>
 lili-code search <texto>
@@ -65,7 +65,7 @@ lili-code compilar                        (compila la app Flutter entera)
 lili-code resume <modelo.gguf>            (sigue la última tarea
     interrumpida de este proyecto, también con otro modelo)
 lili-code serve <modelo.gguf> [puerto]    (API compatible con OpenAI, solo
-    para este equipo; la clave sale en pantalla o se fija con ANTICRISTO_TOKEN)
+    para este equipo; la clave sale en pantalla o se fija con LILI_TOKEN)
 
 --patch <archivo>   guarda el parche revisable sin tocar el proyecto
 --stats <archivo>   guarda medidas en JSON (tiempo, tokens, memoria)
@@ -125,7 +125,7 @@ CvePack? _avisosConocidos() {
 
 /// Los modelos de [carpeta] que caben ahora, del más indicado al menos.
 List<Eleccion> _elegir(Directory carpeta, String objetivo, int archivos) {
-  final nCtx = int.tryParse(Platform.environment['ANTICRISTO_CTX'] ?? '') ?? 8192;
+  final nCtx = int.tryParse(Platform.environment['LILI_CTX'] ?? '') ?? 8192;
   final modelos = <ModeloLocal>[
     for (final f in carpeta.listSync())
       if (f is File && f.path.endsWith('.gguf') && !RegExp(r'-0000[2-9]-of-').hasMatch(f.path))
@@ -158,7 +158,7 @@ Future<void> _automatico(List<String> original) async {
   final quien = Platform.script.path.endsWith('.dart')
       ? [Platform.resolvedExecutable, Platform.script.toFilePath()]
       : [Platform.resolvedExecutable];
-  final tmp = Directory.systemTemp.createTempSync('intelligence-intentos-');
+  final tmp = Directory.systemTemp.createTempSync('lili-intentos-');
   try {
     // De peor a mejor: sin nada, con un parche que no pasa, con duda, verificado.
     int nota(int codigo, int i) => switch (codigo) {
@@ -198,7 +198,7 @@ Future<void> _conversar(String? pedido, {required bool gpu, required bool conMem
   final repo = await LocalRepo.open(Directory.current.path);
   final ajustes = AjustesConsola.leer();
   Future<MotorConsola> abrir(String? cual) async {
-    final donde = cual ?? pedido ?? Platform.environment['ANTICRISTO_MODELO'] ?? ajustes.modelo ??
+    final donde = cual ?? pedido ?? Platform.environment['LILI_MODELO'] ?? ajustes.modelo ??
         AjustesConsola.carpetaDeLaApp()?.path;
     if (donde == null) {
       throw StateError('Falta el modelo. Dime dónde está: /modelo ruta/al/archivo.gguf');
@@ -256,12 +256,12 @@ Future<void> run(List<String> original) async {
     return _conversar(sueltas.firstOrNull,
         gpu: args.contains('--gpu'),
         rapido: args.contains('--rapido'),
-        conMemoria: !args.contains('--sin-memoria') && Platform.environment['ANTICRISTO_SIN_MEMORIA'] == null);
+        conMemoria: !args.contains('--sin-memoria') && Platform.environment['LILI_SIN_MEMORIA'] == null);
   }
   if (args.length > 2 && const {'task', 'plan', 'ask'}.contains(args.first) && Directory(args[1]).existsSync()) {
     return _automatico(args);
   }
-  final conMemoria = !args.remove('--sin-memoria') && Platform.environment['ANTICRISTO_SIN_MEMORIA'] == null;
+  final conMemoria = !args.remove('--sin-memoria') && Platform.environment['LILI_SIN_MEMORIA'] == null;
   final parche = _opcion(args, '--patch');
   final medidas = _opcion(args, '--stats');
   final gpu = args.remove('--gpu');
@@ -528,11 +528,11 @@ Future<void> _servir(String gguf, int puerto) async {
   final ruta = (await GgufFile.inspect(File(gguf).absolute.path)).path;
   final entorno = Platform.environment;
   final azar = Random.secure();
-  final token = entorno['ANTICRISTO_TOKEN'] ??
+  final token = entorno['LILI_TOKEN'] ??
       base64UrlEncode([for (var i = 0; i < 24; i++) azar.nextInt(256)]);
   final model = await LlamaModel.load(ruta,
-      nCtx: int.tryParse(entorno['ANTICRISTO_CTX'] ?? '') ?? 16384,
-      nThreads: int.tryParse(entorno['ANTICRISTO_THREADS'] ?? '') ?? hilosRecomendados());
+      nCtx: int.tryParse(entorno['LILI_CTX'] ?? '') ?? 16384,
+      nThreads: int.tryParse(entorno['LILI_THREADS'] ?? '') ?? hilosRecomendados());
   final plantilla = MotorLocal.plantillaDe(model.chatTemplate, ruta);
   final servidor = ServidorOpenAi(
       token: () => token,
@@ -558,7 +558,7 @@ Future<void> _servir(String gguf, int puerto) async {
           ));
   await servidor.abrir(puerto);
   report('Dirección: http://127.0.0.1:${servidor.puerto}/v1\n'
-      'Clave: $token\nModelo: vierordt · ventana de ${model.nCtx} tokens\n'
+      'Clave: $token\nModelo: lili · ventana de ${model.nCtx} tokens\n'
       'Ctrl+C para cerrar.');
   final fin = Completer<void>();
   final avisos = [

@@ -32,12 +32,12 @@ Future<String?> leerFicheroProyecto(String raiz, String ruta) async {
 }
 
 /// Escribe [contenido] en [ruta]. Si el fichero existía, guarda antes una
-/// copia `<fichero>.vierordt.bak` junto a él (para deshacer a mano).
+/// copia `<fichero>.lili.bak` junto a él (para deshacer a mano).
 Future<void> escribirFicheroProyecto(
     String raiz, String ruta, String contenido) async {
   final f = File(_resolver(raiz, ruta));
   if (await f.exists()) {
-    await f.copy('${f.path}.vierordt.bak');
+    await f.copy('${f.path}.lili.bak');
   } else {
     await f.parent.create(recursive: true);
   }
