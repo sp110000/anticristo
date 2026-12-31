@@ -23,4 +23,15 @@ void main() {
       await tester.pumpAndSettle();
     });
   }
+
+  testWidgets('la lupa de un buscador conserva su tamaño', (t) async {
+    await t.pumpWidget(const MaterialApp(
+        home: Scaffold(
+            body: TextField(
+                decoration: InputDecoration(
+                    prefixIcon: IconoLili(Icons.search, size: 18),
+                    prefixIconConstraints: BoxConstraints(minWidth: 34, minHeight: 34))))));
+    final trazo = find.descendant(of: find.byType(IconoLili), matching: find.byType(SizedBox));
+    expect(t.getSize(trazo.first), const Size.square(18));
+  });
 }

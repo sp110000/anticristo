@@ -2,7 +2,6 @@
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 
 // Code en teléfono y tableta: qué se ve en cada ancho y con el teclado abierto.
-import 'package:vierordt/widgets/icono_lili.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vierordt/app_colors.dart';
@@ -63,8 +62,6 @@ void main() {
 
   testWidgets('en ordenador se llega a las sesiones guardadas', (t) async {
     await montar(t, const Size(1280, 800));
-    final lupa = find.byWidgetPredicate((w) => w is IconoLili && w.icon == Icons.search);
-    expect(t.getSize(find.descendant(of: lupa, matching: find.byType(SizedBox)).first), const Size.square(18));
     await t.tap(find.byTooltip('Herramientas del proyecto'));
     await t.pump();
     await t.pump(const Duration(milliseconds: 400));
