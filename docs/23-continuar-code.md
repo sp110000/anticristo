@@ -124,8 +124,8 @@ Qué dice y qué no:
   nada de modelos grandes**, para los que está pensado OpenCode.
 - El 0 de Qwen2.5 Coder no es un fallo del montaje: ese modelo escribe las llamadas a herramientas como
   texto normal, también con el servidor oficial, y OpenCode no las ejecuta. En los 43 no hubo ninguna acción.
-- Los encargos son nuestros y se han usado para mejorar Code, así que juegan a su favor. Falta
-  una comparación con encargos ajenos (`tool/banco_real.py`).
+- Los encargos son nuestros y se han usado para mejorar Code, así que juegan a su favor.
+  Los ajenos están más abajo, y el resultado es otro.
 - `4d18235` sacó 81 en la pasada anterior y 87 en esta: con el mismo código cambian 14 encargos.
   Una diferencia de 5 no demuestra nada.
 
@@ -331,6 +331,29 @@ python3 tool/acceptance_linux16.py lili-code modelo.gguf task
 
 `ANTICRISTO_TRACE=archivo` guarda cada petición y respuesta del modelo. La
 traza contiene el código del proyecto: no la compartas.
+
+## Encargos ajenos: fallos reales de bibliotecas, 31-12-2026
+
+`tool/banco_real.py`: 12 errores y mejoras que sus autores ya resolvieron en bibliotecas publicadas. El código y las
+pruebas que juzgan son suyos; el texto de cada encargo lo escribimos nosotros. CI `52883046462`, 900 s por encargo,
+los mismos tres modelos. «Antes» es `4d18235`; «1.25.0» es `80cb245`.
+
+| Modelo | OpenCode 1.19.6 | Antes | 1.25.0 |
+|---|---|---|---|
+| Gemma 4 E2B | 0 (376 s) | 0 (438 s) | 0 (406 s) |
+| Qwen2.5 Coder 3B | 0 (142 s) | 0 (900 s) | 0 (900 s) |
+| Qwen3.5 4B | 1 (900 s) | 0 (849 s) | 1 (848 s) |
+| **Total, de 36** | **1** | **0** | **1** |
+
+Entre paréntesis, la mediana. Ningún falso «verificado» en Code. OpenCode resolvió `hum-metrica` y Code `go-ceros`,
+que se salvó porque `--patch` guarda el parche en cuanto pasan las pruebas: el tiempo se agotó después.
+
+**Con estos modelos y en CPU, ninguno de los dos sirve para arreglar fallos de proyectos reales.** La ventaja de Code en
+los 43 encargos propios, que son archivos cortos, no se traslada.
+
+Por qué falla Code: varias bibliotecas son un solo archivo largo (`parse` tiene unas 1.075 líneas). El modelo lo reescribe
+entero, pierde funciones y Code lo rechaza («sin parche»), o se le acaba el tiempo. Es lo primero que hay que atacar:
+enseñar y cambiar solo la función afectada, sin que el modelo tenga que devolver el archivo.
 
 ## Pendiente
 

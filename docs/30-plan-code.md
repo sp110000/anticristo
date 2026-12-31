@@ -3,11 +3,13 @@
 Escrito el 30/12/2026 sobre la versión 1.24.5. Reúne todos los problemas de la revisión de ese
 día y el orden para resolverlos.
 
-**Estado (30/12/2026, sin publicar).** Hecho y con pruebas: F1–F7, D1, D2, C1–C5, T1–T5, V1–V3,
+**Estado (31/12/2026, publicado en la 1.25.0).** Hecho y con pruebas: F1–F7, D1, D2, C1–C5, T1–T5, V1–V3,
 M3 (sin el proyecto Flutter con paquetes) y M4. V4 no se ha intentado. T6 está escrito y **sin
 probar** en Windows ni macOS. P2 necesita equipos reales. M1 y M2 están en `docs/23`: con tres modelos
 pequeños, OpenCode resuelve 30 de 129 y Code 87. P1: la edición nueva bajó a 82, se corrigió y en la
 repetición da 86 frente a 83, sin falsos «verificado»: cumple la regla, sin demostrar una mejora.
+Con fallos reales de bibliotecas ajenas, OpenCode resuelve 1 de 36 y Code 1: **no se puede decir que compita ahí**.
+P3 hecho.
 T7 hecho: Codex 0.180.0 completa un encargo contra `/v1/responses`, con respuestas fijas en vez de un
 modelo. Además, las órdenes claras de archivos se cumplen sin modelo.
 

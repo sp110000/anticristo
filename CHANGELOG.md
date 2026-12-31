@@ -27,6 +27,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ## [1.25.0] - 2026-12-31
 
 ### Code
+- **Límite conocido:** con modelos pequeños, arreglar fallos de bibliotecas reales de un solo archivo largo casi nunca sale: 1 de 36, lo mismo que OpenCode (`docs/23`).
 - `intelligence-code` sin argumentos abre una conversación con el modelo cargado: plan, diff, pruebas, deshacer, guardar, commit, documentos y sesiones.
 - El agente borra, mueve y renombra archivos, y corrige los imports. Las órdenes claras se cumplen sin modelo.
 - Puede cambiar una prueba o la configuración si el encargo la nombra o la persona lo permite. Nunca sale «verificado» solo por eso.
