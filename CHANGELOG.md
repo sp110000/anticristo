@@ -7,6 +7,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+- La web está en **https://lili.historiasclinicas.net/**. La app busca ahí las novedades del catálogo de modelos.
+
 ## [1.26.0] - 2026-12-31
 
 ### LILI

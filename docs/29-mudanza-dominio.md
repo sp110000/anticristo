@@ -1,6 +1,7 @@
 # LILI en producción
 
-La dirección oficial es https://intelligence.historiasclinicas.net/ desde el 26 de diciembre de 2026. GitHub Pages despliega desde main en sp110000/anticristo. El nombre del repositorio y los identificadores internos se conservan por compatibilidad.
+La dirección oficial es https://lili.historiasclinicas.net/ desde el 31 de diciembre de 2026. Las anteriores (`intelligence.` y `anticristo.`)
+ya no existen en el DNS. GitHub Pages despliega desde `main` en sp110000/intelligence. El nombre del repositorio y los identificadores internos se conservan por compatibilidad.
 
 ## Datos del navegador
 
@@ -8,7 +9,9 @@ El navegador separa chats, documentos y modelos por origen. Si todavía tienes a
 
 ## Catálogo y actualizaciones
 
-A partir de 1.14.0 el catálogo se solicita al dominio nuevo con respaldo en el anterior. Las versiones hasta 1.13.0 dependen del anterior para actualizar el catálogo. Si falla, mantienen la copia incluida. Los archivos de [descarga](https://github.com/sp110000/anticristo/releases/latest) conservan sus nombres.
+La app pide el catálogo a `lili.` y, si falla, a `sp110000.github.io/intelligence/`, que GitHub redirige al dominio que
+esté puesto. Las versiones instaladas de la 1.3.4 a la 1.26.0 lo piden a direcciones que ya no existen: se quedan con el catálogo que
+traen y todo lo demás funciona. Para que vuelvan a actualizarlo basta un CNAME `intelligence` hacia un sitio que lo sirva. Los archivos de [descarga](https://github.com/sp110000/intelligence/releases/latest) conservan sus nombres.
 
 ## Comprobación tras publicar
 

@@ -4,7 +4,7 @@ IA que funciona en tu propio dispositivo, para programar, preguntar, investigar 
 Usa modelos abiertos en formato GGUF. Una vez descargado el modelo, no necesita
 internet y nada sale de tu equipo.
 
-**[Abrir en el navegador](https://intelligence.historiasclinicas.net/)** · **[Descargar la última versión](https://github.com/sp110000/intelligence/releases/latest)**
+**[Abrir en el navegador](https://lili.historiasclinicas.net/)** · **[Descargar la última versión](https://github.com/sp110000/intelligence/releases/latest)**
 
 ## Empezar
 
@@ -15,7 +15,7 @@ internet y nada sale de tu equipo.
    | Android | [APK](https://github.com/sp110000/intelligence/releases/latest/download/vierordt-android-arm64.apk) | Android 7 o posterior, 64 bits |
    | Windows | [ZIP](https://github.com/sp110000/intelligence/releases/latest/download/vierordt-windows-x64.zip): descomprime y abre `vierordt.exe` | 64 bits |
    | Linux | [tar.gz](https://github.com/sp110000/intelligence/releases/latest/download/vierordt-linux-x64.tar.gz): descomprime y abre `vierordt` | 64 bits, glibc 2.39 (Ubuntu 24.04 o posterior) |
-   | iPhone, iPad, Mac y otros | [Web](https://intelligence.historiasclinicas.net/), que se puede instalar desde el navegador | Navegador actualizado |
+   | iPhone, iPad, Mac y otros | [Web](https://lili.historiasclinicas.net/), que se puede instalar desde el navegador | Navegador actualizado |
 
 2. Pulsa **Descargar IA**. La app elige un modelo adecuado para la memoria de tu
    equipo; también puedes usar tu propio archivo `.gguf`.

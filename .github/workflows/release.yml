@@ -238,7 +238,7 @@ jobs:
             - **Android** (64 bits): `vierordt-android-arm64.apk`
             - **Windows** (x64): `vierordt-windows-x64.zip` → descomprimir y ejecutar `vierordt/vierordt.exe`
             - **Linux** (x64): `vierordt-linux-x64.tar.gz` → descomprimir y ejecutar `vierordt/vierordt`
-            - **Web**: https://intelligence.historiasclinicas.net/
+            - **Web**: https://lili.historiasclinicas.net/
 
             Sin firmar: Windows SmartScreen y Android pedirán confirmación.
           files: |

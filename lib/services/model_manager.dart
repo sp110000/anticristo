@@ -547,9 +547,9 @@ class ModelManager extends ChangeNotifier {
   static final List<Uri> catalogManifestUrls = kIsWeb
       ? [Uri.base.resolve('catalog/models.json')]
       : [
-          Uri.parse('https://intelligence.historiasclinicas.net/catalog/models.json'),
-          // Hasta que la mudanza al dominio nuevo esté hecha.
-          Uri.parse('https://anticristo.historiasclinicas.net/catalog/models.json'),
+          Uri.parse('https://lili.historiasclinicas.net/catalog/models.json'),
+          // GitHub lleva de aquí al dominio que esté puesto: si vuelve a cambiar, sigue valiendo.
+          Uri.parse('https://sp110000.github.io/intelligence/catalog/models.json'),
         ];
 
   static const _catalogCacheFile = 'model_catalog.json';
