@@ -6,6 +6,7 @@
 // Editor de código: resaltado, números de línea, búsqueda y sangría. Un
 // TextField normal, para que funcione igual con teclado físico y virtual.
 
+import 'dart:async';
 import 'dart:convert';
 import '../../services/code/simbolos_stub.dart'
     if (dart.library.io) '../../services/code/simbolos_io.dart'
@@ -16,35 +17,97 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app_colors.dart';
+import '../../services/code/colores_codigo.dart';
 import '../code_block.dart';
+import 'lineas_codigo.dart';
 
 TextStyle get estiloCodigo => TextStyle(
     fontFamily: 'JetBrainsMono',
     fontSize: 13,
     height: 1.5,
+    // Dichos aquí: el campo pone los del tema, y lo dibujado encima no coincidiría.
+    letterSpacing: 0,
+    wordSpacing: 0,
+    fontWeight: FontWeight.w400,
     color: AppColors.text);
-const _altoLinea = 13 * 1.5;
 
+/// El texto del editor y sus colores, línea a línea. Los dibuja [LineasCodigo];
+/// en el campo va sin ellos. Leer el archivo cuesta más que una pulsación: en los
+/// largos se mueven los colores que había y se vuelve a leer al parar.
 class ControladorCodigo extends TextEditingController {
-  ControladorCodigo({super.text, this.lenguaje});
-  String? lenguaje;
-  String? _texto;
-  bool? _oscuro;
-  List<TextSpan> _spans = const [];
+  ControladorCodigo({super.text, this.lenguaje}) {
+    _lee();
+    addListener(_cambia);
+  }
+  final String? lenguaje;
+  static const _corto = 6000, _maximo = 1000000;
+
+  /// Con otro salto de línea que no sea `\n`, el campo parte donde nosotros no.
+  static final _raros = RegExp('\r(?!\n)|[\v\f\u0085\u2028\u2029]');
+
+  late String _texto;
+  List<TramoCodigo> _tramos = const [];
+  Timer? _espera;
+
+  /// Se dibujan aparte. Si no, los colores van en el propio campo: es lento, pero
+  /// cada letra queda en su sitio.
+  bool aparte = true;
+  List<String> lineas = const [];
+  List<List<TramoCodigo>> colores = const [];
+
+  (String, List<TramoCodigo>) linea(int i) {
+    final t = lineas[i], c = i < colores.length ? colores[i] : const <TramoCodigo>[];
+    return t.endsWith('\r') ? (t.substring(0, t.length - 1), [
+      for (final x in c)
+        if (x.ini < t.length - 1) TramoCodigo(x.ini, math.min(x.fin, t.length - 1), x.clase)
+    ]) : (t, c);
+  }
+
+  void _pon(List<TramoCodigo> tramos) {
+    _texto = text;
+    _tramos = tramos;
+    aparte = !_raros.hasMatch(text);
+    lineas = text.split('\n');
+    colores = ColoresCodigo.reparte(text, tramos);
+  }
+
+  void _lee() {
+    _espera?.cancel();
+    _espera = null;
+    _pon(ColoresCodigo.de(text, text.length > _maximo ? null : lenguaje));
+  }
+
+  void _cambia() {
+    if (text == _texto) return;
+    if (_texto.isEmpty || text.length <= _corto) return _lee();
+    _pon(ColoresCodigo.mueve(_tramos, _texto, text));
+    _espera?.cancel();
+    _espera = Timer(const Duration(milliseconds: 250), () {
+      _lee();
+      notifyListeners();
+    });
+  }
+
+  @override
+  void dispose() {
+    _espera?.cancel();
+    super.dispose();
+  }
 
   @override
   TextSpan buildTextSpan(
       {required BuildContext context,
       TextStyle? style,
       required bool withComposing}) {
-    // Volver a colorear archivos enormes en cada pulsación no compensa.
-    if (text.length > 60000) return TextSpan(style: style, text: text);
-    if (_texto != text || _oscuro != AppColors.oscuro) {
-      _texto = text;
-      _oscuro = AppColors.oscuro;
-      _spans = resaltar(text, lenguaje);
+    if (!aparte && _texto == text) {
+      return TextSpan(style: style, children: pintaCodigo(text, _tramos));
     }
-    return TextSpan(style: style, children: _spans);
+    // Lo que el teclado aún está componiendo sigue subrayado.
+    return super.buildTextSpan(
+        context: context,
+        style: style?.copyWith(
+            color: Colors.transparent, decorationColor: AppColors.text),
+        withComposing: withComposing);
   }
 }
 
@@ -91,12 +154,14 @@ class EditorCodigo extends StatefulWidget {
 }
 
 class _EditorCodigoState extends State<EditorCodigo> {
+  static const _margen = 8.0;
   late final _c = ControladorCodigo(
-      text: widget.texto, lenguaje: widget.ruta.split('.').last);
+      text: widget.texto, lenguaje: ColoresCodigo.deRuta(widget.ruta));
   final _foco = FocusNode();
   final _v = ScrollController(), _h = ScrollController();
   final _buscar = TextEditingController();
   bool _buscando = false;
+  LetraCodigo _letra = LetraCodigo(estiloCodigo, TextScaler.noScaling);
   int _saltoVisto = 0;
 
   @override
@@ -214,7 +279,7 @@ class _EditorCodigoState extends State<EditorCodigo> {
 
   void _mostrarLinea(int i) {
     if (!_v.hasClients) return;
-    _v.jumpTo((i * _altoLinea - _v.position.viewportDimension / 3)
+    _v.jumpTo((i * _letra.alto - _v.position.viewportDimension / 3)
         .clamp(0, _v.position.maxScrollExtent));
   }
 
@@ -262,28 +327,11 @@ class _EditorCodigoState extends State<EditorCodigo> {
         selection: TextSelection.collapsed(offset: s.start + 2));
   }
 
-  /// Números de línea; los de las líneas cambiadas van resaltados.
-  List<TextSpan> _numeros(int n) {
-    const marca = TextStyle(color: AppColors.orange, fontWeight: FontWeight.w700);
-    final out = <TextSpan>[];
-    final tramo = StringBuffer();
-    var marcado = false;
-    for (var i = 0; i < n; i++) {
-      final m = widget.cambiadas.contains(i);
-      if (m != marcado && tramo.isNotEmpty) {
-        out.add(TextSpan(text: '$tramo', style: marcado ? marca : null));
-        tramo.clear();
-      }
-      marcado = m;
-      tramo.write('${i + 1}${i == n - 1 ? '' : '\n'}');
-    }
-    out.add(TextSpan(text: '$tramo', style: marcado ? marca : null));
-    return out;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final lineas = '\n'.allMatches(_c.text).length + 1;
+    final lineas = _c.lineas.length;
+    final letra = LetraCodigo.de(context, estiloCodigo);
+    if (letra != _letra) _letra = letra;
     final sel = _c.selection;
     final hay = sel.isValid && !sel.isCollapsed;
     int linea(int o) => '\n'.allMatches(_c.text.substring(0, o)).length + 1;
@@ -330,29 +378,31 @@ class _EditorCodigoState extends State<EditorCodigo> {
               child: SingleChildScrollView(
                 controller: _v,
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Container(
-                    width: 24 + lineas.toString().length * 8.0,
-                    padding: const EdgeInsets.only(right: 8, top: 8, bottom: 8),
-                    child: ExcludeSemantics(
-                      child: Text.rich(
-                        TextSpan(children: _numeros(lineas)),
-                        textAlign: TextAlign.right,
-                        strutStyle: StrutStyle.fromTextStyle(estiloCodigo,
-                            forceStrutHeight: true),
-                        style: estiloCodigo.copyWith(color: AppColors.placeholder),
-                      ),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 16, right: 8),
+                    child: SizedBox(
+                      width: lineas.toString().length * _letra.ancho,
+                      height: lineas * _letra.alto + _margen * 2,
+                      child: LineasCodigo(
+                          letra: _letra,
+                          vertical: _v,
+                          margen: _margen,
+                          cambios: _c,
+                          cuantas: () => _c.lineas.length,
+                          linea: _c.linea,
+                          numeros: widget.cambiadas.contains),
                     ),
                   ),
                   Expanded(
                     child: SingleChildScrollView(
                       controller: _h,
                       scrollDirection: Axis.horizontal,
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                            minWidth: math.max(0, box.maxWidth - 60),
-                            minHeight: box.maxHeight),
-                        child: IntrinsicWidth(
-                          child: TextField(
+                      child: Container(
+                        constraints: BoxConstraints(minHeight: box.maxHeight),
+                        width: math.max(box.maxWidth - 60, 28 + _letra.anchoDe(_c.lineas)),
+                        padding: const EdgeInsets.only(left: 4),
+                        child: Stack(fit: StackFit.passthrough, children: [
+                          TextField(
                             controller: _c,
                             focusNode: _foco,
                             readOnly: widget.soloLectura,
@@ -366,16 +416,27 @@ class _EditorCodigoState extends State<EditorCodigo> {
                             strutStyle: StrutStyle.fromTextStyle(estiloCodigo,
                                 forceStrutHeight: true),
                             cursorColor: AppColors.orange,
+                            // Sin densidad ni adornos: la primera línea va justo donde se dibuja.
                             decoration: const InputDecoration(
                                 border: InputBorder.none,
                                 enabledBorder: InputBorder.none,
                                 focusedBorder: InputBorder.none,
                                 filled: false,
                                 isDense: true,
-                                contentPadding:
-                                    EdgeInsets.fromLTRB(4, 8, 24, 8)),
+                                isCollapsed: true,
+                                visualDensity: VisualDensity.standard,
+                                contentPadding: EdgeInsets.symmetric(vertical: _margen)),
                           ),
-                        ),
+                          if (_c.aparte)
+                            Positioned.fill(
+                                child: LineasCodigo(
+                                    letra: _letra,
+                                    vertical: _v,
+                                    margen: _margen,
+                                    cambios: _c,
+                                    cuantas: () => _c.lineas.length,
+                                    linea: _c.linea)),
+                        ]),
                       ),
                     ),
                   ),

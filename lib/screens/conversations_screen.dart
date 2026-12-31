@@ -4,13 +4,14 @@
 // lib/screens/conversations_screen.dart
 import '../widgets/logo_lili.dart';
 import '../widgets/icono_lili.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show AsyncCallback, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../app_colors.dart';
 import '../widgets/primeros_pasos.dart';
 import '../widgets/inicio_acciones.dart';
+import '../widgets/opciones_chat.dart';
 
 import '../app_state.dart';
 
@@ -211,92 +212,13 @@ class ConversationsScreenState extends State<ConversationsScreen> {
               conversation: conv,
               isFavorite: state.isFavorite(conv.id),
               onTap: () => widget.onOpenChat(conv.id),
-              onDelete: () => state.deleteConversation(conv.id),
-              onLongPress: () => _showActions(context, state, conv),
+              onDelete: () => eliminarChat(context, conv),
+              onLongPress: () => opcionesChat(context, conv),
             ),
           ],
         );
       },
     );
-  }
-
-  void _showActions(BuildContext context, AppState state, Conversation conv) {
-    final isFav = state.isFavorite(conv.id);
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: Icon(isFav ? Icons.star_rounded : Icons.star_border_rounded,
-                  color: AppColors.orange),
-              title: Text(isFav ? 'Quitar de favoritos' : 'Marcar como favorito',
-                  style: TextStyle(color: AppColors.text)),
-              onTap: () {
-                Navigator.pop(ctx);
-                state.toggleFavorite(conv.id);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.edit_rounded, color: AppColors.orange),
-              title: Text('Renombrar', style: TextStyle(color: AppColors.text)),
-              onTap: () {
-                Navigator.pop(ctx);
-                _showRenameDialog(context, state, conv);
-              },
-            ),
-            ListTile(
-              leading: Icon(Icons.delete_outline_rounded, color: AppColors.danger),
-              title: Text('Eliminar', style: TextStyle(color: AppColors.danger)),
-              onTap: () {
-                Navigator.pop(ctx);
-                state.deleteConversation(conv.id);
-              },
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showRenameDialog(BuildContext context, AppState state, Conversation conv) {
-    final controller = TextEditingController(text: conv.title);
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface2,
-        title: Text('Renombrar conversación', style: TextStyle(color: AppColors.text)),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          style: TextStyle(color: AppColors.text),
-          decoration: InputDecoration(
-            hintText: 'Nuevo nombre',
-            hintStyle: TextStyle(color: AppColors.textMuted),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text('Cancelar', style: TextStyle(color: AppColors.textMuted)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.orange),
-            onPressed: () {
-              state.renameConversation(conv.id, controller.text);
-              Navigator.pop(ctx);
-            },
-            child: const Text('Guardar', style: TextStyle(color: AppColors.onOrange)),
-          ),
-        ],
-      ),
-    ).then((_) => controller.dispose());
   }
 
   Future<void> _investigar(BuildContext context) async {
@@ -353,7 +275,7 @@ class _ConvTile extends StatelessWidget {
   final Conversation conversation;
   final bool isFavorite;
   final VoidCallback onTap;
-  final VoidCallback onDelete;
+  final AsyncCallback onDelete;
   final VoidCallback onLongPress;
 
   const _ConvTile({
@@ -378,7 +300,11 @@ class _ConvTile extends StatelessWidget {
         ),
         child: Icon(Icons.delete_outline_rounded, color: AppColors.danger),
       ),
-      onDismissed: (_) => onDelete(),
+      // Al borrarse desaparece de la lista: no hace falta que se la lleve el gesto.
+      confirmDismiss: (_) async {
+        await onDelete();
+        return false;
+      },
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,

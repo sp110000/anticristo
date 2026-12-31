@@ -109,6 +109,24 @@ void main() {
     g.dispose();
   });
 
+  test('eliminar el chat de Code no deja copia y conserva los cambios', () async {
+    final m = _Memoria();
+    final e = Estudio(almacen: m);
+    await e.abrirArchivos({'a.js': 'uno'});
+    e.editar('a.js', 'uno cambiado');
+    e.mensajes.add(const MensajeCode(TipoMensaje.persona, 'un secreto'));
+    await e.guardarSesion();
+    expect(m.d.values.join(), contains('un secreto'));
+    e.eliminarChat();
+    await e.guardarSesion();
+    await pumpEventQueue();
+    expect(e.mensajes, isEmpty);
+    expect(e.files!.contents('a.js'), 'uno cambiado');
+    expect(await e.sesiones(), isEmpty);
+    expect(m.d.values.join(), isNot(contains('un secreto')));
+    e.dispose();
+  });
+
   test('varias sesiones: cerrar no pierde nada y se vuelve a cada una', () async {
     final m = _Memoria();
     final e = Estudio(almacen: m);

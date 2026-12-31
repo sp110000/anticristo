@@ -1101,6 +1101,8 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> deleteConversation(String id) async {
+    // Lo que se está escribiendo no puede volver a guardarse en un chat borrado.
+    if (activeConversationId == id) await resetGeneration();
     if (_temporales.remove(id) != null) {
       _favoritosTemporales.remove(id);
     } else {

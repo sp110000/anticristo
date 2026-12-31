@@ -10,6 +10,7 @@ import 'widgets/icono_lili.dart';
 import 'widgets/inicio_acciones.dart';
 
 import 'widgets/movimiento.dart';
+import 'widgets/opciones_chat.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:logging/logging.dart';
@@ -478,6 +479,10 @@ class _MainScreenState extends State<MainScreen> {
         cerrar();
         _abrirChat(id);
       },
+      // El chat abierto se cierra: ya no existe.
+      alEliminar: (id) {
+        if (_abierta.value == id) _nav.currentState?.popUntil((r) => r.isFirst);
+      },
       nuevo: () {
         cerrar();
         _ir(1);
@@ -600,11 +605,12 @@ class _MenuLateral extends StatelessWidget {
       required this.abierta,
       required this.alElegir,
       required this.alAbrir,
+      required this.alEliminar,
       required this.alBuscar,required this.sugerir,required this.nuevo, required this.alCrear, required this.alVerLili});
   final ValueNotifier<int> seccion;
   final ValueNotifier<String?> abierta;
   final ValueChanged<int> alElegir;
-  final void Function(String) alAbrir;
+  final void Function(String) alAbrir, alEliminar;
   final VoidCallback alCrear, alBuscar,nuevo, alVerLili;
   final ValueChanged<String> sugerir;
   void _mas(BuildContext context)=>showModalBottomSheet<void>(context:context,showDragHandle:true,
@@ -628,7 +634,7 @@ class _MenuLateral extends StatelessWidget {
 
 
   Widget _fila(String texto, VoidCallback f,
-          {IconData? icono, bool robot = false, bool activo = false}) =>
+          {IconData? icono, bool robot = false, bool activo = false, VoidCallback? opciones}) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 2),
         child: Material(
@@ -637,6 +643,8 @@ class _MenuLateral extends StatelessWidget {
           child: InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: f,
+            onLongPress: opciones,
+            onSecondaryTap: opciones,
             child: Container(
               decoration: BoxDecoration(border: activo ? const Border(left: BorderSide(color: AppColors.orange, width: 3)) : null),
               padding: EdgeInsets.symmetric(
@@ -664,6 +672,11 @@ class _MenuLateral extends StatelessWidget {
                   color: activo ? AppColors.teal : AppColors.text))),
                   ]),
                 ),
+                if (opciones != null)
+                  SizedBox(width: movil ? 36 : 26, height: movil ? 24 : 20,
+                    child: IconButton(tooltip: 'Opciones de «$texto»', padding: EdgeInsets.zero,
+                      onPressed: opciones,
+                      icon: IconoLili(Icons.more_horiz, size: movil ? 20 : 17, color: AppColors.placeholder))),
               ]),
             ),
           ),
@@ -758,9 +771,12 @@ class _MenuLateral extends StatelessWidget {
                     child: ListView.builder(
                       padding: EdgeInsets.zero,
                       itemCount: recientes.length,
-                      itemBuilder: (_, i) => _fila(
-                          recientes[i].title, () => alAbrir(recientes[i].id),
-                          activo: recientes[i].id == abierta.value),
+                      itemBuilder: (_, i) {
+                        final chat = recientes[i];
+                        return _fila(chat.title, () => alAbrir(chat.id),
+                            activo: chat.id == abierta.value,
+                            opciones: () => opcionesChat(context, chat, alEliminar: () => alEliminar(chat.id)));
+                      },
                     ),
                   ),
               if(kIsWeb)_fila('Descargar LILI',()=>descargaInicio(context),icono:Icons.download_rounded),

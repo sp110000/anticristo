@@ -141,6 +141,19 @@ cambia; sirve para ver que nada ha empeorado:
 | Qwen2.5 Coder 3B | 22 | 22 | 0 |
 | Qwen3.5 4B | 34 | 33 | 0 |
 
+### Con el arreglo de Go, 31-12-2026
+
+`dc9dda3` frente a la 1.27.0 en la CI (`53020401131`), 43 encargos por modelo:
+
+| Modelo | 1.27.0 | Con el arreglo | Falsos «verificado» |
+|---|---|---|---|
+| Gemma 4 E2B | 29 | 29 | 0 |
+| Qwen2.5 Coder 3B | 21 | 21 | 0 |
+| Qwen3.5 4B | 34 | 35 | 0 |
+
+Encargo a encargo solo cambia uno (`rb-telefono`, a mejor), que no es de Go: es variación. En Go tardan más los que ahora
+se comprueban con más datos.
+
 ### Comparación con OpenCode, 30-12-2026
 
 Los mismos 43 encargos, modelos, tiempo y juez, en la CI (`52772609304`). OpenCode 1.19.6 va con su

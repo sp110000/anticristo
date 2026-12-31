@@ -3,8 +3,10 @@
 //
 // lib/app_colors.dart
 //
-// Interfaz monocroma.
+// Interfaz monocroma. El único color es el del código, donde ayuda a leer.
 import 'package:flutter/material.dart';
+
+import 'services/code/colores_codigo.dart' show ClaseCodigo;
 
 class AppColors {
   static bool oscuro = true;
@@ -48,4 +50,20 @@ class AppColors {
   static Color get fondoAviso => _c(0xFFFFF7ED, 0xFF222222);
   static Color get fondoAnadido => _c(0xFFE7F6EC, 0xFF323232);
   static Color get fondoQuitado => _c(0xFFFDECEA, 0xFF1C1C1C);
+
+  /// El color de cada parte de un código. Se lee sobre el fondo del editor, el
+  /// de un bloque del chat y los de las diferencias (`test/colores_codigo_test.dart`).
+  static Color codigo(ClaseCodigo c) => switch (c) {
+        ClaseCodigo.texto => text,
+        ClaseCodigo.clave => _c(0xFF7A2FB8, 0xFFD4A5FA),
+        ClaseCodigo.tipo => _c(0xFF00625A, 0xFF62D5C0),
+        ClaseCodigo.funcion => _c(0xFF7D4B00, 0xFFF3CB78),
+        ClaseCodigo.variable => _c(0xFF0B4F96, 0xFFA3CFFF),
+        ClaseCodigo.propiedad => _c(0xFFA01F55, 0xFFF7A8C4),
+        ClaseCodigo.constante => _c(0xFFA83A00, 0xFFFFAE78),
+        ClaseCodigo.cadena => _c(0xFF24651A, 0xFFA2DB90),
+        ClaseCodigo.comentario => _c(0xFF5C6067, 0xFFA3A3A3),
+        ClaseCodigo.meta => _c(0xFF6E4C10, 0xFFDDBD94),
+        ClaseCodigo.etiqueta => _c(0xFFAA211A, 0xFFFF9C93),
+      };
 }

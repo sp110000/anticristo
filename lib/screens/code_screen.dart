@@ -258,15 +258,13 @@ class CodeScreenState extends State<CodeScreen> {
                             '${s.pendientes == 0 ? '' : ' · ${s.pendientes} sin guardar'}'),
                         onTap: () => Navigator.pop(ctx, s.id),
                         trailing: IconButton(
-                            tooltip: 'Borrar la sesión',
+                            tooltip: 'Eliminar la sesión',
                             icon: const Icon(Icons.delete_outline, size: 20),
                             onPressed: () async {
-                              if (s.pendientes > 0 &&
-                                  await _preguntar('¿Borrar la sesión?',
-                                          'Tiene ${s.pendientes} archivo(s) sin guardar y se perderán.', 'Borrar') !=
-                                      true) {
-                                return;
-                              }
+                              final si = await _preguntar('¿Eliminar «${s.titulo}»?',
+                                  '${s.pendientes > 0 ? 'Tiene ${s.pendientes} archivo(s) sin guardar y se perderán. ' : ''}'
+                                  'No se puede deshacer.', 'Eliminar');
+                              if (si != true) return;
                               await e.borrarSesion(s.id);
                               l.remove(s);
                               if (ctx.mounted) pintar(() {});
@@ -274,10 +272,15 @@ class CodeScreenState extends State<CodeScreen> {
                       ),
                   ]),
           ),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cerrar'))],
+          actions: [
+            if (_hayChat && e.repo != null)
+              TextButton(onPressed: () => Navigator.pop(ctx, ''), child: const Text('Eliminar el chat abierto')),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cerrar')),
+          ],
         ),
       ),
     );
+    if (id == '') return _eliminarChat();
     if (id == null || !mounted || e.bloqueado) return;
     final bien = await e.abrirSesion(id);
     if (!bien) return _decir('No se pudo abrir. La sesión sigue guardada.');
@@ -285,6 +288,17 @@ class CodeScreenState extends State<CodeScreen> {
       _tarea.text = e.borrador;
       setState(() => _panel = _Panel.agente);
     }
+  }
+
+  bool get _hayChat => e.mensajes.isNotEmpty || e.interrumpida != null;
+
+  Future<void> _eliminarChat() async {
+    final ok = await _preguntar('¿Eliminar este chat de Code?',
+        'Se borrará lo hablado, sin copia en Sesiones. Los archivos y los cambios se conservan. '
+        'No se puede deshacer.', 'Eliminar');
+    if (!mounted || ok != true || e.bloqueado) return;
+    _tarea.clear();
+    e.eliminarChat();
   }
 
   Widget _botonSesion(bool nueva, bool amplio) {
@@ -528,6 +542,9 @@ class CodeScreenState extends State<CodeScreen> {
                 if (e.repo == null || ancho >= 700) const Spacer(),
                 IconButton(tooltip: 'Sesiones', onPressed: e.bloqueado ? null : _sesiones,
                     icon: const Icon(Icons.history, size: 19)),
+                if (ancho >= 500 && e.repo != null)
+                  IconButton(tooltip: 'Eliminar chat', onPressed: e.bloqueado || !_hayChat ? null : _eliminarChat,
+                      icon: const IconoLili(Icons.delete_outline, size: 19)),
                 _botonSesion(true, ancho >= 840),
                 _botonSesion(false, ancho >= 840),
               ])),
@@ -558,6 +575,7 @@ class CodeScreenState extends State<CodeScreen> {
         MaterialPageRoute<void>(builder:(_)=>SinConexionScreen(estudio:e)))),
       ('Sesiones',e.bloqueado?null:_sesiones),
       ('Nueva sesión',e.bloqueado?null:()=>_sesion(true)),
+      ('Eliminar chat',e.bloqueado||!_hayChat?null:_eliminarChat),
       ('Cerrar sesión',e.bloqueado?null:()=>_sesion(false)),
     ];
     return PopupMenuButton<int>(tooltip:'Herramientas del proyecto',

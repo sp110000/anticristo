@@ -383,7 +383,7 @@ class _Trazo extends CustomPainter {
         c.drawArc(Rect.fromCircle(center: const Offset(12, 12), radius: 8), 0,
             5.5, false, p);
         linea([13, 7, 18, 7, 18, 2]);
-      case Icons.delete_outline_rounded:
+      case Icons.delete_outline || Icons.delete_outline_rounded:
         linea([5, 9, 6, 21, 18, 21, 19, 9]);
         linea([4, 6 - t, 20, 6 - t]);
         linea([10, 3 - t, 14, 3 - t]);

@@ -11,9 +11,11 @@ import '../icono_lili.dart';
 
 import '../../app_colors.dart';
 import '../../services/code/cambios.dart';
+import '../../services/code/colores_codigo.dart';
 import '../../services/code/estudio.dart';
 import '../../services/code/memory_repo.dart';
 import '../../services/code/parche.dart';
+import '../code_block.dart';
 
 class PanelCambios extends StatelessWidget {
   final Estudio estudio;
@@ -250,6 +252,9 @@ class PanelCambios extends StatelessWidget {
         ? const <Fragmento>[]
         : Parche.fragmentos(c.antes ?? '', despues);
     final movidos = Parche.movidos(c.antes ?? '', despues, fs);
+    final lengua = ColoresCodigo.deRuta(n);
+    final viejo = ColoresCodigo.porLineas(fs.isEmpty ? '' : c.antes ?? '', lengua);
+    final ahora = ColoresCodigo.porLineas(fs.isEmpty ? '' : despues, lengua);
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -305,14 +310,18 @@ class PanelCambios extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         for (var i = 0; i < fs.length; i++)
-          _fragmento(n, despues, fs[i], i, unico: nuevo, varios: fs.length > 1, movido: movidos[i]),
+          _fragmento(n, despues, fs[i], i, viejo: viejo, ahora: ahora, unico: nuevo, varios: fs.length > 1, movido: movidos[i]),
       ]),
     );
   }
 
   Widget _fragmento(String n, String despues, Fragmento f, int i,
-      {required bool unico, required bool varios, String? movido}) {
+      {required bool unico, required bool varios, String? movido,
+      required List<List<TramoCodigo>> viejo, required List<List<TramoCodigo>> ahora}) {
     final l = Parche.lineas(despues);
+    // Una línea que no cuadra con su texto se queda sin color, nunca mal cortada.
+    List<TramoCodigo>? color(List<List<TramoCodigo>> t, int k, String x) =>
+        k < t.length && (t[k].lastOrNull?.fin ?? 0) == x.length ? t[k] : null;
     final desde = f.inicioDespues, hasta = desde + f.anadidas.length;
     final tope = f.anadidas.length > 400 ? 400 : f.anadidas.length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -348,11 +357,11 @@ class PanelCambios extends StatelessWidget {
                               k < desde;
                               k++)
                             if (k >= 0 && k < l.length)
-                              _linea(' ', l[k], k + 1),
+                              _linea(' ', l[k], k + 1, color(ahora, k, l[k])),
                         for (final (j, x) in f.quitadas.indexed)
-                          _linea('−', x, f.inicioAntes + j + 1),
+                          _linea('−', x, f.inicioAntes + j + 1, color(viejo, f.inicioAntes + j, x)),
                         for (final (j, x) in f.anadidas.take(tope).indexed)
-                          _linea('+', x, desde + j + 1),
+                          _linea('+', x, desde + j + 1, color(ahora, desde + j, x)),
                         if (tope < f.anadidas.length)
                           _linea(' ',
                               '… ${f.anadidas.length - tope} líneas más: ábrelo en el editor'),
@@ -360,14 +369,15 @@ class PanelCambios extends StatelessWidget {
                           for (var k = hasta;
                               k < hasta + (varios ? 3 : 16);
                               k++)
-                            if (k < l.length) _linea(' ', l[k], k + 1),
+                            if (k < l.length) _linea(' ', l[k], k + 1, color(ahora, k, l[k])),
                       ]),
                 ),
               ))),
     ]);
   }
 
-  static Widget _linea(String signo, String t, [int? numero]) => Container(
+  static Widget _linea(String signo, String t,
+          [int? numero, List<TramoCodigo>? tramos]) => Container(
         decoration: BoxDecoration(
             color: switch (signo) {
           '+' => AppColors.fondoAnadido,
@@ -388,7 +398,10 @@ class PanelCambios extends StatelessWidget {
               child: Text(signo,
                   style: const TextStyle(
                       fontFamily: 'JetBrainsMono', fontSize: 15))),
-          Text(t.isEmpty ? ' ' : t,
+          Text.rich(
+              t.isEmpty || tramos == null
+                  ? TextSpan(text: t.isEmpty ? ' ' : t)
+                  : TextSpan(children: pintaCodigo(t, tramos)),
               softWrap: false,
               style: TextStyle(
                   color: signo == '−' ? AppColors.muted : AppColors.text,

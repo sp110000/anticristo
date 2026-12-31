@@ -99,9 +99,17 @@ class DatabaseService {
       _db.conversationsDao.updateConversation(drift.ConversationsCompanion(
           id: Value(id), cuadernoId: Value(cuaderno)));
 
-  Future<void> deleteConversation(String id) async {
-    await _db.conversationsDao.deleteConversation(id);
-  }
+  /// Borra la conversación, sus mensajes y su registro de respuestas, que guarda
+  /// una copia de lo hablado. También lo que dejaron ahí los chats borrados antes.
+  Future<void> deleteConversation(String id) => _db.transaction(() async {
+        final otros = _db.selectOnly(_db.messages)
+          ..addColumns([_db.messages.id])
+          ..where(_db.messages.conversationId.equals(id).not());
+        await (_db.delete(_db.auditLogs)
+              ..where((t) => t.messageId.isNotInQuery(otros)))
+            .go();
+        await _db.conversationsDao.deleteConversation(id);
+      });
 
   /// Elimina un documento y todos sus fragmentos asociados de la base de datos.
   Future<void> deleteDocument(String id) async {

@@ -385,6 +385,17 @@ class Estudio extends ChangeNotifier {
   void nuevaSesion() {
     if (bloqueado) return;
     unawaited(_archivar(copia: true));
+    _vaciaChat();
+  }
+
+  /// Elimina lo hablado, sin dejar copia en [sesiones]. El proyecto, sus archivos
+  /// y los cambios sin guardar siguen como están.
+  void eliminarChat() {
+    if (bloqueado) return;
+    _vaciaChat();
+  }
+
+  void _vaciaChat() {
     mensajes.clear();
     interrumpida = null;
     borrador = parcial = '';

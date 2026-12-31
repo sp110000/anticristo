@@ -39,3 +39,12 @@ flutter test
 
 Las conversaciones y la traza de cada respuesta (`AuditLogs`) se guardan sin cifrar en el
 dispositivo (`09`, F15). No salen de él ni se escriben en el registro.
+
+## Colores del código
+
+- `lib/services/code/colores_codigo.dart` dice qué es cada palabra (función, variable, tipo…) en cualquier lenguaje, sin
+  Flutter. Un lenguaje nuevo suele bastar con añadirlo a `_alias` o a `_sueltos`. Los colores están en `AppColors.codigo`.
+- `lib/widgets/code/lineas_codigo.dart` dibuja solo las líneas que se ven, encima del campo de texto, que va liso. No pongas
+  los colores dentro del campo: Flutter mide el archivo entero en cada pulsación, y en uno de 1.500 líneas pasaba de 0,14 s a
+  más de 1 s por tecla. El estilo tiene que decir también la separación entre letras, o lo dibujado no cae en su sitio.
+- Prueba: `test/colores_codigo_test.dart` (lenguajes, contraste, y que cada línea caiga sobre su texto).

@@ -20,6 +20,12 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ### Code
 - LILI Code no da por «verificado» un cambio si dejó sin resolver una de sus propias comprobaciones.
 - Los encargos en **Go** se comprueban igual que los de los demás lenguajes: también con datos que ninguna prueba miraba.
+- **El código se ve en colores:** funciones, variables, propiedades, tipos, textos, números y comentarios, en cualquier lenguaje y también en archivos largos. En el editor, en los cambios y en el código que escribe el chat.
+- Se puede eliminar el chat abierto sin perder los archivos ni los cambios.
+
+### Chats
+- **Eliminar un chat** desde el menú lateral, desde el propio chat o desde «Buscar chats». Siempre pregunta antes.
+- Al eliminarlo se borra también la copia que quedaba en el registro de respuestas, incluida la de los chats eliminados con versiones anteriores.
 
 ## [1.27.0] - 2026-12-31
 

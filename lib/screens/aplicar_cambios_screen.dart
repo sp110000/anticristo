@@ -9,9 +9,11 @@
 
 import 'package:flutter/material.dart';
 
+import '../widgets/code_block.dart';
 import '../widgets/movimiento.dart';
 
 import '../app_colors.dart';
+import '../services/code/colores_codigo.dart';
 import '../services/code/ficheros_proyecto.dart';
 import '../services/code/line_diff.dart';
 import '../services/code/proyectos.dart';
@@ -79,6 +81,9 @@ class AplicarCambiosScreen extends StatefulWidget {
 
 class _AplicarCambiosScreenState extends State<AplicarCambiosScreen> {
   List<DiffLine>? _diff;
+
+  /// Los colores de cada línea de [_diff].
+  List<List<TramoCodigo>> _colores = const [];
   bool _nuevo = false;
   String? _error;
   bool _escribiendo = false;
@@ -96,10 +101,28 @@ class _AplicarCambiosScreenState extends State<AplicarCambiosScreen> {
       setState(() {
         _nuevo = actual == null;
         _diff = LineDiff.calcular(actual ?? '', widget.propuesta);
+        _colores = _pinta(_diff!);
       });
     } catch (e) {
       setState(() => _error = '$e');
     }
+  }
+
+  /// Cada línea se lee dentro de su archivo entero: un comentario puede empezar antes.
+  List<List<TramoCodigo>> _pinta(List<DiffLine> d) {
+    final lengua = ColoresCodigo.deRuta(widget.ruta);
+    List<List<TramoCodigo>> lado(DiffOp fuera) => ColoresCodigo.porLineas(
+        [for (final l in d) if (l.op != fuera) l.texto].join('\n'), lengua);
+    final antes = lado(DiffOp.anadida), despues = lado(DiffOp.quitada);
+    var i = 0, j = 0;
+    return [
+      for (final l in d)
+        switch (l.op) {
+          DiffOp.quitada => antes[i++],
+          DiffOp.anadida => despues[j++],
+          DiffOp.igual => [antes[i++], despues[j++]].last,
+        }
+    ];
   }
 
   Future<void> _aplicar() async {
@@ -165,7 +188,7 @@ class _AplicarCambiosScreenState extends State<AplicarCambiosScreen> {
                       return Container(
                         color: fondo,
                         padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Text('$signo ${l.texto}',
+                        child: Text.rich(TextSpan(text: '$signo ', children: pintaCodigo(l.texto, _colores[i])),
                             style: const TextStyle(
                                 fontFamily: 'JetBrainsMono', fontSize: 13, height: 1.55)),
                       );

@@ -30,6 +30,7 @@ import '../services/uso_modelo.dart';
 import '../widgets/dialogo_internet.dart';
 import '../widgets/elegir_fuentes.dart';
 import '../widgets/message_bubble.dart';
+import '../widgets/opciones_chat.dart';
 class ChatScreen extends StatefulWidget {
   final String conversationId;
   final String inicial;
@@ -340,6 +341,11 @@ class _ChatScreenState extends State<ChatScreen> {
                   tooltip: 'Opciones del chat',
                   onSelected: (item) {
                     if (item == 'exportar') _showExportSheet();
+                    if (item == 'eliminar' && conv != null) {
+                      eliminarChat(context, conv).then((si) {
+                        if (si && context.mounted) Navigator.of(context).pop();
+                      });
+                    }
                     if (item == 'imagen') abrirImagenes(context);
                     if (item == 'code') {
                       Navigator.of(context).push(MaterialPageRoute<void>(
@@ -359,6 +365,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         child: const Text('Crear una imagen')),
                     PopupMenuItem(value: 'exportar', enabled: state.activeMessages.isNotEmpty,
                       child: const Text('Exportar conversación')),
+                    if (conv != null) const PopupMenuItem(value: 'eliminar', child: Text('Eliminar chat')),
                   ],
                   icon: const IconoLili(Icons.more_horiz),
                 ),

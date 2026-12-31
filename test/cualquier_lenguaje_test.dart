@@ -9,7 +9,7 @@ import 'package:lili/services/code/project_team.dart';
 import 'package:lili/services/code/repository.dart';
 import 'package:lili/services/code/tarea_code.dart';
 import 'package:lili/services/code/zip_proyecto.dart';
-import 'package:lili/widgets/code_block.dart';
+import 'package:lili/services/code/colores_codigo.dart';
 
 Uint8List b(String s) => Uint8List.fromList(utf8.encode(s));
 
@@ -68,7 +68,7 @@ void main() {
   test('colorea muchos lenguajes', () {
     for (final e in ['hs', 'lua', 'ex', 'jl', 'f90', 'pas', 'clj', 'scala', 'vue',
         'erl', 'nim', 'toml', 'm', 'asm', 'pl', 'vhdl', 'cs', 'kt', 'swift']) {
-      expect(lenguajeResaltado(e), isNotNull, reason: e);
+      expect(ColoresCodigo.lenguaje(e), isNotNull, reason: e);
     }
   });
 }
