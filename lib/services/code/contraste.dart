@@ -10,6 +10,7 @@
 // Un modelo pequeño acierta los casos pero falla en la forma: olvida imports,
 // no cierra el bloque o deja el último a medias. Por eso aquí se separan los
 // casos, se repone la cabecera y se descarta el que no se puede ejecutar.
+import 'hueco_go.dart';
 
 class Contraste {
   static const sistema =
@@ -118,7 +119,7 @@ class Contraste {
   /// Los datos de un caso, sin el nombre ni los espacios: dos casos con los
   /// mismos datos son el mismo.
   static String datos(String archivo, String ruta) {
-    final c = cuerpo(archivo, ruta);
+    final c = _lengua(ruta) == 'go' ? HuecoGo.datos(archivo) : cuerpo(archivo, ruta);
     final i = c.indexOf(RegExp(r'\b(?:assert|expect|equal|deepEqual)'));
     // Los espacios de dentro de un texto sí son datos.
     return (i < 0 ? c : c.substring(i)).replaceAllMapped(
@@ -290,7 +291,11 @@ class Contraste {
   }
 
   /// Iguales salvo espacios y tipo de comillas.
-  static bool mismoValor(String a, String b) {
+  static bool mismoValor(String a, String b, [String ruta = '']) {
+    if (ruta.endsWith('.go')) {
+      a = HuecoGo.llano(a);
+      b = HuecoGo.llano(b);
+    }
     String n(String s) => s.replaceAll(RegExp('[\\s"\'`]'), '');
     return n(a) == n(b);
   }
@@ -367,23 +372,25 @@ class Contraste {
   /// El mismo caso con otros datos: al revés, repetidos, vacíos, con espacios…
   static List<String> variantes(String archivo, String ruta,
       {Set<int> limites = const {}}) {
-    final h = huecoEsperado(archivo, ruta);
-    if (h == null) return const [];
-    final ini = _formas[_lengua(ruta)]!.$1.firstMatch(archivo)?.start ?? 0;
-    // El nombre de la prueba no es un dato.
-    final nombre = _lengua(ruta) == 'js' || _lengua(ruta) == 'dart'
-        ? archivo.indexOf(RegExp(r'''['"`]\s*,'''), ini) + 1
-        : archivo.indexOf('\n', ini);
-    // En Ruby lo esperado va delante, y lo demás detrás.
-    final detras = _lengua(ruta) == 'rb';
-    final t = detras ? h.$3 : h.$1;
-    final desde = detras ? 0 : nombre;
-    if (desde < 0 || desde > t.length) return const [];
     final out = <String>{};
+    for (final z in _datos(archivo, ruta)) {
+      // El nombre de la prueba no es un dato.
+      final desde = switch (_lengua(ruta)) {
+        'js' || 'dart' => archivo.indexOf(RegExp(r'''['"`]\s*,'''), z.desde) + 1,
+        'py' => archivo.indexOf('\n', z.desde),
+        _ => z.desde
+      };
+      if (desde < 0 || desde > z.t.length) continue;
+      _varia(z.t, desde, limites, (n) => out.add(z.con(n)), go: _lengua(ruta) == 'go');
+    }
+    return out.take(60 + limites.length * 4).toList();
+  }
+
+  static void _varia(
+      String t, int desde, Set<int> limites, void Function(String) saca,
+      {required bool go}) {
     void pon(int a, int b, String x) {
-      if (t.substring(a, b) == x) return;
-      final n = t.replaceRange(a, b, x);
-      out.add(detras ? '${h.$1}${h.$2}$n' : '$n${h.$2}${h.$3}');
+      if (t.substring(a, b) != x) saca(t.replaceRange(a, b, x));
     }
 
     for (final m in RegExp(r'''(['"])((?:(?!\1)[^\\\n]|\\.)*)\1''').allMatches(t, desde)) {
@@ -408,8 +415,13 @@ class Contraste {
         }
       }
     }
-    for (var i = t.indexOf('[', desde); i >= 0; i = t.indexOf('[', i + 1)) {
-      if (i > 0 && RegExp(r'[\w)\]]').hasMatch(t[i - 1])) continue;
+    // En Go los elementos de `[]int{1, 2}` van entre llaves.
+    final abre = RegExp(go ? r'(?<=\[\]\*?[\w.]+)\{' : r'\[');
+    for (final m in abre.allMatches(t, desde)) {
+      final i = m.start;
+      if (!go && i > 0 && RegExp(r'[\w)\]]').hasMatch(t[i - 1])) {
+        continue;
+      }
       final (fin, partes) = _elementos(t, i);
       if (fin < 0 || partes.isEmpty) continue;
       for (final n in [
@@ -417,7 +429,8 @@ class Contraste {
         partes.skip(1), partes.take(partes.length - 1), const <String>[],
         [...partes.skip(1), partes.first],
       ]) {
-        pon(i, fin + 1, '[${n.join(', ')}]');
+        final e = n.join(', ');
+        pon(i, fin + 1, go ? '{$e}' : '[$e]');
       }
     }
     for (final m in RegExp(r'(?<![\w.\u0027"-])\d+(?![\w.\u0027"-])').allMatches(t, desde)) {
@@ -431,25 +444,26 @@ class Contraste {
       pon(m.start, m.end,
           const {'true': 'false', 'false': 'true', 'True': 'False', 'False': 'True'}[m[0]]!);
     }
-    return out.take(60 + limites.length * 4).toList();
   }
 
   /// Los números que recibe cada función en un caso: su sitio («pagina#1»), su
   /// valor y el mismo caso con otros valores ahí.
   static List<({String sitio, String valor, List<String> otros})> numeros(
       String archivo, String ruta) {
-    final h = huecoEsperado(archivo, ruta);
-    if (h == null) return const [];
-    final lengua = _lengua(ruta);
-    final ini = _formas[lengua]!.$1.firstMatch(archivo)?.start ?? 0;
-    final detras = lengua == 'rb';
-    final t = detras ? h.$3 : h.$1;
     final out = <({String sitio, String valor, List<String> otros})>[];
+    for (final z in _datos(archivo, ruta)) {
+      _numeros(z.t, z.desde, z.con, out);
+    }
+    return out;
+  }
+
+  static void _numeros(String t, int desde, String Function(String) con,
+      List<({String sitio, String valor, List<String> otros})> out) {
     final pila = <({String abre, String nombre})>[];
     final cuentas = <int>[];
     String? comilla;
     final entero = RegExp(r'-?\d+(?![\w.])');
-    for (var i = detras ? 0 : ini; i < t.length; i++) {
+    for (var i = desde; i < t.length; i++) {
       final c = t[i];
       if (comilla != null) {
         if (c == r'\') {
@@ -473,7 +487,7 @@ class Contraste {
       } else if (pila.isNotEmpty &&
           pila.last.abre == '(' &&
           pila.last.nombre.isNotEmpty &&
-          !RegExp(r'^(?:test|it|expect|assert\w*|\w*[eE]qual\w*)$').hasMatch(pila.last.nombre) &&
+          !RegExp(r'^(?:test|it|expect|assert\w*|\w*[eE]qual\w*|Fatalf?|Errorf?)$').hasMatch(pila.last.nombre) &&
           (i == 0 || !RegExp(r'[\w.]').hasMatch(t[i - 1]))) {
         final m = entero.matchAsPrefix(t, i);
         final v = m == null ? null : int.tryParse(m[0]!);
@@ -483,16 +497,12 @@ class Contraste {
           valor: m[0]!,
           otros: [
             for (final n in {v + 1, v + 2, v - 1, v * 2, v * 10})
-              if (n != v)
-                detras
-                    ? '${h.$1}${h.$2}${t.replaceRange(m.start, m.end, '$n')}'
-                    : '${t.replaceRange(m.start, m.end, '$n')}${h.$2}${h.$3}'
+              if (n != v) con(t.replaceRange(m.start, m.end, '$n'))
           ]
         ));
         i = m.end - 1;
       }
     }
-    return out;
   }
 
   /// Dónde acaba la lista que empieza en [i] y sus elementos.
@@ -545,6 +555,14 @@ class Contraste {
               RegExp(r'Actual: (.+)').firstMatch(salida)?[1])
           ?.trim();
 
+  /// Ese valor, escrito como en el caso: dentro del paquete `x`, `x.Par{…}` es `Par{…}`.
+  static String comoCodigo(String v, String caso, String ruta) {
+    if (_lengua(ruta) != 'go') return v;
+    final p = RegExp(r'^package (\w+)', multiLine: true).firstMatch(caso)?[1];
+    return v.splitMapJoin(RegExp(r'"(?:[^"\\]|\\.)*"'),
+        onNonMatch: (t) => t.replaceAll(RegExp('(?<![\\w.])$p\\.'), ''));
+  }
+
   static final _forma = RegExp(
       r'SyntaxError|ReferenceError|NameError|LoadError|ImportError|'
       r'ModuleNotFoundError|IndentationError|NoMethodError|Sin aserciones|'
@@ -578,6 +596,12 @@ class Contraste {
   /// El [archivo] antes del valor esperado, ese valor y lo que sigue; `null` si el caso
   /// no tiene exactamente una afirmación de igualdad.
   static (String, String, String)? huecoEsperado(String archivo, String ruta) {
+    if (_lengua(ruta) == 'go') {
+      final g = HuecoGo.de(archivo);
+      return g == null
+          ? null
+          : (g.texto.substring(0, g.a), g.texto.substring(g.a, g.b), g.texto.substring(g.b));
+    }
     final forma = _afirma[_lengua(ruta)];
     if (forma == null) return null;
     final m = forma.$1.allMatches(archivo).toList();
@@ -622,6 +646,44 @@ class Contraste {
       archivo.substring(a, b).trim(),
       archivo.substring(b)
     );
+  }
+
+  /// El caso cambiado para que falle y la salida diga qué da el programa ([obtenido]);
+  /// `null` si no hay un valor esperado que cambiar.
+  static String? sonda(String archivo, String ruta) {
+    if (_lengua(ruta) == 'go') return HuecoGo.de(archivo)?.sonda;
+    final h = huecoEsperado(archivo, ruta);
+    return h == null ? null : '${h.$1}"\u00a7"${h.$3}';
+  }
+
+  /// Los trozos del caso donde hay datos, y cómo queda el caso al cambiar uno.
+  static List<({String t, int desde, String Function(String) con})> _datos(
+      String archivo, String ruta) {
+    final lengua = _lengua(ruta);
+    if (lengua == 'go') {
+      final g = HuecoGo.de(archivo);
+      return [
+        for (final (a, b) in g?.zonas ?? const <(int, int)>[])
+          (
+            t: g!.texto.substring(0, b),
+            desde: a,
+            con: (n) => '$n${g.texto.substring(b)}'
+          )
+      ];
+    }
+    final h = huecoEsperado(archivo, ruta);
+    if (h == null) return const [];
+    // En Ruby lo esperado va delante, y lo demás detrás.
+    if (lengua == 'rb') {
+      return [(t: h.$3, desde: 0, con: (n) => '${h.$1}${h.$2}$n')];
+    }
+    return [
+      (
+        t: h.$1,
+        desde: _formas[lengua]!.$1.firstMatch(archivo)?.start ?? 0,
+        con: (n) => '$n${h.$2}${h.$3}'
+      )
+    ];
   }
 
   static final _firma = RegExp(

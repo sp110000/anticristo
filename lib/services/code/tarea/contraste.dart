@@ -247,7 +247,7 @@ mixin _Contraste on _Archivos {
           casosDescartados++;
           e.caso = corregido;
           r = (passed: true, output: '');
-        } else if (v == null || !Contraste.mismoValor(v, h.$2)) {
+        } else if (v == null || !Contraste.mismoValor(v, h.$2, _rutaCasos)) {
           // Dos cuentas a ciegas que no coinciden: el caso no es de fiar.
           _pegas.add(e.caso!);
           if (v != null) _pegas.add('${h.$1}$v${h.$3}');
@@ -382,8 +382,7 @@ mixin _Contraste on _Archivos {
         ...Contraste.casos('```\n$suite\n```', _rutaCasos, suite)
       }) {
         for (final v in Contraste.variantes(s, _rutaCasos)) {
-          final h = Contraste.huecoEsperado(v, _rutaCasos)!;
-          final c = '${h.$1}"\u00a7"${h.$3}';
+          final c = Contraste.sonda(v, _rutaCasos)!;
           if (stopped() || !vistos.add(Contraste.datos(c, _rutaCasos))) continue;
           final o = _errores[(codigo, v)] ??= (await _probarCaso(base, todas.first, '', c)).output;
           if (Contraste.obtenido(o) != null || Contraste.daError(_objetivo, o)!) continue;
@@ -539,7 +538,7 @@ mixin _Contraste on _Archivos {
           cuentas++;
           final h = Contraste.huecoEsperado(lleno, _rutaCasos)!;
           final valor = await _calcular(lleno, h);
-          if (valor == null || !Contraste.mismoValor(valor, h.$2)) {
+          if (valor == null || !Contraste.mismoValor(valor, h.$2, _rutaCasos)) {
             if (valor != null) _pegas.add('${h.$1}$valor${h.$3}');
             continue;
           }
@@ -551,9 +550,8 @@ mixin _Contraste on _Archivos {
         // Un dato con el que solo uno de los dos da el error que pide el encargo.
         for (final v in intentos > 0 ? const <String>[] : porVer) {
           if (stopped() || _sinTiempo) return m;
-          final h = Contraste.huecoEsperado(v, _rutaCasos);
-          if (h == null) continue;
-          final c = '${h.$1}"\u00a7"${h.$3}';
+          final c = Contraste.sonda(v, _rutaCasos);
+          if (c == null) continue;
           final a = _errores[(_files.contents(n), v)] ??= (await _probarCaso(base, todas.first, '', c)).output;
           final suyo = Contraste.daError(_objetivo, a);
           if (suyo == null) break;
@@ -590,7 +588,7 @@ mixin _Contraste on _Archivos {
           final lleno = _llenos[(_files.contents(n), v)] ??= await _llenar(todas.first, base, v) ?? '';
           if (lleno.isEmpty) continue;
           final h = Contraste.huecoEsperado(lleno, _rutaCasos)!;
-          (Contraste.mismoValor(h.$2, antes) ? iguales : cambian).add(lleno);
+          (Contraste.mismoValor(h.$2, antes, _rutaCasos) ? iguales : cambian).add(lleno);
         }
         var intentos = 0, acierta = false;
         for (final lleno in cambian.isEmpty ? iguales : cambian) {
@@ -599,7 +597,7 @@ mixin _Contraste on _Archivos {
           intentos++;
           final h = Contraste.huecoEsperado(lleno, _rutaCasos)!;
           final valor = await _calcular(lleno, h);
-          if (valor == null || !Contraste.mismoValor(valor, h.$2)) {
+          if (valor == null || !Contraste.mismoValor(valor, h.$2, _rutaCasos)) {
             if (valor != null) _pegas.add('${h.$1}$valor${h.$3}');
             continue;
           }
@@ -657,10 +655,10 @@ mixin _Contraste on _Archivos {
   Future<String?> _llenar(_Exigencia e, Map<String, String> base, String caso) async {
     final h = Contraste.huecoEsperado(caso, _rutaCasos);
     if (h == null) return null;
-    final r = await _probarCaso(base, e, '', '${h.$1}"\u00a7"${h.$3}');
+    final r = await _probarCaso(base, e, '', Contraste.sonda(caso, _rutaCasos)!);
     final v = Contraste.obtenido(r.output);
     if (r.passed || v == null) return null;
-    final lleno = '${h.$1}$v${h.$3}';
+    final lleno = '${h.$1}${Contraste.comoCodigo(v, caso, _rutaCasos)}${h.$3}';
     return (await _probarCaso(base, e, '', lleno)).passed ? lleno : null;
   }
 
@@ -697,7 +695,7 @@ mixin _Contraste on _Archivos {
     if (Contraste.malEscrito(r.output) || h == null) return null;
     final v = await _calcular(c, h);
     if (v == null || stopped()) return null;
-    if (Contraste.mismoValor(v, h.$2)) {
+    if (Contraste.mismoValor(v, h.$2, _rutaCasos)) {
       if (Contraste.otraForma(r.output)) return null;
       e.caso = c;
       return r.output;

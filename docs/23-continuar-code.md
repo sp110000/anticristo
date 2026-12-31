@@ -22,7 +22,7 @@ Versión 1.27.0; estado del plan en
 | Ejemplo de la persona convertido en prueba | `ejemplo_persona.dart` |
 | Conversación en la terminal | `lib/services/code/consola/`, `bin/lili_code.dart` |
 | Guardar en el proyecto, común a app y terminal | `guardado.dart`, `copia_guardada.dart` |
-| Pruebas de contraste escritas desde el encargo | `lib/services/code/contraste.dart` |
+| Pruebas de contraste escritas desde el encargo | `lib/services/code/contraste.dart` (el valor que espera una de Go, `hueco_go.dart`) |
 | Cambios mecánicos para saber qué comprueba cada prueba | `lib/services/code/mutantes.dart` |
 | Leer acciones del modelo y cortar bucles | `lib/services/code/accion_modelo.dart` |
 | Colocar código parcial en su archivo | `lib/services/code/injerto.dart` |
@@ -123,8 +123,12 @@ El falso (`go-intervalos`, Qwen2.5) sale de la comprobación, que es igual en la
 encargo y dio por demostrado el resto. **Corregido**: la prueba buena se descartó porque el modelo no supo
 arreglar el código sin romper otra. Ahora un caso solo se descarta si una prueba del proyecto usa los mismos datos y espera
 otra cosa; si no, la exigencia queda sin demostrar hasta que se cumpla. En los 248 encargos de las pasadas `52905011496`
-de los que se conserva el registro, ese descarte solo se dio en el falso. En Go los cambios mecánicos que ninguna prueba nota siguen sin mirarse a fondo:
-sus pruebas no tienen un valor esperado que se pueda aislar.
+de los que se conserva el registro, ese descarte solo se dio en el falso.
+
+**Go se comprueba como los demás** (`hueco_go.dart`): sus pruebas son un `if` que acaba en `t.Fatal`, y no se sabía
+qué valor esperaban. Por eso no se recalculaba ninguno ni se miraban los cambios que ninguna prueba nota: con
+`n > 10` donde el encargo pide «desde 10» salía «verificado». Las pruebas con tablas y las que comparan más de una
+cosa siguen sin poder leerse.
 
 ### Comparación con OpenCode, 30-12-2026
 
