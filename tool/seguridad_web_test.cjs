@@ -47,7 +47,7 @@ const archivos = {
       throw new Error(`no aparece ${re}. En pantalla:\n${(await texto()).slice(0, 3000)}`);
     };
     const tocar = async (re) => {
-      const l = p.getByRole('button', { name: re }).or(p.getByText(re)).first();
+      const l = p.getByRole('button', { name: re }).or(p.getByRole('menuitem', { name: re })).or(p.getByText(re)).first();
       await l.waitFor({ state: 'attached' });
       // Mientras se abre un proyecto los botones están desactivados.
       for (let i = 0; i < 120 && await l.getAttribute('aria-disabled') === 'true'; i++) {
@@ -58,10 +58,13 @@ const archivos = {
       await p.waitForTimeout(600);
     };
 
-    await tocar(/^(?:LILI )?Code/);
+    await tocar(/^Seleccionar proyecto/);
     const selector = p.waitForEvent('filechooser');
     await tocar(/ZIP/);
     await (await selector).setFiles(path.join(dir, 'p.zip'));
+    // Está en el menú de herramientas del proyecto cuando no cabe en la barra.
+    await esperar(/Herramientas del proyecto|Revisar la seguridad/);
+    if (!/Revisar la seguridad/.test(await texto())) await tocar(/Herramientas del proyecto/);
     await tocar(/Revisar la seguridad/);
     await esperar(/Conviene mirar 4 sitios/);
     for (const re of [/shell concatenando[^]*?confirmado/, /eval\(\) ejecuta[^]*?confirmado/,

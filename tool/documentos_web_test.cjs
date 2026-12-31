@@ -63,6 +63,12 @@ const casos = [
       const conEtiqueta = p.locator(`flt-semantics[aria-label*="${n}"]`).last();
       await conEtiqueta.or(fila).last().click({ force: true });
       await p.waitForTimeout(1200);
+      // El PDF se abre por su página; el texto leído está detrás de un botón.
+      if (n.endsWith('.pdf')) {
+        await esperar(new RegExp('Página 1 de ' + n.replace('.', '\\.')), 'la página de ' + n);
+        await p.getByRole('button', { name: 'Leer texto' }).click();
+        await p.waitForTimeout(800);
+      }
       const t = (await texto()).replaceAll(n, '');
       assert.match(t, re, `el contenido de ${n} no se ve`);
       console.log('abierto ' + n);

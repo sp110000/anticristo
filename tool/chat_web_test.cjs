@@ -29,7 +29,7 @@ async function comprobar(motor) {
       }
     };
     await abrir();
-    await esperar(/Qué quieres hacer/);
+    await esperar(/Pregunta lo que quieras/);
     const boton = page.getByRole('button', {name:/Enviar mensaje/}).first();
     await boton.waitFor({timeout:15000});
     await page.getByRole('textbox').first().click();

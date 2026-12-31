@@ -55,7 +55,7 @@ with zipfile.ZipFile(sys.argv[1],'w',allowZip64=True) as z:
       await p.waitForTimeout(600);
     };
 
-    await tocar(/^(?:LILI )?Code/);
+    await tocar(/^Seleccionar proyecto/);
     const selector = p.waitForEvent('filechooser');
     await tocar(/ZIP/);
 
