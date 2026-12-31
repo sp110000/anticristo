@@ -38,6 +38,7 @@ Guía para Claude Code al trabajar en el repositorio **LILI** (`sp110000/intelli
   - `docs/26-enlace-y-servidor.md` · usar el modelo de otro equipo (**apagado**): cómo probarlo y qué falta
   - `docs/28-seguridad.md` · revisión de seguridad: cómo se demuestra y se arregla un fallo
   - `docs/30-plan-code.md` · **plan de LILI Code** frente a Codex y OpenCode: problemas, orden y cómo se cierra cada uno
+  - `docs/33-rendimiento.md` · **qué va en Dart y qué en nativo**, con medidas y fases
   - `docs/17-plan-dropgguf.md` · **léelo primero**: análisis de acoplamiento, defectos verificados de la ruta web, diseño de interfaces y plan por fases de la transición a dropGGUF
 
 ## Pruebas
@@ -83,7 +84,7 @@ Guía para Claude Code al trabajar en el repositorio **LILI** (`sp110000/intelli
     es el código: es la resolución de dependencias. Ejecuta
     `flutter pub get` (con el lock versionado se corrige solo) y, si hace falta,
     `dart run build_runner build --delete-conflicting-outputs`.
-- Cualquier cambio de esquema exige incrementar `schemaVersion` y añadir un bloque `onUpgrade` (esquema actual: **v3**; prueba la migración con una base real, como `test/migracion_v3_test.dart`).
+- Cualquier cambio de esquema exige incrementar `schemaVersion` y añadir un bloque `onUpgrade` (esquema actual: **v4**; prueba la migración con una base real, como `test/migracion/`).
 
 ### Convenciones (ver `docs/11-development-rules.md`)
 - Comentarios y UI en **español**; `Logger` por clase (no `print`).

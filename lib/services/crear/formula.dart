@@ -175,15 +175,17 @@ class Ref extends Nodo {
 class Rango extends Nodo {
   final Ref a, b;
   const Rango(this.a, this.b);
-  Iterable<Object?> valores(Lector celda) sync* {
+  List<Object?> valores(Lector celda) {
+    final r = <Object?>[];
     // «A1:ZZ999999» se puede escribir, pero la hoja no llega tan lejos.
     final f1 = math.min(math.max(a.fila, b.fila), maxFilasHoja - 1);
     final c1 = math.min(math.max(a.columna, b.columna), maxColumnasHoja - 1);
     for (var f = math.min(a.fila, b.fila); f <= f1; f++) {
       for (var c = math.min(a.columna, b.columna); c <= c1; c++) {
-        yield celda(f, c);
+        r.add(celda(f, c));
       }
     }
+    return r;
   }
 
   @override
@@ -300,13 +302,12 @@ class Funcion extends Nodo {
   static bool Function(Object?) _criterio(Object? c) {
     final m = RegExp(r'^(<=|>=|<>|<|>|=)?(.*)$', dotAll: true)
         .firstMatch(textoDe(c))!;
-    final contra = m[2]!;
+    final contra = Fijo(leerNumero(m[2]!)?.valor ?? m[2]!);
+    final op = m[1] ?? '=';
     return (v) =>
         v != null &&
         v is! ErrorHoja &&
-        Cuenta(m[1] ?? '=', Fijo(v), Fijo(leerNumero(contra)?.valor ?? contra))
-                .valor((_, __) => null) ==
-            true;
+        Cuenta(op, Fijo(v), contra).valor((_, __) => null) == true;
   }
 
   @override
@@ -327,11 +328,11 @@ class Funcion extends Nodo {
         final r = args.firstOrNull;
         if (r is! Rango || args.length < 2) return ErrorHoja.valor;
         final cumple = _criterio(uno(1));
-        final donde = r.valores(celda).toList();
+        final donde = r.valores(celda);
         if (nombre == 'COUNTIF') return donde.where(cumple).length.toDouble();
         final q = args.length > 2 ? args[2] : r;
         if (q is! Rango) return ErrorHoja.valor;
-        final suma = q.valores(celda).toList();
+        final suma = q.valores(celda);
         var t = 0.0;
         for (var i = 0; i < donde.length && i < suma.length; i++) {
           if (!cumple(donde[i])) continue;

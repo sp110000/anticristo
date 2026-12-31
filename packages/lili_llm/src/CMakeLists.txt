@@ -179,7 +179,7 @@ foreach(f chat chat-peg-parser chat-auto-parser-generator chat-auto-parser-helpe
   list(APPEND _charla llama.cpp/common/${f}.cpp)
 endforeach()
 add_library(lili_llm SHARED "lili_llm.cpp" "candidatos.cpp" "reparto.cpp"
-  "conversacion.cpp" "apoyo_common.cpp"
+  "conversacion.cpp" "apoyo_common.cpp" "huella.cpp"
   llama.cpp/common/fit.cpp llama.cpp/common/log.cpp llama.cpp/common/json.cpp
   ${_charla} ${LLAMA_CHAT_PARSERS_SOURCES})
 target_include_directories(lili_llm PRIVATE llama.cpp/common llama.cpp/vendor)

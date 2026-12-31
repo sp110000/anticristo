@@ -57,6 +57,12 @@ github.com/ggml-org desapareciera, el motor se sigue compilando con lo que hay a
 - Restaurar trocea el prompt de otra forma y el redondeo puede cambiar un token
   casi empatado: el texto no siempre es idéntico al de una lectura desde cero.
 
+## Suma de un archivo (ABI 11)
+
+`vllm_sha256_file` (`src/huella.cpp`) usa las instrucciones SHA del procesador (x86 y
+ARMv8) y, antes de fiarse de ellas, compara su resultado con el de C++ corriente. En Dart,
+`sha256Nativo` de `lib/huella.dart`. Prueba: `test/huella_test.dart` con `LILI_LLM_LIB`.
+
 ## Varias respuestas a la vez (ABI 9)
 
 `vllm_generate_many` (`src/candidatos.cpp`) da varias respuestas al mismo prompt en un solo

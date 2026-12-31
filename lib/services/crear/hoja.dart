@@ -313,7 +313,8 @@ ${GramaticaCode.pienso}
   // ─────────────────────────────── Cálculo ───────────────────────────────
 
   final _nodos = <int, Nodo?>{};
-  final _valores = <int, Object?>{};
+  static const _sinLeer = Object();
+  late final _valores = List<Object?>.filled(filas * columnas, _sinLeer);
   final _enCurso = <int>{};
   var _hondo = 0;
 
@@ -328,11 +329,14 @@ ${GramaticaCode.pienso}
   Object? valor(int f, int c) {
     if (f < 0 || c < 0) return ErrorHoja.ref;
     if (f >= filas || c >= columnas) return null;
+    // Lo que no es fórmula también se guarda: una suma acumulada vuelve a leer
+    // la columna entera en cada fila.
+    final k = f * columnas + c;
+    final ya = _valores[k];
+    if (!identical(ya, _sinLeer)) return ya;
     final t = celdas[f][c];
-    if (t.isEmpty) return null;
-    if (!t.startsWith('=')) return leerNumero(t)?.valor ?? t;
-    final k = f * maxColumnasHoja + c;
-    if (_valores.containsKey(k)) return _valores[k];
+    if (t.isEmpty) return _valores[k] = null;
+    if (!t.startsWith('=')) return _valores[k] = leerNumero(t)?.valor ?? t;
     final n = nodo(f, c);
     if (n == null) return _valores[k] = ErrorHoja.formula;
     // Una cadena larguísima de celdas agotaría la pila.

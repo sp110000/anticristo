@@ -8,7 +8,7 @@
 - **Backend:** SQLite nativo (`NativeDatabase`, `sqlite3_flutter_libs`).
 - **Búsqueda de texto completo:** FTS5.
 - **Fichero:** `lili.db` (`vierordt_v2.db` hasta la 1.26.0; se le cambia el nombre al abrir) en `getApplicationDocumentsDirectory()` (`database.dart:79-85`).
-- **Versión de esquema:** `schemaVersion = 3` (`onCreate` + `onUpgrade`).
+- **Versión de esquema:** `schemaVersion = 4` (`onCreate` + `onUpgrade`).
 
 ## Tablas
 
@@ -53,7 +53,7 @@ Definidas en `tables.dart`. Todas usan `id` de tipo `TEXT` como clave primaria (
 | content | TEXT | texto del fragmento, tal como se leyó |
 | searchText | TEXT | claves de búsqueda en cualquier alfabeto (v3, `documentos/claves.dart`) |
 | chunkIndex | INTEGER | |
-| embedding | TEXT | **vector serializado como JSON** |
+| vector | BLOB? | vector: sus números de 32 bits seguidos (v4, `vector_math.dart`); nulo si no se ha calculado |
 | categoria | TEXT? | `tratamiento` / `diagnostico` / `protocolo` / `general` |
 | metadata | TEXT? | JSON (p. ej. `{"section": ...}`) |
 
@@ -116,7 +116,7 @@ no rompen el `MATCH` (**F18**). Si FTS5 falla, `searchFts` devuelve una lista va
 
 ## Embeddings y similitud
 
-Los vectores se guardan como JSON en `KnowledgeChunks.embedding` y se cargan en
+Los vectores se guardan en binario en `KnowledgeChunks.vector` y se cargan en
 memoria (`documentos/indice_vectores.dart`) para compararlos con la pregunta. Ver
 `docs/04-rag-pipeline.md`.
 
@@ -124,10 +124,12 @@ memoria (`documentos/indice_vectores.dart`) para compararlos con la pregunta. Ve
 
 **v2 → v3** (`database.dart`): solo añade columnas y tablas, calcula `search_text`
 de los fragmentos que ya había y rehace el índice FTS5 con `unicode61`. Probada con
-una base creada por la 1.9.0 (`test/migracion_v3_test.dart`): se conservan
+una base creada por la 1.9.0 (`test/migracion/v2_test.dart`): se conservan
 conversaciones, documentos, fragmentos y vectores.
 
 - El fichero de base de datos es `lili.db` (el nombre no cambia con el esquema).
+- **v3 → v4**: los vectores pasan de texto JSON (`embedding`) a binario (`vector`), en una
+  sola transacción. Probada con una base creada por la 1.26.1 (`test/migracion/v3_test.dart`).
 - Cualquier cambio de esquema futuro exige incrementar `schemaVersion` y añadir el
   bloque `onUpgrade` correspondiente.
 

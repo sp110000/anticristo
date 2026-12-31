@@ -69,6 +69,23 @@ class KnowledgeDao extends DatabaseAccessor<AppDatabase>
   Future<List<KnowledgeChunkEntry>> getAllChunks() =>
       select(knowledgeChunks).get();
 
+  /// Solo lo que necesita el índice por significado: sin los textos, que con
+  /// miles de fragmentos ocupan mucho más.
+  Future<List<(String, String, Uint8List)>> vectores() =>
+      (selectOnly(knowledgeChunks)
+            ..addColumns([
+              knowledgeChunks.id,
+              knowledgeChunks.documentId,
+              knowledgeChunks.vector
+            ])
+            ..where(knowledgeChunks.vector.isNotNull()))
+          .map((f) => (
+                f.read(knowledgeChunks.id)!,
+                f.read(knowledgeChunks.documentId)!,
+                f.read(knowledgeChunks.vector)!
+              ))
+          .get();
+
   /// Realiza una búsqueda de texto completo usando el índice FTS5.
   /// Retorna los IDs (UUID) de los chunks más relevantes, ordenados por rank.
   ///

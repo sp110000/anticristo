@@ -51,7 +51,9 @@ class KnowledgeChunks extends Table {
   TextColumn get documentName => text()();
   TextColumn get content => text()();
   IntColumn get chunkIndex => integer()();
-  TextColumn get embedding => text()(); // Stored as JSON string
+  /// Vector del fragmento (v4): sus números de 32 bits seguidos. Nulo si aún no
+  /// se ha calculado.
+  BlobColumn get vector => blob().nullable()();
   TextColumn get categoria => text().nullable()();
   TextColumn get metadata =>
       text().nullable()(); // Almacenará el JSON como texto

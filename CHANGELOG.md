@@ -7,6 +7,11 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+- Comprobar un modelo recién descargado es unas diez veces más rápido y ya no se hace en el hilo de la pantalla.
+- Documentos: la búsqueda por significado abre y compara antes, y los vectores ocupan cinco veces menos. La base se convierte sola al abrir la app.
+- Hojas de cálculo: las hojas largas con sumas acumuladas se calculan más de diez veces antes.
+- La firma bajo Ajustes es ahora «Hecho con ☕ por @sp110000», con la misma taza.
+
 ## [1.26.1] - 2026-12-31
 
 - La web está en **https://lili.historiasclinicas.net/**. La app busca ahí las novedades del catálogo de modelos.

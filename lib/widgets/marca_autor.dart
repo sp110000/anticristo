@@ -3,40 +3,38 @@
 //
 // lib/widgets/marca_autor.dart
 //
-// «Desarrollado por Dr. Santiago Polo» con una taza de café animada (la misma
-// marca que en historiasclinicas.net). Va bajo «Ajustes».
+// «Hecho con [taza de café animada] por @sp110000», como firman los proyectos en
+// GitHub. Va bajo «Ajustes»; la titularidad, en el aviso legal.
 
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 class MarcaAutor extends StatelessWidget {
-  const MarcaAutor({super.key, required this.color, this.fontSize = 13});
+  const MarcaAutor({super.key, required this.color, this.fontSize = 12});
 
   final Color color;
   final double fontSize;
 
   @override
   Widget build(BuildContext context) {
+    final letra = TextStyle(
+        fontFamily: 'JetBrainsMono', fontSize: fontSize, color: color);
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Flexible(
-            child: Text(
-              'Desarrollado por Dr. Santiago Polo',
-              style: TextStyle(
-                fontSize: fontSize,
-                fontStyle: FontStyle.italic,
-                fontWeight: FontWeight.w500,
-                color: color,
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-          TazaCafe(color: color),
-        ],
+      child: Semantics(
+        label: 'Hecho con café por @sp110000',
+        excludeSemantics: true,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Text('Hecho con', style: letra),
+            const SizedBox(width: 7),
+            TazaCafe(color: color),
+            const SizedBox(width: 5),
+            Text('por @sp110000', style: letra),
+          ]),
+        ),
       ),
     );
   }

@@ -13,6 +13,21 @@ void main() {
       salida == null ? null : File('$salida/$n').writeAsBytesSync(b);
 
   Hoja h(List<List<String>> f) => Hoja('x', f);
+
+  test('una hoja larga con sumas acumuladas y condiciones no se atasca', () {
+    final reloj = Stopwatch()..start();
+    final hoja = h([
+      ['a', 'b', 'c'],
+      for (var i = 2; i <= 2000; i++) ['$i', '=SUMA(A\$2:A$i)', '=CONTAR.SI(A\$2:A\$2000; "<$i")']
+    ]);
+    for (var f = 1; f < 2000; f++) {
+      expect(hoja.valor(f, 1), (f + 1) * (f + 2) / 2 - 1);
+      expect(hoja.valor(f, 2), f - 1.0);
+    }
+    // Antes tardaba diez veces más; el margen es para equipos lentos.
+    expect(reloj.elapsedMilliseconds, lessThan(20000));
+    printOnFailure('${reloj.elapsedMilliseconds} ms');
+  });
   String ve(String formula, [List<List<String>> datos = const []]) => h([
         [formula],
         ...datos

@@ -8,7 +8,7 @@ import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 
-const int expectedAbiVersion = 10;
+const int expectedAbiVersion = 11;
 
 final class VllmParams extends Struct {
   @Int32()
@@ -48,6 +48,10 @@ class VllmBindings {
   VllmBindings(DynamicLibrary lib)
       : abiVersion = lib.lookupFunction<Int32 Function(), int Function()>(
             'vllm_abi_version'),
+        sha256File = lib.lookupFunction<
+            Int32 Function(Pointer<Utf8>, Int32, Pointer<Utf8>),
+            int Function(
+                Pointer<Utf8>, int, Pointer<Utf8>)>('vllm_sha256_file'),
         llamaBuild = lib.lookupFunction<Pointer<Utf8> Function(),
             Pointer<Utf8> Function()>('vllm_llama_build'),
         gpuInfo = lib.lookupFunction<Pointer<Utf8> Function(),
@@ -223,6 +227,7 @@ class VllmBindings {
   final int Function(Pointer<Void>) embedDim;
   final int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Float>, int) embed;
   final void Function(Pointer<Void>) embedFree;
+  final int Function(Pointer<Utf8>, int, Pointer<Utf8>) sha256File;
   final Pointer<Void> Function(
       Pointer<Utf8>, Pointer<Utf8>, int, Pointer<Utf8>, int) visionLoad;
   final int Function(Pointer<Void>, Pointer<Uint8>, int, Pointer<Utf8>, int,

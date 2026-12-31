@@ -23,7 +23,7 @@
 extern "C" {
 #endif
 
-#define VLLM_ABI_VERSION 10
+#define VLLM_ABI_VERSION 11
 
 typedef struct vllm_model vllm_model;
 
@@ -62,6 +62,11 @@ VLLM_API const char *vllm_gpu_info(void);
 // Versión de la ABI de este fichero y de llama.cpp con la que se compiló.
 VLLM_API int32_t vllm_abi_version(void);
 VLLM_API const char *vllm_llama_build(void);
+
+// SHA-256 de un archivo (ABI 11), en hexadecimal: `out` tiene sitio para 65 bytes.
+// Con `simple`, sin las instrucciones del procesador (para comparar). 0, o -1 si no
+// se pudo leer. No toca ningún modelo.
+VLLM_API int32_t vllm_sha256_file(const char *path, int32_t simple, char *out);
 
 // Carga un GGUF. Devuelve NULL si falla y escribe el motivo en err.
 VLLM_API vllm_model *vllm_load(const char *path, vllm_params params,

@@ -14,9 +14,11 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
+import 'package:lili_llm/huella.dart';
 import 'package:logging/logging.dart';
 
 // Los tipos de resultado/error de descarga viven en el almacén web-safe
@@ -194,10 +196,12 @@ class ModelDownloader {
     return DownloadStatus.completed;
   }
 
-  Future<String> _sha256OfFile(File file) async {
-    final digest = await sha256.bind(file.openRead()).first;
-    return digest.toString();
-  }
+  /// En otro hilo: son gigas, y la pantalla se quedaría a tirones.
+  static Future<String> _sha256OfFile(File file) async =>
+      await sha256Nativo(file.path) ?? await _sha256Dart(file.path);
+
+  static Future<String> _sha256Dart(String ruta) => Isolate.run(() async =>
+      (await sha256.bind(File(ruta).openRead()).first).toString());
 
   int? _totalFromContentRange(String? header) {
     // Formato: "bytes 200-1023/1024"

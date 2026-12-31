@@ -25,6 +25,7 @@ import 'embedding/embedder_factory.dart';
 import 'embedding/embedding_model.dart';
 import 'catalog/catalog_persistence.dart';
 import 'documentos/indice_vectores.dart';
+import 'vector_math.dart';
 
 /// Servicio encargado de la Recuperación Aumentada por Generación (RAG).
 ///
@@ -131,8 +132,8 @@ class RagService {
     final ya = _indice;
     if (ya != null) return ya;
     final nuevo = IndiceVectores(_embedder.dimension);
-    for (final c in await DatabaseService.instance.getAllChunks()) {
-      nuevo.poner(c.id, c.documentId, c.embedding);
+    for (final (id, documento, v) in await DatabaseService.instance.vectores()) {
+      nuevo.poner(id, documento, vectorDeBytes(v));
     }
     return _indice = nuevo;
   }

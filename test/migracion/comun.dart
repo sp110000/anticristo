@@ -1,26 +1,35 @@
 // Copyright (c) 2026 Santiago Polo Ballesteros. Todos los derechos reservados.
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 //
-// Migración v2 → v3 sobre una base REAL: `esquema_v2.sqlite` la creó el
-// código publicado de la 1.9.0 (una conversación, su traza y un documento con
-// tres fragmentos). Se abre con el código actual, como al actualizar la app.
+// Migración sobre bases REALES: `esquema_v2.sqlite` la creó el código publicado de
+// la 1.9.0 (una conversación, su traza y un documento con tres fragmentos) y
+// `esquema_v3.sqlite`, el de la 1.26.1 al abrir la anterior. Se abren con el código
+// actual, como al actualizar la app.
 
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lili/services/database/database.dart';
 import 'package:lili/services/database_service.dart';
+import 'package:lili/services/vector_math.dart';
 
-void main() {
+/// En un archivo por versión: la app solo abre una base por proceso.
+void desde(int version) {
   late Directory tmp;
+  final antes = <String, String>{}; // los vectores tal como estaban
   final s = DatabaseService.instance;
 
   setUpAll(() async {
-    tmp = await Directory.systemTemp.createTemp('mig_v3_');
+    tmp = await Directory.systemTemp.createTemp('mig_');
     final f =
-        await File('test/fixtures/esquema_v2.sqlite').copy('${tmp.path}/v2.db');
-    await s.initialize(base: AppDatabase(NativeDatabase(f)));
+        await File('test/fixtures/esquema_v$version.sqlite').copy('${tmp.path}/v2.db');
+    await s.initialize(base: AppDatabase(NativeDatabase(f, setup: (d) {
+      for (final x in d.select('SELECT id, embedding FROM knowledge_chunks')) {
+        antes[x['id'] as String] = x['embedding'] as String;
+      }
+    })));
   });
   tearDownAll(() async {
     await s.db.close();
@@ -29,7 +38,7 @@ void main() {
 
   test('conserva conversaciones, trazas, documentos y vectores', () async {
     final v = await s.db.customSelect('PRAGMA user_version').getSingle();
-    expect(v.read<int>('user_version'), 3);
+    expect(v.read<int>('user_version'), 4);
     final c = (await s.getConversations()).single;
     expect(c.title, 'Mi charla');
     final m = (await s.getMessages(c.id)).single;
@@ -38,6 +47,12 @@ void main() {
     expect((await s.getDocuments()).single.name, 'manual_faro.pdf');
     final ch = await s.getAllChunks();
     expect(ch.map((e) => e.embedding.length), [384, 384, 384]);
+    // Los mismos números que había en el texto JSON.
+    for (final c in ch) {
+      expect(c.embedding, Float32List.fromList(vectorDeJson(antes[c.id]!)!));
+    }
+    final ligeros = await s.vectores();
+    expect(ligeros.map((x) => x.$1).toSet(), {'v2-0', 'v2-1', 'v2-2'});
   });
 
   test('lo que ya había se encuentra en cualquier idioma', () async {

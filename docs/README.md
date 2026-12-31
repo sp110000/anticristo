@@ -37,6 +37,7 @@
 | 29 | [Mudanza del dominio](29-mudanza-dominio.md) | De las direcciones anteriores a `lili.` |
 | 30 | [Plan de Code](30-plan-code.md) | LILI Code frente a Codex y OpenCode: problemas, orden y cómo se cierra cada uno |
 | 31 | [Imágenes](31-imagenes.md) | Crear y retocar imágenes en el equipo: modelo elegido, motor, medidas y lo que falta |
+| 33 | [Rendimiento](33-rendimiento.md) | Qué va en Dart y qué en nativo, medidas y fases |
 
 Ver también [`../CLAUDE.md`](../CLAUDE.md) para la guía de comportamiento de Claude Code en este repositorio.
 

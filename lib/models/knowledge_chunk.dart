@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import '../services/database_exports.dart' as drift;
 import '../services/documentos/claves.dart';
+import '../services/vector_math.dart';
 
 class KnowledgeChunk {
   final String id;
@@ -61,7 +62,7 @@ class KnowledgeChunk {
         documentName: entry.documentName,
         content: entry.content,
         chunkIndex: entry.chunkIndex,
-        embedding: List<double>.from(jsonDecode(entry.embedding)),
+        embedding: entry.vector == null ? const [] : vectorDeBytes(entry.vector!),
         categoria: entry.categoria,
         metadata: entry.metadata == null ? null : jsonDecode(entry.metadata!),
       );
@@ -73,7 +74,7 @@ class KnowledgeChunk {
         documentName: Value(documentName),
         content: Value(content),
         chunkIndex: Value(chunkIndex),
-        embedding: Value(jsonEncode(embedding)),
+        vector: Value(embedding.isEmpty ? null : bytesDeVector(embedding)),
         categoria: Value(categoria),
         metadata: Value(metadata == null ? null : jsonEncode(metadata)),
         searchText: Value(textoDeBusqueda(documentName, content,

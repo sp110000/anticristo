@@ -4,6 +4,7 @@
 import 'package:drift/drift.dart';
 
 import '../documentos/claves.dart';
+import '../vector_math.dart';
 import 'connection/connection.dart';
 import 'tables.dart';
 import 'daos.dart';
@@ -36,7 +37,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -64,8 +65,33 @@ class AppDatabase extends _$AppDatabase {
               'SELECT rowid, search_text FROM knowledge_chunks;',
             );
           }
+          if (from < 4) await transaction(() => _vectoresEnBinario(m));
         },
       );
+
+  /// v3 -> v4: los vectores se guardaban como texto JSON, cinco veces más grandes
+  /// y mil veces más lentos de leer. De una vez: si se corta, no cambia nada.
+  Future<void> _vectoresEnBinario(Migrator m) async {
+    await m.addColumn(knowledgeChunks, knowledgeChunks.vector);
+    var ultimo = 0;
+    while (true) {
+      final filas = await customSelect(
+              'SELECT rowid AS r, embedding AS e FROM knowledge_chunks '
+              'WHERE rowid > ? ORDER BY rowid LIMIT 500',
+              variables: [Variable.withInt(ultimo)])
+          .get();
+      if (filas.isEmpty) break;
+      for (final f in filas) {
+        final v = vectorDeJson(f.read<String>('e'));
+        if (v == null) continue; // se recalcula al abrir la búsqueda
+        await customStatement(
+            'UPDATE knowledge_chunks SET vector = ? WHERE rowid = ?',
+            [bytesDeVector(v), f.read<int>('r')]);
+      }
+      ultimo = filas.last.read<int>('r');
+    }
+    await customStatement('ALTER TABLE knowledge_chunks DROP COLUMN embedding;');
+  }
 
   /// Calcula `search_text` de los fragmentos que ya había, por tandas: con
   /// miles de ellos no caben todos en la memoria de un móvil.

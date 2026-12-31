@@ -62,10 +62,6 @@ class DatabaseService {
   // Mantiene la instancia de la DB de Drift para tests si es necesario.
   drift.AppDatabase get db => _db;
 
-  /// Similitud de coseno para la rama semántica (embeddings ONNX).
-  /// Delega en `VectorMath` (Dart puro).
-  static double cosineSimilarity(List<double> a, List<double> b) =>
-      VectorMath.cosineSimilarity(a, b);
 
   // ─── Conversations ─────────────────────────────────────
   Future<List<Conversation>> getConversations() async {
@@ -416,11 +412,15 @@ class DatabaseService {
     return entries.map(KnowledgeChunk.fromDriftEntry).toList();
   }
 
+  /// Id, documento y vector de los fragmentos que ya lo tienen.
+  Future<List<(String, String, Uint8List)>> vectores() =>
+      _db.knowledgeDao.vectores();
+
   /// Actualiza el embedding de un chunk específico
   Future<void> updateChunkEmbedding(
       String chunkId, List<double> embedding) async {
     await (_db.update(_db.knowledgeChunks)..where((t) => t.id.equals(chunkId)))
         .write(drift.KnowledgeChunksCompanion(
-            embedding: Value(jsonEncode(embedding))));
+            vector: Value(bytesDeVector(embedding))));
   }
 }

@@ -1095,12 +1095,11 @@ class $KnowledgeChunksTable extends KnowledgeChunks
   late final GeneratedColumn<int> chunkIndex = GeneratedColumn<int>(
       'chunk_index', aliasedName, false,
       type: DriftSqlType.int, requiredDuringInsert: true);
-  static const VerificationMeta _embeddingMeta =
-      const VerificationMeta('embedding');
+  static const VerificationMeta _vectorMeta = const VerificationMeta('vector');
   @override
-  late final GeneratedColumn<String> embedding = GeneratedColumn<String>(
-      'embedding', aliasedName, false,
-      type: DriftSqlType.string, requiredDuringInsert: true);
+  late final GeneratedColumn<Uint8List> vector = GeneratedColumn<Uint8List>(
+      'vector', aliasedName, true,
+      type: DriftSqlType.blob, requiredDuringInsert: false);
   static const VerificationMeta _categoriaMeta =
       const VerificationMeta('categoria');
   @override
@@ -1128,7 +1127,7 @@ class $KnowledgeChunksTable extends KnowledgeChunks
         documentName,
         content,
         chunkIndex,
-        embedding,
+        vector,
         categoria,
         metadata,
         searchText
@@ -1179,11 +1178,9 @@ class $KnowledgeChunksTable extends KnowledgeChunks
     } else if (isInserting) {
       context.missing(_chunkIndexMeta);
     }
-    if (data.containsKey('embedding')) {
-      context.handle(_embeddingMeta,
-          embedding.isAcceptableOrUnknown(data['embedding']!, _embeddingMeta));
-    } else if (isInserting) {
-      context.missing(_embeddingMeta);
+    if (data.containsKey('vector')) {
+      context.handle(_vectorMeta,
+          vector.isAcceptableOrUnknown(data['vector']!, _vectorMeta));
     }
     if (data.containsKey('categoria')) {
       context.handle(_categoriaMeta,
@@ -1218,8 +1215,8 @@ class $KnowledgeChunksTable extends KnowledgeChunks
           .read(DriftSqlType.string, data['${effectivePrefix}content'])!,
       chunkIndex: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}chunk_index'])!,
-      embedding: attachedDatabase.typeMapping
-          .read(DriftSqlType.string, data['${effectivePrefix}embedding'])!,
+      vector: attachedDatabase.typeMapping
+          .read(DriftSqlType.blob, data['${effectivePrefix}vector']),
       categoria: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}categoria']),
       metadata: attachedDatabase.typeMapping
@@ -1242,7 +1239,10 @@ class KnowledgeChunkEntry extends DataClass
   final String documentName;
   final String content;
   final int chunkIndex;
-  final String embedding;
+
+  /// Vector del fragmento (v4): sus números de 32 bits seguidos. Nulo si aún no
+  /// se ha calculado.
+  final Uint8List? vector;
   final String? categoria;
   final String? metadata;
 
@@ -1255,7 +1255,7 @@ class KnowledgeChunkEntry extends DataClass
       required this.documentName,
       required this.content,
       required this.chunkIndex,
-      required this.embedding,
+      this.vector,
       this.categoria,
       this.metadata,
       required this.searchText});
@@ -1267,7 +1267,9 @@ class KnowledgeChunkEntry extends DataClass
     map['document_name'] = Variable<String>(documentName);
     map['content'] = Variable<String>(content);
     map['chunk_index'] = Variable<int>(chunkIndex);
-    map['embedding'] = Variable<String>(embedding);
+    if (!nullToAbsent || vector != null) {
+      map['vector'] = Variable<Uint8List>(vector);
+    }
     if (!nullToAbsent || categoria != null) {
       map['categoria'] = Variable<String>(categoria);
     }
@@ -1285,7 +1287,8 @@ class KnowledgeChunkEntry extends DataClass
       documentName: Value(documentName),
       content: Value(content),
       chunkIndex: Value(chunkIndex),
-      embedding: Value(embedding),
+      vector:
+          vector == null && nullToAbsent ? const Value.absent() : Value(vector),
       categoria: categoria == null && nullToAbsent
           ? const Value.absent()
           : Value(categoria),
@@ -1305,7 +1308,7 @@ class KnowledgeChunkEntry extends DataClass
       documentName: serializer.fromJson<String>(json['documentName']),
       content: serializer.fromJson<String>(json['content']),
       chunkIndex: serializer.fromJson<int>(json['chunkIndex']),
-      embedding: serializer.fromJson<String>(json['embedding']),
+      vector: serializer.fromJson<Uint8List?>(json['vector']),
       categoria: serializer.fromJson<String?>(json['categoria']),
       metadata: serializer.fromJson<String?>(json['metadata']),
       searchText: serializer.fromJson<String>(json['searchText']),
@@ -1320,7 +1323,7 @@ class KnowledgeChunkEntry extends DataClass
       'documentName': serializer.toJson<String>(documentName),
       'content': serializer.toJson<String>(content),
       'chunkIndex': serializer.toJson<int>(chunkIndex),
-      'embedding': serializer.toJson<String>(embedding),
+      'vector': serializer.toJson<Uint8List?>(vector),
       'categoria': serializer.toJson<String?>(categoria),
       'metadata': serializer.toJson<String?>(metadata),
       'searchText': serializer.toJson<String>(searchText),
@@ -1333,7 +1336,7 @@ class KnowledgeChunkEntry extends DataClass
           String? documentName,
           String? content,
           int? chunkIndex,
-          String? embedding,
+          Value<Uint8List?> vector = const Value.absent(),
           Value<String?> categoria = const Value.absent(),
           Value<String?> metadata = const Value.absent(),
           String? searchText}) =>
@@ -1343,7 +1346,7 @@ class KnowledgeChunkEntry extends DataClass
         documentName: documentName ?? this.documentName,
         content: content ?? this.content,
         chunkIndex: chunkIndex ?? this.chunkIndex,
-        embedding: embedding ?? this.embedding,
+        vector: vector.present ? vector.value : this.vector,
         categoria: categoria.present ? categoria.value : this.categoria,
         metadata: metadata.present ? metadata.value : this.metadata,
         searchText: searchText ?? this.searchText,
@@ -1359,7 +1362,7 @@ class KnowledgeChunkEntry extends DataClass
       content: data.content.present ? data.content.value : this.content,
       chunkIndex:
           data.chunkIndex.present ? data.chunkIndex.value : this.chunkIndex,
-      embedding: data.embedding.present ? data.embedding.value : this.embedding,
+      vector: data.vector.present ? data.vector.value : this.vector,
       categoria: data.categoria.present ? data.categoria.value : this.categoria,
       metadata: data.metadata.present ? data.metadata.value : this.metadata,
       searchText:
@@ -1375,7 +1378,7 @@ class KnowledgeChunkEntry extends DataClass
           ..write('documentName: $documentName, ')
           ..write('content: $content, ')
           ..write('chunkIndex: $chunkIndex, ')
-          ..write('embedding: $embedding, ')
+          ..write('vector: $vector, ')
           ..write('categoria: $categoria, ')
           ..write('metadata: $metadata, ')
           ..write('searchText: $searchText')
@@ -1384,8 +1387,16 @@ class KnowledgeChunkEntry extends DataClass
   }
 
   @override
-  int get hashCode => Object.hash(id, documentId, documentName, content,
-      chunkIndex, embedding, categoria, metadata, searchText);
+  int get hashCode => Object.hash(
+      id,
+      documentId,
+      documentName,
+      content,
+      chunkIndex,
+      $driftBlobEquality.hash(vector),
+      categoria,
+      metadata,
+      searchText);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1395,7 +1406,7 @@ class KnowledgeChunkEntry extends DataClass
           other.documentName == this.documentName &&
           other.content == this.content &&
           other.chunkIndex == this.chunkIndex &&
-          other.embedding == this.embedding &&
+          $driftBlobEquality.equals(other.vector, this.vector) &&
           other.categoria == this.categoria &&
           other.metadata == this.metadata &&
           other.searchText == this.searchText);
@@ -1407,7 +1418,7 @@ class KnowledgeChunksCompanion extends UpdateCompanion<KnowledgeChunkEntry> {
   final Value<String> documentName;
   final Value<String> content;
   final Value<int> chunkIndex;
-  final Value<String> embedding;
+  final Value<Uint8List?> vector;
   final Value<String?> categoria;
   final Value<String?> metadata;
   final Value<String> searchText;
@@ -1418,7 +1429,7 @@ class KnowledgeChunksCompanion extends UpdateCompanion<KnowledgeChunkEntry> {
     this.documentName = const Value.absent(),
     this.content = const Value.absent(),
     this.chunkIndex = const Value.absent(),
-    this.embedding = const Value.absent(),
+    this.vector = const Value.absent(),
     this.categoria = const Value.absent(),
     this.metadata = const Value.absent(),
     this.searchText = const Value.absent(),
@@ -1430,7 +1441,7 @@ class KnowledgeChunksCompanion extends UpdateCompanion<KnowledgeChunkEntry> {
     required String documentName,
     required String content,
     required int chunkIndex,
-    required String embedding,
+    this.vector = const Value.absent(),
     this.categoria = const Value.absent(),
     this.metadata = const Value.absent(),
     this.searchText = const Value.absent(),
@@ -1439,15 +1450,14 @@ class KnowledgeChunksCompanion extends UpdateCompanion<KnowledgeChunkEntry> {
         documentId = Value(documentId),
         documentName = Value(documentName),
         content = Value(content),
-        chunkIndex = Value(chunkIndex),
-        embedding = Value(embedding);
+        chunkIndex = Value(chunkIndex);
   static Insertable<KnowledgeChunkEntry> custom({
     Expression<String>? id,
     Expression<String>? documentId,
     Expression<String>? documentName,
     Expression<String>? content,
     Expression<int>? chunkIndex,
-    Expression<String>? embedding,
+    Expression<Uint8List>? vector,
     Expression<String>? categoria,
     Expression<String>? metadata,
     Expression<String>? searchText,
@@ -1459,7 +1469,7 @@ class KnowledgeChunksCompanion extends UpdateCompanion<KnowledgeChunkEntry> {
       if (documentName != null) 'document_name': documentName,
       if (content != null) 'content': content,
       if (chunkIndex != null) 'chunk_index': chunkIndex,
-      if (embedding != null) 'embedding': embedding,
+      if (vector != null) 'vector': vector,
       if (categoria != null) 'categoria': categoria,
       if (metadata != null) 'metadata': metadata,
       if (searchText != null) 'search_text': searchText,
@@ -1473,7 +1483,7 @@ class KnowledgeChunksCompanion extends UpdateCompanion<KnowledgeChunkEntry> {
       Value<String>? documentName,
       Value<String>? content,
       Value<int>? chunkIndex,
-      Value<String>? embedding,
+      Value<Uint8List?>? vector,
       Value<String?>? categoria,
       Value<String?>? metadata,
       Value<String>? searchText,
@@ -1484,7 +1494,7 @@ class KnowledgeChunksCompanion extends UpdateCompanion<KnowledgeChunkEntry> {
       documentName: documentName ?? this.documentName,
       content: content ?? this.content,
       chunkIndex: chunkIndex ?? this.chunkIndex,
-      embedding: embedding ?? this.embedding,
+      vector: vector ?? this.vector,
       categoria: categoria ?? this.categoria,
       metadata: metadata ?? this.metadata,
       searchText: searchText ?? this.searchText,
@@ -1510,8 +1520,8 @@ class KnowledgeChunksCompanion extends UpdateCompanion<KnowledgeChunkEntry> {
     if (chunkIndex.present) {
       map['chunk_index'] = Variable<int>(chunkIndex.value);
     }
-    if (embedding.present) {
-      map['embedding'] = Variable<String>(embedding.value);
+    if (vector.present) {
+      map['vector'] = Variable<Uint8List>(vector.value);
     }
     if (categoria.present) {
       map['categoria'] = Variable<String>(categoria.value);
@@ -1536,7 +1546,7 @@ class KnowledgeChunksCompanion extends UpdateCompanion<KnowledgeChunkEntry> {
           ..write('documentName: $documentName, ')
           ..write('content: $content, ')
           ..write('chunkIndex: $chunkIndex, ')
-          ..write('embedding: $embedding, ')
+          ..write('vector: $vector, ')
           ..write('categoria: $categoria, ')
           ..write('metadata: $metadata, ')
           ..write('searchText: $searchText, ')
@@ -3490,7 +3500,7 @@ typedef $$KnowledgeChunksTableCreateCompanionBuilder = KnowledgeChunksCompanion
   required String documentName,
   required String content,
   required int chunkIndex,
-  required String embedding,
+  Value<Uint8List?> vector,
   Value<String?> categoria,
   Value<String?> metadata,
   Value<String> searchText,
@@ -3503,7 +3513,7 @@ typedef $$KnowledgeChunksTableUpdateCompanionBuilder = KnowledgeChunksCompanion
   Value<String> documentName,
   Value<String> content,
   Value<int> chunkIndex,
-  Value<String> embedding,
+  Value<Uint8List?> vector,
   Value<String?> categoria,
   Value<String?> metadata,
   Value<String> searchText,
@@ -3552,8 +3562,8 @@ class $$KnowledgeChunksTableFilterComposer
   ColumnFilters<int> get chunkIndex => $composableBuilder(
       column: $table.chunkIndex, builder: (column) => ColumnFilters(column));
 
-  ColumnFilters<String> get embedding => $composableBuilder(
-      column: $table.embedding, builder: (column) => ColumnFilters(column));
+  ColumnFilters<Uint8List> get vector => $composableBuilder(
+      column: $table.vector, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get categoria => $composableBuilder(
       column: $table.categoria, builder: (column) => ColumnFilters(column));
@@ -3607,8 +3617,8 @@ class $$KnowledgeChunksTableOrderingComposer
   ColumnOrderings<int> get chunkIndex => $composableBuilder(
       column: $table.chunkIndex, builder: (column) => ColumnOrderings(column));
 
-  ColumnOrderings<String> get embedding => $composableBuilder(
-      column: $table.embedding, builder: (column) => ColumnOrderings(column));
+  ColumnOrderings<Uint8List> get vector => $composableBuilder(
+      column: $table.vector, builder: (column) => ColumnOrderings(column));
 
   ColumnOrderings<String> get categoria => $composableBuilder(
       column: $table.categoria, builder: (column) => ColumnOrderings(column));
@@ -3661,8 +3671,8 @@ class $$KnowledgeChunksTableAnnotationComposer
   GeneratedColumn<int> get chunkIndex => $composableBuilder(
       column: $table.chunkIndex, builder: (column) => column);
 
-  GeneratedColumn<String> get embedding =>
-      $composableBuilder(column: $table.embedding, builder: (column) => column);
+  GeneratedColumn<Uint8List> get vector =>
+      $composableBuilder(column: $table.vector, builder: (column) => column);
 
   GeneratedColumn<String> get categoria =>
       $composableBuilder(column: $table.categoria, builder: (column) => column);
@@ -3723,7 +3733,7 @@ class $$KnowledgeChunksTableTableManager extends RootTableManager<
             Value<String> documentName = const Value.absent(),
             Value<String> content = const Value.absent(),
             Value<int> chunkIndex = const Value.absent(),
-            Value<String> embedding = const Value.absent(),
+            Value<Uint8List?> vector = const Value.absent(),
             Value<String?> categoria = const Value.absent(),
             Value<String?> metadata = const Value.absent(),
             Value<String> searchText = const Value.absent(),
@@ -3735,7 +3745,7 @@ class $$KnowledgeChunksTableTableManager extends RootTableManager<
             documentName: documentName,
             content: content,
             chunkIndex: chunkIndex,
-            embedding: embedding,
+            vector: vector,
             categoria: categoria,
             metadata: metadata,
             searchText: searchText,
@@ -3747,7 +3757,7 @@ class $$KnowledgeChunksTableTableManager extends RootTableManager<
             required String documentName,
             required String content,
             required int chunkIndex,
-            required String embedding,
+            Value<Uint8List?> vector = const Value.absent(),
             Value<String?> categoria = const Value.absent(),
             Value<String?> metadata = const Value.absent(),
             Value<String> searchText = const Value.absent(),
@@ -3759,7 +3769,7 @@ class $$KnowledgeChunksTableTableManager extends RootTableManager<
             documentName: documentName,
             content: content,
             chunkIndex: chunkIndex,
-            embedding: embedding,
+            vector: vector,
             categoria: categoria,
             metadata: metadata,
             searchText: searchText,
