@@ -5,7 +5,8 @@ import 'package:flutter/material.dart';
 /// Trazos de Lili en cuadrícula de 24 unidades. Conserva la semántica de Icon.
 class IconoLili extends Icon {
   const IconoLili(super.icon,
-      {super.key, super.size, super.color, super.semanticLabel});
+      {super.key, super.size, super.color, super.semanticLabel, this.animarEntrada = false});
+  final bool animarEntrada;
   @override
   Widget build(BuildContext context) {
     final tema = IconTheme.of(context);
@@ -16,7 +17,7 @@ class IconoLili extends Icon {
         label: semanticLabel,
         child: SizedBox.square(
             dimension: lado,
-            child: _Gesto(icon!,
+            child: _Gesto(icon!, animarEntrada,
                 tinta.withValues(alpha: tinta.a * (tema.opacity ?? 1)))));
   }
 }
@@ -24,7 +25,8 @@ class IconoLili extends Icon {
 class _Gesto extends StatefulWidget {
   final IconData tipo;
   final Color tinta;
-  const _Gesto(this.tipo, this.tinta);
+  final bool animarEntrada;
+  const _Gesto(this.tipo, this.animarEntrada, this.tinta);
   @override
   State<_Gesto> createState() => _GestoState();
 }
@@ -32,6 +34,16 @@ class _Gesto extends StatefulWidget {
 class _GestoState extends State<_Gesto> with SingleTickerProviderStateMixin {
   late final pulso = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 460));
+  @override
+  void initState() {
+    super.initState();
+    if (widget.animarEntrada) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) mover();
+      });
+    }
+  }
+
   void mover() {
     if (!MediaQuery.disableAnimationsOf(context)) pulso.forward(from: 0);
   }
@@ -395,10 +407,6 @@ class _Trazo extends CustomPainter {
         girar(.3);
         linea([8, 12, 16, 12]);
         linea([12, 8, 12, 16]);
-      case Icons.face_outlined:
-        aro(12, 12, 9.5);
-        linea([10, 10, 10, 13 - 2 * t]);
-        linea([14, 10, 14, 13 - 2 * t]);
       case Icons.mic_none:
         caja(9, 2, 6, 13, 3);
         c.drawArc(const Rect.fromLTWH(5, 4, 14, 14), 0, math.pi, false, p);

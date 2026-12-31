@@ -8,6 +8,7 @@
 //   700–960  vista dividida con separador ajustable
 //   <700      Proyecto · Editor · Agente · Cambios
 
+import '../widgets/logo_intelligence.dart';
 import 'dart:convert';
 import 'dart:typed_data' show BytesBuilder;
 
@@ -413,7 +414,8 @@ class CodeScreenState extends State<CodeScreen> {
           final ancho = box.maxWidth;
           return Scaffold(
             appBar: AppBar(
-              toolbarHeight:46,
+              leading: botonMenu(context),
+              toolbarHeight:48,
               shape: Border(bottom: BorderSide(color:AppColors.line)),
               title: e.repo!=null && ancho>=960 ? InkWell(
                 onTap:()=>setState(()=>_centroVe=_Panel.proyecto),

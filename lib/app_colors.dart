@@ -3,7 +3,7 @@
 //
 // lib/app_colors.dart
 //
-// Interfaz monocroma. Solo la cabeza del robot usa el color de marca.
+// Interfaz monocroma.
 import 'package:flutter/material.dart';
 
 class AppColors {
@@ -15,7 +15,7 @@ class AppColors {
   // ── Fijos en los dos temas ────────────────────────────────────────────────
   static const black = Color(0xFF000000);
   static const white = Color(0xFFFFFFFF);
-  static const robot = Color(0xFFFF6A13);
+  static const robot = white;
   // Nombres conservados por compatibilidad con los widgets anteriores.
   static const orange = Color(0xFFE5E5E5);
   static const onOrange = black;

@@ -38,14 +38,12 @@ class _KnowledgeScreenState extends State<KnowledgeScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
 
+    final gesto = state.isImportingDocument ? EstadoCara.pensando : EstadoCara.espera;
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        title: Row(children: [
-          LogoIntelligence(size: 36, estado: state.isImportingDocument
-              ? EstadoCara.pensando : EstadoCara.espera),
-
-        ]),
+        leading: botonMenu(context, estado: gesto) ??
+            Center(child: LogoIntelligence(size: 36, estado: gesto)),
         actions: [
           IconButton(tooltip: 'Añadir', icon: const IconoLili(Icons.note_add_outlined),
             onPressed: state.isImportingDocument ? null : () => _elegirImportacion(state)),

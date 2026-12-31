@@ -13,6 +13,20 @@ import 'package:flutter/material.dart';
 
 import '../app_colors.dart';
 
+/// Se obtiene el Scaffold exterior antes de crear el de cada sección.
+Widget? botonMenu(BuildContext context, {EstadoCara estado = EstadoCara.espera}) {
+  final marco = Scaffold.maybeOf(context);
+  if (marco == null || !marco.hasDrawer) return null;
+  return IconButton(
+    tooltip: 'Abrir menú',
+    onPressed: () {
+      FocusManager.instance.primaryFocus?.unfocus();
+      marco.openDrawer();
+    },
+    icon: ExcludeSemantics(child: LogoIntelligence(size: 34, estado: estado)),
+  );
+}
+
 enum EstadoCara {
   /// Parpadea y mueve la mirada.
   espera,
@@ -376,14 +390,14 @@ class PintorCara extends CustomPainter {
     final p = pose.value;
     canvas.save();
     canvas.scale(size.width / ancho, size.height / alto);
-    final naranja = Paint()..color = AppColors.robot;
+    final tinta = Paint()..color = AppColors.robot;
     final pantalla = RRect.fromLTRBR(
         36, 36, ancho - 36, alto - 36, const Radius.circular(62));
     if (marco) {
       canvas
         ..drawRRect(
             RRect.fromLTRBR(0, 0, ancho, alto, const Radius.circular(98)),
-            naranja)
+            tinta)
         ..drawRRect(pantalla, Paint()..color = AppColors.sidebar);
     }
     canvas.clipRRect(pantalla);
@@ -411,7 +425,7 @@ class PintorCara extends CustomPainter {
             RRect.fromRectAndRadius(
                 Rect.fromCenter(center: Offset.zero, width: an, height: al),
                 Radius.circular(math.min(an, al) / 2)),
-            naranja)
+            tinta)
         ..restore();
     }
 
@@ -426,7 +440,7 @@ class PintorCara extends CustomPainter {
       }
       canvas.drawOval(
           Rect.fromCenter(center: Offset(x, 251), width: 59, height: p.ojos * (x > 0 ? 1 - .87 * p.guino : 1)),
-          naranja);
+          tinta);
     }
 
     // Boca: barra que se abre, o sonrisa.
@@ -456,7 +470,7 @@ class PintorCara extends CustomPainter {
       for (var i = 0; i < 3; i++) {
         final v = 0.5 + 0.5 * math.sin(p.fase * 5 - i * 1.6);
         canvas.drawCircle(Offset((i - 1) * 28.0, z > 1.2 ? 344 : 352),
-            (3 + 6 * v) * p.puntos, naranja);
+            (3 + 6 * v) * p.puntos, tinta);
       }
     }
     canvas.restore();

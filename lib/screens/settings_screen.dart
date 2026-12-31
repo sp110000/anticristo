@@ -34,9 +34,9 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bg,
-      appBar: AppBar(title: const Row(children: [
-        LogoIntelligence(size: 36),
-      ])),
+      appBar: AppBar(
+        leading: botonMenu(context) ?? const Center(child: LogoIntelligence(size: 36)),
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Center(child: ConstrainedBox(

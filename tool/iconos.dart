@@ -21,7 +21,7 @@ Future<Uint8List> dibujar(int lado, double parte, {Color? fondo}) async {
   }
   final an = lado * parte, al = an * PintorCara.proporcion;
   c.translate((lado - an) / 2, (lado - al) / 2);
-  PintorCara(ValueNotifier(PoseCara.de(EstadoCara.espera, 0))).paint(c, Size(an, al));
+  if (parte > 0) PintorCara(ValueNotifier(PoseCara.de(EstadoCara.espera, 0))).paint(c, Size(an, al));
   final img = await g.endRecording().toImage(lado, lado);
   return (await img.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
 }
@@ -32,20 +32,33 @@ void main() => testWidgets('iconos', (t) => t.runAsync(() async {
         f.writeAsBytesSync(await dibujar(lado, parte, fondo: fondo));
       }
 
-      const blanco = Color(0xFFFFFFFF);
+      const fondoOscuro = Color(0xFF111111);
       // Web
-      await guardar('web/favicon.png', 48, 1);
+      await guardar('web/favicon.png', 48, 0.9, fondoOscuro);
       for (final n in [192, 512]) {
-        await guardar('web/icons/Icon-$n.png', n, 0.96);
-        await guardar('web/icons/Icon-maskable-$n.png', n, 0.7, blanco);
+        await guardar('web/icons/Icon-$n.png', n, 0.86, fondoOscuro);
+        await guardar('web/icons/Icon-maskable-$n.png', n, 0.7, fondoOscuro);
       }
-      await guardar('assets/brand/intelligence-icono-1024.png', 1024, 0.8, blanco);
+      await guardar('assets/brand/intelligence-icono-1024.png', 1024, 0.8, fondoOscuro);
       await guardar('assets/brand/intelligence-logo-1024.png', 1024, 1);
+      // Fondo opaco para que se distinga el contorno blanco al arrancar.
+      for (final ruta in [
+        'ios/Runner/Assets.xcassets/LaunchBackground.imageset/background.png',
+        'android/app/src/main/res/drawable/background.png',
+        'android/app/src/main/res/drawable-v21/background.png',
+      ]) {
+        await guardar(ruta, 1, 0, fondoOscuro);
+      }
+      for (final escala in [1, 2, 3]) {
+        final sufijo = escala == 1 ? '' : '@${escala}x';
+        await guardar('ios/Runner/Assets.xcassets/LaunchImage.imageset/LaunchImage$sufijo.png',
+            128 * escala, 1);
+      }
       // Android
       const densidades = {'mdpi': 1.0, 'hdpi': 1.5, 'xhdpi': 2.0, 'xxhdpi': 3.0, 'xxxhdpi': 4.0};
       const res = 'android/app/src/main/res';
       for (final d in densidades.entries) {
-        await guardar('$res/mipmap-${d.key}/ic_launcher.png', (48 * d.value).round(), 0.96);
+        await guardar('$res/mipmap-${d.key}/ic_launcher.png', (48 * d.value).round(), 0.86, fondoOscuro);
         // Icono adaptable: 108 dp, con el dibujo dentro de los 66 seguros.
         await guardar('$res/drawable-${d.key}/ic_launcher_foreground.png', (108 * d.value).round(), 0.56);
         await guardar('$res/drawable-${d.key}/splash.png', (128 * d.value).round(), 1);
@@ -59,12 +72,12 @@ void main() => testWidgets('iconos', (t) => t.runAsync(() async {
           if (f == null) continue;
           final pt = double.parse((i['size'] as String).split('x').first);
           final x = int.parse((i['scale'] as String).replaceAll('x', ''));
-          await guardar('$dir/$f', (pt * x).round(), 0.8, blanco);
+          await guardar('$dir/$f', (pt * x).round(), 0.8, fondoOscuro);
         }
       }
       // Windows: un .ico con un PNG por tamaño.
       const lados = [16, 24, 32, 48, 64, 128, 256];
-      final pngs = [for (final l in lados) await dibujar(l, 1)];
+      final pngs = [for (final l in lados) await dibujar(l, 0.9, fondo: fondoOscuro)];
       final cab = ByteData(6 + 16 * lados.length)
         ..setUint16(2, 1, Endian.little)
         ..setUint16(4, lados.length, Endian.little);

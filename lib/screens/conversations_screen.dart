@@ -2,6 +2,8 @@
 // Software propietario: ver el fichero LICENSE en la raíz del repositorio.
 //
 // lib/screens/conversations_screen.dart
+import '../widgets/logo_intelligence.dart';
+import '../widgets/icono_lili.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -74,18 +76,18 @@ class ConversationsScreenState extends State<ConversationsScreen> {
       backgroundColor: AppColors.bg,
       appBar: AppBar(
         toolbarHeight:ancho&&!_historial?36:56,
-        leading: _historial ? BackButton(onPressed: () => mostrarHistorial(false)) : null,
+        leading: _historial ? BackButton(onPressed: () => mostrarHistorial(false)) : botonMenu(context),
         title: _historial ? const Text('Buscar chats') : null,
         actions: [
           if (!ancho && !_historial)
             IconButton(
                 tooltip: 'Buscar chats',
-                icon: const Icon(Icons.search),
+                icon: const IconoLili(Icons.search),
                 onPressed: () => mostrarHistorial(true)),
           if (_historial || !ancho)
             IconButton(
                 tooltip: 'Nuevo chat',
-                icon: const Icon(Icons.edit_square),
+                icon: const IconoLili(Icons.edit_square),
                 onPressed: () => _historial ? mostrarHistorial(false) : _newChat(context)),
           if (ancho && !_historial) accionesEscritorio(context),
         ],

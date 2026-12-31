@@ -311,26 +311,6 @@ class VierordtApp extends StatelessWidget {
         shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
       ),
-      navigationBarTheme: NavigationBarThemeData(
-        height: 66,
-        elevation: 0,
-        backgroundColor: AppColors.bg,
-        surfaceTintColor: Colors.transparent,
-        indicatorColor: Colors.transparent,
-        iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
-          size: s.contains(WidgetState.selected) ? 26 : 23,
-            color: s.contains(WidgetState.selected)
-                ? AppColors.orange
-                : AppColors.muted)),
-        labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
-            fontSize: 12,
-            fontWeight: s.contains(WidgetState.selected)
-                ? FontWeight.w600
-                : FontWeight.w500,
-            color: s.contains(WidgetState.selected)
-                ? AppColors.teal
-                : AppColors.muted)),
-      ),
     );
   }
 
@@ -385,6 +365,7 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> {
   final _seccion = ValueNotifier(0);
+  final _marco = GlobalKey<ScaffoldState>();
   bool _compacto = false;
 
   /// Conversación abierta, para marcarla en el menú lateral.
@@ -469,36 +450,61 @@ class _MainScreenState extends State<MainScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Escritorio y tableta (≥ 900 px): menú lateral. Móvil: barra inferior, que
-    // se aparta con un chat abierto. Mismas cuatro secciones en ambos casos.
     final ancho = MediaQuery.sizeOf(context).width >= 900;
-    final dentro = _pila.nivel > 1;
+    void cerrar() => _marco.currentState?.closeDrawer();
+    final menu = _MenuLateral(
+      movil: !ancho,
+      compacto: ancho && _compacto,
+      alternar: ancho ? () => setState(() => _compacto = !_compacto) : cerrar,
+      seccion: _seccion,
+      abierta: _abierta,
+      alElegir: (i) {
+        cerrar();
+        _ir(i);
+      },
+      alAbrir: (id) {
+        cerrar();
+        _abrirChat(id);
+      },
+      nuevo: () {
+        cerrar();
+        _ir(1);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _codigo.currentState?.nuevoProyecto();
+        });
+      },
+      sugerir: (nombre) {
+        cerrar();
+        _inicioChat();
+        _inicio.currentState?.sugerir(nombre);
+      },
+      alCrear: () {
+        cerrar();
+        _inicioChat();
+      },
+      alBuscar: () {
+        cerrar();
+        _inicioChat(historial: true);
+      },
+    );
     return NavigatorPopHandler(
-      enabled: dentro,
+      enabled: _pila.nivel > 1,
       onPopWithResult: (_) => _nav.currentState?.maybePop(),
       child: Scaffold(
+        key: _marco,
+        drawer: ancho ? null : Drawer(
+          width: 280,
+          shape: const RoundedRectangleBorder(),
+          child: menu,
+        ),
         body: Row(children: [
           if (ancho)
             AnimatedSize(
               duration: ritmo(context, 220),
               curve: Curves.easeOutCubic,
               alignment: Alignment.centerLeft,
-              child: _MenuLateral(
-                compacto: _compacto,
-                alternar: () => setState(() => _compacto = !_compacto),
-                seccion: _seccion,
-                abierta: _abierta,
-                alElegir: _ir,
-                alAbrir: _abrirChat,
-                nuevo:(){
-                  _ir(1);
-                  WidgetsBinding.instance.addPostFrameCallback((_){_codigo.currentState?.nuevoProyecto();});
-                },
-                sugerir:(nombre){
-                  _inicioChat();
-                  _inicio.currentState?.sugerir(nombre);
-                },
-                alCrear: _inicioChat, alBuscar: () => _inicioChat(historial: true))),
+              child: menu,
+            ),
           Expanded(
             // Sin este límite, el navegador oculta el menú a los lectores de
             // pantalla (su barrera tapa todo lo pintado antes).
@@ -530,29 +536,6 @@ class _MainScreenState extends State<MainScreen> {
             )),
           ),
         ]),
-        bottomNavigationBar: ancho || (dentro && MediaQuery.viewInsetsOf(context).bottom > 0)
-            ? null
-            : ValueListenableBuilder(
-                valueListenable: _seccion,
-                builder: (_, i, __) => DecoratedBox(
-                  decoration: BoxDecoration(
-                      border: Border(top: BorderSide(color: AppColors.line))),
-                  child: NavigationBar(
-                    animationDuration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : const Duration(milliseconds: 220),
-                    selectedIndex: i,
-                    onDestinationSelected: _ir,
-                    destinations: [
-                      for (final d in _destinos)
-                        NavigationDestination(
-                            icon: IconoLili(d.icon),
-                            selectedIcon: IconoLili(d.activeIcon),
-                            label: d.label),
-                    ],
-                  ),
-                ),
-              ),
       ),
     );
   }
@@ -598,10 +581,10 @@ const _destinos = [
 
 /// Menú lateral (240 px): chat nuevo, secciones y conversaciones recientes.
 class _MenuLateral extends StatelessWidget {
-  final bool compacto;
+  final bool compacto, movil;
   final VoidCallback alternar;
   const _MenuLateral(
-      {required this.compacto, required this.alternar, required this.seccion,
+      {required this.movil, required this.compacto, required this.alternar, required this.seccion,
       required this.abierta,
       required this.alElegir,
       required this.alAbrir,
@@ -633,7 +616,7 @@ class _MenuLateral extends StatelessWidget {
 
 
   Widget _fila(String texto, VoidCallback f,
-          {IconData? icono, bool activo = false}) =>
+          {IconData? icono, bool robot = false, bool activo = false}) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 2),
         child: Material(
@@ -644,12 +627,16 @@ class _MenuLateral extends StatelessWidget {
             onTap: f,
             child: Container(
               decoration: BoxDecoration(border: activo ? const Border(left: BorderSide(color: AppColors.orange, width: 3)) : null),
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 8, vertical: 8),
+              padding: EdgeInsets.symmetric(
+                  horizontal: 8, vertical: movil ? 11 : 8),
               child: Row(children: [
-                if (icono != null) ...[
+                if (robot) ...[
+                  const ExcludeSemantics(child: LogoIntelligence(size: 21)),
+                  const SizedBox(width: 7),
+                ] else if (icono != null) ...[
                   IconoLili(icono,
-                      size: 17,
+                      size: movil ? 21 : 17,
+                      animarEntrada: movil,
                       color:
                   activo ? AppColors.teal : AppColors.text),
                   const SizedBox(width: 7),
@@ -674,7 +661,7 @@ class _MenuLateral extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final control = IconButton(
-      tooltip: compacto ? 'Expandir menú' : 'Minimizar menú',
+      tooltip: movil ? 'Cerrar menú' : compacto ? 'Expandir menú' : 'Minimizar menú',
       style: IconButton.styleFrom(foregroundColor: AppColors.muted, minimumSize: const Size.square(40)),
       onPressed: alternar,
       icon: AnimatedRotation(turns: compacto ? .5 : 0,
@@ -706,12 +693,12 @@ class _MenuLateral extends StatelessWidget {
       );
     }
     return Container(
-      width: 240,
+      width: movil ? 280 : 240,
       decoration: BoxDecoration(color: AppColors.surface,
         border: Border(right: BorderSide(color: AppColors.line))),
       child: SafeArea(
         right: false,
-        child: LayoutBuilder(builder: (context, constraints) => SingleChildScrollView(child: SizedBox(height: constraints.maxHeight.clamp(640.0 * MediaQuery.textScalerOf(context).scale(14) / 14, double.infinity),child: Padding(
+        child: LayoutBuilder(builder: (context, constraints) => SingleChildScrollView(child: SizedBox(height: constraints.maxHeight.clamp((movil ? 748.0 : 640.0) * MediaQuery.textScalerOf(context).scale(14) / 14, double.infinity),child: Padding(
           padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
           child: ListenableBuilder(
             listenable: Listenable.merge([
@@ -727,7 +714,7 @@ class _MenuLateral extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(left:5),
                     child: Row(children: [
-                  CaraViva(size:27,cambios:Listenable.merge([context.read<AppState>(),context.read<AppState>().streamingText]),estado:(){
+                  CaraViva(size:movil ? 34 : 27,cambios:Listenable.merge([context.read<AppState>(),context.read<AppState>().streamingText]),estado:(){
                     final app=context.read<AppState>();
                     if(!app.isLoading) return EstadoCara.espera;
                     return app.streamingText.value.isEmpty ? EstadoCara.pensando : EstadoCara.respondiendo;
@@ -738,7 +725,7 @@ class _MenuLateral extends StatelessWidget {
                   ),
                   _fila('Nuevo chat',alCrear,icono:Icons.add_comment_outlined),
                   const SizedBox(height:5),
-                  _fila('Mi Lili',()=>alElegir(3),icono:Icons.face_outlined,activo:seccion.value==3),
+                  _fila('Mi Lili',()=>alElegir(3),robot:true,activo:seccion.value==3),
                   _fila('Complementos',()=>complementosInicio(context,()=>alElegir(2)),icono:Icons.extension_outlined),
                   _fila('Biblioteca',()=>alElegir(2),icono:Icons.copy_rounded,activo:seccion.value==2),
                   _fila('Centro de tareas',()=>_tareas(context),icono:Icons.alarm_on_outlined),

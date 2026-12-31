@@ -258,8 +258,27 @@ void main() {
   testWidgets('V1 - App arranca y muestra pantalla principal', (tester) async {
     await launchApp(tester);
     expect(find.text('LILI'), findsOneWidget);
-    expect(find.byType(LogoIntelligence), findsNothing);
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(LogoIntelligence), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+  });
+
+  testWidgets('El robot abre el menú compartido en móvil y conserva el borrador', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(393, 830);
+    addTearDown(t.view.reset);
+    await launchApp(t);
+    await t.enterText(find.byType(TextField).first, 'Mi borrador');
+    for (final opcion in ['Biblioteca', 'Mi Lili', 'Nuevo chat']) {
+      await t.tap(find.byTooltip('Abrir menú'));
+      await t.pumpAndSettle();
+      expect(find.text('Centro de tareas'), findsOneWidget);
+      expect(find.descendant(of: find.byType(Drawer), matching: find.byType(LogoIntelligence)), findsNWidgets(2));
+      await t.tap(find.text(opcion).first);
+      await t.pumpAndSettle();
+      expect(find.byType(Drawer), findsNothing);
+      expect(find.byType(NavigationBar), findsNothing);
+    }
+    expect(find.text('Mi borrador'), findsOneWidget);
   });
 
   // ── V2: Crear conversación y navegar ────────────────────────
@@ -324,7 +343,9 @@ void main() {
   testWidgets('V6 - Ajustes y gestión de modelos se cargan sin errores', (tester) async {
     await launchApp(tester);
 
-    await tester.tap(find.text('Ajustes').last);
+    await tester.tap(find.byTooltip('Abrir menú'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mi Lili'));
     await tester.pumpAndSettle();
     expect(find.text('IA inactiva'), findsOneWidget);
     expect(find.text('Motor activo'), findsNothing);
