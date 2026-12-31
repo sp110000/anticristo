@@ -107,6 +107,8 @@ flutter:
   assets:
     - assets/licencias/
     - assets/seguridad/
+    # Letra de documentos, hojas y diapositivas: se carga al abrirlos.
+    - assets/letras/
     - assets/fonts/OFL-Inter.txt
     - assets/fonts/OFL-InstrumentSans.txt
     - assets/fonts/LICENSE-Roboto.txt

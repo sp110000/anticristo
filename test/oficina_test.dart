@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lili/services/crear/documento.dart';
 import 'package:lili/services/crear/formula.dart';
 import 'package:lili/services/crear/hoja.dart';
+import 'package:lili/services/crear/libro.dart';
 
 void main() {
   final salida = Platform.environment['CREAR_SALIDA'];
@@ -157,12 +158,13 @@ void main() {
 
   test('una hoja guardada se vuelve a abrir igual', () {
     final x = Hoja.leer('$guion\nfila: "raro" & <b> | 20 % | 0,3 | ')!;
-    guarda('x.xlsx', x.xlsx());
-    guarda('x.csv', x.csv());
-    final y = Hoja.abrir(x.xlsx(), 'Compra');
+    final l = Libro([x]);
+    guarda('x.xlsx', l.xlsx());
+    guarda('x.csv', l.csv());
+    final y = Libro.abrir(l.xlsx(), 'Compra').hoja;
     expect([
-      for (var f = 0; f < y.filas; f++)
-        [for (var c = 0; c < y.columnas; c++) y.visto(f, c)]
+      for (var f = 0; f < x.filas; f++)
+        [for (var c = 0; c < x.columnas; c++) y.visto(f, c)]
     ], [
       for (var f = 0; f < x.filas; f++)
         [for (var c = 0; c < x.columnas; c++) x.visto(f, c)]

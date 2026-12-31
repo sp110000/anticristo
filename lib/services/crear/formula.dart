@@ -8,6 +8,9 @@
 
 import 'dart:math' as math;
 
+import 'formato_numero.dart';
+import 'funciones.dart';
+
 class ErrorHoja {
   final String texto;
   const ErrorHoja(this.texto);
@@ -16,12 +19,13 @@ class ErrorHoja {
       ref = ErrorHoja('#¡REF!');
   static const ciclo = ErrorHoja('#CICLO'),
       num = ErrorHoja('#¡NUM!'),
+      nd = ErrorHoja('#N/D'),
       formula = ErrorHoja('#FÓRMULA');
   @override
   String toString() => texto;
 }
 
-const maxFilasHoja = 2000, maxColumnasHoja = 60;
+const maxFilasHoja = 20000, maxColumnasHoja = 256;
 
 String letraColumna(int c) {
   var r = '';
@@ -83,22 +87,8 @@ String escribirNumero(double v, {String unidad = ''}) {
   return '${p.join(',')}${unidad.isEmpty ? '' : ' $unidad'}';
 }
 
-const _funciones = <String, String>{
-  'SUMA': 'SUM', 'PROMEDIO': 'AVERAGE', 'MIN': 'MIN', 'MAX': 'MAX',
-  'CONTAR': 'COUNT', 'CONTARA': 'COUNTA', //
-  'SI': 'IF', 'Y': 'AND', 'O': 'OR', 'NO': 'NOT', 'REDONDEAR': 'ROUND',
-  'ABS': 'ABS', 'RAIZ': 'SQRT',
-  'SUMAR.SI': 'SUMIF', 'CONTAR.SI': 'COUNTIF', 'ENTERO': 'INT',
-  'RESIDUO': 'MOD', 'POTENCIA': 'POWER',
-  'PRODUCTO': 'PRODUCT', 'SI.ERROR': 'IFERROR', 'MEDIANA': 'MEDIAN',
-  'CONCATENAR': 'CONCATENATE',
-};
-final _aEspanol = {for (final e in _funciones.entries) e.value: e.key};
-
-/// Funciones que se entienden, para la ayuda.
-Iterable<String> get funcionesHoja => _funciones.keys;
-
-typedef Lector = Object? Function(int fila, int columna);
+/// Lee una celda. [hoja]: el nombre de otra hoja, o la misma si falta.
+typedef Lector = Object? Function(int fila, int columna, [String? hoja]);
 
 abstract class Nodo {
   const Nodo();
@@ -128,7 +118,7 @@ double? numeroDe(Object? v) => switch (v) {
       null => 0,
       double d => d,
       bool b => b ? 1 : 0,
-      String s => leerNumero(s)?.valor,
+      String s => leerNumero(s)?.valor ?? leerFecha(s)?.valor,
       _ => null,
     };
 
@@ -153,7 +143,7 @@ class Fijo extends Nodo {
             return ingles ? s : s.replaceFirst('.', ',');
           }(),
         bool b => ingles ? (b ? 'TRUE' : 'FALSE') : (b ? 'VERDADERO' : 'FALSO'),
-        ErrorHoja e => ingles ? '#REF!' : e.texto,
+        ErrorHoja e => ingles ? (e == ErrorHoja.nd ? '#N/A' : '#REF!') : e.texto,
         _ => '"${'$v'.replaceAll('"', '""')}"',
       };
 }
@@ -161,20 +151,36 @@ class Fijo extends Nodo {
 class Ref extends Nodo {
   final int fila, columna;
   final bool filaFija, columnaFija;
+
+  /// Otra hoja del mismo libro.
+  final String? hoja;
   const Ref(this.fila, this.columna,
-      {this.filaFija = false, this.columnaFija = false});
+      {this.filaFija = false, this.columnaFija = false, this.hoja});
   Ref en(int f, int c) =>
-      Ref(f, c, filaFija: filaFija, columnaFija: columnaFija);
+      Ref(f, c, filaFija: filaFija, columnaFija: columnaFija, hoja: hoja);
+  Ref deHoja(String? h) =>
+      Ref(fila, columna, filaFija: filaFija, columnaFija: columnaFija, hoja: h);
+  static String prefijo(String? h) => h == null
+      ? ''
+      : RegExp(r'^[A-Za-zÁÉÍÓÚÑáéíóúñ_][\wÁÉÍÓÚÑáéíóúñ]*$').hasMatch(h) &&
+              !RegExp(r'^[A-Za-z]{1,3}\d+$').hasMatch(h)
+          ? '$h!'
+          : "'${h.replaceAll("'", "''")}'!";
   @override
-  Object? valor(Lector celda) => celda(fila, columna);
+  Object? valor(Lector celda) => celda(fila, columna, hoja);
   @override
-  String escrita({required bool ingles}) =>
+  String escrita({required bool ingles}) => '${prefijo(hoja)}$_sitio';
+  String get _sitio =>
       '${columnaFija ? r'$' : ''}${letraColumna(columna)}${filaFija ? r'$' : ''}${fila + 1}';
 }
 
 class Rango extends Nodo {
   final Ref a, b;
   const Rango(this.a, this.b);
+  int get alto => (b.fila - a.fila).abs() + 1;
+  int get ancho => (b.columna - a.columna).abs() + 1;
+  int get fila => math.min(a.fila, b.fila);
+  int get columna => math.min(a.columna, b.columna);
   List<Object?> valores(Lector celda) {
     final r = <Object?>[];
     // «A1:ZZ999999» se puede escribir, pero la hoja no llega tan lejos.
@@ -182,7 +188,7 @@ class Rango extends Nodo {
     final c1 = math.min(math.max(a.columna, b.columna), maxColumnasHoja - 1);
     for (var f = math.min(a.fila, b.fila); f <= f1; f++) {
       for (var c = math.min(a.columna, b.columna); c <= c1; c++) {
-        r.add(celda(f, c));
+        r.add(celda(f, c, a.hoja));
       }
     }
     return r;
@@ -192,7 +198,7 @@ class Rango extends Nodo {
   Object? valor(Lector celda) => ErrorHoja.valor;
   @override
   String escrita({required bool ingles}) =>
-      '${a.escrita(ingles: ingles)}:${b.escrita(ingles: ingles)}';
+      '${a.escrita(ingles: ingles)}:${b._sitio}';
 }
 
 class Entre extends Nodo {
@@ -292,123 +298,15 @@ class Funcion extends Nodo {
 
   @override
   String escrita({required bool ingles}) =>
-      '${ingles ? nombre : _aEspanol[nombre]}(${args.map((a) => a.escrita(ingles: ingles)).join(ingles ? ',' : '; ')})';
+      '${ingles ? '${funciones[nombre]!.nueva ? '_xlfn.' : ''}$nombre' : funciones[nombre]!.es}(${args.map((a) => a.escrita(ingles: ingles)).join(ingles ? ',' : '; ')})';
   @override
   Nodo cambia(Nodo Function(Nodo) f) =>
       Funcion(nombre, [for (final a in args) a.cambia(f)]);
   @override
   Iterable<Nodo> get dentro => args.expand((a) => a.dentro).followedBy([this]);
 
-  static bool Function(Object?) _criterio(Object? c) {
-    final m = RegExp(r'^(<=|>=|<>|<|>|=)?(.*)$', dotAll: true)
-        .firstMatch(textoDe(c))!;
-    final contra = Fijo(leerNumero(m[2]!)?.valor ?? m[2]!);
-    final op = m[1] ?? '=';
-    return (v) =>
-        v != null &&
-        v is! ErrorHoja &&
-        Cuenta(op, Fijo(v), contra).valor((_, __) => null) == true;
-  }
-
   @override
-  Object? valor(Lector celda) {
-    Object? uno(int i) => i < args.length ? args[i].valor(celda) : null;
-    double? num(int i) => numeroDe(uno(i));
-    switch (nombre) {
-      case 'IF':
-        final c = uno(0);
-        if (c is ErrorHoja) return c;
-        final n = numeroDe(c);
-        if (n == null) return ErrorHoja.valor;
-        return n != 0 ? uno(1) : (args.length > 2 ? uno(2) : false);
-      case 'IFERROR':
-        final v = uno(0);
-        return v is ErrorHoja ? uno(1) : v;
-      case 'SUMIF' || 'COUNTIF':
-        final r = args.firstOrNull;
-        if (r is! Rango || args.length < 2) return ErrorHoja.valor;
-        final cumple = _criterio(uno(1));
-        final donde = r.valores(celda);
-        if (nombre == 'COUNTIF') return donde.where(cumple).length.toDouble();
-        final q = args.length > 2 ? args[2] : r;
-        if (q is! Rango) return ErrorHoja.valor;
-        final suma = q.valores(celda);
-        var t = 0.0;
-        for (var i = 0; i < donde.length && i < suma.length; i++) {
-          if (!cumple(donde[i])) continue;
-          if (suma[i] is ErrorHoja) return suma[i];
-          if (suma[i] is double) t += suma[i]! as double;
-        }
-        return t;
-    }
-    // Las demás trabajan con todo lo que se les da. En un rango, el texto no cuenta.
-    final v = <Object?>[];
-    final sueltos = <Object?>[];
-    for (final a in args) {
-      if (a is Rango) {
-        v.addAll(a.valores(celda));
-      } else {
-        final x = a.valor(celda);
-        sueltos.add(x);
-        v.add(x is String ? numeroDe(x) ?? x : x);
-      }
-    }
-    if (nombre == 'COUNT') return v.whereType<double>().length.toDouble();
-    if (nombre == 'COUNTA') {
-      return v.where((x) => x != null && x != '').length.toDouble();
-    }
-    if (v.whereType<ErrorHoja>().firstOrNull case final e?) return e;
-    if (nombre == 'CONCATENATE') return v.map(textoDe).join();
-    if (nombre == 'AND') return v.every((x) => (numeroDe(x) ?? 0) != 0);
-    if (nombre == 'OR') return v.any((x) => (numeroDe(x) ?? 0) != 0);
-    if (sueltos.any((x) => numeroDe(x) == null)) return ErrorHoja.valor;
-    const listas = {'SUM', 'PRODUCT', 'AVERAGE', 'MIN', 'MAX', 'MEDIAN'};
-    if (!listas.contains(nombre) &&
-        (args.isEmpty || args.any((a) => a is Rango))) {
-      return ErrorHoja.valor;
-    }
-    final n = v.whereType<double>().toList();
-    double r;
-    switch (nombre) {
-      case 'SUM':
-        r = n.fold(0, (a, b) => a + b);
-      case 'PRODUCT':
-        r = n.isEmpty ? 0 : n.fold(1, (a, b) => a * b);
-      case 'AVERAGE':
-        if (n.isEmpty) return ErrorHoja.division;
-        r = n.fold(0.0, (a, b) => a + b) / n.length;
-      case 'MIN':
-        r = n.isEmpty ? 0 : n.reduce(math.min);
-      case 'MAX':
-        r = n.isEmpty ? 0 : n.reduce(math.max);
-      case 'MEDIAN':
-        if (n.isEmpty) return ErrorHoja.num;
-        n.sort();
-        r = n.length.isOdd
-            ? n[n.length ~/ 2]
-            : (n[n.length ~/ 2 - 1] + n[n.length ~/ 2]) / 2;
-      case 'NOT':
-        return num(0) == 0;
-      case 'ABS':
-        r = num(0)!.abs();
-      case 'SQRT':
-        r = num(0)! < 0 ? double.nan : math.sqrt(num(0)!);
-      case 'INT':
-        r = num(0)!.floorToDouble();
-      case 'MOD':
-        if (num(1) == 0) return ErrorHoja.division;
-        r = num(0)! - num(1)! * (num(0)! / num(1)!).floorToDouble();
-      case 'POWER':
-        r = math.pow(num(0)!, num(1)!).toDouble();
-      case 'ROUND':
-        final k = math.pow(10, num(1)!).toDouble(), x = num(0)! * k;
-        // 1,005 × 100 da 100,49999…: se corrige antes de redondear.
-        r = double.parse(x.toStringAsPrecision(14)).roundToDouble() / k;
-      default:
-        return ErrorHoja.formula;
-    }
-    return r.isFinite ? r : ErrorHoja.num;
-  }
+  Object? valor(Lector celda) => llamar(nombre, args, celda);
 }
 
 class _Lectura {
@@ -418,7 +316,7 @@ class _Lectura {
   var _hondo = 0;
   late final _puntoYComa = s.contains(';');
   _Lectura(this.s) {
-    if (s.length > 4000) throw const FormatException();
+    if (s.length > 8000) throw const FormatException();
   }
 
   void blanco() {
@@ -507,6 +405,17 @@ class _Lectura {
             filaFija: m[3] != '', columnaFija: m[1] != '');
   }
 
+  static final _otra =
+      RegExp(r"(?:'((?:[^']|'')+)'|([A-Za-zÁÉÍÓÚÑáéíóúñ_][\wÁÉÍÓÚÑáéíóúñ]*))!");
+
+  /// Un argumento que falta: `SI(A1; ; 2)`.
+  Nodo _argumento() {
+    blanco();
+    return i < s.length && ';,)'.contains(s[i])
+        ? const Fijo('')
+        : expresion();
+  }
+
   Nodo _atomo() {
     if (_hay('(')) {
       final antes = _enFuncion;
@@ -521,35 +430,55 @@ class _Lectura {
     }
     // Lo que deja una fila borrada.
     if (_casa(RegExp('#¡?REF!')) != null) return const Fijo(ErrorHoja.ref);
+    if (_casa(RegExp('#N/[AD]')) != null) return const Fijo(ErrorHoja.nd);
     // Dentro de una función, la coma separa; fuera, o si se separa con «;», es decimal.
     final coma = _enFuncion == 0 || _puntoYComa;
     if (_casa(RegExp(coma ? r'\d+(?:[.,]\d+)?' : r'\d+(?:\.\d+)?'))
         case final m?) {
       return Fijo(double.parse(m[0]!.replaceFirst(',', '.')));
     }
+    final otra = _casa(_otra);
+    final h = otra?[1]?.replaceAll("''", "'") ?? otra?[2];
     if (_referencia() case final a?) {
-      if (!_hay(':')) return a;
+      if (!_hay(':')) return a.deHoja(h);
       final b = _referencia();
       if (b == null) throw const FormatException();
-      return Rango(a, b);
+      return Rango(a.deHoja(h), b.deHoja(h));
     }
+    // «A:C», columnas enteras.
+    if (_casa(RegExp(r'(\$?)([A-Za-z]{1,3}):(\$?)([A-Za-z]{1,3})(?![\w(.])'))
+        case final m?) {
+      Ref lado(int en, int fila) => Ref(fila, columnaDe(m[en + 1]!),
+          columnaFija: m[en] != '', filaFija: true, hoja: h);
+      return Rango(lado(1, 0), lado(3, maxFilasHoja - 1));
+    }
+    if (otra != null) throw const FormatException();
     if (_casa(RegExp(r'[A-Za-zÁÉÍÓÚÑáéíóúñ_][\wÁÉÍÓÚÑáéíóúñ.]*'))
         case final m?) {
       var n = m[0]!
           .toUpperCase()
           .replaceFirst('_XLFN.', '')
+          .replaceAll('Á', 'A')
+          .replaceAll('É', 'E')
           .replaceAll('Í', 'I')
-          .replaceAll('Á', 'A');
-      if (n == 'VERDADERO' || n == 'TRUE') return const Fijo(true);
-      if (n == 'FALSO' || n == 'FALSE') return const Fijo(false);
-      n = _funciones[n] ??
-          (_aEspanol.containsKey(n) ? n : throw const FormatException());
+          .replaceAll('Ó', 'O')
+          .replaceAll('Ú', 'U');
+      if (n == 'VERDADERO' || n == 'TRUE') {
+        if (_hay('(') && !_hay(')')) throw const FormatException();
+        return const Fijo(true);
+      }
+      if (n == 'FALSO' || n == 'FALSE') {
+        if (_hay('(') && !_hay(')')) throw const FormatException();
+        return const Fijo(false);
+      }
+      n = aIngles[n] ??
+          (funciones.containsKey(n) ? n : throw const FormatException());
       if (!_hay('(')) throw const FormatException();
       final args = <Nodo>[];
       _enFuncion++;
       if (!_hay(')')) {
         do {
-          args.add(expresion());
+          args.add(_argumento());
         } while (_hay(';') || _hay(','));
         if (!_hay(')')) throw const FormatException();
       }
