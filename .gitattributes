@@ -8,3 +8,6 @@
 
 # Copia de llama.cpp: idéntica a la oficial, también en Windows.
 packages/lili_llm/src/llama.cpp/** -text linguist-vendored
+
+# Un PDF es binario aunque parezca texto: con otros finales de línea se rompe su índice.
+*.pdf -text
