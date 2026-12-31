@@ -99,20 +99,32 @@ class _DocumentoScreenState extends State<DocumentoScreen> {
               ? const Center(child: Text('Este documento ya no está.'))
               // Se dibuja desde el fragmento citado hacia los dos lados: no hay
               // que medir los miles que pueda haber antes para llegar a él.
-              : SelectionArea(
-                  child: CustomScrollView(
-                    center: _centro,
-                    slivers: [
-                      SliverList.builder(
-                          itemCount: _inicio, itemBuilder: (_, i) => _parte(l, _inicio - 1 - i)),
-                      SliverList.builder(
-                          key: _centro,
-                          itemCount: l.length - _inicio,
-                          itemBuilder: (_, i) => _parte(l, _inicio + i)),
-                      const SliverToBoxAdapter(child: SizedBox(height: 60)),
-                    ],
-                  ),
-                ),
+              : Center(
+                  child: Container(
+                      constraints: const BoxConstraints(maxWidth: 780),
+                      margin: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+                      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 6),
+                      decoration: BoxDecoration(
+                          color: const Color(0xfffaf8f2), borderRadius: BorderRadius.circular(4)),
+                      child: Theme(
+                          data: ThemeData.light(useMaterial3: true),
+                          child: DefaultTextStyle(
+                              style: const TextStyle(color: Color(0xff212121), fontFamily: 'serif'),
+                              child: SelectionArea(
+                                child: CustomScrollView(
+                                  center: _centro,
+                                  slivers: [
+                                    SliverList.builder(
+                                        itemCount: _inicio,
+                                        itemBuilder: (_, i) => _parte(l, _inicio - 1 - i)),
+                                    SliverList.builder(
+                                        key: _centro,
+                                        itemCount: l.length - _inicio,
+                                        itemBuilder: (_, i) => _parte(l, _inicio + i)),
+                                    const SliverToBoxAdapter(child: SizedBox(height: 60)),
+                                  ],
+                                ),
+                              ))))),
     );
   }
 
@@ -140,10 +152,10 @@ class _DocumentoScreenState extends State<DocumentoScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 14, bottom: 4),
               child: Text('$sitio',
-                  style:
-                      TextStyle(color: AppColors.teal, fontSize: 13, fontWeight: FontWeight.w600)),
+                  style: const TextStyle(
+                      color: Color(0xff9c4200), fontSize: 13, fontWeight: FontWeight.w600)),
             ),
-          if (nuevaRuta)
+          if (nuevaRuta && !texto.trimLeft().startsWith(ruta))
             Padding(
               padding: const EdgeInsets.only(top: 8, bottom: 4),
               child: Text(ruta, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
@@ -153,9 +165,7 @@ class _DocumentoScreenState extends State<DocumentoScreen> {
             padding: EdgeInsets.all(citado ? 12 : 0),
             decoration: citado
                 ? BoxDecoration(
-                    color: AppColors.orange.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.orange))
+                    color: const Color(0xffffe6a6), borderRadius: BorderRadius.circular(4))
                 : null,
             child: m?['tipo'] == 'codigo'
                 ? Text(texto, style: const TextStyle(fontFamily: 'JetBrainsMono', fontSize: 12.5))

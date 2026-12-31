@@ -403,7 +403,11 @@ class CodeScreenState extends State<CodeScreen> {
           final ancho = box.maxWidth;
           return Scaffold(
             appBar: AppBar(
-              title: Row(children: [
+              title: ancho >= 960 && e.repo!=null ? InkWell(
+                onTap:()=>setState(()=>_centroVe=_Panel.proyecto),
+                child:Row(children:[const Icon(Icons.folder_outlined),const SizedBox(width:12),
+                  Flexible(child:Text(e.repo!.nombre,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:20,fontWeight:FontWeight.w600)))]))
+                : Row(children: [
                 CaraViva(
                     cambios: e,
               size: 36,
@@ -427,11 +431,14 @@ class CodeScreenState extends State<CodeScreen> {
             IconButton(tooltip: 'Crear proyecto', icon: const Icon(Icons.add),
               onPressed: e.bloqueado ? null : _nuevo),
             ..._acciones(ancho),
-          ] : _acciones(ancho),
+          ] : [
+              if(ancho>=960)...[_botonSesion(true,false),_botonSesion(false,false)],
+              ..._acciones(ancho),
+            ],
             ),
             body: SafeArea(
               child: Column(children: [
-          if (MediaQuery.viewInsetsOf(context).bottom == 0 && MediaQuery.sizeOf(context).height > 480)
+          if ((ancho < 960 || e.repo == null) && MediaQuery.viewInsetsOf(context).bottom == 0 && MediaQuery.sizeOf(context).height > 480)
             Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Row(children: [
                 if(e.repo == null) const Icon(Icons.code_rounded),

@@ -13,7 +13,6 @@ import '../screens/mis_modelos_screen.dart';
 import '../services/model_manager.dart';
 import '../services/platform/descargas.dart';
 import 'movimiento.dart';
-import 'logo_intelligence.dart';
 
 enum _Modo {
   preguntar('Preguntar', Icons.chat_bubble_outline_rounded, '¿Qué quieres hacer hoy?'),
@@ -68,6 +67,38 @@ class _PrimerosPasosState extends State<PrimerosPasos> {
     }
   }
 
+  Future<void> _modelos(BuildContext context) async {
+    final app = descargaPara(defaultTargetPlatform);
+    await showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (ctx) => SafeArea(
+            child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  PrepararIA(codigo: modo == _Modo.programar),
+                  ListTile(
+                      leading: const Icon(Icons.memory),
+                      title: const Text('Mis modelos'),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        Navigator.push(context,
+                            MaterialPageRoute<void>(builder: (_) => const MisModelosScreen()));
+                      }),
+                  if (widget.web && app != null)
+                    ListTile(
+                        leading: const Icon(Icons.download_rounded),
+                        title: Text(app.$1),
+                        onTap: () => abrirDescarga(app.$2)),
+                  if (widget.web && app == null)
+                    const ListTile(
+                        title: Text(
+                            'Para instalar Lili, usa «Añadir a pantalla de inicio» en tu navegador.')),
+                ]))));
+  }
+
   void fuentes() {
     setState(() => modo = _Modo.investigar);
     (widget.alAnadir ?? widget.alInvestigar)();
@@ -75,43 +106,36 @@ class _PrimerosPasosState extends State<PrimerosPasos> {
 
   @override
   Widget build(BuildContext context) {
-    final app = descargaPara(defaultTargetPlatform);
     final mm = ModelManager.instance;
     final estrecho = MediaQuery.sizeOf(context).width < 520;
     final teclado = MediaQuery.viewInsetsOf(context).bottom > 0;
-    return Center(
+    return Align(
+        alignment: teclado ? Alignment.center : const Alignment(0, -.20),
         child: SingleChildScrollView(
             padding: EdgeInsets.all(estrecho ? 12 : 24),
             child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 780),
+                constraints: const BoxConstraints(maxWidth: 900),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   if (!teclado) ...[
-                    Wrap(
-                        alignment: WrapAlignment.center,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 14,
-                        children: [
-                          LogoIntelligence(size: estrecho ? 60 : 86, escritura: entrada),
-                          Text('Lili',
-                              style: TextStyle(
-                                  color: AppColors.text,
-                                  fontSize: estrecho ? 48 : 68,
-                                  letterSpacing: -2.6,
-                                  fontWeight: FontWeight.w700,
-                                  height: 1.12)),
-                        ]),
-                    const SizedBox(height: 28),
+                    Text('Lili',
+                        style: TextStyle(
+                            color: AppColors.text,
+                            fontSize: estrecho ? 52 : 64,
+                            letterSpacing: -1.7,
+                            fontWeight: FontWeight.w700,
+                            height: 1.10)),
+                    SizedBox(height: estrecho ? 24 : 36),
                   ],
                   MarcoEntrada(
                       child: Column(children: [
                     TextField(
                         key: const ValueKey('primer-mensaje'),
                         controller: entrada,
-                        minLines: 2,
+                        minLines: estrecho ? 2 : 3,
                         maxLines: 5,
                         textInputAction: TextInputAction.send,
                         onSubmitted: (_) => enviar(),
-                        style: TextStyle(color: AppColors.text, fontSize: 17),
+                        style: TextStyle(color: AppColors.text, fontSize: estrecho ? 16 : 19),
                         decoration: InputDecoration(
                             hintText: modo.pista,
                             hintMaxLines: 2,
@@ -161,17 +185,15 @@ class _PrimerosPasosState extends State<PrimerosPasos> {
                               child: ListenableBuilder(
                                   listenable: mm,
                                   builder: (_, __) => TextButton(
-                                      onPressed: () => Navigator.push(
-                                          context,
-                                          MaterialPageRoute<void>(
-                                              builder: (_) => const MisModelosScreen())),
+                                      key: const ValueKey('selector-modelo'),
+                                      onPressed: () => _modelos(context),
                                       child: estrecho
                                           ? const Tooltip(
                                               message: 'Mis modelos',
                                               child: Icon(Icons.memory_rounded))
                                           : Row(mainAxisSize: MainAxisSize.min, children: [
                                               Flexible(
-                                                  child: Text(mm.activeModelName ?? 'Elegir modelo',
+                                                  child: Text(mm.activeModelName ?? 'Modelo local',
                                                       maxLines: 1,
                                                       overflow: TextOverflow.ellipsis,
                                                       style: TextStyle(color: AppColors.text))),
@@ -190,7 +212,7 @@ class _PrimerosPasosState extends State<PrimerosPasos> {
                   Container(
                       width: double.infinity,
                       margin: EdgeInsets.symmetric(horizontal: estrecho ? 6 : 20),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
                           color: AppColors.surface,
                           borderRadius: const BorderRadius.vertical(bottom: Radius.circular(18))),
@@ -204,18 +226,6 @@ class _PrimerosPasosState extends State<PrimerosPasos> {
                             icon: const Icon(Icons.attach_file, size: 18),
                             label: const Text('Añadir fuentes')),
                       ])),
-                  if (!teclado) ...[
-                    const SizedBox(height: 18),
-                    PrepararIA(codigo: modo == _Modo.programar),
-                    if (widget.web && app != null)
-                      TextButton.icon(
-                          onPressed: () => abrirDescarga(app.$2),
-                          icon: const Icon(Icons.download_rounded, size: 16),
-                          label: Text(app.$1)),
-                    if (widget.web && app == null)
-                      Text('Para instalar Lili, usa «Añadir a pantalla de inicio» en tu navegador.',
-                          style: TextStyle(color: AppColors.muted)),
-                  ]
                 ]))));
   }
 }

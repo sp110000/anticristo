@@ -189,9 +189,9 @@ class PanelCambios extends StatelessWidget {
                 child: const Text('Rechazar', style: TextStyle(fontSize: 12))),
           ]),
         ),
-      SingleChildScrollView(
+      LayoutBuilder(builder:(context,box)=>SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        child: IntrinsicWidth(
+        child: ConstrainedBox(constraints:BoxConstraints(minWidth:box.maxWidth),child:IntrinsicWidth(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (!unico)
               for (var k = desde - 2; k < desde; k++)
@@ -205,13 +205,13 @@ class PanelCambios extends StatelessWidget {
                 if (k < l.length) _linea(' ', l[k]),
           ]),
         ),
-      ),
+      ))),
     ]);
   }
 
   static Widget _linea(String signo, String t) => Container(
-        margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), color: switch (signo) {
+
+        decoration: BoxDecoration(color: switch (signo) {
           '+' => AppColors.fondoAnadido,
           '−' => AppColors.fondoQuitado,
           _ => null,

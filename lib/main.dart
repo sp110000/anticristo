@@ -14,13 +14,13 @@ import 'package:logging/logging.dart';
 import 'package:provider/provider.dart';
 
 import 'app_colors.dart';
-import 'widgets/marca_autor.dart';
+import 'widgets/cara_viva.dart';
 import 'app_state.dart';
 
 import 'widgets/logo_intelligence.dart';
 import 'services/tema_app.dart';
 import 'legal/licencias_terceros.dart';
-import 'services/internet/busqueda_internet.dart';
+
 import 'services/database_service.dart';
 import 'services/diagnostico/diagnostico_navegador.dart';
 import 'services/diagnostics.dart';
@@ -612,13 +612,13 @@ class _MenuLateral extends StatelessWidget {
             child: Container(
               decoration: BoxDecoration(border: activo ? const Border(left: BorderSide(color: AppColors.orange, width: 3)) : null),
               padding: EdgeInsets.symmetric(
-                  horizontal: 12, vertical: icono == null ? 8 : 10),
+                  horizontal: 10, vertical: icono == null ? 10 : 13),
               child: Row(children: [
                 if (icono != null) ...[
                   Icon(icono,
                       size: 20,
                       color:
-                  activo ? AppColors.teal : AppColors.muted),
+                  activo ? AppColors.teal : AppColors.text),
                   const SizedBox(width: 12),
                 ],
                 Expanded(
@@ -626,7 +626,7 @@ class _MenuLateral extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                          fontSize: 14,
+                          fontSize: 15,
                           fontWeight:
                               activo ? FontWeight.w600 : FontWeight.w400,
                   color: activo ? AppColors.teal : AppColors.text)),
@@ -683,8 +683,7 @@ class _MenuLateral extends StatelessWidget {
             listenable: Listenable.merge([
               seccion,
               abierta,
-              context.read<AppState>(),
-              BusquedaInternet.instance
+              context.read<AppState>()
             ]),
             builder: (context, _) {
               final recientes = context.read<AppState>().conversations;
@@ -694,7 +693,11 @@ class _MenuLateral extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: Row(children: [
-                  const LogoIntelligence(size: 38),
+                  CaraViva(size:36,cambios:Listenable.merge([context.read<AppState>(),context.read<AppState>().streamingText]),estado:(){
+                    final app=context.read<AppState>();
+                    if(!app.isLoading) return EstadoCara.espera;
+                    return app.streamingText.value.isEmpty ? EstadoCara.pensando : EstadoCara.respondiendo;
+                  }),
                   const SizedBox(width: 8),
                       Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
                         child: Text('Lili',
@@ -708,7 +711,7 @@ class _MenuLateral extends StatelessWidget {
                     ]),
                   ),
                   const SizedBox(height: 20),
-                  _fila('Nuevo chat', alCrear, icono: Icons.edit_square),
+                  _fila('Nuevo chat', alCrear, icono: Icons.edit_note_rounded),
                   _fila('Buscar chats', alBuscar, icono: Icons.search),
                   for (var i = 1; i <= 2; i++)
                     _fila(_destinos[i].label, () => alElegir(i),
@@ -736,23 +739,6 @@ class _MenuLateral extends StatelessWidget {
                     ),
                   ),
               _fila('Ajustes', () => alElegir(3), icono: Icons.settings_outlined, activo: seccion.value == 3),
-              Divider(color: AppColors.line, height: 16),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Row(children: [
-                      const Icon(Icons.lock_outline_rounded,
-                          size: 14, color: AppColors.orange),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                            BusquedaInternet.instance.activo
-                                ? 'Solo salen las búsquedas que apruebas'
-                                : 'Nada sale de este equipo',
-                      style: TextStyle(color: AppColors.muted, fontSize: 12)),
-                      ),
-                    ]),
-                  ),
-              MarcaAutor(color: AppColors.muted, fontSize: 12),
                 ],
               );
             },

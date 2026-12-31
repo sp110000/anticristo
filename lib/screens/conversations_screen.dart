@@ -7,7 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../app_colors.dart';
 import '../widgets/primeros_pasos.dart';
-import '../widgets/logo_intelligence.dart';
+
 import '../app_state.dart';
 
 import '../models/conversation.dart';
@@ -66,11 +66,7 @@ class ConversationsScreenState extends State<ConversationsScreen> {
       backgroundColor: AppColors.bg,
       appBar: AppBar(
         leading: _historial ? BackButton(onPressed: () => mostrarHistorial(false)) : null,
-        title: _historial
-            ? const Text('Buscar chats')
-            : ancho
-                ? null
-                : const LogoIntelligence(size: 36),
+        title: _historial ? const Text('Buscar chats') : null,
         actions: [
           if (!ancho && !_historial)
             IconButton(

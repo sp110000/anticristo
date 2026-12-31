@@ -15,7 +15,7 @@ import '../services/voz/voz.dart';
 import 'code_block.dart';
 import 'enlace.dart';
 import 'source_citations.dart';
-import 'logo_intelligence.dart';
+
 
 class MessageBubble extends StatelessWidget {
   final ChatMessage message;
@@ -60,8 +60,6 @@ class MessageBubble extends StatelessWidget {
                         const Padding(
                           padding: EdgeInsets.only(bottom: 10),
                           child: Row(children: [
-                            LogoIntelligence(size: 30, animate: false, estado: EstadoCara.contenta),
-                            SizedBox(width: 8),
                             Expanded(child: Text('Lili', style: TextStyle(
                               fontWeight: FontWeight.w700, fontSize: 17))),
                           ]),
@@ -112,9 +110,8 @@ class MessageBubble extends StatelessWidget {
                         ),
                       if (message.isStreaming && message.content.isEmpty)
                         Row(children: [
-                          const LogoIntelligence(
-                              size: 46, estado: EstadoCara.pensando),
-                          const SizedBox(width: 12),
+                          const SizedBox.square(dimension:16,child:CircularProgressIndicator(strokeWidth:2)),
+                          const SizedBox(width: 10),
                           Text('Pensando…',
                               style: TextStyle(
                                   color: AppColors.textMuted, fontSize: 15)),

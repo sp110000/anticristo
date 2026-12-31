@@ -250,11 +250,7 @@ void main() {
   testWidgets('V1 - App arranca y muestra pantalla principal', (tester) async {
     await launchApp(tester);
     expect(find.text('Lili'), findsWidgets);
-    expect(
-        tester
-            .widgetList<LogoIntelligence>(find.byType(LogoIntelligence))
-            .any((r) => r.animate && r.escritura != null),
-        isTrue);
+    expect(find.byType(LogoIntelligence), findsNothing);
     expect(find.byType(NavigationBar), findsOneWidget);
   });
 
@@ -267,6 +263,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(TextField), findsOneWidget);
+    expect(find.byType(LogoIntelligence), findsNothing);
 
     await tester.tap(find.byIcon(Icons.arrow_back_ios_rounded));
     await tester.pumpAndSettle();

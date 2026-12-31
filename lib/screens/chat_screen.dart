@@ -28,10 +28,6 @@ import '../services/uso_modelo.dart';
 import '../widgets/dialogo_internet.dart';
 import '../widgets/elegir_fuentes.dart';
 import '../widgets/message_bubble.dart';
-import '../services/voz/voz.dart';
-import '../widgets/cara_viva.dart';
-import '../widgets/logo_intelligence.dart';
-
 class ChatScreen extends StatefulWidget {
   final String conversationId;
   final String inicial;
@@ -136,24 +132,6 @@ class _ChatScreenState extends State<ChatScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollBottom());
     }
   }
-
-  /// Lo que hace la IA, para la cara del logo.
-  EstadoCara _cara() {
-    if (_state.isLoading) {
-      final t = _state.streamingText.value;
-      // «_Leyendo tus fuentes…_» es un aviso de progreso, no la respuesta.
-      return t.isEmpty || (t.startsWith('_') && t.endsWith('_'))
-          ? EstadoCara.pensando
-          : EstadoCara.respondiendo;
-    }
-    if (textoLeyendo.value != null) return EstadoCara.respondiendo;
-    return _controller.text.trim().isEmpty
-        ? EstadoCara.espera
-        : EstadoCara.escuchando;
-  }
-
-  late final _senales = Listenable.merge(
-      [_state, _state.streamingText, _controller, textoLeyendo]);
 
   /// Con teclado físico, Intro envía y Mayús+Intro cambia de línea.
   static final _conTeclado = const {
@@ -345,11 +323,6 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
               titleSpacing: 0,
               title: Row(children: [
-                // Con el chat vacío la cara ya está en grande en el centro.
-                if (state.activeMessages.isNotEmpty) ...[
-                  CaraViva(cambios: _senales, estado: _cara, escritura: _controller, size: 32),
-                  const SizedBox(width: 10),
-                ],
                 Expanded(
                     child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -357,7 +330,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   Text(
                     conv?.title ?? ModelManager.instance.activeModelName ?? 'Conversación',
                     style: TextStyle(
-                        fontSize: 15,
+                        fontSize: 19,
                         fontWeight: FontWeight.w600,
                         color: AppColors.text),
                     maxLines: 1,
@@ -634,8 +607,6 @@ class _ChatScreenState extends State<ChatScreen> {
         constraints: const BoxConstraints(maxWidth: 640),
         child: Column(
         children: [
-          CaraViva(cambios: _senales, estado: _cara, escritura: _controller, size: 102),
-          const SizedBox(height: 18),
           Text('¿En qué te ayudo?',
               textAlign: TextAlign.center,
               style: TextStyle(

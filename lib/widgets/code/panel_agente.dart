@@ -18,7 +18,7 @@ import '../../services/code/mcp.dart';
 import '../../services/code/second_context_stub.dart'
     if (dart.library.io) '../../services/code/second_context.dart';
 import '../../services/model_manager.dart';
-import '../primeros_pasos.dart';
+
 import 'dialogo_mcp.dart';
 
 class PanelAgente extends StatefulWidget {
@@ -132,7 +132,7 @@ class _PanelAgenteState extends State<PanelAgente> {
             padding: const EdgeInsets.all(12),
             children: [
                 if (e.mensajes.isEmpty) widget.vacio,
-                const PrepararIA(codigo: true),
+
               ..._mensajes(),
               if (e.ocupado) Entrada(child: ListenableBuilder(
                 listenable: e.progresoModelo,
@@ -471,41 +471,31 @@ class _PanelAgenteState extends State<PanelAgente> {
                 ),
             ]),
           ),
-        MarcoEntrada(child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Expanded(child: TextField(
-            controller: widget.tarea,
-            focusNode: widget.foco,
-            enabled: !e.ocupado,
-            minLines: 1,
-            maxLines: 6,
-            decoration: InputDecoration(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 13),
-              filled: false,
-              enabledBorder: InputBorder.none,
-              disabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              hintText: e.repo == null ? 'Pregunta algo sobre programación' : 'Describe una tarea…'),
-          )),
-          IconButton.filled(
-            tooltip: e.ocupado ? 'Detener' : 'Ejecutar agente',
-            onPressed: e.ocupado ? e.detener : e.abriendo ? null : _enviar,
-            icon: AnimatedSwitcher(duration: ritmo(context),
-              child: Icon(e.ocupado ? Icons.stop_rounded : Icons.arrow_upward_rounded,
-                semanticLabel: e.ocupado ? 'Detener' : 'Ejecutar agente',
-                key: ValueKey(e.ocupado), size: 21))),
-        ])),
-        const SizedBox(height: 8),
-        Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 6,
-            children: [
+        MarcoEntrada(child: Column(mainAxisSize:MainAxisSize.min,children:[
+          TextField(
+            controller: widget.tarea,focusNode: widget.foco,enabled: !e.ocupado,
+            minLines:MediaQuery.viewInsetsOf(context).bottom>0 ? 1 : 2,maxLines:5,
+            decoration: InputDecoration(contentPadding:const EdgeInsets.fromLTRB(12,12,12,6),
+              filled:false,enabledBorder:InputBorder.none,disabledBorder:InputBorder.none,
+              focusedBorder:InputBorder.none,hintText:e.repo==null?'Pregunta algo sobre programación':'Pide otro cambio…')),
+          Row(children:[
+            if(e.repo!=null)
+              IconButton(tooltip:'Mencionar archivo o carpeta',icon:const Icon(Icons.add),
+                onPressed:e.ocupado ? null : (){
+                  final t=widget.tarea;
+                  final pos=t.selection.isValid?t.selection.start:t.text.length;
+                  final nuevo=t.text.replaceRange(pos,pos,'@');
+                  t.value=TextEditingValue(text:nuevo,selection:TextSelection.collapsed(offset:pos+1));
+                  widget.foco.requestFocus();
+                }),
+            const Icon(Icons.code,size:19,color:AppColors.orange),
+            const SizedBox(width:6),
+            Expanded(child:
           DropdownButtonHideUnderline(
             child: DropdownButton<ModoCode>(
               value: e.modo,
-              isDense: true,
-              style: TextStyle(fontSize: 13, color: AppColors.text),
+              isDense:true,isExpanded:true,
+              style: TextStyle(fontSize: 14, color: AppColors.teal),
               onChanged: e.ocupado
                   ? null
                   : (v) {
@@ -518,10 +508,16 @@ class _PanelAgenteState extends State<PanelAgente> {
                 DropdownMenuItem(value: ModoCode.programar, child: Text('Programar')),
               ],
             ),
-          ),
-          if (e.repo != null)
-            Text('@archivo o @carpeta/', style: TextStyle(fontSize: 12, color: AppColors.muted)),
-        ]),
+          )),
+          IconButton.filled(
+            tooltip: e.ocupado ? 'Detener' : 'Ejecutar agente',
+            onPressed: e.ocupado ? e.detener : e.abriendo ? null : _enviar,
+            icon: AnimatedSwitcher(duration: ritmo(context),
+              child: Icon(e.ocupado ? Icons.stop_rounded : Icons.arrow_upward_rounded,
+                semanticLabel: e.ocupado ? 'Detener' : 'Ejecutar agente',
+                key: ValueKey(e.ocupado), size: 21))),
+          ]),
+        ])),
       ]),
     );
   }

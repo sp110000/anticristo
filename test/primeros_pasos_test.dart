@@ -54,6 +54,11 @@ void main() {
         await t.pumpAndSettle();
       }
       expect(pulsados, ['p', 'q', 'i']);
+      expect(find.text('Descargar IA (468 MB)'), findsNothing);
+      final selector = find.byKey(const ValueKey('selector-modelo'));
+      await t.ensureVisible(selector);
+      await t.tap(selector);
+      await t.pumpAndSettle();
       expect(find.text('Descargar IA (468 MB)'), findsOneWidget);
       expect(find.text('Descargar para Android'), findsOneWidget);
       expect(t.takeException(), isNull);

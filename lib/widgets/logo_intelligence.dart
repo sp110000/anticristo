@@ -380,21 +380,11 @@ class PintorCara extends CustomPainter {
     final pantalla = RRect.fromLTRBR(
         36, 36, ancho - 36, alto - 36, const Radius.circular(62));
     if (marco) {
-      // La peana queda fija cuando el monitor se inclina hacia el puntero.
-      final carcasa = Paint()..color = oscuro ? const Color(0xFFCBD0D8) : AppColors.sidebar;
-      void pieza(double x, double y, double w, double h, double radio) {
-        canvas.drawRRect(RRect.fromRectAndRadius(
-          Rect.fromLTWH(x, y, w, h), Radius.circular(radio)), carcasa);
-      }
-      pieza(258, 342, 96, 108, 12);
-      pieza(176, 438, 260, 36, 18);
       canvas
-        ..translate(306, 202 + p.y * .22)
-        ..rotate(p.giro * .42)
-        ..scale(.80)
-        ..translate(-306, -238.5);
-      pieza(0, 0, ancho, alto, 78);
-      canvas.drawRRect(pantalla, Paint()..color = AppColors.sidebar);
+        ..drawRRect(
+            RRect.fromLTRBR(0, 0, ancho, alto, const Radius.circular(98)),
+            naranja)
+        ..drawRRect(pantalla, Paint()..color = AppColors.sidebar);
     }
     canvas.clipRRect(pantalla);
 
