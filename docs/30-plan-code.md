@@ -5,7 +5,7 @@ día y el orden para resolverlos.
 
 **Estado (31/12/2026, publicado en la 1.25.0).** Hecho y con pruebas: F1–F7, D1, D2, C1–C5, T1–T5, V1–V3,
 M3 (sin el proyecto Flutter con paquetes) y M4. V4 no se ha intentado. T6 está escrito y **sin
-probar** en Windows ni macOS. P2 necesita equipos reales. M1 y M2 están en `docs/23`: con tres modelos
+probar** en un Windows o un Mac de una persona. P2 necesita equipos reales. M1 y M2 están en `docs/23`: con tres modelos
 pequeños, OpenCode resuelve 30 de 129 y Code 87. P1: la edición nueva bajó a 82, se corrigió y en la
 repetición da 86 frente a 83, sin falsos «verificado»: cumple la regla, sin demostrar una mejora.
 Con fallos reales de bibliotecas ajenas, OpenCode resuelve 1 de 36 y Code 1: **no se puede decir que compita ahí**.
@@ -136,7 +136,7 @@ Se mide también cuántas veces el archivo correcto queda entre los 8 primeros. 
 | T3 | Varias sesiones por proyecto, en la terminal y en la app, que hoy guarda una sola (`estudio.dart:1186`) | Se cierra, se vuelve y se elige; la sesión antigua se conserva |
 | T4 | Leer documentos y herramientas MCP desde la terminal, con el mismo permiso por llamada | Sin respuesta de la persona, no hay permiso |
 | T5 | Git: carpetas `worktree` y autor del commit de la configuración de la persona | Commit correcto en ambos casos |
-| T6 | Windows y macOS. Primero editar y revisar; las pruebas solo donde haya aislamiento comprobado | Probado en CI y en un equipo real; hasta entonces se dice «sin comprobar» |
+| T6 | Windows y macOS. Primero editar y revisar; las pruebas solo donde haya aislamiento comprobado | Probado en CI y en un equipo real; hasta entonces se dice «sin comprobar». **En CI, hecho** en los dos, también desde la terminal; falta el equipo real |
 
 **T7 · `/v1/responses` en `serve` (L).** Codex ha retirado o está retirando la API de chat. Se añaden
 la respuesta normal, la de flujo y las llamadas a herramientas, con las mismas defensas que hoy: solo

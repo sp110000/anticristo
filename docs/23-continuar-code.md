@@ -369,7 +369,7 @@ Pasan la suite completa y las reservadas. El repositorio original no cambió.
 | Web (Chromium) | arranque y Code sin red, motor (e2e en CI) | una tarea completa de Code con modelo; Safari y Firefox |
 | Windows x64 | instalador y pruebas de proyecto en CI | la app en un equipo |
 | Android | el APK compila e incluye QuickJS | la app en un dispositivo |
-| macOS (Apple Silicon) | motor en el procesador, JavaScript y arranque de la app en CI | Metal con un modelo entero; una tarea completa de Code; un Mac de una persona |
+| macOS (Apple Silicon) | motor en el procesador, JavaScript, arranque de la app y pruebas aisladas de Python, Node, TypeScript, Jest, Mocha, Vitest y Go en CI (también desde la terminal) | Metal con un modelo entero; una tarea completa de Code; un Mac de una persona |
 | iOS | nada en esta versión | todo |
 
 ## Reproducir
@@ -426,7 +426,6 @@ enseñar y cambiar solo la función afectada, sin que el modelo tenga que devolv
    duda no compensó: 29 % más de tiempo y ninguna mejora.
 4. Probar instrucciones sin ningún nombre, midiendo.
 5. Que el concurso de propuestas gaste menos cuando el modelo repite la misma respuesta.
-6. Ejecutar pruebas desde la terminal en Windows y macOS.
 
 ## Código adaptado de OpenCode y VS Code
 
