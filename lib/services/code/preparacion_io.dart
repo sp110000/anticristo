@@ -6,6 +6,8 @@ import 'dart:io';
 
 import 'preparacion_tipos.dart';
 import 'aislamiento.dart';
+import 'aislamiento_mac.dart';
+import 'aislamiento_windows.dart';
 import 'sdk_workspace.dart';
 
 /// Herramientas instaladas de verdad y espacio en disco.
@@ -46,6 +48,16 @@ Future<List<PuntoPreparacion>> comprobarEquipo(String? raiz) async {
     out.add(const PuntoPreparacion('Herramientas', EstadoPunto.aviso,
         'En el móvil se ejecutan pruebas de JavaScript. En otros lenguajes puedes '
         'editar, pedir cambios y exportar; faltará compilar y probar en un equipo.'));
+  } else if (AislamientoWindows.disponible || AislamientoMac.disponible) {
+    final hay = [
+      if ((AislamientoWindows.python ?? AislamientoMac.python) != null) 'Python',
+      if ((AislamientoWindows.node ?? AislamientoMac.node) != null) 'Node',
+    ];
+    out.add(const PuntoPreparacion('Aislamiento', EstadoPunto.listo,
+        'El del sistema: las pruebas de JavaScript, TypeScript, Python y Go corren sin red y sin '
+        'ver tus archivos. El resto de lenguajes se puede editar y exportar, sin comprobar.'));
+    out.add(PuntoPreparacion('Herramientas', EstadoPunto.listo,
+        hay.isEmpty ? 'Ninguna herramienta del sistema detectada.' : 'Instaladas: ${hay.join(', ')}.'));
   } else {
     out.add(const PuntoPreparacion('Herramientas', EstadoPunto.aviso,
         'En este sistema solo se ejecutan pruebas de JavaScript. El resto de '

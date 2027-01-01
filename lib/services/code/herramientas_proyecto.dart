@@ -14,6 +14,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
+import 'aislamiento_mac.dart';
 import 'aislamiento_windows.dart';
 import 'guiones_prueba.dart';
 import 'lenguajes.dart';
@@ -81,11 +82,12 @@ class HerramientasProyecto {
         _ => null,
       };
     }
-    for (final d in (env['PATH'] ?? '').split(':')) {
+    for (final d in {...(env['PATH'] ?? '').split(':'), if (Platform.isMacOS) ...AislamientoMac.rutas}) {
       if (!d.startsWith('/')) continue;
       final f = File('$d/$nombre');
       if (!f.existsSync()) continue;
-      final real = f.resolveSymbolicLinksSync();
+      final real = Platform.isMacOS ? AislamientoMac.real(f.path) : f.resolveSymbolicLinksSync();
+      if (real == null) continue;
       if (real == root || p.isWithin(root, real)) continue;
       // El driver de Swift decide qué hacer por el nombre con que se le llama.
       final mismo = p.join(p.dirname(real), nombre);
@@ -109,9 +111,12 @@ class HerramientasProyecto {
   void detectar(Iterable<String> archivos) {
     final n = archivos.toSet();
     bool alguno(RegExp r) => n.any(r.hasMatch);
-    if (Platform.isWindows) {
+    if (Platform.isWindows || Platform.isMacOS) {
+      // Solo lo que se ha probado dentro del aislamiento de cada uno.
+      final aqui = Platform.isWindows ? 'Windows' : 'macOS';
       if (hay('go.mod')) _go();
       if (!hay('package.json') || !_node()) _ts(n);
+      if (Platform.isMacOS && alguno(RegExp(r'\.py$'))) _python(n);
       for (final (r, q) in [
         (RegExp(r'(^|/)Cargo\.toml$'), 'Rust'),
         (RegExp(r'\.php$'), 'PHP'),
@@ -121,7 +126,7 @@ class HerramientasProyecto {
         (RegExp(r'\.(c|cc|cpp|cxx)$'), 'C y C++'),
       ]) {
         if (alguno(r)) {
-          faltan.add('Las pruebas de $q no se ejecutan en Windows: puedes editar y '
+          faltan.add('Las pruebas de $q no se ejecutan en $aqui: puedes editar y '
               'exportar; faltará compilar.');
         }
       }

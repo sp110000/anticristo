@@ -9,6 +9,7 @@ import 'package:crypto/crypto.dart';
 
 
 import 'aislamiento.dart';
+import 'aislamiento_mac.dart';
 import 'aislamiento_windows.dart';
 import 'cambios.dart';
 import 'code_agent.dart';
@@ -157,11 +158,13 @@ class DiskRepo implements LocalRepo {
   /// Bubblewrap y prlimit: sin ellos no se ejecuta código del proyecto fuera
   /// de la VM de JavaScript.
   static final bool _aislamiento = Aislamiento.disponible;
-  static final bool _aislado = _aislamiento || AislamientoWindows.disponible;
-  bool get _python => AislamientoWindows.python != null ||
-      _aislamiento && File('/usr/bin/python3').existsSync();
-  bool get _nodeReal => AislamientoWindows.node != null ||
-      _aislamiento && File('/usr/bin/node').existsSync();
+  static final bool _aislado = _aislamiento || AislamientoWindows.disponible || AislamientoMac.disponible;
+  static final String? _exePython = AislamientoWindows.python ?? AislamientoMac.python ??
+      (_aislamiento && File('/usr/bin/python3').existsSync() ? '/usr/bin/python3' : null);
+  static final String? _exeNode = AislamientoWindows.node ?? AislamientoMac.node ??
+      (_aislamiento && File('/usr/bin/node').existsSync() ? '/usr/bin/node' : null);
+  bool get _python => _exePython != null;
+  bool get _nodeReal => _exeNode != null;
 
   /// JavaScript sin Node instalado: VM QuickJS incluida en la app.
   bool get _quickjs => sdk == null && !_nodeReal && JsLocal.disponible;
@@ -187,7 +190,8 @@ class DiskRepo implements LocalRepo {
       _aislado && herramientas.admitePruebas(files.names));
 
   Future<File> _memory() async {
-    final home = Platform.environment['HOME'];
+    // En Windows no hay HOME.
+    final home = Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'];
     if (home == null) throw StateError('No hay directorio personal');
     final dir = Platform.environment['XDG_DATA_HOME'] ?? p.join(home,'.local','share');
     if (!p.isAbsolute(dir)) throw StateError('Directorio de datos no válido');
@@ -496,9 +500,9 @@ class DiskRepo implements LocalRepo {
         // Si pasa, la suite completa decide igualmente.
         if (sdk != null && _foco.isNotEmpty) [...sdk!.command, ..._foco],
         if (sdk != null) sdk!.command,
-        if (sdk == null && conPython) [AislamientoWindows.python ?? '/usr/bin/python3', '-B', '-m', 'unittest', 'discover', '-s', 'tests'],
+        if (sdk == null && conPython) [_exePython!, '-B', '-m', 'unittest', 'discover', '-s', 'tests'],
         if (sdk == null && conNode && AislamientoWindows.node != null) AislamientoWindows.ordenNode(
-          AislamientoWindows.pruebasNode(contenidos.keys.where(_nodeTest.hasMatch))) else if (sdk == null && conNode && _nodeReal) ['/usr/bin/node', '--test',
+          AislamientoWindows.pruebasNode(contenidos.keys.where(_nodeTest.hasMatch))) else if (sdk == null && conNode && _nodeReal) [_exeNode!, '--test',
           ...contenidos.keys.where(_nodeTest.hasMatch).map((n) => './$n')],
       ]) {
         if (_cancelled) throw StateError('Cancelado');
@@ -542,7 +546,7 @@ class DiskRepo implements LocalRepo {
     final tmp = await copiar({...contenidos, _guion: guion});
     try {
       return (await _lanzar(tmp.path,
-          [AislamientoWindows.python ?? '/usr/bin/python3', '-B', _guion], null, 200000)).salida;
+          [_exePython!, '-B', _guion], null, 200000)).salida;
     } finally {
       await tmp.delete(recursive: true);
     }
@@ -714,6 +718,18 @@ class DiskRepo implements LocalRepo {
         codigo: r.codigo,
         salida: s.length > maximo ? s.substring(s.length - maximo) : s,
         diagnostico: ''
+      );
+    }
+    if (AislamientoMac.disponible) {
+      final r = await AislamientoMac.ejecutar(dir, command, cancelado: () => _cancelled,
+          montajes: h?.montajes ?? const {}, variables: h?.entorno ?? const {},
+          cache: h == null ? null : herramientas.cache().path, escribir: h != null,
+          maximo: Duration(seconds: h == null ? 40 : 420));
+      final s = r.salida, i = s.indexOf('[E]');
+      return (
+        codigo: r.codigo,
+        salida: s.length > maximo ? s.substring(s.length - maximo) : s,
+        diagnostico: i < 0 ? '' : s.substring(s.lastIndexOf('\n', i) + 1)
       );
     }
     // bwrap necesita que el punto de montaje exista en la copia.
