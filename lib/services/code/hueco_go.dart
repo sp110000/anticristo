@@ -24,15 +24,15 @@ class HuecoGo {
   static final _compuesto = RegExp(r'^&?(?:\[\d*\]|map\[|[A-Za-z_])[\w.*\[\]]*\{');
 
   /// ¿Es [e] un valor escrito, entero? `(Par{1, 2}).Suma()` no lo es.
-  static bool _literal(String e) {
+  static bool literal(String e) {
     if (e.isEmpty) return false;
     if (_simple.hasMatch(e)) return true;
-    if ('"\'`'.contains(e[0])) return _finTexto(e, 0) == e.length;
+    if ('"\'`'.contains(e[0])) return finTexto(e, 0) == e.length;
     if (e[0] == '(') {
-      return _hasta(e, 1, ')') == e.length - 1 && _literal(e.substring(1, e.length - 1).trim());
+      return hasta(e, 1, ')') == e.length - 1 && literal(e.substring(1, e.length - 1).trim());
     }
     final m = _compuesto.firstMatch(e);
-    return m != null && _hasta(e, m.end, '}') == e.length - 1;
+    return m != null && hasta(e, m.end, '}') == e.length - 1;
   }
 
   static final _igual = RegExp(r'^!\s*(?:\w+\.)?\w*Equal\(');
@@ -47,11 +47,11 @@ class HuecoGo {
     ];
     HuecoGo? unico;
     for (final ini in sies) {
-      final llave = _hasta(archivo, ini, '{');
+      final llave = hasta(archivo, ini, '{');
       if (llave < 0) return null;
       // «if got := F(1); got != 2»: la condición es lo último.
       var c = ini;
-      for (int i; (i = _hasta(archivo.substring(0, llave), c, ';')) >= 0;) {
+      for (int i; (i = hasta(archivo.substring(0, llave), c, ';')) >= 0;) {
         c = i + 1;
       }
       while (c < llave && archivo[c].trim().isEmpty) {
@@ -68,16 +68,16 @@ class HuecoGo {
   }
 
   static HuecoGo? _lee(String s, Match f, int c, String cond, int llave) {
-    if (['&&', '||', '==', '<', '>'].any((o) => _hasta(cond, 0, o) >= 0)) return null;
+    if (['&&', '||', '==', '<', '>'].any((o) => hasta(cond, 0, o) >= 0)) return null;
     final String x, y;
     final int ix, iy;
     if (_igual.firstMatch(cond) case final m?) {
-      final coma = _hasta(cond, m.end, ','), fin = _hasta(cond, m.end, ')');
+      final coma = hasta(cond, m.end, ','), fin = hasta(cond, m.end, ')');
       if (coma < 0 || fin != cond.length - 1) return null;
       (x, ix) = _limpio(cond, m.end, coma);
       (y, iy) = _limpio(cond, coma + 1, fin);
     } else {
-      final i = _hasta(cond, 0, '!=');
+      final i = hasta(cond, 0, '!=');
       if (i < 0) {
         // «if !Vale(3)» espera que sea cierto.
         final no = cond.startsWith('!');
@@ -94,17 +94,17 @@ class HuecoGo {
     }
     // El lado que está escrito, o la variable a la que se le dio un valor escrito.
     (int, int)? escrito(String e, int en) {
-      if (_literal(e)) return (c + en, c + en + e.length);
+      if (literal(e)) return (c + en, c + en + e.length);
       if (!RegExp(r'^\w+$').hasMatch(e)) return null;
       final d = RegExp('(?<![\\w.])$e(?:\\s*:=|[^\\n=(),]*=(?!=))[ \\t]*')
           .allMatches(s.substring(0, c), f.end)
           .toList();
       if (d.length != 1) return null;
-      var fin = _hasta(s, d.single.end, '\n');
-      final punto = _hasta(s, d.single.end, ';');
+      var fin = hasta(s, d.single.end, '\n');
+      final punto = hasta(s, d.single.end, ';');
       if (punto >= 0 && punto < fin) fin = punto;
       final v = s.substring(d.single.end, fin).trimRight();
-      return _literal(v) && !v.contains('//')
+      return literal(v) && !v.contains('//')
           ? (d.single.end, d.single.end + v.length)
           : null;
     }
@@ -121,13 +121,13 @@ class HuecoGo {
   }
 
   /// Primera aparición de [que] fuera de textos y paréntesis, o -1.
-  static int _hasta(String s, int i, String que) {
+  static int hasta(String s, int i, String que) {
     var nivel = 0;
     while (i < s.length) {
       if (nivel == 0 && s.startsWith(que, i)) return i;
       final c = s[i];
       if (c == '"' || c == "'" || c == '`') {
-        i = _finTexto(s, i);
+        i = finTexto(s, i);
         continue;
       }
       if ('([{'.contains(c)) nivel++;
@@ -137,7 +137,7 @@ class HuecoGo {
     return -1;
   }
 
-  static int _finTexto(String s, int i) {
+  static int finTexto(String s, int i) {
     final q = s[i];
     for (i++; i < s.length && s[i] != q; i++) {
       if (s[i] == r'\' && q != '`') i++;
@@ -151,7 +151,7 @@ class HuecoGo {
         final fin = s.indexOf('\n', i);
         i = fin < 0 ? s.length : fin;
       } else if (s[i] == '"' || s[i] == "'" || s[i] == '`') {
-        i = _finTexto(s, i);
+        i = finTexto(s, i);
       } else {
         i++;
       }

@@ -10,6 +10,7 @@
 // Un modelo pequeño acierta los casos pero falla en la forma: olvida imports,
 // no cierra el bloque o deja el último a medias. Por eso aquí se separan los
 // casos, se repone la cabecera y se descarta el que no se puede ejecutar.
+import 'desdobla_go.dart';
 import 'hueco_go.dart';
 
 class Contraste {
@@ -347,6 +348,15 @@ class Contraste {
         caso = caso.replaceAll(RegExp(r'^(?=[^\n])', multiLine: true), '    ');
       }
       out.add('$cabeza$caso${forma.$2}');
+    }
+    if (lengua == 'go') {
+      // Por turnos: una tabla larga no deja fuera a las demás pruebas.
+      final sueltos = [for (final c in out) DesdoblaGo.casos(c)];
+      return [
+        for (var i = 0; i < 25; i++)
+          for (final l in sueltos)
+            if (i < l.length) l[i]
+      ].take(6).toList();
     }
     return out.take(6).toList();
   }
