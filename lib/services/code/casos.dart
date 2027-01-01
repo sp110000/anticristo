@@ -98,7 +98,9 @@ ${GramaticaCode.pienso}''';
   /// Ejemplos que ya trae el encargo: `romano(4)` devuelve `"IV"`.
   static List<Caso> delEncargo(String encargo) {
     const literal = r'''("[^"\n]*"|'[^'\n]*'|-?\d+(?:[.]\d+)?|true|false|True|False|null|None|nil|\[[^\]\n]*\])''';
-    final re = RegExp(r'`?\b([A-Za-z_][\w.]*\((?:[^()\n]|\([^()\n]*\))*\))`?\s*(?:=+>?|->|→|devuelve|da|vale|es|returns?)\s*`?' + literal);
+    final re = RegExp(r'`?\b([A-Za-z_][\w.]*\((?:[^()\n]|\([^()\n]*\))*\))`?\s*(?:=+>?|->|→|devuelve|da|vale|es|returns?|'
+        r'(?:debe|deber[ií]a|tiene que|should|must)\s+(?:dar|devolver|valer|ser|return|give|be))\s*`?'
+        '$literal');
     // «iniciales(nombre) …: 'ana ruiz' da 'AR'»: con una sola función de un
     // argumento en todo el encargo, no hay duda de a quién se llama.
     final firmas = {
@@ -127,6 +129,12 @@ ${GramaticaCode.pienso}''';
     }
     for (final m in re.allMatches(encargo)) {
       anade(m, m[1]!);
+    }
+    // «'100' para metric(100, '', 1)».
+    for (final m in RegExp('$literal' r'''`?\s+(?:para|for)\s+`?([A-Za-z_][\w.]*\((?:[^()\n]|\([^()\n]*\))*\))''').allMatches(encargo)) {
+      if (!out.any((c) => c.llama == m[2])) {
+        out.add(Caso('ejemplo del encargo', const [], m[2]!, m[1]!, delEncargo: true));
+      }
     }
     return out;
   }

@@ -29,6 +29,17 @@ linea ::= ([^`\n] [^\n]* | "`" [^`\n] [^\n]* | "``" [^`\n] [^\n]* | "`" | "``")?
   static final codigo = 'root ::= pienso? bloque\n'
       '${_comun.replaceFirst(RegExp(r'primera ::= .*'), r'primera ::= ([^`{\[ \t\n] [^\n]* | "[" ([^" \n] [^\n]*)?) "\n"')}';
 
+  /// De uno a tres cambios: qué líneas y las que van en su lugar. Solo se escribe lo
+  /// nuevo: al pedir la función entera, un modelo pequeño la copiaba igual.
+  static String lineas({bool archivo = false}) => '''
+root ::= pienso? causa cambio (cambio cambio?)?
+causa ::= "Causa: " [^\\n]{1,300} "\\n"
+cambio ::= ("Líneas " [1-9] [0-9]{0,5} "-" [1-9] [0-9]{0,5}${archivo ? ' | "Archivo nuevo " [a-zA-Z0-9_./-]+' : ''}) "\\n" codigo
+codigo ::= "```" [a-zA-Z0-9+#-]* "\\n" linea* "```\\n"
+linea ::= ([^`\\n] [^\\n]* | "`" [^`\\n] [^\\n]* | "``" [^`\\n] [^\\n]* | "`" | "``")? "\\n"
+$pienso
+''';
+
   /// Lista de 1 a [max] archivos nuevos con [extension]: «ruta: qué hace».
   static String archivos(String extension, {int max = 4}) => '''
 root ::= pienso? fila${List.generate(max - 1, (_) => ' (fila').join()}${')?' * (max - 1)}

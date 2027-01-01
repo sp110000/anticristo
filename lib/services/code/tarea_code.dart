@@ -24,6 +24,7 @@ import 'injerto.dart';
 import 'obra.dart';
 import 'parche.dart';
 import 'permisos.dart';
+import 'piezas.dart';
 import 'mcp.dart';
 import 'ejemplo_persona.dart';
 import 'orden_archivo.dart';
@@ -36,6 +37,8 @@ import 'memoria_proyecto.dart';
 import 'mutantes.dart';
 import 'vigilante.dart';
 import 'repository.dart';
+import 'salida_pruebas.dart';
+import 'traza.dart';
 import '../seguridad/auditor.dart';
 import '../seguridad/cura.dart';
 import '../seguridad/demostrador.dart';
@@ -43,6 +46,7 @@ import '../seguridad/hallazgo.dart';
 import 'texto/difusa.dart';
 
 part 'tarea/nucleo.dart';
+part 'tarea/piezas_tarea.dart';
 part 'tarea/edicion.dart';
 part 'tarea/archivos.dart';
 part 'tarea/contraste.dart';
@@ -198,7 +202,7 @@ String _reciente(String historial, int max) =>
     historial.length <= max ? historial : historial.substring(historial.length - max);
 
 class TareaCode extends _Nucleo
-    with _Edicion, _Archivos, _Contraste, _Concurso, _Seguridad, _ProyectoNuevo, _Consulta {
+    with _EnPiezas, _Edicion, _Archivos, _Contraste, _Concurso, _Seguridad, _ProyectoNuevo, _Consulta {
   TareaCode(super.repo, super.policy, super.modelo, super.log, super.stopped,
       {super.vigilante, super.conMemoria, super.indice, super.encode, super.externas,
       super.permiso, super.documentos, super.guiado, super.varios, super.alDelegar, super.medidor});
@@ -381,6 +385,10 @@ class TareaCode extends _Nucleo
   Future<ResultadoTarea> _ejecutar(String objetivo, ModoCode modo,
       {String memoria = '', String conversacion = '', bool continua = false}) async {
     _fragmentos.clear();
+    _sinIdeas.clear();
+    _largos = const {};
+    _donde = const [];
+    _calor = const {};
     _files.letrasLectura = math.max(1400, math.min(6000, policy.inputChars ~/ 8));
     _objetivo = objetivo.trim();
     _alEmpezar = continua
@@ -506,10 +514,14 @@ class TareaCode extends _Nucleo
     _curado = await _curar();
     if (stopped()) return const ResultadoTarea(false, 'Cancelado');
     final obra = _obra;
+    if (obra == null && !_curado && !_soloSeguridad) await _localizar();
+    if (stopped()) return const ResultadoTarea(false, 'Cancelado');
     _papel = Papel.planificador;
-    final plan = obra != null ? await _construir(obra) : _curado ? 'Arreglo conocido de ${_hallazgo!.cwe}.' : ProjectTeam.clip(
+    final plan = obra != null ? await _construir(obra) : _curado ? 'Arreglo conocido de ${_hallazgo!.cwe}.'
+        // Por piezas, la causa se escribe junto al cambio y con el código delante.
+        : _porPiezas ? '' : ProjectTeam.clip(
         AccionModelo.sinPensar(await _planificar(
-            '${fallo.isEmpty ? '' : 'Las pruebas fallan ahora:\n${ProjectTeam.clip(fallo, 1200)}\n'}$demostrado'
+            '${fallo.isEmpty ? '' : 'Las pruebas fallan ahora:\n${SalidaPruebas.breve(fallo, 1200)}\n'}$demostrado'
             // Pedirle ejemplos concretos antes del código fue peor: los inventa
             // mal y luego los defiende (medido con Qwen2.5-Coder 3B).
             'Antes de editar, escribe en texto normal, sin código, un plan de dos a '
@@ -517,7 +529,7 @@ class TareaCode extends _Nucleo
             maxTokens: 220)),
         900);
     if (stopped()) return ResultadoTarea(false, 'Cancelado', plan: plan);
-    if (obra == null) log('Plan · $plan');
+    if (obra == null && plan.isNotEmpty) log('Plan · $plan');
     _papel = Papel.programador;
     if (_rotos.isNotEmpty && !stopped()) {
       final e = _rotos.entries.first;
@@ -545,8 +557,8 @@ class TareaCode extends _Nucleo
         : _otroIntento(paso, falloInicial: fallo, destino: directo, solo: directo != null,
             temperatura: math.min(.8, .2 + rotos * .2));
     for (var i = 0; i < 7 && !_curado && obra == null && !stopped(); i++) {
-      final r = await proponer('Plan:\n$plan\n$demostrado'
-          '${fallo.isEmpty ? '' : '\nLas pruebas fallan ahora:\n${ProjectTeam.clip(fallo, 1400)}\n'}'
+      final r = await proponer('${plan.isEmpty ? '' : 'Plan:\n$plan\n'}$demostrado'
+          '${fallo.isEmpty ? '' : '\nLas pruebas fallan ahora:\n${SalidaPruebas.breve(fallo, 1400)}\n'}'
           '${notas.isEmpty ? '' : '\nResultados:\n$notas\n'}'
           '\nPaso actual: ${directo == null ? rotos == 0 ? 'para archivos existentes prioriza replace con líneas exactas y únicas. Usa write para archivos nuevos o completos. Nunca copies el registro ni los diagnósticos en el código.' : 'NO repitas el código deshecho. Escribe primero «Causa: …» y razona con un dato '
                   'de la prueba qué valor hay a cada lado. Después, el código corregido con write.' : 'responde SOLO con un bloque ``` que contenga $directo '
@@ -575,7 +587,7 @@ class TareaCode extends _Nucleo
         // Solo se enseña cuando no hay un diagnóstico concreto que darle.
         final perdidas = _llamadasPerdidas();
         notas = 'Un intento anterior se deshizo porque rompió pruebas que antes pasaban:\n'
-            '${ProjectTeam.clip(t.output, 500)}\n'
+            '${SalidaPruebas.breve(t.output, 500)}\n'
             '${perdidas.isEmpty ? 'El cambio deshecho, que está MAL, era:\n${ProjectTeam.clip(repo.parche(), 1100)}\n' : perdidas}'
             'Si transformas un valor antes de compararlo, transforma igual el otro lado de la comparación.\n'
             'El código nuevo debe seguir haciendo lo mismo que antes y además lo que pide la tarea.';
@@ -630,7 +642,7 @@ class TareaCode extends _Nucleo
             _tirarPruebas();
             _estancado = i + 1;
             notas = 'Tu archivo de pruebas anterior no se podía ejecutar:\n'
-                '${ProjectTeam.clip(t.output, 400)}\nEscribe otro más corto y ciérralo bien.\n';
+                '${SalidaPruebas.breve(t.output, 400)}\nEscribe otro más corto y ciérralo bien.\n';
           }
         }
       }
@@ -796,7 +808,7 @@ class TareaCode extends _Nucleo
         reescritas = true;
         final ruta = rutaPrueba();
         final n = await _ronda('Las pruebas nuevas que escribiste fallaban:\n'
-            '${ProjectTeam.clip(r.output, 700)}\n\nPaso actual: escribe SOLO $ruta, completo, '
+            '${SalidaPruebas.breve(r.output, 700)}\n\nPaso actual: escribe SOLO $ruta, completo, '
             'con 2 o 3 pruebas nuevas y sencillas de lo que pide la tarea. Un solo dato y una sola '
             'comprobación por prueba. Calcula a mano cada valor esperado.',
             destino: ruta, solo: true, temperatura: .7);
@@ -817,7 +829,7 @@ class TareaCode extends _Nucleo
         var cambios = 0;
         for (var i = 0; i < 3 && cambios == 0 && !stopped(); i++) {
           final n = await _otroIntento('Las pruebas dan este resultado con el código original '
-            'o con un intento anterior que no sirvió:\n${ProjectTeam.clip(r.output, 1200)}\n\n'
+            'o con un intento anterior que no sirvió:\n${SalidaPruebas.breve(r.output, 1200)}\n\n'
             '${segun == null ? '' : 'El encargo pide «${segun.$1}» y aquel intento daba «${segun.$2}».\n'}'
             'Paso actual: aplica el cambio completo que pide la tarea, en todos los archivos '
             'que haga falta, con write y el archivo completo.', falloInicial: fallo, temperatura: .5 + i * .15);
@@ -837,7 +849,7 @@ class TareaCode extends _Nucleo
       }
       final paso = ok
           ? 'Las pruebas pasan, pero $falta'
-          : 'Las pruebas fallan:\n${ProjectTeam.clip(r.output, 1600)}\n\n${_yaVisto(r.output)}'
+          : 'Las pruebas fallan:\n${SalidaPruebas.breve(r.output, 1600)}\n\n${_yaVisto(r.output)}'
               '${_cambiosHechos()}${_llamadasPerdidas()}'
               '${_rompeOriginales(r.output, fallo) ? 'Tu cambio ha ROTO pruebas originales que antes pasaban: el error está en el código, no en las pruebas.\n' : ''}'
               '${otro != null ? 'Lo que ya has cambiado está escrito; el error que queda está en otro sitio.\n'

@@ -26,7 +26,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: banco-${{ github.ref }}
+  group: banco-${{ github.ref }}-${{ inputs.reales }} # los propios y los reales, a la vez
   cancel-in-progress: true
 
 env:

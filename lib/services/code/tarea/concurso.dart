@@ -122,7 +122,7 @@ mixin _Concurso on _Contraste {
       return (
         cambios: 0,
         notas: 'Tu último cambio no se ha guardado: dejaba el código peor. Daba este resultado:\n'
-            '${ProjectTeam.clip(mejor.resultado?.output ?? '', 500)}',
+            '${SalidaPruebas.breve(mejor.resultado?.output ?? '', 500)}',
         fin: null
       );
     }

@@ -12,6 +12,10 @@ final _noCarga = RegExp(
     r'build failed|IndentationError|could not compile|Parse error',
     caseSensitive: false);
 
+/// `if (`, `not (`: no son llamadas.
+final _palabraClave = RegExp(r'^(?:if|elif|else|for|while|switch|catch|return|not|in|is|and|or|assert|lambda|await|yield|'
+    r'del|typeof|new|throw|match|when|until|unless|func|function|def|fn|super|sizeof)$');
+
 final _pideQuitar = RegExp(
     r'\b(elimin|borr|quit|renombr|simplific|remove|delete|rename)',
     caseSensitive: false);
@@ -19,7 +23,7 @@ final _pideQuitar = RegExp(
 final _cabeceraRe = RegExp(
     r'^(?:#![^\n]*\n)?(?:(?:[ \t]*(?://(?!/)|#(?![!\[a-z]))[^\n]*\n)+|/\*[\s\S]*?\*/[ \t]*\n)?\s*');
 
-mixin _Edicion on _Nucleo {
+mixin _Edicion on _EnPiezas {
   String _motivo = '';
 
   /// Solo rutas editables, y nunca una reescritura que quite comprobaciones,
@@ -106,6 +110,15 @@ mixin _Edicion on _Nucleo {
   /// código, sin JSON, se toma como contenido de ese archivo.
   Future<({int cambios, String notas, String? fin})> _ronda(String paso,
       {String? destino, bool solo = false, double? temperatura, int? maxTokens}) async {
+    if (_porPiezas && destino == null) {
+      final entrada = _entradaPiezas(_EnPiezas._pasoPiezas(paso), _sitio(maxTokens));
+      final salida = await _generar(_sistemaPiezas, entrada, _gramaticaPiezas,
+          maxTokens: _sitio(maxTokens), temperatura: _temperatura(temperatura));
+      if (stopped()) return (cambios: 0, notas: '', fin: null);
+      _repetidas = salida.trim() == _anterior ? _repetidas + 1 : 0;
+      _anterior = salida.trim();
+      return _aplicar(salida, cortada: medidor.cortada);
+    }
     final salida = await _pedir(paso,
         maxTokens: _sitio(maxTokens),
         gramatica: _gramatica(destino, solo),
@@ -137,19 +150,51 @@ mixin _Edicion on _Nucleo {
   Future<List<Respuesta>> _pedirVarias(String paso, List<double> temperaturas,
       {String? destino, bool solo = false}) async {
     final sitio = _sitio(null);
-    final sistema = _sistema, entrada = _entrada(paso, maxTokens: sitio);
+    final piezas = _porPiezas && destino == null;
+    final sistema = piezas ? _sistemaPiezas : _sistema;
+    final entrada = piezas ? _entradaPiezas(_EnPiezas._pasoPiezas(paso), sitio) : _entrada(paso, maxTokens: sitio);
     vigilante.empieza(_papel);
     medidor.empieza();
     alDelegar?.call(_papel, vigilante.gasto[_papel]!);
     final r = await varios!(sistema, entrada, temperaturas,
-        gramatica: _gramatica(destino, solo), maxTokens: sitio);
+        gramatica: piezas ? _gramaticaPiezas : _gramatica(destino, solo), maxTokens: sitio);
     if (r.isNotEmpty) vigilante.responde(r.first.texto);
     return r;
+  }
+
+  Future<({int cambios, String notas, String? fin})> _aplicarPiezas(String salida, {required bool cortada}) async {
+    final r = _leerPiezas(salida);
+    if (r.causa.isNotEmpty) log('Causa · ${ProjectTeam.clip(r.causa, 300)}');
+    _cortadas = cortada ? _cortadas + 1 : 0;
+    var cambios = 0;
+    final notas = <String>[
+      if (cortada) 'Tu respuesta era demasiado larga y se cortó: cambia menos líneas.'
+      else if (r.error.isNotEmpty) r.error
+      else if (r.acciones.isEmpty) 'Tu respuesta no traía ninguna línea cambiada.'
+    ];
+    for (final a in r.acciones) {
+      if (stopped()) break;
+      final ruta = a['file'] as String;
+      _motivo = '';
+      final x = await _files.execute(a, _revision);
+      if (x.startsWith('Cambio aplicado')) {
+        cambios++;
+        log('Archivo · modificado $ruta');
+      } else {
+        final igual = a['content'] == _files.contents(ruta);
+        log('Sin aplicar · $ruta · ${igual ? 'las líneas están igual que antes' : _motivo.isEmpty ? x : _motivo}');
+        notas.add(igual ? 'Has escrito las mismas líneas que ya había. Escríbelas cambiadas, o cambia otras.'
+            : 'No se aplicó el cambio en $ruta: ${_motivo.isEmpty ? ProjectTeam.clip(x, 300) : _motivo}.');
+      }
+    }
+    _estancado = cambios > 0 ? 0 : _estancado + 1;
+    return (cambios: cambios, notas: notas.join('\n'), fin: null);
   }
 
   /// Aplica a la copia de trabajo las acciones que trae [salida].
   Future<({int cambios, String notas, String? fin})> _aplicar(String salida,
       {required bool cortada, String? destino, bool solo = false}) async {
+    if (_porPiezas && destino == null) return _aplicarPiezas(salida, cortada: cortada);
     var acciones = AccionModelo.leerTodas(salida);
     var suelto = destino == null ? null : AccionModelo.bloque(salida);
     if (suelto != null && AccionModelo.esOrden(suelto)) suelto = null;
@@ -522,7 +567,7 @@ mixin _Edicion on _Nucleo {
       if (_files.created.contains(n)) continue;
       final fs = Parche.fragmentos(repo.original(n), _files.contents(n));
       Set<String> usa(Iterable<String> l) =>
-          {for (final x in l) for (final m in re.allMatches(x)) m[1]!};
+          {for (final x in l) for (final m in re.allMatches(x)) if (!_palabraClave.hasMatch(m[1]!)) m[1]!};
       final faltan = usa(fs.expand((f) => f.quitadas))
           .difference(usa(fs.expand((f) => f.anadidas)));
       if (faltan.isNotEmpty) {

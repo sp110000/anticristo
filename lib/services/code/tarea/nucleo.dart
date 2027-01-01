@@ -28,6 +28,8 @@ Set<String> _definiciones(String t) => {
         if (!_noNombre.contains(m[1] ?? m[2])) (m[1] ?? m[2])!
     };
 
+final _noCodigo = RegExp(r'\.(?:md|txt|rst|adoc|json|ya?ml|toml|cfg|ini|mod|sum|lock|csv|svg|xml|html?|css)$|^[^.]+$', caseSensitive: false);
+
 final _doc = RegExp(r'\.(md|txt|rst|adoc)$', caseSensitive: false);
 
 // Este texto es lo que se mide: al cambiar solo el nombre por el nuevo, los modelos pequeños
@@ -147,6 +149,86 @@ abstract class _Nucleo {
 
   CodeWorkspace get _files => repo.files;
 
+  // ───────────── Localizar dentro de los archivos (`piezas.dart`) ─────────────
+
+  /// Lo que dijo la ejecución: archivo → línea → nota.
+  Map<String, Map<String, double>> _calor = const {};
+
+  /// Lo que dan con el código original las llamadas que escribe la persona.
+  List<String> _daAhora = const [];
+
+  /// Archivos en los que se va a trabajar y, de ellos, los que no caben en una respuesta.
+  List<String> _donde = const [];
+  Set<String> _largos = const {};
+  (String, List<Pieza>)? _ordenadas;
+
+  List<Pieza> _piezasDe(Iterable<String> rutas) {
+    final fuentes = {for (final n in rutas) if (_files.names.contains(n)) n: _files.contents(n)};
+    final firma = fuentes.entries.map((e) => '${e.key}\n${e.value}').join('\u0000');
+    if (_ordenadas case (final f, final l) when f == firma) return l;
+    final l = Piezas.ordenar(_objetivo, fuentes, calor: _calor);
+    _ordenadas = (firma, l);
+    return l;
+  }
+
+  /// Un archivo largo, con sus piezas que más importan y en su orden.
+  String _mejoresTrozos(String ruta, int max) {
+    final orden = _piezasDe(_donde).where((p) => p.ruta == ruta).toList();
+    var libre = max - 60;
+    final van = <Pieza>[];
+    for (final p in {...orden.where(_cambiada), ...orden}) {
+      if (p.texto.length + 20 > libre || p.texto.trim().isEmpty) continue;
+      libre -= p.texto.length + 20;
+      van.add(p);
+    }
+    if (van.isEmpty && orden.isNotEmpty) return ProjectTeam.clip(orden.first.texto, max);
+    van.sort((a, b) => a.desde - b.desde);
+    final t = StringBuffer('[partes de un archivo de ${'\n'.allMatches(_files.contents(ruta)).length + 1} líneas]');
+    int? fin;
+    for (final p in van) {
+      if (p.desde != fin) t.write('\n[línea ${p.desde + 1}]');
+      t.write('\n${p.texto}');
+      fin = p.hasta;
+    }
+    return '$t';
+  }
+
+  /// ¿Tiene alguna línea que el original no tenía?
+  bool _cambiada(Pieza p) {
+    if (!_files.modified.contains(p.ruta)) return false;
+    final antes = _alEmpezar[p.ruta] ?? repo.original(p.ruta);
+    final viejas = {for (final l in antes.split('\n')) l};
+    return p.lineas.any((l) => l.trim().isNotEmpty && !viejas.contains(l));
+  }
+
+  /// Antes de empezar: qué archivos son y por dónde pasa lo que pide el encargo.
+  Future<void> _localizar() async {
+    _calor = const {};
+    _daAhora = const [];
+    _ordenadas = null;
+    bool sirve(String n) => _files.names.contains(n) && _puede(n) && !Proteccion.esPrueba(n) &&
+        !Proteccion.esGenerado(n) && !_noCodigo.hasMatch(n);
+    final nombradas = [for (final r in _refs) if (sirve(r.ruta)) r.ruta];
+    _donde = {...nombradas, ..._orden.where(sirve)}.take(5).toList();
+    _largos = {for (final n in _donde.take(math.max(2, nombradas.length))) if (_files.contents(n).length > _letrasLargo) n};
+    if (_largos.isEmpty) return;
+    if (_donde.any((n) => n.endsWith('.py'))) {
+      final r = await repo.guionPython(Traza.guion(_objetivo), {for (final n in _files.names) n: _files.contents(n)});
+      final t = r == null ? null : Traza.leer(r, (n) => _files.names.contains(n) ? _files.contents(n) : null);
+      _calor = {for (final e in (t?.calor ?? const <String, Map<String, double>>{}).entries) if (sirve(e.key)) e.key: e.value};
+      _daAhora = t?.dan ?? const [];
+      // La ejecución también descubre archivos que no se parecían al encargo.
+      final notas = {for (final e in _calor.entries) e.key: e.value.values.fold(0.0, math.max)};
+      final otros = notas.keys.where((n) => notas[n]! > .5 && !_donde.contains(n)).toList()
+        ..sort((a, b) => notas[b]!.compareTo(notas[a]!));
+      _donde = [..._donde, ...otros.take(2)];
+    }
+    final p = _piezasDe(_donde).take(3);
+    log('Archivos largos · se trabaja por partes: '
+        '${p.map((x) => '${x.ruta}:${x.desde + 1}-${x.hasta}').join(', ')}'
+        '${_calor.isEmpty ? '' : ' (por lo que ejecutan las pruebas)'}');
+  }
+
   /// ¿Puede escribir el agente aquí ahora mismo?
   bool _puede(String n) => repo.editable(n) && !_files.dePersona.contains(n);
 
@@ -221,6 +303,7 @@ abstract class _Nucleo {
       _fragmentos[ruta] = vigente;
       return vigente.salida;
     }
+    if (_largos.contains(ruta)) return _mejoresTrozos(ruta, max);
     final lineas = texto.split('\n');
     final ref = _refs.where((r) => r.ruta == ruta && r.desde != null).firstOrNull;
     int centro;

@@ -121,7 +121,7 @@ mixin _Contraste on _Archivos {
     if (r == null || r.pasa) return null;
     log('Encargo · no se cumple el ejemplo que da');
     return 'el código no hace lo que dice el encargo: $_ejemplosTexto\n'
-        'Al ejecutarlo:\n${ProjectTeam.clip(r.detalle, 500)}\nEl error está en el código.';
+        'Al ejecutarlo:\n${SalidaPruebas.breve(r.detalle, 500)}\nEl error está en el código.';
   }
 
   /// El modelo no ha sabido escribir la prueba que se pide: la escribe el ejemplo.

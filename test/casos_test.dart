@@ -27,6 +27,14 @@ void main() {
     expect(Casos.unir([...d, const Caso('otro', [], 'suma(2,3)', '6')]).map((x) => x.llama), ['suma(2, 2)', 'suma(-1, 2)']);
   });
 
+  test('el valor delante de la llamada, y «debe dar» detrás', () {
+    List<String> l(String t) => [for (final c in Casos.delEncargo(t)) '${c.llama}=${c.da}'];
+    expect(l("Falla: '100' para metric(100, '', 1) y '1 k' para metric(1000, '', 0)."),
+        ["metric(100, '', 1)='100'", "metric(1000, '', 0)='1 k'"]);
+    expect(l('SI(1e-30, "F") debe dar "1 qF".'), ['SI(1e-30, "F")="1 qF"']);
+    expect(l('f(1) da 2 y debe dar 3'), ['f(1)=3']);
+  });
+
   test('saca los ejemplos del encargo, pero no la firma', () {
     final c = Casos.delEncargo('Crea romano(n). Por ejemplo, romano(4) devuelve "IV" y `romano(9)` -> "IX". '
         'es_par(n) devuelve 1 si es par. suma([1, 2], (3)) = 6');
