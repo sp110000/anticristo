@@ -12,6 +12,8 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 - El paquete de Windows incluye `lili-code.exe`, para usar LILI Code desde la terminal.
 - Con Node 24, unas pruebas de JavaScript superadas podían salir como fallidas. Corregido.
 - En un proyecto de Python con pytest, el ejemplo que das en el encargo se comprobaba mal y un arreglo correcto salía como malo. Corregido.
+- Cuando un modelo repite la misma propuesta, LILI Code deja de pedirle más: tarda algo menos y resuelve lo mismo.
+- En Go se aprovechan también las pruebas escritas como una tabla de casos.
 - LILI Code recuerda solo los errores que ya estaban en tu proyecto, no los que introduce él mismo y deshace.
 
 ## [1.29.0] - 2027-01-01

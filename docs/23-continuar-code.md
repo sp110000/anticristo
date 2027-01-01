@@ -30,6 +30,11 @@ Versión 1.27.0; estado del plan en
 | Qué pruebas se ejecutan y con qué orden | `lib/services/code/herramientas_proyecto.dart` |
 | Aislamiento en Linux | `lib/services/code/repository_io.dart` |
 | Aislamiento en Windows (AppContainer) | `lib/services/code/aislamiento_windows.dart` |
+| Aislamiento en macOS (sandbox-exec) | `lib/services/code/aislamiento_mac.dart` |
+| Archivos largos: partir, elegir qué se enseña y cambiar por líneas | `piezas.dart`, `traza.dart`, `tarea/piezas_tarea.dart` |
+| Concurso de propuestas, de dos en dos | `tarea/concurso.dart` |
+| De la salida de las pruebas, solo el error | `salida_pruebas.dart` |
+| Pruebas de Go con tablas, caso a caso | `desdobla_go.dart` |
 | Ejecutar la aplicación en Linux | `lib/services/code/lanzador_io.dart`, `puente_py.dart` |
 | Vista previa de páginas | `lib/services/code/vista_web.dart`, `servidor_vista.dart`, `web/coi_sw.js`, `Vista.kt` |
 | Herramientas externas | `lib/services/code/mcp.dart`, `mcp_io.dart` |
@@ -88,6 +93,22 @@ equivocarse igual en el código y en la prueba.
 
 ## Medidas
 
+### Archivos largos y concurso de dos en dos, 1-1-2027
+
+43 encargos propios por modelo frente a la 1.29.0, 900 s como máximo, en la CI. Son cortos: aquí solo se
+comprueba que no empeoran. Cada columna «1.29.0» es de su propia pasada.
+
+| Modelo | 1.29.0 | Archivos largos (`430bb1c`, `53191900985`) | 1.29.0 | Y el concurso (`e1d320f`, `53195519881`) |
+|---|---|---|---|---|
+| Gemma 4 E2B | 30 | 31 | 27 | 27 |
+| Qwen2.5 Coder 3B | 20 | 19 | 23 | 22 |
+| Qwen3.5 4B | 34 | 34 | 34 | 36 |
+| **Total de 129** | **84** | **84** | **84** | **85** |
+
+Ningún falso «verificado». El concurso pide dos propuestas y solo pide otras dos si las primeras son distintas: 10 %
+menos de texto generado y 542 minutos en vez de 564. **La misma 1.29.0 varía hasta 3 encargos por modelo entre las dos
+pasadas**: una diferencia menor no demuestra nada.
+
 ### Cambios del plan (`docs/30`), 30-12-2026
 
 43 encargos con cada modelo, en la CI (`52743312157`), 900 s como máximo. «Antes» es la
@@ -127,8 +148,8 @@ de los que se conserva el registro, ese descarte solo se dio en el falso.
 
 **Go se comprueba como los demás** (`hueco_go.dart`): sus pruebas son un `if` que acaba en `t.Fatal`, y no se sabía
 qué valor esperaban. Por eso no se recalculaba ninguno ni se miraban los cambios que ninguna prueba nota: con
-`n > 10` donde el encargo pide «desde 10» salía «verificado». Las pruebas con tablas y las que comparan más de una
-cosa siguen sin poder leerse.
+`n > 10` donde el encargo pide «desde 10» salía «verificado». Las pruebas con tablas y las que comparan más de
+una cosa se parten antes en casos sueltos (`desdobla_go.dart`), salvo si un caso depende del anterior.
 
 ### Antes del arreglo de Go, 31-12-2026
 
@@ -425,7 +446,6 @@ enseñar y cambiar solo la función afectada, sin que el modelo tenga que devolv
    de las soluciones buenas se quedan en duda. Escribir otra solución desde cero ante una
    duda no compensó: 29 % más de tiempo y ninguna mejora.
 4. Probar instrucciones sin ningún nombre, midiendo.
-5. Que el concurso de propuestas gaste menos cuando el modelo repite la misma respuesta.
 
 ## Código adaptado de OpenCode y VS Code
 
