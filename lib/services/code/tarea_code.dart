@@ -385,6 +385,7 @@ class TareaCode extends _Nucleo
   Future<ResultadoTarea> _ejecutar(String objetivo, ModoCode modo,
       {String memoria = '', String conversacion = '', bool continua = false}) async {
     _fragmentos.clear();
+    _delProyecto = null;
     _sinIdeas.clear();
     _probados.clear();
     _deAhora.clear();

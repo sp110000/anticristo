@@ -454,6 +454,7 @@ mixin _Edicion on _EnPiezas {
     } else {
       vigilante.falla(ahora);
       _fallaba = (fin.output, ahora);
+      if (ahora.keys.every(Proteccion.esPrueba)) _delProyecto = fin.output;
     }
     return fin;
   }
@@ -462,6 +463,9 @@ mixin _Edicion on _EnPiezas {
   (String, TestResult)? _sabido;
 
   (String, Foto)? _fallaba;
+
+  /// El fallo que ya estaba antes de tocar el código.
+  String? _delProyecto;
 
   /// De lo cambiado que se pudo ejecutar, lo que menos falla. Si empatan, lo último.
   Foto? _queCarga;
@@ -482,15 +486,16 @@ mixin _Edicion on _EnPiezas {
   static int _cuantosFallan(String salida) =>
       RegExp(r'^\s*(?:not ok|FAIL|--- FAIL|ERROR)\b|\[E\]', multiLine: true).allMatches(salida).length;
 
-  /// Antes fallaba, se cambió esto y ahora pasa todo: se recuerda el arreglo.
+  /// Antes fallaba, se cambió esto y ahora pasa todo: se recuerda el arreglo. Lo que ha
+  /// roto el propio agente y luego deshace no cuenta: no es un error del proyecto.
   void _aprender(Foto ahora) {
-    final f = _fallaba;
-    _fallaba = null;
+    final f = _delProyecto;
+    _fallaba = _delProyecto = null;
     if (f == null || !conMemoria) return;
     for (final e in ahora.entries) {
-      final antes = f.$2[e.key] ?? repo.original(e.key);
+      final antes = repo.original(e.key);
       if (Proteccion.esPrueba(e.key) || e.value == null || antes == e.value || antes.isEmpty) continue;
-      _memoria.aprende(f.$1, e.key, Parche.unificado({e.key: (antes, e.value)}));
+      _memoria.aprende(f, e.key, Parche.unificado({e.key: (antes, e.value)}));
       return;
     }
   }

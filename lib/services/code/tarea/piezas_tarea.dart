@@ -153,7 +153,7 @@ mixin _EnPiezas on _Nucleo {
         }
       }
       if (repetido) {
-        error = 'Ese cambio ya se probó y se deshizo porque no funciona. La causa es otra: mira las demás líneas.';
+        error = 'Ese cambio, tal cual, ya se probó y se deshizo. Escribe otro: corrige lo que falló o cambia otras líneas.';
       } else {
         acciones.add({'tool': 'write', 'file': ruta, 'content': texto});
       }
