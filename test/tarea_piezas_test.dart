@@ -53,7 +53,7 @@ void main() {
     expect(registro.join('\n'), allOf(contains('Archivos largos'), contains('Causa ·')));
   }, skip: skip);
 
-  test('una parte que vuelve igual deja el sitio a otra, y el archivo no se toca', () async {
+  test('una parte que vuelve igual dos veces deja el sitio a otra, y el archivo no se toca', () async {
     final vistas = <String>[];
     final (r, registro, _) = await corre((n, x) {
       final m = RegExp(r'^(\d+)\| (.+\S.*)$', multiLine: true).firstMatch(x)!;
@@ -61,7 +61,10 @@ void main() {
       return 'Causa: no lo sé.\nLíneas ${m[1]}-${m[1]}\n```\n${m[2]}\n```\n';
     });
     expect(r.files.conCambios, isFalse);
-    expect(vistas.toSet(), hasLength(vistas.length));
+    for (final v in vistas.toSet()) {
+      expect(vistas.where((x) => x == v).length, lessThan(3));
+    }
+    expect(vistas.toSet().length, greaterThan(1));
     expect(registro.join('\n'), contains('las líneas están igual que antes'));
   }, skip: skip);
 
