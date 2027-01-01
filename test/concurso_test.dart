@@ -20,6 +20,11 @@ MemoryRepo proyecto() => MemoryRepo({
           "test('doble', () => a.equal(doble(4), 8));\ntest('cero', () => a.equal(doble(0), 0));\n",
     });
 
+/// Lo que toca de [todas]: la segunda tanda (las temperaturas de en medio) sigue donde se
+/// quedó la primera.
+Iterable<String> parte(List<String> todas, List<double> temperaturas) =>
+    todas.skip(temperaturas.last - temperaturas.first > .3 ? 0 : 2).take(temperaturas.length);
+
 void main() {
   final skip = JsLocal.disponible ? null : 'define LILI_JS_LIB';
   const encargo = 'Haz que doble trate los textos numéricos como números';
@@ -34,7 +39,7 @@ void main() {
         registro.add, () => false,
         varios: !conVarios ? null : (s, x, temperaturas, {gramatica, maxTokens}) async {
           pedidas.add(temperaturas);
-          return [for (final p in propuestas) (texto: p, cortada: cortadas)];
+          return [for (final p in parte(propuestas, temperaturas)) (texto: p, cortada: cortadas)];
         })
       ..aFondo = false;
     await t.ejecutar(pide, ModoCode.programar);
@@ -52,8 +57,8 @@ void main() {
     expect(registro.join('\n'), contains('3 propuestas, 3 distintas: una pasa las pruebas'));
     expect(registro.where((l) => l.startsWith('Archivo · modificado')), hasLength(1),
         reason: 'las que se descartan no llenan el registro');
-    expect(pedidas.single, hasLength(4));
-    expect(pedidas.single.toSet(), hasLength(4), reason: 'cada una explora algo distinto');
+    expect([for (final p in pedidas) p.length], [2, 2]);
+    expect({for (final p in pedidas) ...p}, hasLength(4), reason: 'cada una explora algo distinto');
   }, skip: skip);
 
   test('entre las que pasan, la que el modelo repite', () async {
@@ -68,8 +73,8 @@ void main() {
   test('el ejemplo de la persona pesa más que pasar las pruebas', () async {
     final (r, _, registro, _) = await corre([
       doble('return n * 2; // igual'),
-      doble('return n * 2; // igual'),
       doble("return typeof n === 'string' ? n + n : n * 2;"),
+      doble('return n * 2; // igual'),
     ], pide: "Haz que doble repita los textos: doble('ab') da 'abab'");
     expect(r.files.contents('src/doble.js'), contains('n + n'));
     expect(registro.join('\n'), contains('una pasa las pruebas.'));
@@ -108,9 +113,11 @@ void main() {
           (s, x, {maxTokens, temperatura}) async =>
               x.contains('sin código, un plan') ? '1. Corregir a y b.' : m('1', '0'),
           registro.add, () => false,
-          varios: (s, x, temperaturas, {gramatica, maxTokens}) async => [
-                for (final p in tandas[n++ % tandas.length]) (texto: p, cortada: false)
-              ])
+          varios: (s, x, temperaturas, {gramatica, maxTokens}) async {
+            final p = parte(tandas.single, temperaturas);
+            n++;
+            return [for (final x in p) (texto: x, cortada: false)];
+          })
         ..aFondo = false;
       await t.ejecutar('Las pruebas fallan. Corrige el código', ModoCode.programar);
       return (r.files.contents('src/m.js'), registro, n);
@@ -119,16 +126,16 @@ void main() {
     test('si todas lo empeoran, se queda', () async {
       final (codigo, registro, _) = await corre([[m('0', '9'), m('0', '8'), m('0', '0')]]);
       expect(codigo, contains('exports.a = () => 1'), reason: registro.join('\n'));
-      expect(registro.join('\n'), contains('ninguna mejora lo que hay'));
+      expect(registro.join('\n'), contains('3 propuestas, 3 distintas: ninguna mejora lo que hay'));
     }, skip: skip);
 
     test('y si una lo mejora, gana', () async {
       final (codigo, _, tandas) = await corre([[m('0', '9'), m('1', '2')]]);
       expect(codigo, allOf(contains('a = () => 1'), contains('b = () => 2')));
-      expect(tandas, 1);
+      expect(tandas, 2, reason: 'eran distintas: se pidieron las otras dos');
     }, skip: skip);
 
-    test('cuatro respuestas iguales: la siguiente es una sola', () async {
+    test('dos respuestas iguales: no se piden más, y la siguiente es una sola', () async {
       final (_, registro, tandas) = await corre([[m('1', '7'), m('1', '7')]]);
       final pruebas = registro.where((l) => l.startsWith('Ejecutando')).length;
       expect(tandas, lessThan(pruebas), reason: registro.join('\n'));

@@ -9,9 +9,9 @@
 // aplica cada una desde el mismo punto y gana la que las pruebas y los ejemplos de la
 // persona dan por mejor. El modelo nunca juzga.
 //
-// El código que ya había también compite: si ninguna lo mejora, se queda. Y si todas
-// las respuestas son la misma, el modelo no tiene más ideas para esa pregunta: pedir
-// otra tanda igual solo gasta tiempo, y el paso siguiente vuelve a ser una respuesta.
+// El código que ya había también compite: si ninguna lo mejora, se queda. Se piden de dos
+// en dos: si las dos primeras llevan al mismo código, el modelo no tiene más ideas para
+// esa pregunta. No se piden las otras, y el paso siguiente vuelve a ser una respuesta.
 part of '../tarea_code.dart';
 
 /// Hasta dónde llega una propuesta, de peor a mejor.
@@ -39,7 +39,7 @@ class _Propuesta {
 
 mixin _Concurso on _Contraste {
   /// Cuántas compiten. Más no aporta: con un modelo pequeño se repiten.
-  static const _cuantas = 4;
+  static const _tanda = 2;
   int _concursos = 0;
 
   /// La última tanda dio propuestas distintas.
@@ -57,10 +57,12 @@ mixin _Concurso on _Contraste {
       return _ronda(paso, destino: destino, solo: solo, temperatura: temperatura);
     }
     final primera = _temperatura(temperatura) ?? 0;
-    final salidas = await _pedirVarias(paso, [
+    // Las dos primeras, lo más distintas que se puede: si coinciden, coincidirán todas.
+    final temperaturas = [
       primera,
-      for (var i = 1; i < _cuantas; i++) math.min(1.0, math.max(primera, .2) + i * .2),
-    ], destino: destino, solo: solo);
+      for (final i in const [3, 1, 2]) math.min(1.0, math.max(primera, .2) + i * .2),
+    ];
+    final salidas = await _pedirVarias(paso, temperaturas.take(_tanda).toList(), destino: destino, solo: solo);
     if (stopped()) return (cambios: 0, notas: '', fin: null);
     if (salidas.isEmpty) return _ronda(paso, destino: destino, solo: solo, temperatura: temperatura);
 
@@ -74,20 +76,26 @@ mixin _Concurso on _Contraste {
     final propuestas = <String, _Propuesta>{};
     ({int cambios, String notas, String? fin})? sinCambios;
     final (estancado, cortadas) = (_estancado, _cortadas);
-    for (final s in salidas) {
-      _estancado = estancado;
-      _cortadas = cortadas;
-      final r = await _enSilencio(() => _aplicar(s.texto, cortada: s.cortada, destino: destino, solo: solo));
-      if (stopped()) break;
-      final nuevo = _copia();
-      if (r.cambios == 0 || !_files.conCambios || mismaFoto(nuevo, partida) || _soloDocs) {
-        sinCambios ??= r.cambios == 0 ? r : null;
-      } else {
-        propuestas.update(repo.parche(), (p) => p..votos += 1,
-            ifAbsent: () => _Propuesta(nuevo, r,
-                tocaPruebas: _pruebasDelAgente.any((n) => nuevo[n] != partida[n])));
+    for (var tanda = salidas.toList();;) {
+      for (final s in tanda) {
+        _estancado = estancado;
+        _cortadas = cortadas;
+        final r = await _enSilencio(() => _aplicar(s.texto, cortada: s.cortada, destino: destino, solo: solo));
+        if (stopped()) break;
+        final nuevo = _copia();
+        if (r.cambios == 0 || !_files.conCambios || mismaFoto(nuevo, partida) || _soloDocs) {
+          sinCambios ??= r.cambios == 0 ? r : null;
+        } else {
+          propuestas.update(repo.parche(), (p) => p..votos += 1,
+              ifAbsent: () => _Propuesta(nuevo, r,
+                  tocaPruebas: _pruebasDelAgente.any((n) => nuevo[n] != partida[n])));
+        }
+        _files.volver(partida, repo.original);
       }
-      _files.volver(partida, repo.original);
+      if (stopped() || salidas.length != _tanda || propuestas.length < 2) break;
+      tanda = await _pedirVarias(paso, temperaturas.skip(_tanda).toList(), destino: destino, solo: solo);
+      if (tanda.isEmpty) break;
+      salidas.addAll(tanda);
     }
     _estancado = estancado;
     _cortadas = cortadas;
