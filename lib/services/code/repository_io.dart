@@ -480,8 +480,11 @@ class DiskRepo implements LocalRepo {
       throw UnsupportedError('Pruebas no disponibles');
     }
     final conNode = _nodeTestPropio && contenidos.keys.any(_nodeTest.hasMatch);
-    final conPython = _unittest;
-    if (sdk == null && !conPython && ejecutores.isEmpty && _quickjs) {
+    // Lo que se prueba puede no ser el proyecto entero: un ejemplo suelto en unittest de
+    // un proyecto que usa pytest.
+    final conPython = sdk == null && _python && !ejecutores.any((h) => h.nombre == 'pytest') &&
+        contenidos.keys.any(RegExp(r'^tests/(?:.*/)?test_[^/]*\.py$').hasMatch);
+    if (sdk == null && !conPython && ejecutores.isEmpty && _quickjs && contenidos.keys.any(JsLocal.esPrueba.hasMatch)) {
       _cancelled = false;
       return JsLocal.probar(contenidos);
     }

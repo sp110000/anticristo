@@ -279,9 +279,14 @@ ${GramaticaCode.pienso}''';
     final decimal = RegExp(r'^-?\d+\.\d+$');
     switch (ext) {
       case 'py':
+        // «src/» no es parte del nombre del paquete: es donde está.
+        final conSrc = codigo.keys.any((r) => r.startsWith('src/'));
         final imports = [
+          if (conSrc)
+            'import os\nimport sys\n\n'
+                "sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src'))",
           for (final e in codigo.entries)
-            'from ${e.key.replaceFirst('.py', '').replaceAll('/', '.')} import ${_nombres(e.value, casos).join(', ')}'
+            'from ${e.key.replaceFirst(RegExp(r'^src/'), '').replaceFirst(RegExp(r'(?:/__init__)?\.py$'), '').replaceAll('/', '.')} import ${_nombres(e.value, casos).join(', ')}'
         ].where((l) => !l.endsWith('import ')).join('\n');
         return 'import unittest\n\n$imports\n\n\nclass PruebasNuevas(unittest.TestCase):\n'
             '${cada((n, c, t) => '    def test_caso_$n(self):\n        # $t\n${usa(c, '        ', punto: false)}'
