@@ -9,8 +9,9 @@
 // reescribe lo demás, así que no puede perder funciones ni fallar por una coma.
 part of '../tarea_code.dart';
 
-/// A partir de aquí un modelo pequeño ya no devuelve el archivo entero sin dañarlo.
-const _letrasLargo = 6000;
+/// A partir de aquí un modelo pequeño ya no devuelve el archivo entero sin dañarlo, ni
+/// copia bien lo que quiere cambiar: con 3.000 letras Gemma fallaba en las dos cosas.
+const _letrasLargo = 2000;
 
 // Sin nombre de programa ni de las demás acciones: no le hacen falta.
 const _sistemaPiezas = '''
