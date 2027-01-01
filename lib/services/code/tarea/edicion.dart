@@ -111,6 +111,7 @@ mixin _Edicion on _EnPiezas {
   Future<({int cambios, String notas, String? fin})> _ronda(String paso,
       {String? destino, bool solo = false, double? temperatura, int? maxTokens}) async {
     if (_porPiezas && destino == null) {
+      _otraVez();
       final entrada = _entradaPiezas(_EnPiezas._pasoPiezas(paso), _sitio(maxTokens));
       final salida = await _generar(_sistemaPiezas, entrada, _gramaticaPiezas,
           maxTokens: _sitio(maxTokens), temperatura: _temperatura(temperatura));

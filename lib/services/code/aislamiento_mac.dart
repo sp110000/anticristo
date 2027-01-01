@@ -84,6 +84,7 @@ abstract final class AislamientoMac {
   (literal "/") (literal "/dev/null") (literal "/dev/zero") (literal "/dev/random")
   (literal "/dev/urandom") (literal "/dev/dtracehelper") (subpath "/dev/fd")
   (literal "/private/etc/localtime") (literal "/private/etc/ssl/openssl.cnf")
+  (regex #"^(/opt/homebrew|/usr/local)/etc/openssl@[0-9.]+/openssl[.]cnf\$")
   (subpath "/private/var/db/timezone") (subpath "/private/var/db/dyld"))
 (allow file-write* (literal "/dev/null") (literal "/dev/zero") (literal "/dev/dtracehelper"))
 (allow file-ioctl (literal "/dev/null") (literal "/dev/dtracehelper"))

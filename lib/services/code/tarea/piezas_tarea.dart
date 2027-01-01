@@ -35,6 +35,16 @@ mixin _EnPiezas on _Nucleo {
   /// siguientes; a la primera no: suele ser el sitio bueno y faltarle la idea.
   final _sinIdeas = <String, int>{};
 
+  /// Cómo ha dejado ya cada archivo. Volver a lo mismo después de deshacerlo no es otra
+  /// idea: un modelo pequeño repite el cambio que le acaban de decir que está mal.
+  final _probados = <(String, String)>{}, _deAhora = <(String, String)>{};
+
+  /// Empieza otro intento. Dentro de uno, dos propuestas iguales sí cuentan: son votos.
+  void _otraVez() {
+    _probados.addAll(_deAhora);
+    _deAhora.clear();
+  }
+
   /// El encargo cae en archivos largos: se trabaja por piezas.
   bool get _porPiezas => _largos.isNotEmpty;
 
@@ -133,14 +143,20 @@ mixin _EnPiezas on _Nucleo {
       for (final k in suyas.keys.toList()..sort((a, b) => b.$1 - a.$1)) {
         texto = Piezas.poner(Pieza(ruta, k.$1, k.$2, texto, const []), suyas[k]!);
       }
-      if (texto == antes) {
+      final repetido = texto != antes && _probados.contains((ruta, texto));
+      if (texto != antes && !repetido) _deAhora.add((ruta, texto));
+      if (texto == antes || repetido) {
         for (final p in _ensenadas) {
           if (p.ruta == ruta && suyas.keys.any((k) => k.$1 >= p.desde && k.$1 < p.hasta)) {
             _sinIdeas[p.texto] = (_sinIdeas[p.texto] ?? 0) + 1;
           }
         }
       }
-      acciones.add({'tool': 'write', 'file': ruta, 'content': texto});
+      if (repetido) {
+        error = 'Ese cambio ya se probó y se deshizo porque no funciona. La causa es otra: mira las demás líneas.';
+      } else {
+        acciones.add({'tool': 'write', 'file': ruta, 'content': texto});
+      }
     });
     return (acciones: acciones, causa: causa, error: error);
   }

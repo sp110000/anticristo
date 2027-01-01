@@ -43,6 +43,9 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: if (-not (Test-Path "$env:ProgramFiles\Go\bin\go.exe")) { Copy-Item -Recurse (go env GOROOT) "$env:ProgramFiles\Go" }
+      - name: Go, como lo instala una persona
+        if: runner.os == 'macOS'
+        run: brew install --quiet go
       - name: La terminal, compilada
         shell: bash
         run: dart compile exe bin/lili_code.dart -o "$RUNNER_TEMP/lili-code.exe"

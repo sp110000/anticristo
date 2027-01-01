@@ -68,6 +68,17 @@ void main() {
     expect(registro.join('\n'), contains('las líneas están igual que antes'));
   }, skip: skip);
 
+  test('un cambio deshecho no se vuelve a probar: se le dice y se mira en otro sitio', () async {
+    // Rompe lo que antes pasaba, una y otra vez, hasta que esa parte ya no se enseña.
+    final (r, registro, entradas) = await corre((_, x) => x.contains('n > 10')
+        ? responde(x, 'n > 10', 'if (n > 10) return n * 3;')
+        : 'Causa: no lo sé.\n');
+    expect(registro.where((l) => l.startsWith('Archivo · modificado')), hasLength(1), reason: registro.join('\n'));
+    expect(entradas.join(), contains('Ese cambio ya se probó'));
+    expect(entradas.last, isNot(contains('if (n > 10) return n * 2')));
+    expect(r.files.conCambios, isFalse);
+  }, skip: skip);
+
   test('un archivo corto se trabaja como siempre', () async {
     final r = MemoryRepo({'src/a.js': 'exports.a = () => 1;\n'});
     String? sistema;

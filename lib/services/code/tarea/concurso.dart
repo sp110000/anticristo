@@ -56,6 +56,7 @@ mixin _Concurso on _Contraste {
     if (pedir == null || !toca || !repo.puedeProbar || !repo.canTest) {
       return _ronda(paso, destino: destino, solo: solo, temperatura: temperatura);
     }
+    _otraVez();
     final primera = _temperatura(temperatura) ?? 0;
     // Las dos primeras, lo más distintas que se puede: si coinciden, coincidirán todas.
     final temperaturas = [

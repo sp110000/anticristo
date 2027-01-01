@@ -386,6 +386,8 @@ class TareaCode extends _Nucleo
       {String memoria = '', String conversacion = '', bool continua = false}) async {
     _fragmentos.clear();
     _sinIdeas.clear();
+    _probados.clear();
+    _deAhora.clear();
     _largos = const {};
     _donde = const [];
     _calor = const {};
