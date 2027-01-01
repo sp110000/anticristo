@@ -28,7 +28,7 @@ Set<String> _definiciones(String t) => {
         if (!_noNombre.contains(m[1] ?? m[2])) (m[1] ?? m[2])!
     };
 
-final _noCodigo = RegExp(r'\.(?:md|txt|rst|adoc|json|ya?ml|toml|cfg|ini|mod|sum|lock|csv|svg|xml|html?|css)$|^[^.]+$', caseSensitive: false);
+final _noCodigo = RegExp(r'\.(?:md|txt|rst|adoc|json|ya?ml|toml|cfg|ini|mod|sum|lock|csv|svg|xml|html?|css)$|^[^.]+$|\.(?:egg|dist)-info/', caseSensitive: false);
 
 final _doc = RegExp(r'\.(md|txt|rst|adoc)$', caseSensitive: false);
 

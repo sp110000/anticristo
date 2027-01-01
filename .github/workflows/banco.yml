@@ -18,6 +18,9 @@ on:
         description: Encargos de bibliotecas publicadas (tool/banco_real.py) en vez de los nuestros
         type: boolean
         default: false
+      comparar_con:
+        description: Commit con el que se compara (vacío = el de banco_ci.json)
+        default: ''
   push:
     branches: ['claude/code-*']
     paths: ['tool/banco_ci.json']
@@ -26,7 +29,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: banco-${{ github.ref }}-${{ inputs.reales }} # los propios y los reales, a la vez
+  group: banco-${{ github.ref }}-${{ inputs.reales }}-${{ inputs.comparar_con }} # medidas distintas, a la vez
   cancel-in-progress: true
 
 env:
@@ -62,7 +65,8 @@ jobs:
         run: |
           flutter pub get --enforce-lockfile > /dev/null
           dart compile exe bin/lili_code.dart -o banco/ahora
-          antes=$(jq -r '.comparar_con // ""' tool/banco_ci.json)
+          antes=$COMPARAR
+          [ -n "$antes" ] || antes=$(jq -r '.comparar_con // ""' tool/banco_ci.json)
           if [ -n "$antes" ]; then
             git worktree add -q /tmp/antes "$antes"
             (cd /tmp/antes && flutter pub get --enforce-lockfile > /dev/null && dart compile exe "$(ls bin/{lili,anticristo}_code.dart 2>/dev/null | head -1)" -o "$GITHUB_WORKSPACE/banco/antes")
@@ -85,6 +89,8 @@ jobs:
             echo "d3a15bdda8b56d7559283a5cd88b2a63cc97e70a06c80ccbba32e5eeba58f4d4  /tmp/ls.tgz" | sha256sum -c -
             mkdir -p banco/llama && tar -xzf /tmp/ls.tgz -C banco/llama --strip-components 1
           fi
+        env:
+          COMPARAR: ${{ inputs.comparar_con }}
       - id: reparto
         run: |
           python3 - >> "$GITHUB_OUTPUT" <<'PY'
