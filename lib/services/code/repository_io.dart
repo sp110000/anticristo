@@ -505,7 +505,7 @@ class DiskRepo implements LocalRepo {
         if (sdk != null) sdk!.command,
         if (sdk == null && conPython) [_exePython!, '-B', '-m', 'unittest', 'discover', '-s', 'tests'],
         if (sdk == null && conNode && AislamientoWindows.node != null) AislamientoWindows.ordenNode(
-          AislamientoWindows.pruebasNode(contenidos.keys.where(_nodeTest.hasMatch))) else if (sdk == null && conNode && _nodeReal) [_exeNode!, '--test',
+          AislamientoWindows.pruebasNode(contenidos.keys.where(_nodeTest.hasMatch))) else if (sdk == null && conNode && _nodeReal) [_exeNode!, '--test', '--test-reporter=tap',
           ...contenidos.keys.where(_nodeTest.hasMatch).map((n) => './$n')],
       ]) {
         if (_cancelled) throw StateError('Cancelado');

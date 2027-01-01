@@ -101,6 +101,8 @@ ulimit -u $n 2>/dev/null
 set -m
 "$@" </dev/null &
 hijo=$!
+# Lo que el propio shell diga de sus procesos no es de las pruebas.
+exec 2>/dev/null
 ( while kill -0 $app 2>/dev/null && kill -0 $yo 2>/dev/null; do sleep 1; done
   kill -9 -$hijo ) >/dev/null 2>&1 </dev/null &
 vigia=$!
@@ -109,6 +111,24 @@ wait $hijo; codigo=$?
 kill -9 -$hijo 2>/dev/null
 kill -9 -$vigia 2>/dev/null
 exit $codigo
+''';
+
+  /// Sin red, macOS tampoco resuelve «localhost»: lo hace el mismo servicio que consulta
+  /// nombres de fuera, y abrirlo dejaría salir datos en la pregunta. Vite lo pide al
+  /// arrancar, aunque no vaya a escuchar: se le contesta aquí.
+  static const _localhost = r'''
+const dns = require('node:dns');
+const fija = (o) => { const a = { address: '127.0.0.1', family: 4 }; return o && o.all ? [a] : a; };
+const { lookup } = dns, promesa = dns.promises.lookup;
+dns.lookup = function (n, o, f) {
+  if (n !== 'localhost') return lookup.apply(this, arguments);
+  const a = fija(o), listo = f || o;
+  process.nextTick(() => Array.isArray(a) ? listo(null, a) : listo(null, a.address, a.family));
+};
+dns.promises.lookup = function (n, o) {
+  return n === 'localhost' ? Promise.resolve(fija(o)) : promesa.apply(this, arguments);
+};
+require('node:module').syncBuiltinESMExports();
 ''';
 
   /// Ejecuta [comando] con [dir] como copia del proyecto. [montajes]: carpeta del equipo →
@@ -138,6 +158,8 @@ exit $codigo
       }
       String aqui(String t) => traducir(t, sitios);
       final lista = lecturas.toList();
+      final conNode = p.basename(comando.first) == 'node';
+      if (conNode) File('$tmp/localhost.cjs').writeAsStringSync(_localhost);
       final proc = await Process.start('/bin/sh', [
         '-c', _vigilado, 'sh', '${maximo.inSeconds + 5}', escribir ? '1048576' : '16384',
         _sandbox,
@@ -148,6 +170,7 @@ exit $codigo
       ], workingDirectory: copia, includeParentEnvironment: false, environment: {
         'PATH': '${p.dirname(comando.first)}:/usr/bin:/bin',
         'HOME': tmp, 'TMPDIR': tmp, 'LANG': 'en_US.UTF-8', 'LC_ALL': 'en_US.UTF-8',
+        if (conNode) 'NODE_OPTIONS': '--require $tmp/localhost.cjs',
         for (final v in variables.entries) v.key: aqui(v.value),
       });
       unawaited(proc.stdin.close());
