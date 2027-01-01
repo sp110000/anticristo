@@ -14,8 +14,8 @@ Lo hecho está en `CHANGELOG.md`; los fallos abiertos, en `09-known-issues.md`.
 
 ## Siguiente trabajo
 
-1. **Code con archivos largos y modelos pequeños.** Cambiar solo la función afectada en vez del archivo.
-   Con fallos reales de bibliotecas ajenas resuelve 1 de 36, igual que OpenCode (`23`). Además, menos tiempo cuando el modelo repite la misma respuesta, y
+1. **Code con fallos reales de proyectos ajenos.** Ya cambia solo las líneas afectadas y resuelve 5 de 36, antes
+   0 (`23`); en archivos de más de mil líneas, ninguno. Medir con encargos nuevos, no con los usados al hacerlo, y
    comprobar también cambios en varios archivos (V4 de `30`). Medido antes y después.
 2. **iOS.** Pasar de `fllama` a `lili_llm` para tener los mismos modelos y herramientas.
 3. **Dividir** `Estudio`, `AppState` y `ModelManager` cuando se vaya a trabajar en ellos.

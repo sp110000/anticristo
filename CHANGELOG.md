@@ -8,6 +8,7 @@ y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 ## [Sin publicar]
 
 ### Code
+- **Archivos largos:** LILI Code enseña al modelo solo las funciones que importan y cambia solo esas líneas, en vez de pedirle el archivo entero. En 36 intentos con fallos reales de bibliotecas publicadas resuelve 5, donde antes no resolvía ninguno.
 - **En Mac, LILI Code ya ejecuta las pruebas de tu proyecto**: Python, JavaScript, TypeScript, Jest, Mocha, Vitest y Go, sin red, sin ver tus archivos personales y en una copia que se borra. Comprobado en máquinas de prueba; la app de Mac sigue sin publicarse.
 - El paquete de Windows incluye `lili-code.exe`, para usar LILI Code desde la terminal.
 - Con Node 24, unas pruebas de JavaScript superadas podían salir como fallidas. Corregido.

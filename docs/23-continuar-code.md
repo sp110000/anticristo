@@ -427,6 +427,25 @@ Por qué falla Code: varias bibliotecas son un solo archivo largo (`parse` tiene
 entero, pierde funciones y Code lo rechaza («sin parche»), o se le acaba el tiempo. Es lo primero que hay que atacar:
 enseñar y cambiar solo la función afectada, sin que el modelo tenga que devolver el archivo.
 
+### Trabajando por líneas, 1-1-2027
+
+Los mismos 12 encargos frente a la 1.29.0, en la CI (`53206436195`, `33ac2e5`), 900 s:
+
+| Modelo | 1.29.0 | Por líneas | Resueltos ahora |
+|---|---|---|---|
+| Gemma 4 E2B | 0 | 3 | `hum-metrica`, `hum-bytes`, `go-ceros` |
+| Qwen2.5 Coder 3B | 0 | 0 | |
+| Qwen3.5 4B | 0 | 2 | `hum-metrica`, `hum-bytes` |
+| **Total, de 36** | **0** | **5** | |
+
+Cinco ganados, ninguno perdido (p = 0,06), sin falsos «verificado» y en 337 minutos en vez de 394. Casi siempre se
+llega ya a un cambio que se puede probar: antes la mayoría acababa «sin parche».
+
+**Cómo leerlo.** Cuatro de los cinco son encargos cuyas trazas se miraron al hacer el cambio (`hum-metrica` y
+`hum-bytes`), así que la cifra es optimista; `go-ceros` no se miró. De `parse`, el archivo de 1.075 líneas, no sale
+ninguno de los siete. Sigue sin servir para fiarse de él en proyectos reales con estos modelos. Para la próxima medida
+hacen falta encargos nuevos. Code no se ha vuelto a comparar con OpenCode.
+
 ## Pendiente
 
 1. **Firma de Android (S3).** Cada release lleva una clave distinta y no se puede
