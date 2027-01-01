@@ -26,7 +26,8 @@ Las órdenes sueltas (`task`, `plan`…) siguen igual para guiones. **Cambia el 
 `task`:** 0 verificado, 3 pasa las pruebas pero falta comprobar algo (antes 2), 2 no hay cambio que
 sirva, 1 error, 130 si lo paras.
 
-En Windows y macOS la conversación está escrita y **sin probar en un equipo**.
+En Windows la terminal es `lili-code.exe`, junto a la app. En Windows y macOS las órdenes sueltas y las
+pruebas se comprueban en la CI; la conversación está **sin probar en un equipo**. macOS no se publica.
 
 ### Rápido y a fondo
 
@@ -115,6 +116,13 @@ Para Jest y Mocha, Code hace una copia de `node_modules` que las pruebas pueden 
 cambiar, y la repite después de cada `npm install`. Ocupa lo mismo que la original y se borra
 a los 30 días sin usarla. Una prueba que abra otros programas falla: el aislamiento no la deja.
 
+### Pruebas en macOS
+
+JavaScript y TypeScript con Node, Jest, Mocha o Vitest; Python con unittest o pytest, y Go. Usa el
+aislamiento del propio sistema (`sandbox-exec`): sin red, ni siquiera con otros programas del mismo
+equipo, sin ver tu carpeta personal y escribiendo solo en la copia. Una prueba que arranque un
+servidor local falla. macOS no deja limitar la memoria; sí el tiempo y el número de procesos.
+
 ## LILI Code 1.7
 
 ### Empezar
@@ -147,7 +155,7 @@ a los 30 días sin usarla. Una prueba que abra otros programas falla: el aislami
 | Más de 40 lenguajes sueltos (lista abajo) | la herramienta instalada: cada `test_*`, `*_test` o `…Test` es un programa que acaba con error si algo falla | no | no | no |
 | Otros | no | no | no | no |
 
-En iOS y macOS no se ejecutan pruebas todavía.
+En macOS, lo que dice «Pruebas en macOS». En iOS no se ejecutan pruebas todavía.
 
 **Lenguajes sueltos.** Ada, AWK, Bash, Clojure, COBOL, CoffeeScript, Common Lisp, Crystal, D,
 Elixir, Emacs Lisp, ensamblador (NASM), Erlang, F#, Fish, Forth, Fortran, Groovy, Haskell, Haxe,

@@ -188,6 +188,22 @@ jobs:
           foreach ($d in 'vcruntime140.dll','vcruntime140_1.dll','msvcp140.dll','vcomp140.dll') {
             if (-not (Test-Path "build/windows/x64/runner/Release/$d")) { throw "Falta $d" }
           }
+      - name: Terminal local de LILI Code
+        shell: pwsh
+        run: |
+          $out = (Resolve-Path "build/windows/x64/runner/Release").Path
+          dart compile exe bin/lili_code.dart -o "$out/lili-code.exe"
+          & "$out/lili-code.exe" --help
+          if ($LASTEXITCODE -ne 0) { throw "lili-code no arranca" }
+          # Con el motor y el JavaScript que van a su lado, desde otra carpeta.
+          $p = New-Item -ItemType Directory "$env:RUNNER_TEMP/proyecto/test" -Force
+          Set-Content "$($p.Parent)/suma.js" 'module.exports = (a, b) => a + b;'
+          Set-Content "$p/suma.test.js" "const t = require('node:test'); const a = require('node:assert'); t('suma', () => a.equal(require('../suma')(1, 2), 3));"
+          Push-Location $p.Parent
+          & "$out/lili-code.exe" test
+          if ($LASTEXITCODE -ne 0) { throw "lili-code test no pasa" }
+          Pop-Location
+
       - name: Empaquetar
         shell: pwsh
         # Todo dentro de una carpeta «lili»: al descomprimir no queda regado.
