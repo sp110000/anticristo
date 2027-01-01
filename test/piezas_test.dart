@@ -116,6 +116,14 @@ void main() {
       expect(Piezas.poner(const Pieza('a.py', 0, 2, t, []), 'if f(b):'), 'if f(b):\n    g()\nfin()\n');
       expect(Piezas.poner(const Pieza('a.py', 1, 3, t, []), ''), 'x = f(a)\nfin()\n');
     });
+    test('el final que se deja sin copiar vuelve; el cierre de más se va', () {
+      const t = 'func f() int {\n\tunidad := x[3]\n\n\tbase := g("{")\n\treturn base\n}\n';
+      const p = Pieza('a.go', 1, 6, t, []);
+      expect(Piezas.poner(p, '\tunidad := x[3]\n\n\tif unidad == "q" {\n\t\tm = 1\n\t}'),
+          'func f() int {\n\tunidad := x[3]\n\n\tif unidad == "q" {\n\t\tm = 1\n\t}\n\n\tbase := g("{")\n\treturn base\n}\n');
+      expect(Piezas.poner(const Pieza('a.go', 4, 5, t, []), '\treturn base + 1\n}'),
+          t.replaceFirst('return base', 'return base + 1'));
+    });
     test('vacía borra la pieza', () => expect(Piezas.poner(pieza(5, 8), ''), isNot(contains('def g'))));
   });
 

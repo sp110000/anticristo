@@ -285,6 +285,36 @@ abstract final class Piezas {
 
   static String _sangria(String l) => l.substring(0, l.length - l.trimLeft().length);
 
+  static final _textos = RegExp(r'"(?:\\.|[^"\\\n])*"|' "'(?:\\\\.|[^'\\\\\\n])*'" r'|//.*');
+
+  /// Lo que queda abierto en [l]: llaves, paréntesis y corchetes, sin los de los textos.
+  static int _abiertas(Iterable<String> l) {
+    var n = 0;
+    for (final c in l.map((x) => x.replaceAll(_textos, '')).join().codeUnits) {
+      if (c == 0x7B || c == 0x28 || c == 0x5B) n++;
+      if (c == 0x7D || c == 0x29 || c == 0x5D) n--;
+    }
+    return n;
+  }
+
+  /// Un modelo pequeño dice que cambia hasta el final y se deja sin copiar el final, o
+  /// cierra de más. Si recuperar esas líneas vuelve a cuadrar las llaves, era eso.
+  static List<String> _cuadra(List<String> viejas, List<String> l) {
+    final debe = _abiertas(viejas);
+    if (_abiertas(l) > debe) {
+      final suyas = {for (final x in l) if (x.trim().length > 3) x.trim()};
+      final j = viejas.lastIndexWhere((x) => suyas.contains(x.trim()));
+      if (j < 0) return l;
+      final todo = [...l, ...viejas.skip(j + 1)];
+      return _abiertas(todo) == debe ? todo : l;
+    }
+    final menos = [...l];
+    while (_abiertas(menos) < debe && menos.length > 1 && RegExp(r'^[\s})\];,]+$').hasMatch(menos.last)) {
+      menos.removeLast();
+    }
+    return _abiertas(menos) == debe ? menos : l;
+  }
+
   /// El archivo con [nuevo] en el sitio de [p]. Corrige lo que un modelo pequeño hace
   /// al copiar: perder la sangría o repetir las líneas de alrededor.
   static String poner(Pieza p, String nuevo) {
@@ -316,6 +346,7 @@ abstract final class Piezas {
           break;
         }
       }
+      l = _cuadra(viejas, l);
       final quiere = _sangria(llenas.first), tiene = _sangria(l.first);
       // Si otra línea ya está donde estaba, solo se ha comido la de la primera.
       final resto = l.skip(1).where((x) => x.trim().isNotEmpty);

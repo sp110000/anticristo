@@ -577,7 +577,10 @@ class TareaCode extends _Nucleo
       if (r.cambios > 0) {
         final candidato = repo.parche();
         final t = await _probar();
-        if (stopped() || t.passed || !_rompeOriginales(t.output, fallo)) {
+        // Por piezas no se sigue sobre un archivo que ya no compila: el modelo no ve el
+        // resto y se va a cambiar otros.
+        final noCarga = _porPiezas && _noCarga.hasMatch(t.output) && !_noCarga.hasMatch(fallo);
+        if (stopped() || t.passed || !noCarga && !_rompeOriginales(t.output, fallo)) {
           ensayo = t;
           parcheEnsayado = candidato;
           break;
