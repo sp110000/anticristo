@@ -170,6 +170,10 @@ que ya no está. Ahora se mira qué datos de sus parámetros leía cada función
 pide recuperarlos y, si siguen faltando, el encargo queda sin demostrar. Ya había un aviso por archivo, pero buscaba
 `Fin` suelto y lo encontraba en `a.Fin`. Prueba: «media condición» en `test/tarea_code_test.dart`.
 
+Medido frente al mismo agente sin esto (`53226141123`): de 82 a 83 de 129, ningún falso antes ni ahora, mismo tiempo. El
+aviso no saltó en ninguno de los 129, así que la medida dice que no estorba, no que mejore: el encargo que se gana
+es variación. Lo que demuestra que funciona es la prueba.
+
 ### Antes del arreglo de Go, 31-12-2026
 
 La rama de los editores (`4b1974a`) frente a la 1.27.0 en la CI (`53002484037`), 43 encargos por modelo. El agente apenas
