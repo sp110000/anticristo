@@ -546,6 +546,56 @@ void main() {
       });
     }
 
+    // El falso de go-intervalos del 2-1-2027: cambiar «b.ini < a.fin» se nota, pero nadie
+    // nota que falta la otra mitad de la condición.
+    for (final recupera in [false, true]) {
+      test('media condición ${recupera ? 'se recupera y se verifica' : 'no se da por verificada'}', () async {
+        String prog(String solapa, String dura) => js('const solapa = (a, b) => $solapa;\n'
+            'const duracion = (a) => $dura;\nmodule.exports = { solapa, duracion };');
+        const mal = 'a.ini < b.fin || b.ini < a.fin', media = 'a.fin > b.ini', bien = 'a.ini < b.fin && b.ini < a.fin';
+        final repo = MemoryRepo({
+          'src/i.js': prog(mal, 'a.ini - a.fin').replaceAll(_f, '').trimLeft(),
+          'test/i.test.js': "const test = require('node:test');\nconst assert = require('node:assert/strict');\n"
+              "const { solapa, duracion } = require('../src/i');\n"
+              "test('solapa', () => {\n  assert.ok(!solapa({ ini: 1, fin: 3 }, { ini: 5, fin: 8 }));\n"
+              "  assert.ok(solapa({ ini: 1, fin: 6 }, { ini: 5, fin: 8 }));\n});\n"
+              "test('dura', () => {\n  assert.equal(duracion({ ini: 2, fin: 6 }), 4);\n});\n",
+        });
+        String caso(String que) => js("const { solapa, duracion } = require('../src/i');\ntest('c', () => {\n  $que\n});");
+        var acciones = 0, pedido = false;
+        final log = <String>[];
+        final res = await TareaCode(repo, const ContextPolicy(8192), (s, x, {maxTokens, temperatura}) async {
+          if (s == Contraste.sistema) {
+            return x.contains('encargo: «La duración')
+                ? caso('assert.equal(duracion({ ini: 3, fin: 9 }), 6);')
+                : caso('assert.ok(!solapa({ ini: 1, fin: 3 }, { ini: 3, fin: 8 }));');
+          }
+          if (s == Contraste.sistemaOlvido) {
+            final c = recupera ? bien : media;
+            if (x.contains('UN solo fallo')) {
+              return x.contains('esto: «La') ? prog(c, 'a.ini - a.fin') : prog('a.fin >= b.ini', 'a.fin - a.ini');
+            }
+            return prog(mal, 'a.ini - a.fin');
+          }
+          if (s == Contraste.sistemaCuenta) return 'VALOR: 6';
+          if (x.contains('usaba a.ini en solapa, b.fin en solapa')) {
+            pedido = true;
+            return recupera ? '{"tool":"write","file":"src/i.js"}\n${prog(bien, 'a.fin - a.ini')}' : '{"final":"hecho"}';
+          }
+          return switch (acciones++) {
+            0 => 'plan',
+            1 => '{"tool":"write","file":"src/i.js"}\n${prog(media, 'a.fin - a.ini')}',
+            _ => '{"final":"hecho"}',
+          };
+        }, log.add, () => false)
+            .ejecutar('Dos intervalos se solapan solo si cada uno empieza antes de que acabe el otro. La duración es fin menos inicio.', ModoCode.programar);
+        final t = log.join('\n');
+        expect(pedido, isTrue, reason: t);
+        expect(t.contains('solapa ya no mira'), !recupera, reason: t);
+        expect(res.verificado, recupera, reason: t);
+      });
+    }
+
     test('un programa que lo hace todo mal no demuestra ninguna exigencia', () async {
       final otro = js("const s = require('../src/suma');\ntest('suma', () => a.equal(s(5, 1), 6));");
       final nada = js('module.exports = () => {\n  return null;\n};');

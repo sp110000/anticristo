@@ -36,6 +36,17 @@ class Injerto {
     return out;
   }
 
+  /// El texto de cada función, por su nombre. Los nombres repetidos no están.
+  static Map<String, String> funciones(String codigo, {required bool python}) {
+    final l = codigo.split('\n');
+    final defs = _definiciones(l, python);
+    return {
+      for (final d in defs)
+        if (defs.where((x) => x.nombre == d.nombre).length == 1)
+          d.nombre: l.sublist(d.desde, d.hasta).join('\n')
+    };
+  }
+
   static int _finSangria(List<String> l, int i, int sangria) {
     var fin = i + 1;
     for (var k = i + 1; k < l.length; k++) {

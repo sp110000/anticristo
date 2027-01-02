@@ -90,6 +90,7 @@ mixin _Contraste on _Archivos {
     if (fallan.isEmpty) fallan.addAll(await _conMutantes(base));
     if (fallan.isEmpty) await _oirPegas(base);
     if (fallan.isEmpty) await _oirObjeciones(base);
+    if (fallan.isEmpty) _mirarLecturas();
     log('Encargo · demostrado $casosContraste de ${_exigencias!.length}');
     return fallan;
   }
@@ -334,6 +335,20 @@ mixin _Contraste on _Archivos {
       ..removeAll({...Mutantes.usa(e.olvido!), ...Mutantes.usa(repo.original(n))});
     return propio.isNotEmpty &&
         propio.intersection(Mutantes.usa(_files.contents(n))).isEmpty;
+  }
+
+  /// Las pruebas no notan lo que una función ha dejado de mirar: ni ellas ni los cambios
+  /// mecánicos hablan de lo que ya no está en el programa.
+  void _mirarLecturas() {
+    final todas = _exigencias!;
+    if (todas.isEmpty || !todas.every((e) => e.probada) || _pideQuitar.hasMatch(_objetivo)) return;
+    for (final n in _codigoAntes().keys) {
+      for (final MapEntry(key: f, value: datos) in _lecturasPerdidas(n).entries) {
+        log('Encargo · $f ya no mira ${datos.join(' ni ')}, y ninguna prueba dice si hace falta');
+        todas.last.probada = todas.last.distingue = false;
+        return;
+      }
+    }
   }
 
   /// Un caso que se dejó de lado porque su arreglo rompía otra prueba sigue en pie

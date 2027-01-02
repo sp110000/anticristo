@@ -58,7 +58,7 @@ class Mutantes {
   /// Funciones y propiedades que nombra [codigo].
   static Set<String> usa(String codigo) => {
         for (final l in codigo.split('\n'))
-          for (final m in _nombre.allMatches(_tapado(l))) m[1] ?? m[2]!
+          for (final m in _nombre.allMatches(tapado(l))) m[1] ?? m[2]!
       }..removeAll(_noFuncion);
 
   /// ¿Usa [defecto] algo que [codigo] no usa? Estropear es quitar o cambiar lo que hay.
@@ -75,7 +75,7 @@ class Mutantes {
     return {
       for (final l in codigo.split('\n'))
         if (!viejas.contains(l.trim()))
-          for (final n in _numero.allMatches(_tapado(l)))
+          for (final n in _numero.allMatches(tapado(l)))
             if (n[0]!.length < 6)
               for (final d in const [-1, 0, 1]) int.parse(n[0]!) + d
     };
@@ -91,7 +91,7 @@ class Mutantes {
   }
 
   static Iterable<String> _linea(String l, bool sangria) sync* {
-    final m = _tapado(l);
+    final m = tapado(l);
     String con(int a, int b, String x) => l.replaceRange(a, b, x);
     for (final o in _operador.allMatches(m)) {
       yield con(o.start, o.end, _parejas[o[0]!]!);
@@ -150,7 +150,7 @@ class Mutantes {
   }
 
   /// Los textos y los comentarios, tapados: ahí no se cambia nada.
-  static String _tapado(String l) {
+  static String tapado(String l) {
     final b = StringBuffer();
     String? comilla;
     for (var i = 0; i < l.length; i++) {

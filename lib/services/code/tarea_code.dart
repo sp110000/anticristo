@@ -21,6 +21,7 @@ import 'contrato_code.dart';
 import 'context_policy.dart';
 import 'gramatica_code.dart';
 import 'injerto.dart';
+import 'lecturas.dart';
 import 'obra.dart';
 import 'parche.dart';
 import 'permisos.dart';

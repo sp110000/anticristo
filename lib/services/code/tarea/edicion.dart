@@ -558,10 +558,20 @@ mixin _Edicion on _EnPiezas {
         for (final d in usa(fs.expand((f) => f.quitadas)))
           if (!RegExp('\\b${RegExp.escape(d)}\\b').hasMatch(nuevas)) d
       ];
+      // `Fin` sigue en el archivo, pero Solapa ya no mira el de `b`.
+      for (final MapEntry(key: f, value: datos) in _lecturasPerdidas(n).entries) {
+        faltan.addAll([
+          for (final d in datos)
+            if (!faltan.contains(d.split('.').last)) '$d en $f'
+        ]);
+      }
       if (faltan.isNotEmpty) out[n] = faltan;
     }
     return out;
   }
+
+  Map<String, List<String>> _lecturasPerdidas(String n) =>
+      Lecturas.perdidas(repo.original(n), _files.contents(n), n);
 
   /// Llamadas que estaban en las líneas quitadas y no aparecen en las nuevas.
   /// Es lo que un modelo pequeño no ve al comparar su cambio: p. ej. sustituir

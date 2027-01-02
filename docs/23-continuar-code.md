@@ -24,6 +24,7 @@ Versión 1.27.0; estado del plan en
 | Guardar en el proyecto, común a app y terminal | `guardado.dart`, `copia_guardada.dart` |
 | Pruebas de contraste escritas desde el encargo | `lib/services/code/contraste.dart` (el valor que espera una de Go, `hueco_go.dart`) |
 | Cambios mecánicos para saber qué comprueba cada prueba | `lib/services/code/mutantes.dart` |
+| Datos que una función leía y ya no lee | `lib/services/code/lecturas.dart` |
 | Leer acciones del modelo y cortar bucles | `lib/services/code/accion_modelo.dart` |
 | Colocar código parcial en su archivo | `lib/services/code/injerto.dart` |
 | Diferencias, unión a tres, edición tolerante, parches de Codex, búsqueda por letras | `lib/services/code/texto/` |
@@ -162,6 +163,12 @@ y «Eres el planificador de un proyecto de programación», frente al mismo agen
 
 De 84 a 79 de 129: 9 perdidos y 4 ganados (p = 0,27). Puede ser variación, pero no mejora nada que se pueda
 medir, así que se quedan las dos frases. Es la segunda vez: no merece otra pasada.
+
+**El falso de esa medida (`go-intervalos`, Qwen2.5, en el agente sin cambiar).** De «`a.Inicio < b.Fin || b.Inicio < a.Fin`»
+quedó solo «`a.Fin > b.Inicio`», y salió «verificado». Estropear el programa enseña qué comprueba cada prueba, pero no lo
+que ya no está. Ahora se mira qué datos de sus parámetros leía cada función y ya no lee (`lecturas.dart`): primero se
+pide recuperarlos y, si siguen faltando, el encargo queda sin demostrar. Ya había un aviso por archivo, pero buscaba
+`Fin` suelto y lo encontraba en `a.Fin`. Prueba: «media condición» en `test/tarea_code_test.dart`.
 
 ### Antes del arreglo de Go, 31-12-2026
 
