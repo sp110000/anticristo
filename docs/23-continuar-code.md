@@ -151,6 +151,18 @@ qué valor esperaban. Por eso no se recalculaba ninguno ni se miraban los cambio
 `n > 10` donde el encargo pide «desde 10» salía «verificado». Las pruebas con tablas y las que comparan más de
 una cosa se parten antes en casos sueltos (`desdobla_go.dart`), salvo si un caso depende del anterior.
 
+**Sin ningún nombre tampoco, 2-1-2027.** «Eres un programador que trabaja en la copia local de un proyecto»
+y «Eres el planificador de un proyecto de programación», frente al mismo agente (`53212092831`):
+
+| Modelo | Con las frases de la 1.25.0 | Sin nombre | Falsos «verificado» |
+|---|---|---|---|
+| Gemma 4 E2B | 28 | 27 | 0 |
+| Qwen2.5 Coder 3B | 21 | 21 | 0 (antes 1) |
+| Qwen3.5 4B | 35 | 31 | 0 |
+
+De 84 a 79 de 129: 9 perdidos y 4 ganados (p = 0,27). Puede ser variación, pero no mejora nada que se pueda
+medir, así que se quedan las dos frases. Es la segunda vez: no merece otra pasada.
+
 ### Antes del arreglo de Go, 31-12-2026
 
 La rama de los editores (`4b1974a`) frente a la 1.27.0 en la CI (`53002484037`), 43 encargos por modelo. El agente apenas
@@ -464,7 +476,6 @@ hacen falta encargos nuevos. Code no se ha vuelto a comparar con OpenCode.
 3. Reconocer más código correcto sin volver a dar falsos. Es lo que más falta: la mayoría
    de las soluciones buenas se quedan en duda. Escribir otra solución desde cero ante una
    duda no compensó: 29 % más de tiempo y ninguna mejora.
-4. Probar instrucciones sin ningún nombre, midiendo.
 
 ## Código adaptado de OpenCode y VS Code
 

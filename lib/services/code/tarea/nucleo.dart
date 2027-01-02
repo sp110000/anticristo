@@ -35,7 +35,7 @@ final _doc = RegExp(r'\.(md|txt|rst|adoc)$', caseSensitive: false);
 // Este texto es lo que se mide: al cambiar solo el nombre por el nuevo, los modelos pequeños
 // resolvieron 78 encargos en vez de 87 (docs/23). No sale en pantalla. No lo toques sin medir.
 const _base = """
-Eres un programador que trabaja en la copia local de un proyecto.
+Eres Intelligence Code, un programador que trabaja en la copia local de un proyecto.
 Respondes con acciones. Cada acción es un objeto JSON en una línea; el código va debajo, en bloques.
 
 Crear un archivo, o reescribir entero uno corto:
